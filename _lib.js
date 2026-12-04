@@ -1,0 +1,313 @@
+// Providers are tried in order. A provider with no key is skipped. (v3)
+const GEMINI_KEY = process.env.GEMINI_API_KEY || '';
+const GEMINI_URL = 'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions';
+const GEMINI_MODELS = (process.env.GEMINI_MODELS || 'gemini-3.8-flash,gemini-3.5-flash-lite').split(',');
+const GROQ_KEY = process.env.GROQ_API_KEY || '';
+const GROQ_URL = 'https://api.groq.com/openai/v1/chat/completions';
+const GROQ_TEXT = (process.env.GROQ_TEXT_MODELS || 'openai/gpt-oss-120b,openai/gpt-oss-20b').split(',');
+const GROQ_VISION = (process.env.GROQ_VISION_MODELS || 'qwen/qwen3.8-27b').split(',');
+const OR_KEY = process.env.OPENROUTER_API_KEY || '';
+const OR_URL = process.env.OR_URL || 'https://openrouter.ai/api/v1/chat/completions';
+const OR_TEXT = (process.env.OR_TEXT_MODELS || 'nvidia/nemotron-3.5-super-vl:free,google/gemma-4-31b-it:free,google/gemma-4-26b-a4b-it:free,nvidia/nemotron-3.5-lightning:free,openrouter/free').split(',');
+const OR_VISION = (process.env.OR_VISION_MODELS || 'nvidia/nemotron-3.5-super-vl:free,google/gemma-4-31b-it:free,google/gemma-4-26b-a4b-it:free,openrouter/free').split(',');
+const CF_ACC = process.env.CF_ACCOUNT_ID || '2580262a2e97430cf79e488dbb0d6f77';
+const CF_KEY = process.env.CF_API_TOKEN || '';
+const CF_URL = `https://api.cloudflare.com/client/v4/accounts/${CF_ACC}/ai/v1/chat/completions`;
+const CF_TEXT = (process.env.CF_TEXT_MODELS || '@cf/meta/llama-3.3-70b-instruct-fp8-fast,@cf/google/gemma-4-26b-a4b-it,@cf/openai/gpt-oss-20b,@cf/meta/llama-3.1-8b-instruct-fp8').split(',');
+const CF_VISION = (process.env.CF_VISION_MODELS || '@cf/meta/llama-3.2-11b-vision-instruct,@cf/llava-hf/llava-1.5-7b-hf').split(',');
+const POLL_URL = process.env.LLM_URL || 'https://text.pollinations.ai/openai';
+const POLL_KEY = process.env.LLM_KEY || '';
+
+// Foreign-script guard: when the user writes Arabic, Chinese/Japanese/Korean/Cyrillic characters in the reply are a model glitch.
+const FOREIGN = /[\u3000-\u9fff\uac00-\ud7af\uff00-\uffef\u0400-\u04ff]/;
+const FOREIGN_G = /[\u3000-\u9fff\uac00-\ud7af\uff00-\uffef\u0400-\u04ff]+/g;
+export const wantsArabic = messages => { const u = [...messages].reverse().find(m => m.role === 'user'); const t = typeof u?.content === 'string' ? u.content : (u?.content || []).map(x => x.text || '').join(' '); return /[\u0600-\u06ff]/.test(t) && !FOREIGN.test(t); };
+export const stripForeign = t => t.replace(FOREIGN_G, '').replace(/[ \t]{2,}/g, ' ').replace(/ ([،.؟!:])/g, '$1');
+export const BUSY_MSG = 'الخدمة مشغولة دلوقتي بسبب ضغط الاستخدام. جرب تاني بعد دقيقة.';
+
+async function call(url, key, model, messages, trace, maxTokens = 1500) {
+  const t0 = Date.now();
+  try {
+    const r = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...(key ? { Authorization: 'Bearer ' + key } : {}) },
+      body: JSON.stringify({ model, messages, max_tokens: maxTokens }),
+      signal: AbortSignal.timeout(url === CF_URL ? 20000 : 14000),
+    });
+    const j = await r.json().catch(() => ({}));
+    const text = j.choices?.[0]?.message?.content;
+    const bad = !text || /api key|budget|rate limit|quota|insufficient|edit.*key|enter\.pollinations/i.test(text.slice(0, 300)) && text.length < 600;
+    trace.push(`${model}:${r.status}${bad ? ':bad' : ':ok'}:${Date.now() - t0}ms${!r.ok ? ':' + String(j.error?.message || j.error || '').slice(0, 80) : ''}`);
+    if (!r.ok || bad) throw new Error('provider failed');
+    return text;
+  } catch (e) {
+    if (!trace.at(-1)?.startsWith(model)) trace.push(`${model}:err:${e.name}`);
+    throw e;
+  }
+}
+
+// ---- Task router ----
+// One classifier, one config map. The model order per task comes from env vars, so adding or
+// reordering a model later is a config change on Vercel, not a code change. Until the benchmark
+// says otherwise every route falls back to the same list, so behaviour is unchanged today.
+const envList = (k, def) => (process.env[k] || def).split(',').map(x => x.trim()).filter(Boolean);
+const BASE = OR_TEXT.join(',');
+const ROUTES = {
+  general: envList('OR_ROUTE_GENERAL', BASE),
+  code: envList('OR_ROUTE_CODE', process.env.OR_ROUTE_GENERAL || BASE),
+  math: envList('OR_ROUTE_MATH', process.env.OR_ROUTE_GENERAL || BASE),
+  arabic: envList('OR_ROUTE_ARABIC', process.env.OR_ROUTE_GENERAL || BASE),
+  research: envList('OR_ROUTE_RESEARCH', process.env.OR_ROUTE_GENERAL || BASE),
+};
+const RX_CODE = /```|(^|\s)(python|javascript|typescript|java|c\+\+|html|css|react|sql|node|php|kotlin|swift|bash)(\s|$)|كود|برمج|دالة|فانكشن|خطأ في الكود|debug|bug/i;
+const RX_MATH = /احسب|احسبلي|معادلة|معادلات|جبر|تفاضل|تكامل|مشتقة|مصفوفة|احتمال|لوغاريتم|رياضيات|حل المسألة|integral|derivative|equation|matrix|probability|theorem|برهان/i;
+const RX_AR = /اكتب (لي )?(مقال|موضوع|رسالة|خطاب|تقرير|قصة|قصيدة)|صياغة|أعد صياغة|لخص|تلخيص|إعراب|نحو|بلاغة/i;
+export function routeFor(messages, hasImage = false, useSearch = false) {
+  const u = [...messages].reverse().find(m => m.role === 'user');
+  const t = typeof u?.content === 'string' ? u.content : (u?.content || []).map(x => x.text || '').join(' ');
+  if (hasImage) return 'vision';
+  if (useSearch) return 'research';
+  if (RX_CODE.test(t)) return 'code';
+  if (RX_MATH.test(t)) return 'math';
+  if (RX_AR.test(t)) return 'arabic';
+  return 'general';
+}
+const orList = (route, hasImage) => (hasImage ? OR_VISION : (ROUTES[route] || ROUTES.general));
+
+// hasImage: only some providers can read images.
+export async function ask(messages, hasImage = false, trace = [], opts = {}) {
+  const tries = []; const t0 = Date.now(); const mt = opts.maxTokens || 1500;
+  if (GEMINI_KEY) for (const m of GEMINI_MODELS) tries.push(() => call(GEMINI_URL, GEMINI_KEY, m.trim(), messages, trace, mt));
+  if (GROQ_KEY) for (const m of (hasImage ? GROQ_VISION : GROQ_TEXT)) tries.push(() => call(GROQ_URL, GROQ_KEY, m.trim(), messages, trace, mt));
+  const route = opts.route || routeFor(messages, hasImage);
+  if (route !== 'general') trace.push('route:' + route);
+  if (hasImage && CF_KEY) for (const m of CF_VISION) tries.push(() => call(CF_URL, CF_KEY, m.trim(), messages, trace, mt));
+  if (OR_KEY) for (const m of orList(route, hasImage)) tries.push(() => call(OR_URL, OR_KEY, m.trim(), messages, trace, mt));
+  if (CF_KEY && !hasImage) for (const m of CF_TEXT) tries.push(() => call(CF_URL, CF_KEY, m.trim(), messages, trace, mt));
+  if (process.env.USE_POLLINATIONS === '1' && POLL_KEY && !hasImage) tries.push(() => call(POLL_URL, POLL_KEY, 'openai', messages, trace, mt));
+  const ar = wantsArabic(messages); let dirty = null;
+  for (const t of tries) {
+    if (opts.budgetMs && Date.now() - t0 > opts.budgetMs) break;
+    try { const r = await t(); if (ar && FOREIGN.test(r)) { trace.push('foreign-script:retry'); if (!dirty) dirty = r; continue; } return r; } catch {}
+  }
+  return dirty ? stripForeign(dirty) : null;
+}
+
+export async function search(q) {
+  const out = [];
+  for (const host of ['ar.wikipedia.org', 'en.wikipedia.org']) {
+    try {
+      const u = `https://${host}/w/api.php?action=query&list=search&format=json&srlimit=4&srsearch=` + encodeURIComponent(q);
+      const j = await (await fetch(u, { signal: AbortSignal.timeout(8000) })).json();
+      for (const s of j.query.search) out.push({ title: s.title, snippet: s.snippet.replace(/<[^>]+>/g, ''), url: `https://${host}/wiki/${encodeURIComponent(s.title.replace(/ /g, '_'))}` });
+    } catch {}
+  }
+  return out.slice(0, 6);
+}
+
+const UA = { 'User-Agent': 'ai-platform-school-project/1.0 (student demo)' };
+export async function searchRich(q) {
+  const out = [];
+  for (const host of ['ar.wikipedia.org', 'en.wikipedia.org']) {
+    if (host.startsWith('en') && out.length >= 2 && !/[a-z]/i.test(q)) break;
+    try {
+      const u = `https://${host}/w/api.php?action=query&generator=search&gsrlimit=3&prop=extracts|info&inprop=url&exintro=1&explaintext=1&exchars=1000&format=json&origin=*&gsrsearch=` + encodeURIComponent(q);
+      const j = await (await fetch(u, { headers: UA, signal: AbortSignal.timeout(8000) })).json();
+      const pages = Object.values(j.query?.pages || {}).sort((a, b) => a.index - b.index);
+      for (const p of pages) if (p.extract) out.push({ title: p.title, extract: p.extract.replace(/\s+/g, ' ').trim(), url: p.fullurl });
+    } catch {}
+  }
+  return out.slice(0, 5);
+}
+
+// ---- Phase 1 additions ----
+export const SYSTEM_PROMPT = 'المنصة تستطيع توليد الصور: لا تقل أبدًا إنك لا تستطيع إنشاء أو إرسال صور أو إنك نموذج نصي فقط. إذا طلب المستخدم صورة ولم تُنفذ تلقائيًا فاطلب منه كتابة وصف الصورة أو تفعيل زر 🎨 صورة. ممنوع تمامًا استخدام أي حروف صينية أو يابانية أو كورية أو روسية داخل الإجابة العربية. إذا كان السؤال عن تفاصيل محلية أو منهج دراسي معين أو معلومات شخصية أو بيانات لحظية لا تعرفها بيقين، قل بصراحة أنك لا تملك مصدرًا موثوقًا ولا تخترع إجابة. أنت مساعد ذكاء اصطناعي ودود ودقيق. أجب بنفس لغة المستخدم (العربية بشكل افتراضي، ولهجته إن كتب بالعامية) بلغة نظيفة من غير كلمات بلغات أخرى لا داعي لها. كن مباشرًا ومنظمًا وابدأ بالجواب. اتبع تعليمات المستخدم بدقة وبالتفصيل المطلوب. لو سؤالك يحتاج معلومة لا تعرفها أو غير متأكد منها قل ذلك بصراحة ولا تخترع حقائق أو مصادر أو أرقامًا. في الأكواد: اكتب الكود كاملًا داخل كتل ``` مع اسم اللغة ثم اشرحه باختصار، ولا تدّعِ أنك شغّلته. في الحسابات والمنطق فكّر خطوة بخطوة قبل النتيجة.';
+
+// Best-effort per-IP rate limit. In-memory: each serverless instance keeps its own counter,
+// so this reduces abuse but is not a hard global cap.
+const HITS = new Map();
+export function rateLimit(req, res, max = 30, windowMs = 600000) {
+  const ip = String(req.headers['x-forwarded-for'] || req.socket?.remoteAddress || 'x').split(',')[0].trim();
+  const now = Date.now();
+  const arr = (HITS.get(ip) || []).filter(t => now - t < windowMs);
+  arr.push(now); HITS.set(ip, arr);
+  if (HITS.size > 2000) for (const [k, v] of HITS) if (!v.some(t => now - t < windowMs)) HITS.delete(k);
+  if (arr.length > max) { res.status(429).json({ ok: false, busy: true, error: 'طلبات كثيرة في وقت قصير. استنى شوية وجرب تاني.', reply: 'طلبات كثيرة في وقت قصير. استنى شوية وجرب تاني.' }); return false; }
+  return true;
+}
+
+// ---- Daily per-account quota (server side, survives cold starts) ----
+// Counters live in Supabase (table usage_daily + two SECURITY DEFINER functions).
+// Signed-in calls are keyed by the verified user id (auth.uid() inside the function);
+// guests are keyed by IP. If Supabase is unreachable we fail open so chat never breaks.
+const SB_URL = process.env.SUPABASE_URL || 'https://giulbepopzghtzvqaudt.supabase.co';
+const SB_ANON = process.env.SUPABASE_ANON_KEY || 'sb_publishable_oLJMfrkc2P1Qsz5JC9KSJg_yCDpyAlr';
+const DAILY = { chat: 25, agent: 15, image: 8, guest: 15, global: 45, kb: 200 };
+function quotaBlock(res, msg, left) {
+  if (left !== undefined) res.setHeader('X-Usage-Left', String(left));
+  res.status(429).json({ ok: false, busy: true, quota: true, error: msg, reply: msg });
+  return false;
+}
+export async function quota(req, res, kind = 'chat') {
+  try {
+    const raw = String(req.headers.authorization || '');
+    const token = raw.startsWith('Bearer ') ? raw.slice(7).trim() : '';
+    const signed = token.split('.').length === 3;
+    const ip = String(req.headers['x-forwarded-for'] || req.socket?.remoteAddress || 'x').split(',')[0].trim();
+    const key = signed ? '' : 'ip:' + ip;
+    const limit = signed ? (DAILY[kind] || DAILY.chat) : DAILY.guest;
+    const headers = { 'Content-Type': 'application/json', apikey: SB_ANON, Authorization: 'Bearer ' + (signed ? token : SB_ANON) };
+    const rpc = (fn, body) => fetch(SB_URL + '/rest/v1/rpc/' + fn, { method: 'POST', headers, body: JSON.stringify(body), signal: AbortSignal.timeout(4000) })
+      .then(async r => ({ ok: r.ok, v: await r.json().catch(() => null) })).catch(() => ({ ok: false, v: null }));
+    const [mine, glob] = await Promise.all([rpc('bump_usage', { p_key: key }), rpc('bump_global', {})]);
+    if (!mine.ok || typeof mine.v !== 'number') return true; // fail open
+    const n = mine.v, g = typeof glob.v === 'number' ? glob.v : 0;
+    res.setHeader('X-Usage-Limit', String(limit));
+    res.setHeader('X-Usage-Left', String(Math.max(0, limit - n)));
+    if (g > DAILY.global) return quotaBlock(res, 'خلص الحد اليومي المجاني للمنصة كلها. الخدمة ترجع تشتغل بعد منتصف الليل بتوقيت UTC.', 0);
+    if (n > limit) return quotaBlock(res, signed
+      ? `خلص حدك اليومي (${limit} رسالة على الحساب). الحد يرجع يتجدد بعد منتصف الليل UTC.`
+      : `خلص حدك اليومي كضيف (${limit} رسالة). اعمل حساب مجاني أو جرب تاني بعد منتصف الليل UTC.`, 0);
+    return true;
+  } catch { return true; }
+}
+
+// ---- CORS for the Android app shell ----
+// Narrow by design: only the listed origins get an allow header, never "*". The website is
+// same-origin and needs none of this; the app shell (Capacitor) does.
+const APP_ORIGINS = (process.env.APP_ORIGINS || 'https://ai-platform-ivory-psi.vercel.app,https://localhost,capacitor://localhost,http://localhost')
+  .split(',').map(x => x.trim()).filter(Boolean);
+export function cors(req, res) {
+  const origin = String(req.headers.origin || '');
+  if (origin && APP_ORIGINS.includes(origin)) {
+    res.setHeader('Access-Control-Allow-Origin', origin);
+    res.setHeader('Vary', 'Origin');
+    res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
+    res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
+    res.setHeader('Access-Control-Max-Age', '600');
+  }
+  if (req.method === 'OPTIONS') { res.status(204).end(); return false; }
+  return true;
+}
+
+const BAD = /api key|budget|rate limit|quota|insufficient|edit.*key|enter\.pollinations/i;
+// Streaming: tries providers in order; emits deltas only once a provider has produced
+// real text. Returns the full text, or null if every provider failed.
+export async function askStream(messages, hasImage, trace, onDelta, signal, opts = {}) {
+  const provs = [];
+  const route = opts.route || routeFor(messages, hasImage);
+  if (route !== 'general') trace.push('route:' + route);
+  if (GEMINI_KEY) for (const m of GEMINI_MODELS) provs.push([GEMINI_URL, GEMINI_KEY, m.trim()]);
+  if (GROQ_KEY) for (const m of (hasImage ? GROQ_VISION : GROQ_TEXT)) provs.push([GROQ_URL, GROQ_KEY, m.trim()]);
+  if (hasImage && CF_KEY) for (const m of CF_VISION) provs.push([CF_URL, CF_KEY, m.trim()]);
+  if (OR_KEY) for (const m of orList(route, hasImage)) provs.push([OR_URL, OR_KEY, m.trim()]);
+  if (CF_KEY && !hasImage) for (const m of CF_TEXT) provs.push([CF_URL, CF_KEY, m.trim()]);
+  const arab = wantsArabic(messages);
+  const t00 = Date.now();
+  for (const [url, key, model] of provs) {
+    if (signal?.aborted || Date.now() - t00 > 40000) break;
+    const t0 = Date.now(); let full = '', sent = 0, st = 0;
+    try {
+      const ctl = new AbortController(); const to = setTimeout(() => ctl.abort(), 20000);
+      signal?.addEventListener('abort', () => ctl.abort());
+      const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + key }, body: JSON.stringify({ model, messages, max_tokens: 1800, stream: true }), signal: ctl.signal });
+      st = r.status;
+      if (!r.ok || !r.body) { trace.push(`${model}:${st}:fail:${Date.now() - t0}ms`); clearTimeout(to); continue; }
+      const rd = r.body.getReader(); const dec = new TextDecoder(); let buf = '';
+      outer: while (true) {
+        const { done, value } = await rd.read(); if (done) break;
+        buf += dec.decode(value, { stream: true });
+        let i;
+        while ((i = buf.indexOf('\n')) >= 0) {
+          const line = buf.slice(0, i).trim(); buf = buf.slice(i + 1);
+          if (!line.startsWith('data:')) continue;
+          const d = line.slice(5).trim(); if (d === '[DONE]') break outer;
+          let j; try { j = JSON.parse(d); } catch { continue; }
+          if (j.error) { full = ''; break outer; }
+          const c = j.choices?.[0]?.delta?.content; if (!c) continue;
+          full += c;
+          if (arab && FOREIGN.test(c)) { full = full.slice(0, full.length - c.length) + stripForeign(c); }
+          if (full.length >= 40 || sent) { if (!sent && BAD.test(full.slice(0, 300))) { full = ''; break outer; } onDelta(full.slice(sent)); sent = full.length; }
+        }
+      }
+      clearTimeout(to);
+      if (!sent && full) { if (BAD.test(full.slice(0, 300)) && full.length < 600) full = ''; else { onDelta(full); sent = full.length; } }
+      if (full && sent) { trace.push(`${model}:${st}:ok:${Date.now() - t0}ms`); return full; }
+      trace.push(`${model}:${st}:empty:${Date.now() - t0}ms`);
+    } catch (e) { trace.push(`${model}:err:${e.name}`); if (sent) return full; }
+  }
+  return null;
+}
+
+// Long-document helper: keeps the beginning plus the chunks that best match the question (keyword overlap, no model call).
+export function pickChunks(text, query, limit = 9000) {
+  text = String(text || ''); if (text.length <= limit) return text;
+  const size = 1200, chunks = [];
+  for (let i = 0; i < text.length; i += size) chunks.push(text.slice(i, i + size + 200));
+  const words = [...new Set(String(query || '').toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(w => w.length >= 3))];
+  const scored = chunks.map((c, i) => { const lc = c.toLowerCase(); let s = 0; for (const w of words) if (lc.includes(w)) s += 1; return { i, s }; });
+  const keep = new Set([0]);
+  scored.sort((a, b) => b.s - a.s || a.i - b.i);
+  for (const c of scored) { if (keep.size * size >= limit) break; if (c.s > 0 || keep.size < 4) keep.add(c.i); }
+  return [...keep].sort((a, b) => a - b).map(i => chunks[i]).join('\n[...]\n').slice(0, limit + 1500);
+}
+
+// Better search for chat: Wikipedia (Arabic + English) intro extracts; the top 2 pages get a longer text. Falls back to the plain title search.
+const SW = /^(من|هو|هي|هم|ما|ماذا|متى|اين|أين|كيف|لماذا|هل|اشرح|اشرحلي|عرفني|قولي|قول|لي|ليا|عن|في|على|الى|إلى|بين|الفرق|معلومات|ومتى|وما|وأين|ولد|ولدت|لو|سمحت|ممكن|عايز|عاوز|أريد|اريد|the|a|an|of|is|what|who|how|why|when|where|about|tell|me)$/i;
+const WEAK = /^(سعر|اسعار|أسعار|فوائد|فايدة|أعراض|اعراض|تاريخ|اليوم|الان|الآن|حاليا|حالياً|مميزات|عيوب|معني|معنى|تعريف|طريقة|كيف)$/;
+const REALTIME = /(سعر|أسعار|اسعار|اليوم|الآن|الان|حاليا|حالياً|أخبار|اخبار|طقس|نتيجة مباراة|نتائج|مباشر)/;
+const norm = w => w.replace(/[\u064b-\u0652]/g, '').replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي').replace(/^(وال|بال|كال|فال|لل|ال|و)(?=.{3,})/, '').toLowerCase();
+export function coreTerms(q) { return String(q).replace(/[؟?!.,،:؛"'()]/g, ' ').split(/\s+/).filter(w => w && !SW.test(w)).map(norm).filter(w => w.length >= 2); }
+export const isRealtime = q => REALTIME.test(String(q));
+// A result is relevant when most core terms appear in its title or intro, and at least one non-generic term matches the TITLE.
+export function relevant(terms, r) {
+  const strong = terms.filter(t => !WEAK.test(t)); if (!strong.length) return false;
+  const title = norm(r.title).split(/\s+/).join(' '), intro = (r.extract || '').slice(0, 500).split(/\s+/).map(norm).join(' ');
+  const hit = t => title.includes(t) || intro.includes(t);
+  if (!strong.some(t => title.includes(t))) return false;
+  return terms.filter(hit).length >= Math.ceil(terms.length * 0.5);
+}
+export async function searchBetter(q0) {
+  if (isRealtime(q0)) return [];
+  const terms = coreTerms(q0);
+  const q = (String(q0).replace(/[؟?!.,،]/g, ' ').split(/\s+/).filter(w => w && !SW.test(w)).join(' ')) || String(q0);
+  let rich = [];
+  try { rich = await searchRich(q); } catch {}
+  if (!rich.length && terms.length > 1) { for (const t of terms.slice().sort((a, b) => b.length - a.length).slice(0, 2)) { try { rich = await searchRich(t); } catch {} if (rich.length) break; } }
+  if (!rich.length) return [];
+  const top = rich.slice(0, 2);
+  await Promise.all(top.map(async p => {
+    try {
+      const host = new URL(p.url).host;
+      const u = `https://${host}/w/api.php?action=query&prop=extracts&explaintext=1&exchars=2500&format=json&origin=*&titles=` + encodeURIComponent(p.title);
+      const j = await (await fetch(u, { headers: UA, signal: AbortSignal.timeout(6000) })).json();
+      const pg = Object.values(j.query?.pages || {})[0];
+      if (pg?.extract && pg.extract.length > p.extract.length) p.extract = pg.extract.replace(/\s+/g, ' ').trim();
+    } catch {}
+  }));
+  const good = rich.filter(p => relevant(terms, p));
+  return good.map(p => ({ title: p.title, snippet: p.extract.slice(0, 260), extract: p.extract, url: p.url }));
+}
+
+// Native tool-calling attempt (OpenAI "tools" format). Returns [{name, args}] or null when no provider produced tool calls.
+export async function askTools(messages, tools, trace = [], budgetMs = 30000) {
+  const provs = [];
+  if (OR_KEY) for (const m of OR_TEXT) provs.push([OR_URL, OR_KEY, m.trim()]);
+  if (CF_KEY) for (const m of CF_TEXT) provs.push([CF_URL, CF_KEY, m.trim()]);
+  const t00 = Date.now();
+  for (const [url, key, model] of provs) {
+    if (Date.now() - t00 > budgetMs) break;
+    const t0 = Date.now();
+    try {
+      const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + key }, body: JSON.stringify({ model, messages, tools, tool_choice: 'auto', max_tokens: 900 }), signal: AbortSignal.timeout(14000) });
+      const j = await r.json().catch(() => null);
+      const tc = j?.choices?.[0]?.message?.tool_calls;
+      if (r.ok && Array.isArray(tc) && tc.length) {
+        const calls = tc.map(c => { let a = {}; try { a = typeof c.function?.arguments === 'string' ? JSON.parse(c.function.arguments) : (c.function?.arguments || {}); } catch {} return { name: c.function?.name, args: a }; }).filter(c => c.name);
+        if (calls.length) { trace.push(`${model}:tools:ok:${Date.now() - t0}ms`); return calls; }
+      }
+      trace.push(`${model}:${r.status}:${r.ok ? 'no-tool-calls' : 'fail'}:${Date.now() - t0}ms`);
+    } catch (e) { trace.push(`${model}:err:${e.name}`); }
+  }
+  return null;
+}
