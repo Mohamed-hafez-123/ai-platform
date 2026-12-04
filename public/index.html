@@ -6,32 +6,48 @@
 <title>منصتي الذكية</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=20261204c">
+<link rel="stylesheet" href="style.css?v=20261204d">
+<link rel="stylesheet" href="theme.css?v=20261204d">
 </head>
 <body>
 <div id="app">
   <aside id="side">
-    <div class="side-top">
-      <div class="brand"><span class="logo">✦</span> منصتي الذكية</div>
-      <button id="new" class="btn-new">+ محادثة جديدة</button>
-    </div>
-    <div id="list" class="chat-list"></div>
-    <div class="side-bottom"><button id="memBtn" class="ghost" type="button">🧠 الذاكرة</button><button id="theme" class="ghost">الوضع: داكن</button></div>
-  <div id="memModal" class="modal" hidden><div class="modal-box"><div class="modal-head"><b>🧠 الذاكرة</b><button type="button" id="memClose" class="icon">✕</button></div><p class="hint">معلومات تكتبها بنفسك ويستخدمها المساعد في ردوده. تُحفظ على جهازك فقط وتُرسل مع رسائلك لما تكون مفعّلة. تقدر تعدلها أو تمسحها في أي وقت.</p><label class="memrow"><input type="checkbox" id="memOn"> تفعيل الذاكرة</label><div id="memList"></div><div class="memadd"><input id="memNew" maxlength="300" placeholder="مثال: اسمي محمد وأنا طالب"><button type="button" id="memAdd" class="btn-new">إضافة</button></div><button type="button" id="memClear" class="ghost danger">مسح كل الذاكرة</button></div></div>
+    <div class="dr-head"><button type="button" id="drClose" class="dr-x" aria-label="إغلاق">✕</button>
+      <div class="dr-logo"><svg viewBox="0 0 64 64" width="64" height="64"><defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#38d6ff"/><stop offset="1" stop-color="#8b5cf6"/></linearGradient></defs><circle cx="32" cy="32" r="29" fill="#0d1030" stroke="url(#lg)" stroke-width="3"/><path d="M32 17c-6 0-10 4-10 9 0 2 .6 3.600 1.600 5-2 1.200-3.200 3.200-3.200 5.600 0 3.800 3 6.800 6.800 6.800h.8V17.600A10 10 0 0 1 32 17zm0 0c6 0 10 4 10 9 0 2-.6 3.600-1.600 5 2 1.200 3.200 3.200 3.200 5.600 0 3.800-3 6.800-6.800 6.800h-.8V17.600" fill="none" stroke="url(#lg)" stroke-width="2.600" stroke-linecap="round"/><path d="M32 18v28M26 26h-3M38 26h3M26 34h-3M38 34h3" stroke="#38d6ff" stroke-width="2" stroke-linecap="round"/></svg></div>
+      <div class="brand">منصتي الذكية</div><div class="dr-sub">مساعدك الذكي المتطور</div></div>
+    <nav class="dr-menu">
+      <button id="new" class="dr-item on" type="button"><i>✎</i><span>محادثة جديدة</span></button>
+      <button id="drHist" class="dr-item" type="button"><i>🕘</i><span>المحادثات السابقة</span></button>
+      <div id="list" class="chat-list"></div>
+      <button id="memBtn" class="dr-item" type="button"><i>🧠</i><span>الذاكرة والمعرفة</span></button>
+      <button id="drAgent" class="dr-item" type="button"><i>🤖</i><span>الوكيل الذكي AI Agent</span></button>
+      <button id="drImg" class="dr-item" type="button"><i>🖼</i><span>إنشاء الصور</span></button>
+      <button id="drWeb" class="dr-item" type="button"><i>🌐</i><span>البحث على الإنترنت</span></button>
+      <button id="drFile" class="dr-item" type="button"><i>📁</i><span>تحليل الملفات</span></button>
+      <button id="drCode" class="dr-item" type="button"><i>&lt;/&gt;</i><span>البرمجة وتشغيل الأكواد</span></button>
+      <button id="drVoice" class="dr-item" type="button"><i>🎙</i><span>الصوت والمحادثة الصوتية</span></button>
+      <button id="drSet" class="dr-item" type="button"><i>⚙</i><span>الإعدادات</span></button>
+      <button id="drHelp" class="dr-item" type="button"><i>🎧</i><span>المساعدة والدعم</span></button>
+      <button id="drAbout" class="dr-item" type="button"><i>ⓘ</i><span>حول التطبيق</span></button>
+    </nav>
+    <div class="side-bottom"></div>
+  <div id="memModal" class="modal" hidden><div class="modal-box"><div class="modal-head"><b>🧠 الذاكرة</b><button type="button" id="memClose" class="icon">✕</button></div><p class="hint">معلومات تكتبها بنفسك ويستخدمها المساعد في ردوده. تُحفظ على جهازك فقط وتُرسل مع رسائلك لما تكون مفعّلة. تقدر تعدلها أو تمسحها في أي وقت.</p><label class="memrow"><input type="checkbox" id="memOn"> تفعيل الذاكرة</label><div id="memList"></div><div class="memadd"><input id="memNew" maxlength="300" placeholder="مثال: اسمي محمد وأنا طالب"><button type="button" id="memAdd" class="btn-new">إضافة</button></div><button type="button" id="memClear" class="ghost danger">مسح كل الذاكرة</button></div></div><div id="setModal" class="modal" hidden><div class="modal-box"><div class="modal-head"><b>⚙ الإعدادات</b><button type="button" class="icon mclose">✕</button></div><button id="theme" class="ghost" type="button">الوضع: داكن</button><button id="clrChats" class="ghost danger" type="button">مسح كل المحادثات</button><p class="hint">المحادثات والذاكرة تُحفظ على حسابك لو سجلت دخولك، أو على جهازك فقط كضيف.</p></div></div>
+  <div id="helpModal" class="modal" hidden><div class="modal-box"><div class="modal-head"><b>🎧 المساعدة والدعم</b><button type="button" class="icon mclose">✕</button></div><p class="hint">• اكتب سؤالك في الشريط السفلي أو اضغط 🎤 للإملاء.<br>• زر + فيه: الكاميرا، رفع ملف PDF أو Word أو صورة، إنشاء صورة، البحث على الإنترنت، قراءة الردود بصوت عالٍ.<br>• لإنشاء صورة اكتب مثلاً: «ارسم لي غروب الشمس على البحر».<br>• الوكيل الذكي ينفّذ مهمة من عدة خطوات ويرجّع لك تقرير.<br>• سجّل دخولك لتحفظ محادثاتك وتفتحها من أي جهاز.<br>• الذكاء الاصطناعي قد يخطئ، راجع المعلومات المهمة.</p></div></div>
+  <div id="aboutModal" class="modal" hidden><div class="modal-box"><div class="modal-head"><b>ⓘ حول التطبيق</b><button type="button" class="icon mclose">✕</button></div><p class="hint">منصتي الذكية: منصة ذكاء اصطناعي مجانية للمحادثة بالعربية، تحليل الملفات والصور، البحث على الإنترنت، إنشاء الصور، تشغيل الأكواد، والوكيل الذكي. مشروع مدرسي.</p></div></div>
   </aside>
   <div id="scrim"></div>
   <main>
     <header>
       <button id="menu" class="icon" aria-label="القائمة">☰</button>
+      <div class="hbrand"><b>منصتي الذكية</b><small>مساعدك الذكي المتطور</small></div>
       <div class="modes" role="tablist"><button id="mChat" class="on" type="button">💬 محادثة</button><button id="mAgent" type="button">🤖 وكيل</button></div>
       <div class="title" id="title">محادثة جديدة</div>
       <button id="theme2" class="icon" aria-label="الوضع">◐</button>
     </header>
     <div id="scroll">
       <div id="welcome">
-        <div class="hero">✦</div>
-        <h1 id="greet">أهلاً، أنا مساعدك الذكي</h1>
-        <p>اسألني أي حاجة، أو ارفع ملف PDF أو Word أو صورة، أو اطلب صورة.</p>
+        <div class="mascot">MASCOT</div>
+        <div class="greet-card"><div class="gt">مرحباً بك! 👋</div><div id="greet">أهلاً، أنا مساعدك الذكي</div></div>
         <div class="chips" id="chips"></div>
       </div>
       <div id="msgs"></div>
@@ -58,9 +74,10 @@
     <section id="agent" hidden><div class="ag-wrap" id="agMain"></div></section>
   </main>
 </div>
-<script src="app.js?v=20261204c"></script>
-<script src="agent.js?v=20261204c"></script>
-<script src="chat-task.js?v=20261204c"></script>
-<script src="auth.js?v=20261204c"></script>
+<script src="app.js?v=20261204d"></script>
+<script src="agent.js?v=20261204d"></script>
+<script src="chat-task.js?v=20261204d"></script>
+<script src="nav.js?v=20261204d"></script>
+<script src="auth.js?v=20261204d"></script>
 </body>
 </html>
