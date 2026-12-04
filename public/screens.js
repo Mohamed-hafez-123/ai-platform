@@ -53,7 +53,7 @@
     view('chat');
     if (g === 'web') { if (!$('#web').classList.contains('on')) click('#web'); $('#q').focus(); }
     if (g === 'file') click('#file');
-    if (g === 'code') { $('#mChat').click(); $('#q').value = 'اكتب لي كود بايثون يطبع الأرقام من 1 إلى 10 ثم شغّله'; $('#q').focus(); }
+    if (g === 'code') { try { if (window.showView) window.showView('chat'); } catch (e) {} if ($('#q')) { $('#q').value = 'اكتب لي كود بايثون يطبع الأرقام من 1 إلى 10 ثم شغّله'; $('#q').focus(); } }
     if (g === 'voice') click('#mic');
     if (g === 'agent' && window.__agentOpen) window.__agentOpen();
   });
