@@ -75,7 +75,12 @@ export default async function handler(req, res) {
     res.setHeader('Content-Type', 'application/x-ndjson; charset=utf-8'); res.setHeader('Cache-Control', 'no-cache, no-transform');
     const w = o => res.write(JSON.stringify(o) + '\n');
     const ac = new AbortController(); res.on('close', () => ac.abort());
-    const full = await askStream(msgs, hasImage, trace, v => w({ t: 'd', v }), ac.signal, { route: useSearch ? 'research' : '' });
+    let full = await askStream(msgs, hasImage, trace, v => w({ t: 'd', v }), ac.signal, { route: useSearch ? 'research' : '' });
+    // Some vision providers cannot stream: retry the same request without streaming before giving up.
+    if (!full) {
+      const alt = await ask(msgs, hasImage, trace, { route: useSearch ? 'research' : '' });
+      if (alt) { full = alt; w({ t: 'd', v: alt }); }
+    }
     if (!full) w({ t: 'err', v: hasImage ? 'تحليل الصور مش متاح دلوقتي. جرب بعد دقيقة.' : BUSY_MSG });
     else w({ t: 'end', sources: sources.map(({ extract, ...r }) => r) });
     if (debug) w({ t: 'trace', v: trace });

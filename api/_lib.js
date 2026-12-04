@@ -14,6 +14,7 @@ const CF_ACC = process.env.CF_ACCOUNT_ID || '2580262a2e97430cf79e488dbb0d6f77';
 const CF_KEY = process.env.CF_API_TOKEN || '';
 const CF_URL = `https://api.cloudflare.com/client/v4/accounts/${CF_ACC}/ai/v1/chat/completions`;
 const CF_TEXT = (process.env.CF_TEXT_MODELS || '@cf/meta/llama-3.3-70b-instruct-fp8-fast,@cf/google/gemma-4-26b-a4b-it,@cf/openai/gpt-oss-20b,@cf/meta/llama-3.1-8b-instruct-fp8').split(',');
+const CF_VISION = (process.env.CF_VISION_MODELS || '@cf/meta/llama-3.2-11b-vision-instruct,@cf/llava-hf/llava-1.5-7b-hf').split(',');
 const POLL_URL = process.env.LLM_URL || 'https://text.pollinations.ai/openai';
 const POLL_KEY = process.env.LLM_KEY || '';
 
@@ -80,6 +81,7 @@ export async function ask(messages, hasImage = false, trace = [], opts = {}) {
   if (GROQ_KEY) for (const m of (hasImage ? GROQ_VISION : GROQ_TEXT)) tries.push(() => call(GROQ_URL, GROQ_KEY, m.trim(), messages, trace, mt));
   const route = opts.route || routeFor(messages, hasImage);
   if (route !== 'general') trace.push('route:' + route);
+  if (hasImage && CF_KEY) for (const m of CF_VISION) tries.push(() => call(CF_URL, CF_KEY, m.trim(), messages, trace, mt));
   if (OR_KEY) for (const m of orList(route, hasImage)) tries.push(() => call(OR_URL, OR_KEY, m.trim(), messages, trace, mt));
   if (CF_KEY && !hasImage) for (const m of CF_TEXT) tries.push(() => call(CF_URL, CF_KEY, m.trim(), messages, trace, mt));
   if (process.env.USE_POLLINATIONS === '1' && POLL_KEY && !hasImage) tries.push(() => call(POLL_URL, POLL_KEY, 'openai', messages, trace, mt));
@@ -197,6 +199,7 @@ export async function askStream(messages, hasImage, trace, onDelta, signal, opts
   if (route !== 'general') trace.push('route:' + route);
   if (GEMINI_KEY) for (const m of GEMINI_MODELS) provs.push([GEMINI_URL, GEMINI_KEY, m.trim()]);
   if (GROQ_KEY) for (const m of (hasImage ? GROQ_VISION : GROQ_TEXT)) provs.push([GROQ_URL, GROQ_KEY, m.trim()]);
+  if (hasImage && CF_KEY) for (const m of CF_VISION) provs.push([CF_URL, CF_KEY, m.trim()]);
   if (OR_KEY) for (const m of orList(route, hasImage)) provs.push([OR_URL, OR_KEY, m.trim()]);
   if (CF_KEY && !hasImage) for (const m of CF_TEXT) provs.push([CF_URL, CF_KEY, m.trim()]);
   const arab = wantsArabic(messages);
