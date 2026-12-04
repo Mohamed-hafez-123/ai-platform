@@ -170,3 +170,26 @@ export async function searchBetter(q0) {
   }));
   return rich.map(p => ({ title: p.title, snippet: p.extract.slice(0, 260), extract: p.extract, url: p.url }));
 }
+
+// Native tool-calling attempt (OpenAI "tools" format). Returns [{name, args}] or null when no provider produced tool calls.
+export async function askTools(messages, tools, trace = [], budgetMs = 30000) {
+  const provs = [];
+  if (OR_KEY) for (const m of OR_TEXT) provs.push([OR_URL, OR_KEY, m.trim()]);
+  if (CF_KEY) for (const m of CF_TEXT) provs.push([CF_URL, CF_KEY, m.trim()]);
+  const t00 = Date.now();
+  for (const [url, key, model] of provs) {
+    if (Date.now() - t00 > budgetMs) break;
+    const t0 = Date.now();
+    try {
+      const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + key }, body: JSON.stringify({ model, messages, tools, tool_choice: 'auto', max_tokens: 900 }), signal: AbortSignal.timeout(14000) });
+      const j = await r.json().catch(() => null);
+      const tc = j?.choices?.[0]?.message?.tool_calls;
+      if (r.ok && Array.isArray(tc) && tc.length) {
+        const calls = tc.map(c => { let a = {}; try { a = typeof c.function?.arguments === 'string' ? JSON.parse(c.function.arguments) : (c.function?.arguments || {}); } catch {} return { name: c.function?.name, args: a }; }).filter(c => c.name);
+        if (calls.length) { trace.push(`${model}:tools:ok:${Date.now() - t0}ms`); return calls; }
+      }
+      trace.push(`${model}:${r.status}:${r.ok ? 'no-tool-calls' : 'fail'}:${Date.now() - t0}ms`);
+    } catch (e) { trace.push(`${model}:err:${e.name}`); }
+  }
+  return null;
+}

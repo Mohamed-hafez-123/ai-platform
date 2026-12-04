@@ -1,4 +1,4 @@
-import { ask, searchRich, rateLimit, pickChunks } from './_lib.js';
+import { ask, askTools, searchRich, rateLimit, pickChunks } from './_lib.js';
 export const config = { maxDuration: 60, api: { bodyParser: { sizeLimit: '4mb' } } };
 
 // Tool registry. "llm" tools cost one model request. "external" tells the user what leaves the platform.
@@ -37,6 +37,18 @@ const SYS = 'أنت وكيل ذكاء اصطناعي داخل منصة. اكتب
 async function plan(body) {
   const { goal = '', hasFile = false, fileName = '' } = body;
   const allowed = Object.keys(TOOLS).filter(t => t !== 'report' && (t !== 'analyze_file' || hasFile));
+  // 1) Try native tool-calling. If the model returns real tool calls, they become the plan steps; otherwise fall through to the JSON-plan flow below.
+  try {
+    const ntrace = [];
+    const defs = allowed.map(t => ({ type: 'function', function: { name: t, description: TOOLS[t].label + (t === 'search' ? ' - input: short keyword query (2-5 words)' : ''), parameters: { type: 'object', properties: { title: { type: 'string', description: 'Arabic short title' }, input: { type: 'string', description: 'details or query' } }, required: ['title', 'input'] } } }));
+    const calls = await askTools([{ role: 'system', content: 'You are the planning module of an AI agent. Call the tools needed for the user goal, in order (at most ' + (MAX_STEPS - 1) + '). Use search before analyze. Do not call tools for things the agent cannot do (sending emails, running code, browsing arbitrary sites).' }, { role: 'user', content: clip(goal, 1500) }], defs, ntrace, 25000);
+    const nsteps = (calls || []).filter(c => allowed.includes(c.name)).slice(0, MAX_STEPS - 1).map(c => ({ title: clip(c.args?.title, 80) || TOOLS[c.name].label, tool: c.name, input: clip(c.args?.input, 200) }));
+    log({ action: 'plan-native', ok: nsteps.length > 0, trace: ntrace });
+    if (nsteps.length) {
+      nsteps.push({ title: 'كتابة التقرير النهائي', tool: 'report', input: '' });
+      return { ok: true, summary: 'خطة من استدعاء الأدوات الأصلي للنموذج (native tool calling).', steps: nsteps, external: [...new Set(nsteps.map(s => TOOLS[s.tool].external))], unsupported: [], fallback: false, native: true, llmRequests: 1 + nsteps.filter(s => TOOLS[s.tool].llm).length };
+    }
+  } catch (e) { log({ action: 'plan-native', ok: false, err: String(e?.message || e).slice(0, 80) }); }
   const sys = `You are the planning module of an AI agent. Output ONLY one JSON object, no markdown.
 Schema: {"summary":"one Arabic sentence: what you understood","steps":[{"title":"Arabic short title","tool":"<tool>","input":"details"}],"unsupported":["Arabic: things the user asked that the tools cannot do"]}
 Available tools: ${allowed.map(t => `${t} (${TOOLS[t].label})`).join('; ')}.
