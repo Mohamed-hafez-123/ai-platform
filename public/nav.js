@@ -45,7 +45,7 @@
   act('#drClose', close);
   act('#new', () => setActive($('#new')));
   act('#drHist', () => { $('#list').classList.toggle('open'); });
-  act('#drAgent', () => { $('#mAgent').click(); close(); });
+  act('#drAgent', () => { close(); if (window.__agentOpen) window.__agentOpen(); });
   act('#drImg', () => { if (window.showView) { showView('img'); return; } close(); if (!$('#img').classList.contains('on')) $('#img').click(); $('#q').placeholder = 'صف الصورة التي تريد إنشاءها...'; $('#q').focus(); });
   act('#drWeb', () => { close(); if (!$('#web').classList.contains('on')) $('#web').click(); $('#q').focus(); });
   act('#drFile', () => { close(); $('#file').click(); });
