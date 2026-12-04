@@ -81,7 +81,7 @@ function render() {
   if (busy && cur.msgs[cur.msgs.length - 1]?.role !== 'assistant') { const r = document.createElement('div'); r.className = 'row assistant'; r.innerHTML = '<div class="avatar">✦</div><div class="bubble"><div class="typing"><i></i><i></i><i></i></div></div>'; box.append(r); }
   const s = $('#scroll'); s.scrollTop = s.scrollHeight;
 }
-const post = async (u, b) => (await fetch(u, { method: 'POST', headers: { 'Content-Type': 'application/json', ...(window.authHdr ? await window.authHdr() : {}) }, body: JSON.stringify(b) })).json();
+const post = async (u, b) => (await fetch(window.apiUrl ? window.apiUrl(u) : u, { method: 'POST', headers: { 'Content-Type': 'application/json', ...(window.authHdr ? await window.authHdr() : {}) }, body: JSON.stringify(b) })).json();
 
 let abortCtl = null;
 const SEND_PLANE = '<svg viewBox="0 0 24 24" width="21" height="21" aria-hidden="true"><path d="M3.4 11.2 19.8 4.1c1-.4 1.9.5 1.5 1.5l-7.1 16.4c-.4 1-1.9 1-2.3 0l-2.3-5.6-5.6-2.3c-1-.4-1-1.9 0-2.3Z" fill="#fff"/></svg>';
@@ -109,7 +109,7 @@ async function send() {
       cur.msgs.push(good ? { role: 'assistant', img: good } : { role: 'assistant', content: r.error || 'تعذر توليد الصورة دلوقتي. جرب تاني بعد شوية.' });
     } else {
       const m = { role: 'assistant', content: '', sources: [] }; let started = false;
-      const res = await fetch('/api/chat', { method: 'POST', signal: abortCtl.signal, headers: { 'Content-Type': 'application/json', ...(window.authHdr ? await window.authHdr() : {}) }, body: JSON.stringify({ messages: cur.msgs.filter(x => !x.img && x.content).map(({ role, content }) => ({ role, content })), useSearch: webOn, fileText, image: imageData, stream: true, memory: memEnabled() ? memGet() : [] }) });
+      const res = await fetch(window.apiUrl ? window.apiUrl('/api/chat') : '/api/chat', { method: 'POST', signal: abortCtl.signal, headers: { 'Content-Type': 'application/json', ...(window.authHdr ? await window.authHdr() : {}) }, body: JSON.stringify({ messages: cur.msgs.filter(x => !x.img && x.content).map(({ role, content }) => ({ role, content })), useSearch: webOn, fileText, image: imageData, stream: true, memory: memEnabled() ? memGet() : [] }) });
       if (/^application\/json/.test(res.headers.get('content-type') || '')) {
         const r = await res.json(); cur.msgs.push({ role: 'assistant', content: r.reply || r.error || 'حصل خطأ، جرب تاني.', sources: r.sources });
       } else {

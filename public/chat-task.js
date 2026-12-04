@@ -8,7 +8,7 @@
   const LLM = ['analyze_file', 'analyze', 'write_code', 'report'];
   const files = {}; const ctls = {}; const running = {};
   const E = s => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-  const A = async (b, signal) => (await fetch('/api/agent', { method: 'POST', headers: { 'Content-Type': 'application/json', ...(window.authHdr ? await window.authHdr() : {}) }, body: JSON.stringify(b), signal })).json();
+  const A = async (b, signal) => (await fetch(window.apiUrl ? window.apiUrl('/api/agent') : '/api/agent', { method: 'POST', headers: { 'Content-Type': 'application/json', ...(window.authHdr ? await window.authHdr() : {}) }, body: JSON.stringify(b), signal })).json();
 
   // cheap rule, no model call: a search/analysis verb together with a report/summary/comparison noun, or a file plus a summarise verb
   window.taskDetect = t => {
