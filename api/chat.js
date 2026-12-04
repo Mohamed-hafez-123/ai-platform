@@ -1,9 +1,9 @@
-import { LLM_URL, LLM_KEY, LLM_MODEL, search } from './_lib.js';
-export const config = { maxDuration: 60 };
+import { ask, search, BUSY_MSG } from './_lib.js';
+export const config = { maxDuration: 60, api: { bodyParser: { sizeLimit: '4mb' } } };
 export default async function handler(req, res) {
   if (req.method !== 'POST') return res.status(405).json({ error: 'POST only' });
-  const { messages = [], useSearch = false, fileText = '' } = req.body || {};
-  let msgs = messages.slice(-20);
+  const { messages = [], useSearch = false, fileText = '', image = '' } = req.body || {};
+  let msgs = messages.slice(-20).map(m => ({ role: m.role, content: String(m.content || '') }));
   let sources = [];
   if (useSearch && msgs.length) {
     sources = await search(msgs[msgs.length - 1].content);
@@ -11,10 +11,12 @@ export default async function handler(req, res) {
     msgs = [{ role: 'system', content: 'Answer using these sources and cite them as [n]:\n' + ctx }, ...msgs];
   }
   if (fileText) msgs = [{ role: 'system', content: 'The user attached a document. Answer based on it:\n' + fileText }, ...msgs];
-  try {
-    const r = await fetch(LLM_URL, { method: 'POST', headers: { 'Content-Type': 'application/json', ...(LLM_KEY ? { Authorization: 'Bearer ' + LLM_KEY } : {}) }, body: JSON.stringify({ model: LLM_MODEL, messages: msgs }), signal: AbortSignal.timeout(55000) });
-    const j = await r.json();
-    if (!j.choices) return res.json({ reply: 'الخدمة المجانية مشغولة، جرب بعد دقيقة. (' + (j.error?.message || 'خطأ') + ')', sources });
-    res.json({ reply: j.choices[0].message.content ?? '', sources });
-  } catch (e) { res.json({ reply: 'حصل خطأ في الاتصال بالنموذج، جرب تاني.', sources }); }
+  const hasImage = !!image && /^data:image\//.test(image);
+  if (hasImage && msgs.length) {
+    const last = msgs[msgs.length - 1];
+    msgs[msgs.length - 1] = { role: 'user', content: [{ type: 'text', text: last.content }, { type: 'image_url', image_url: { url: image } }] };
+  }
+  const reply = await ask(msgs, hasImage);
+  if (!reply) return res.json({ reply: hasImage ? 'تحليل الصور مش متاح دلوقتي. جرب بعد دقيقة.' : BUSY_MSG, sources, busy: true });
+  res.json({ reply, sources });
 }

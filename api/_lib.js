@@ -1,6 +1,33 @@
-export const LLM_URL = process.env.LLM_URL || 'https://text.pollinations.ai/openai';
-export const LLM_KEY = process.env.LLM_KEY || '';
-export const LLM_MODEL = process.env.LLM_MODEL || 'openai';
+// Providers are tried in order. A provider with no key is skipped.
+const GEMINI_KEY = process.env.GEMINI_API_KEY || '';
+const GEMINI_URL = 'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions';
+const GEMINI_MODELS = (process.env.GEMINI_MODELS || 'gemini-3.8-flash,gemini-3.5-flash-lite').split(',');
+const POLL_URL = process.env.LLM_URL || 'https://text.pollinations.ai/openai';
+const POLL_KEY = process.env.LLM_KEY || '';
+
+export const BUSY_MSG = 'الخدمة مشغولة دلوقتي بسبب ضغط الاستخدام. جرب تاني بعد دقيقة.';
+
+async function call(url, key, model, messages) {
+  const r = await fetch(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...(key ? { Authorization: 'Bearer ' + key } : {}) },
+    body: JSON.stringify({ model, messages }),
+    signal: AbortSignal.timeout(25000),
+  });
+  const j = await r.json().catch(() => ({}));
+  const text = j.choices?.[0]?.message?.content;
+  if (!r.ok || !text) throw new Error('provider failed');
+  return text;
+}
+
+// hasImage: only Gemini can read images, so skip text-only providers.
+export async function ask(messages, hasImage = false) {
+  const tries = [];
+  if (GEMINI_KEY) for (const m of GEMINI_MODELS) tries.push(() => call(GEMINI_URL, GEMINI_KEY, m.trim(), messages));
+  if (!hasImage) tries.push(() => call(POLL_URL, POLL_KEY, 'openai', messages));
+  for (const t of tries) { try { return await t(); } catch {} }
+  return null;
+}
 
 export async function search(q) {
   const out = [];
