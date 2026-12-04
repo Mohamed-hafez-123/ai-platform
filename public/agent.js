@@ -22,7 +22,7 @@
     const mA = document.getElementById('mAgent'); if (mA) mA.classList.toggle('on', agent);
     if (agent) render();
   }
-  document.getElementById('mChat').onclick = () => setMode(false);
+  const mC0 = document.getElementById('mChat'); if (mC0) mC0.onclick = () => setMode(false);
   const mA0 = document.getElementById('mAgent'); if (mA0) mA0.onclick = () => setMode(true);
   window.__agentOpen = () => { try { if (window.showView) window.showView('chat'); } catch (e) {} setMode(true); };
 
