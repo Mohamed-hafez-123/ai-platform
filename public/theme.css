@@ -12,7 +12,7 @@ body{background-color:var(--bg);background-image:radial-gradient(78% 42% at 50% 
 /* ---------- header ---------- */
 header{border:0;background:transparent;padding:10px 14px 4px;gap:8px;align-items:center}
 .hbrand{flex:1;text-align:center;display:flex;flex-direction:column;line-height:1.35;min-width:0}
-.hbrand b{display:flex;align-items:center;justify-content:center;gap:7px;font-size:21px;font-weight:700;color:var(--text);letter-spacing:-.2px}
+.hbrand b{display:flex;align-items:center;justify-content:center;gap:7px;font-size:22px;font-weight:700;color:var(--text);letter-spacing:-.2px}
 .hbrand b .hstar{flex:none;filter:drop-shadow(0 0 8px #8b5cf6aa)}
 .hbrand small{color:var(--mute);font-size:12.5px;font-weight:400}
 .hbtn{width:44px;height:44px;border-radius:50%;border:1px solid var(--line);background:var(--panel);color:var(--text);display:grid;place-items:center;flex:none;position:relative;padding:0}
@@ -45,9 +45,9 @@ aside{background:linear-gradient(180deg,#121020,#08070c);width:300px;border:0;pa
 
 /* ---------- home hero ---------- */
 #welcome{padding:0 20px 10px;margin-top:7vh;text-align:center;display:flex;flex-direction:column;align-items:center}
-.hero-logo{width:min(310px,86vw);aspect-ratio:300/220;margin-bottom:6px;filter:drop-shadow(0 0 30px rgba(109,60,255,.35))}
+.hero-logo{width:min(320px,88vw);aspect-ratio:300/220;margin-bottom:16px;filter:drop-shadow(0 0 30px rgba(109,60,255,.35))}
 .hero-title{font-size:31px;font-weight:700;color:var(--text);margin:2px 0 6px;line-height:1.3}
-.hero-sub{color:var(--mute);font-size:15.5px;margin:0}
+.hero-sub{color:var(--mute);font-size:16px;margin:0}
 #welcome .chips{display:none}
 
 /* ---------- chips (live in the hub) ---------- */

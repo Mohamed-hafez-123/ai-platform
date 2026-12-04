@@ -67,7 +67,7 @@ function bubbleHTML(m) {
 }
 function render() {
   renderList();
-  $('#title').textContent = cur.title;
+  const tEl = $('#title'); if (tEl) tEl.textContent = cur.title;
   $('#welcome').style.display = cur.msgs.length ? 'none' : '';
   document.body.classList.toggle('is-home', !cur.msgs.length);
   const box = $('#msgs'); box.innerHTML = '';
