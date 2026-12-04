@@ -1,4 +1,4 @@
-import { rateLimit, ask } from './_lib.js';
+import { rateLimit, quota, ask } from './_lib.js';
 export const config = { maxDuration: 60 };
 const CF_ACCOUNT = process.env.CF_ACCOUNT_ID || '2580262a2e97430cf79e488dbb0d6f77';
 const CF_TOKEN = process.env.CF_API_TOKEN || '';
@@ -7,6 +7,7 @@ const CF_TOKEN = process.env.CF_API_TOKEN || '';
 export default async function handler(req, res) {
   if (req.method !== 'POST') return res.status(405).json({ error: 'POST only' });
   if (!rateLimit(req, res, 15, 600000)) return;
+  if (!(await quota(req, res, 'image'))) return;
   const prompt = String((req.body || {}).prompt || '').trim().slice(0, 400);
   if (!prompt) return res.status(400).json({ error: 'اكتب وصف الصورة' });
   const trace = []; let en = prompt;

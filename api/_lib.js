@@ -104,6 +104,42 @@ export function rateLimit(req, res, max = 30, windowMs = 600000) {
   return true;
 }
 
+// ---- Daily per-account quota (server side, survives cold starts) ----
+// Counters live in Supabase (table usage_daily + two SECURITY DEFINER functions).
+// Signed-in calls are keyed by the verified user id (auth.uid() inside the function);
+// guests are keyed by IP. If Supabase is unreachable we fail open so chat never breaks.
+const SB_URL = process.env.SUPABASE_URL || 'https://giulbepopzghtzvqaudt.supabase.co';
+const SB_ANON = process.env.SUPABASE_ANON_KEY || 'sb_publishable_oLJMfrkc2P1Qsz5JC9KSJg_yCDpyAlr';
+const DAILY = { chat: 25, agent: 15, image: 8, guest: 8, global: 45 };
+function quotaBlock(res, msg, left) {
+  if (left !== undefined) res.setHeader('X-Usage-Left', String(left));
+  res.status(429).json({ ok: false, busy: true, quota: true, error: msg, reply: msg });
+  return false;
+}
+export async function quota(req, res, kind = 'chat') {
+  try {
+    const raw = String(req.headers.authorization || '');
+    const token = raw.startsWith('Bearer ') ? raw.slice(7).trim() : '';
+    const signed = token.split('.').length === 3;
+    const ip = String(req.headers['x-forwarded-for'] || req.socket?.remoteAddress || 'x').split(',')[0].trim();
+    const key = signed ? '' : 'ip:' + ip;
+    const limit = signed ? (DAILY[kind] || DAILY.chat) : DAILY.guest;
+    const headers = { 'Content-Type': 'application/json', apikey: SB_ANON, Authorization: 'Bearer ' + (signed ? token : SB_ANON) };
+    const rpc = (fn, body) => fetch(SB_URL + '/rest/v1/rpc/' + fn, { method: 'POST', headers, body: JSON.stringify(body), signal: AbortSignal.timeout(4000) })
+      .then(async r => ({ ok: r.ok, v: await r.json().catch(() => null) })).catch(() => ({ ok: false, v: null }));
+    const [mine, glob] = await Promise.all([rpc('bump_usage', { p_key: key }), rpc('bump_global', {})]);
+    if (!mine.ok || typeof mine.v !== 'number') return true; // fail open
+    const n = mine.v, g = typeof glob.v === 'number' ? glob.v : 0;
+    res.setHeader('X-Usage-Limit', String(limit));
+    res.setHeader('X-Usage-Left', String(Math.max(0, limit - n)));
+    if (g > DAILY.global) return quotaBlock(res, 'خلص الحد اليومي المجاني للمنصة كلها. الخدمة ترجع تشتغل بعد منتصف الليل بتوقيت UTC.', 0);
+    if (n > limit) return quotaBlock(res, signed
+      ? `خلص حدك اليومي (${limit} رسالة على الحساب). الحد يرجع يتجدد بعد منتصف الليل UTC.`
+      : `خلص حدك اليومي كضيف (${limit} رسالة). اعمل حساب مجاني أو جرب تاني بعد منتصف الليل UTC.`, 0);
+    return true;
+  } catch { return true; }
+}
+
 const BAD = /api key|budget|rate limit|quota|insufficient|edit.*key|enter\.pollinations/i;
 // Streaming: tries providers in order; emits deltas only once a provider has produced
 // real text. Returns the full text, or null if every provider failed.

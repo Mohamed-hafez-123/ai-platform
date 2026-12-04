@@ -1,8 +1,9 @@
-import { ask, askStream, searchBetter, BUSY_MSG, SYSTEM_PROMPT, rateLimit, pickChunks } from './_lib.js';
+import { ask, askStream, searchBetter, BUSY_MSG, SYSTEM_PROMPT, rateLimit, quota, pickChunks } from './_lib.js';
 export const config = { maxDuration: 60, api: { bodyParser: { sizeLimit: '4mb' } } };
 export default async function handler(req, res) {
   if (req.method !== 'POST') return res.status(405).json({ error: 'POST only' });
   if (!rateLimit(req, res, 30, 600000)) return;
+  if (!(await quota(req, res, 'chat'))) return;
   const { messages = [], useSearch = false, fileText = '', image = '', debug = false, stream = false, memory = [] } = req.body || {};
   const trace = [];
   let msgs = messages.slice(-20).map(m => ({ role: m.role === 'assistant' ? 'assistant' : 'user', content: String(m.content || '').slice(0, 8000) }));
