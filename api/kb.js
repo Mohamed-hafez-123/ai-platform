@@ -48,6 +48,49 @@ const rpc = (fn, body, headers = {}) => fetch(SB_URL + '/rest/v1/rpc/' + fn, {
   signal: AbortSignal.timeout(15000),
 }).then(async r => ({ ok: r.ok, v: await r.json().catch(() => null), s: r.status }));
 
+// ---- Free sources. Every one of these is keyless and open; none of their text is stored beyond
+// short excerpts used for retrieval, and every result keeps its source URL and date. ----
+const UA = { 'User-Agent': 'ai-platform-school-project/1.0 (student demo)' };
+
+async function wikiSearch(q, lang = 'ar') {
+  const u = `https://${lang}.wikipedia.org/w/api.php?action=query&generator=search&gsrlimit=3&prop=extracts|info&inprop=url&exintro=1&explaintext=1&exchars=3000&format=json&origin=*&gsrsearch=` + encodeURIComponent(q);
+  const j = await (await fetch(u, { headers: UA, signal: AbortSignal.timeout(9000) })).json();
+  const pages = Object.values(j?.query?.pages || {}).sort((a, b) => a.index - b.index);
+  return pages.filter(p => p.extract).map(p => ({
+    src: 'wikipedia', ext_id: `${lang}:${p.pageid}`, title: p.title, url: p.fullurl,
+    published: null, reliability: RELIABILITY.wikipedia, lang, text: p.extract,
+  }));
+}
+
+async function arxivSearch(q) {
+  const u = 'https://export.arxiv.org/api/query?search_query=' + encodeURIComponent('all:' + q) + '&start=0&max_results=4&sortBy=relevance';
+  const xml = await (await fetch(u, { headers: UA, signal: AbortSignal.timeout(12000) })).text();
+  const out = [];
+  for (const block of xml.split('<entry>').slice(1)) {
+    const g = tag => (block.match(new RegExp('<' + tag + '[^>]*>([\\s\\S]*?)</' + tag + '>')) || [])[1] || '';
+    const id = g('id').trim();
+    const title = g('title').replace(/\s+/g, ' ').trim();
+    const summary = g('summary').replace(/\s+/g, ' ').trim();
+    const pub = (g('published') || '').slice(0, 10) || null;
+    if (!id || !title || !summary) continue;
+    out.push({ src: 'arxiv', ext_id: id.split('/abs/').pop(), title, url: id, published: pub, reliability: RELIABILITY.arxiv, lang: 'en', text: summary });
+  }
+  return out;
+}
+
+async function store(doc) {
+  const parts = chunk(doc.text);
+  if (!parts.length) return { skipped: true };
+  const embs = await embed(parts);
+  const r = await rpc('kb_add', {
+    p_src: doc.src, p_ext: doc.ext_id, p_title: doc.title.slice(0, 300), p_url: doc.url || '',
+    p_published: doc.published || null, p_rel: doc.reliability || RELIABILITY[doc.src] || 3,
+    p_lang: doc.lang || '', p_chunks: parts, p_embs: embs.map(e => '[' + e.join(',') + ']'),
+  });
+  if (!r.ok) throw new Error('store-failed:' + r.s);
+  return { doc_id: r.v, chunks: parts.length };
+}
+
 export default async function handler(req, res) {
   if (req.method !== 'POST') return res.status(405).json({ error: 'POST only' });
   if (!rateLimit(req, res, 60, 600000)) return;
@@ -81,6 +124,21 @@ export default async function handler(req, res) {
       const r = await rpc('kb_search', { p_emb: '[' + e.join(',') + ']', p_q: q, p_k: Math.min(Number(b.k) || 8, 20) });
       if (!r.ok) return res.status(500).json({ error: 'تعذر البحث', detail: String(JSON.stringify(r.v)).slice(0, 200) });
       return res.json({ ok: true, count: (r.v || []).length, hits: r.v || [] });
+    }
+    if (action === 'ingest') {
+      const q = String(b.q || '').trim().slice(0, 200);
+      const src = String(b.src || 'wikipedia');
+      if (!q) return res.status(400).json({ error: 'اكتب موضوع الإدخال' });
+      let docs = [];
+      if (src === 'wikipedia') docs = [...await wikiSearch(q, 'ar'), ...await wikiSearch(q, 'en')];
+      else if (src === 'arxiv') docs = await arxivSearch(q);
+      else return res.status(400).json({ error: 'مصدر غير مدعوم' });
+      const saved = [];
+      for (const d of docs.slice(0, 5)) {
+        try { const r = await store(d); saved.push({ title: d.title, src: d.src, url: d.url, ...r }); }
+        catch (e) { saved.push({ title: d.title, error: String(e.message).slice(0, 80) }); }
+      }
+      return res.json({ ok: true, found: docs.length, saved });
     }
     return res.status(400).json({ error: 'action غير معروف' });
   } catch (e) {
