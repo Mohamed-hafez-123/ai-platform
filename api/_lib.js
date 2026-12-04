@@ -17,6 +17,11 @@ const CF_TEXT = (process.env.CF_TEXT_MODELS || '@cf/meta/llama-3.3-70b-instruct-
 const POLL_URL = process.env.LLM_URL || 'https://text.pollinations.ai/openai';
 const POLL_KEY = process.env.LLM_KEY || '';
 
+// Foreign-script guard: when the user writes Arabic, Chinese/Japanese/Korean/Cyrillic characters in the reply are a model glitch.
+const FOREIGN = /[\u3000-\u9fff\uac00-\ud7af\uff00-\uffef\u0400-\u04ff]/;
+const FOREIGN_G = /[\u3000-\u9fff\uac00-\ud7af\uff00-\uffef\u0400-\u04ff]+/g;
+export const wantsArabic = messages => { const u = [...messages].reverse().find(m => m.role === 'user'); const t = typeof u?.content === 'string' ? u.content : (u?.content || []).map(x => x.text || '').join(' '); return /[\u0600-\u06ff]/.test(t) && !FOREIGN.test(t); };
+export const stripForeign = t => t.replace(FOREIGN_G, '').replace(/[ \t]{2,}/g, ' ').replace(/ ([،.؟!:])/g, '$1');
 export const BUSY_MSG = 'الخدمة مشغولة دلوقتي بسبب ضغط الاستخدام. جرب تاني بعد دقيقة.';
 
 async function call(url, key, model, messages, trace, maxTokens = 1500) {
@@ -48,8 +53,12 @@ export async function ask(messages, hasImage = false, trace = [], opts = {}) {
   if (OR_KEY) for (const m of (hasImage ? OR_VISION : OR_TEXT)) tries.push(() => call(OR_URL, OR_KEY, m.trim(), messages, trace, mt));
   if (CF_KEY && !hasImage) for (const m of CF_TEXT) tries.push(() => call(CF_URL, CF_KEY, m.trim(), messages, trace, mt));
   if (process.env.USE_POLLINATIONS === '1' && POLL_KEY && !hasImage) tries.push(() => call(POLL_URL, POLL_KEY, 'openai', messages, trace, mt));
-  for (const t of tries) { if (opts.budgetMs && Date.now() - t0 > opts.budgetMs) break; try { return await t(); } catch {} }
-  return null;
+  const ar = wantsArabic(messages); let dirty = null;
+  for (const t of tries) {
+    if (opts.budgetMs && Date.now() - t0 > opts.budgetMs) break;
+    try { const r = await t(); if (ar && FOREIGN.test(r)) { trace.push('foreign-script:retry'); if (!dirty) dirty = r; continue; } return r; } catch {}
+  }
+  return dirty ? stripForeign(dirty) : null;
 }
 
 export async function search(q) {
@@ -104,6 +113,7 @@ export async function askStream(messages, hasImage, trace, onDelta, signal) {
   if (GROQ_KEY) for (const m of (hasImage ? GROQ_VISION : GROQ_TEXT)) provs.push([GROQ_URL, GROQ_KEY, m.trim()]);
   if (OR_KEY) for (const m of (hasImage ? OR_VISION : OR_TEXT)) provs.push([OR_URL, OR_KEY, m.trim()]);
   if (CF_KEY && !hasImage) for (const m of CF_TEXT) provs.push([CF_URL, CF_KEY, m.trim()]);
+  const arab = wantsArabic(messages);
   const t00 = Date.now();
   for (const [url, key, model] of provs) {
     if (signal?.aborted || Date.now() - t00 > 40000) break;
@@ -127,6 +137,7 @@ export async function askStream(messages, hasImage, trace, onDelta, signal) {
           if (j.error) { full = ''; break outer; }
           const c = j.choices?.[0]?.delta?.content; if (!c) continue;
           full += c;
+          if (arab && FOREIGN.test(c)) { full = full.slice(0, full.length - c.length) + stripForeign(c); }
           if (full.length >= 40 || sent) { if (!sent && BAD.test(full.slice(0, 300))) { full = ''; break outer; } onDelta(full.slice(sent)); sent = full.length; }
         }
       }
@@ -153,11 +164,28 @@ export function pickChunks(text, query, limit = 9000) {
 }
 
 // Better search for chat: Wikipedia (Arabic + English) intro extracts; the top 2 pages get a longer text. Falls back to the plain title search.
+const SW = /^(من|هو|هي|هم|ما|ماذا|متى|اين|أين|كيف|لماذا|هل|اشرح|اشرحلي|عرفني|قولي|قول|لي|ليا|عن|في|على|الى|إلى|بين|الفرق|معلومات|ومتى|وما|وأين|ولد|ولدت|لو|سمحت|ممكن|عايز|عاوز|أريد|اريد|the|a|an|of|is|what|who|how|why|when|where|about|tell|me)$/i;
+const WEAK = /^(سعر|اسعار|أسعار|فوائد|فايدة|أعراض|اعراض|تاريخ|اليوم|الان|الآن|حاليا|حالياً|مميزات|عيوب|معني|معنى|تعريف|طريقة|كيف)$/;
+const REALTIME = /(سعر|أسعار|اسعار|اليوم|الآن|الان|حاليا|حالياً|أخبار|اخبار|طقس|نتيجة مباراة|نتائج|مباشر)/;
+const norm = w => w.replace(/[\u064b-\u0652]/g, '').replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي').replace(/^(وال|بال|كال|فال|لل|ال|و)(?=.{3,})/, '').toLowerCase();
+export function coreTerms(q) { return String(q).replace(/[؟?!.,،:؛"'()]/g, ' ').split(/\s+/).filter(w => w && !SW.test(w)).map(norm).filter(w => w.length >= 2); }
+export const isRealtime = q => REALTIME.test(String(q));
+// A result is relevant when most core terms appear in its title or intro, and at least one non-generic term matches the TITLE.
+export function relevant(terms, r) {
+  const strong = terms.filter(t => !WEAK.test(t)); if (!strong.length) return false;
+  const title = norm(r.title).split(/\s+/).join(' '), intro = (r.extract || '').slice(0, 500).split(/\s+/).map(norm).join(' ');
+  const hit = t => title.includes(t) || intro.includes(t);
+  if (!strong.some(t => title.includes(t))) return false;
+  return terms.filter(hit).length >= Math.ceil(terms.length * 0.6);
+}
 export async function searchBetter(q0) {
-  const q = String(q0).replace(/[؟?!.,،]/g, ' ').replace(/(^|\s)(من هو|من هي|من هم|ما هو|ما هي|ما هى|ما|ماذا|متى|اين|أين|كيف|لماذا|هل|اشرح|عرفني|قولي|قول لي|ومتى|وما|وأين|ولد|ولدت)(?=\s|$)/g, ' ').replace(/\s+/g, ' ').trim() || String(q0);
+  if (isRealtime(q0)) return [];
+  const terms = coreTerms(q0);
+  const q = (String(q0).replace(/[؟?!.,،]/g, ' ').split(/\s+/).filter(w => w && !SW.test(w)).join(' ')) || String(q0);
   let rich = [];
   try { rich = await searchRich(q); } catch {}
-  if (!rich.length) return (await search(q)).map(s => ({ ...s, extract: s.snippet }));
+  if (!rich.length && terms.length > 1) { for (const t of terms.slice().sort((a, b) => b.length - a.length).slice(0, 2)) { try { rich = await searchRich(t); } catch {} if (rich.length) break; } }
+  if (!rich.length) return [];
   const top = rich.slice(0, 2);
   await Promise.all(top.map(async p => {
     try {
@@ -168,7 +196,8 @@ export async function searchBetter(q0) {
       if (pg?.extract && pg.extract.length > p.extract.length) p.extract = pg.extract.replace(/\s+/g, ' ').trim();
     } catch {}
   }));
-  return rich.map(p => ({ title: p.title, snippet: p.extract.slice(0, 260), extract: p.extract, url: p.url }));
+  const good = rich.filter(p => relevant(terms, p));
+  return good.map(p => ({ title: p.title, snippet: p.extract.slice(0, 260), extract: p.extract, url: p.url }));
 }
 
 // Native tool-calling attempt (OpenAI "tools" format). Returns [{name, args}] or null when no provider produced tool calls.

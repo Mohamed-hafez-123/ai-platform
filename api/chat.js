@@ -10,7 +10,8 @@ export default async function handler(req, res) {
   if (useSearch && msgs.length) {
     sources = await searchBetter(msgs[msgs.length - 1].content);
     const ctx = sources.map((s, i) => `[${i + 1}] ${s.title}: ${(s.extract || s.snippet).slice(0, 2500)} (${s.url})`).join('\n');
-    msgs = [{ role: 'system', content: 'استخدم هذه المصادر في الإجابة واستشهد بها كأرقام [n]. لو المصادر لا تحتوي الجواب قل ذلك:\n' + ctx }, ...msgs];
+    if (!sources.length) msgs = [{ role: 'system', content: 'بحثت في ويكيبيديا ولم أجد مصدرًا مناسبًا لهذا السؤال. قل للمستخدم بصراحة أنك لم تجد مصدرًا موثوقًا. إن كان السؤال عن بيانات لحظية (أسعار، أخبار، طقس، نتائج) فاذكر أنك لا تملك بيانات لحظية ولا تخترع أرقامًا. وإلا يمكنك الإجابة من معرفتك العامة مع التنبيه أنها بدون مصدر.' }, ...msgs];
+    else msgs = [{ role: 'system', content: 'استخدم هذه المصادر في الإجابة واستشهد بها كأرقام [n]. لو المصادر لا تحتوي الجواب قل ذلك:\n' + ctx }, ...msgs];
   }
   if (fileText) msgs = [{ role: 'system', content: 'أرفق المستخدم مستندًا. أجب اعتمادًا عليه ولا تخترع ما ليس فيه (قد يكون مقتطفات من مستند طويل مفصولة بـ [...]):\n' + pickChunks(fileText, msgs.length ? msgs[msgs.length - 1].content : '') }, ...msgs];
   const mem = (Array.isArray(memory) ? memory : []).slice(0, 20).map(x => String(x).slice(0, 300)).filter(Boolean);
