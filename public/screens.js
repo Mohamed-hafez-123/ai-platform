@@ -28,6 +28,8 @@
   const lib = mk('<section id="libScr" class="view" hidden><div class="vhead">' + back + '<b>المكتبة</b><span></span></div><div class="vbody"><p class="hint">كل الصور التي أنشأتها في المحادثات.</p><div id="gal" class="gal"></div></div></section>');
   const tabs = mk('<nav id="tabs" hidden><button type="button" data-t="home" class="on"><i>🏠</i>الرئيسية</button><button type="button" data-t="chat"><i>💬</i>المحادثات</button><button type="button" data-t="lib"><i>🗂</i>المكتبة</button><button type="button" data-t="set"><i>⚙</i>الإعدادات</button></nav>');
   main.append(hub, img, lib, tabs);
+  // suggestion chips live in the hub now (the home screen is clean like the mockup)
+  const chipBox = $('#chips'); if (chipBox) { chipBox.hidden = false; chipBox.classList.add('hubchips'); hub.querySelector('.vbody').append(chipBox); }
   const zoom = mk('<div id="zoom" class="modal" hidden><img alt=""></div>'); document.body.append(zoom);
   zoom.onclick = () => zoom.hidden = true;
 
@@ -58,11 +60,13 @@
     const t = b.dataset.t;
     if (t === 'home') view('hub'); else if (t === 'lib') view('lib'); else if (t === 'chat') view('chat'); else { $('#setModal').hidden = false; }
   });
-  // header button (replaces the old theme toggle slot) opens the features hub
-  const hb = $('#theme2'); if (hb) { hb.textContent = '✦'; hb.setAttribute('aria-label', 'المزايا'); hb.onclick = () => view('hub'); }
-  // drawer: image item opens the image screen; add "الرئيسية" shortcut handled by header
-    const dl = document.createElement('button'); dl.type = 'button'; dl.className = 'dr-item'; dl.innerHTML = '<i>🗂</i><span>المكتبة</span>';
-  dl.onclick = () => view('lib'); const sett = $('#drSet'); if (sett) sett.before(dl);
+  // drawer shortcuts for the two full screens (the home screen has no grid any more)
+  const sett = $('#drSet');
+  const dh = document.createElement('button'); dh.type = 'button'; dh.className = 'dr-item'; dh.innerHTML = '<i>✦</i><span>كل المزايا</span>';
+  dh.onclick = () => view('hub');
+  const dl = document.createElement('button'); dl.type = 'button'; dl.className = 'dr-item'; dl.innerHTML = '<i>🗂</i><span>المكتبة</span>';
+  dl.onclick = () => view('lib');
+  if (sett) { sett.before(dh); sett.before(dl); }
 
   // image screen
   $('#stys').querySelectorAll('button').forEach(b => b.onclick = () => {

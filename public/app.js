@@ -69,6 +69,7 @@ function render() {
   renderList();
   $('#title').textContent = cur.title;
   $('#welcome').style.display = cur.msgs.length ? 'none' : '';
+  document.body.classList.toggle('is-home', !cur.msgs.length);
   const box = $('#msgs'); box.innerHTML = '';
   cur.msgs.forEach(m => {
     const r = document.createElement('div'); r.className = 'row ' + m.role;
@@ -83,7 +84,9 @@ function render() {
 const post = async (u, b) => (await fetch(u, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(b) })).json();
 
 let abortCtl = null;
-const setSendBtn = on => { const b = $('#send'); b.textContent = on ? '■' : '↑'; b.setAttribute('aria-label', on ? 'إيقاف' : 'إرسال'); b.classList.toggle('stop', on); };
+const SEND_PLANE = '<svg viewBox="0 0 24 24" width="21" height="21" aria-hidden="true"><path d="M3.4 11.2 19.8 4.1c1-.4 1.9.5 1.5 1.5l-7.1 16.4c-.4 1-1.9 1-2.3 0l-2.3-5.6-5.6-2.3c-1-.4-1-1.9 0-2.3Z" fill="#fff"/></svg>';
+const SEND_STOP = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><rect x="5" y="5" width="14" height="14" rx="3" fill="#fff"/></svg>';
+const setSendBtn = on => { const b = $('#send'); b.innerHTML = on ? SEND_STOP : SEND_PLANE; b.setAttribute('aria-label', on ? 'إيقاف' : 'إرسال'); b.classList.toggle('stop', on); };
 async function send() {
   const t = $('#q').value.trim(); if (!t || busy) return;
   $('#q').value = ''; autosize();
@@ -165,7 +168,7 @@ $('#mic').onclick = () => {
   r.onresult = e => { $('#q').value = e.results[0][0].transcript; autosize(); send(); };
   r.onend = () => $('#mic').classList.remove('on'); r.start();
 };
-SUGGEST.forEach(s => { const b = document.createElement('button'); b.className = 'chip'; b.type = 'button'; b.textContent = s; b.onclick = () => { $('#q').value = s; if (/مع بحث/.test(s)) { webOn = true; $('#web').classList.add('on'); } send(); }; $('#chips').append(b); });
+const chipBox = $('#chips'); if (chipBox) SUGGEST.forEach(s => { const b = document.createElement('button'); b.className = 'chip'; b.type = 'button'; b.textContent = s; b.onclick = () => { if (window.showView) showView('chat'); $('#q').value = s; if (/مع بحث/.test(s)) { webOn = true; $('#web').classList.add('on'); } send(); }; chipBox.append(b); });
 chats.length ? cur = chats[0] : newChat(); render();
 
 // ---- memory (stored only in this browser; sent with chat requests only when enabled) ----
@@ -245,5 +248,5 @@ function imgDetect(t) {
   $('#file').addEventListener('click', () => setTimeout(() => set(false), 150)); $('#cam').addEventListener('click', () => setTimeout(() => set(false), 150));
   const hr = new Date().getHours(); const hello = hr < 5 ? 'سهران' : hr < 12 ? 'صباح الخير' : hr < 18 ? 'أهلاً' : 'مساء الخير';
   const nm = (() => { try { for (const x of JSON.parse(localStorage.mem || '[]')) { const m = String(x).match(/اسمي\s+([\u0600-\u06ffA-Za-z]+)/); if (m) return m[1]; } } catch {} return localStorage.userName || ''; })();
-  $('#greet').textContent = nm ? `${hello} يا ${nm}، تحب نعمل إيه النهاردة؟` : `${hello}، تحب نعمل إيه النهاردة؟`;
+  const gEl = $('#greet'); if (gEl) gEl.textContent = nm ? `${hello} يا ${nm}، تحب نعمل إيه النهاردة؟` : `${hello}، تحب نعمل إيه النهاردة؟`;
 })();
