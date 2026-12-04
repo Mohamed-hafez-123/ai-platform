@@ -140,3 +140,11 @@ header .title{flex:1;text-align:center;font-weight:500;overflow:hidden;text-over
 [data-theme=light] .tk-s{color:#1a7f4b}[data-theme=light] .tk-n{color:#b45309}[data-theme=light] .tk-k{color:#3b4fd8}
 .codeblock .run{border:0;background:var(--accent);color:#fff;border-radius:6px;padding:2px 10px;font-size:13px;cursor:pointer}.codeblock .run:disabled{opacity:.5}
 .runout{white-space:pre-wrap;border-top:1px solid var(--line);padding:8px 14px;font:13px/1.6 ui-monospace,Menlo,Consolas,monospace;max-height:220px;overflow:auto;color:var(--text)}
+
+.tblwrap{overflow-x:auto;margin:10px 0;border:1px solid var(--line);border-radius:10px}
+.md table{border-collapse:collapse;width:100%;font-size:14px}.md th,.md td{padding:7px 12px;border-bottom:1px solid var(--line);text-align:start;white-space:nowrap}
+.md th{background:var(--panel2);font-weight:600}.md tr:last-child td{border-bottom:0}
+.md blockquote{margin:8px 0;padding:4px 14px;border-inline-start:3px solid var(--accent);color:var(--mute)}
+.row{animation:fadein .25s ease}@keyframes fadein{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+.codeblock .bar,.tool,.btn-new{transition:background .15s,color .15s}
+@media(prefers-reduced-motion:reduce){.row{animation:none}}

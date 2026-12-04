@@ -24,8 +24,16 @@ function md(src) {
     .replace(/\[([^\]]+)\]\((https?:[^)\s]+)\)/g, '<a target="_blank" rel="noopener" href="$2">$1</a>');
   const out = []; let list = null;
   const close = () => { if (list) { out.push(`</${list}>`); list = null; } };
-  for (const line of h.split('\n')) {
-    let m;
+  const L = h.split('\n');
+  const cells = r => r.trim().replace(/^\||\|$/g, '').split('|').map(c => c.trim());
+  for (let li = 0; li < L.length; li++) {
+    const line = L[li]; let m;
+    if (/^\s*\|.*\|\s*$/.test(line) && li + 1 < L.length && /^\s*\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)*\|?\s*$/.test(L[li + 1])) {
+      close(); const head = cells(line); let t = '<div class="tblwrap"><table><thead><tr>' + head.map(c => `<th>${c}</th>`).join('') + '</tr></thead><tbody>'; li += 2;
+      while (li < L.length && /^\s*\|.*\|\s*$/.test(L[li])) { t += '<tr>' + cells(L[li]).map(c => `<td>${c}</td>`).join('') + '</tr>'; li++; }
+      li--; out.push(t + '</tbody></table></div>'); continue;
+    }
+    if ((m = line.match(/^&gt;\s?(.*)/))) { close(); out.push(`<blockquote>${m[1]}</blockquote>`); continue; }
     if ((m = line.match(/^\s*[-*] (.*)/))) { if (list !== 'ul') { close(); out.push('<ul>'); list = 'ul'; } out.push(`<li>${m[1]}</li>`); }
     else if ((m = line.match(/^\s*\d+[.)] (.*)/))) { if (list !== 'ol') { close(); out.push('<ol>'); list = 'ol'; } out.push(`<li>${m[1]}</li>`); }
     else if ((m = line.match(/^(#{1,3}) (.*)/))) { close(); out.push(`<h${m[1].length}>${m[2]}</h${m[1].length}>`); }
@@ -181,8 +189,8 @@ $('#memAdd').onclick = () => { const v = $('#memNew').value.trim(); if (!v) retu
 $('#memClear').onclick = () => { if (confirm('مسح كل الذاكرة؟')) { memSet([]); memRender(); } };
 
 // ---- syntax highlighting (no libraries) ----
-const KW = /^(?:function|return|const|let|var|if|else|for|while|do|break|continue|switch|case|default|new|class|extends|import|from|export|async|await|try|catch|finally|throw|typeof|in|of|def|elif|lambda|pass|None|True|False|and|or|not|is|with|as|print|null|undefined|true|false|this|public|private|static|void|int|string|float|double|bool|char)$/;
 function hl(code, lang) {
+  const KW = /^(?:function|return|const|let|var|if|else|for|while|do|break|continue|switch|case|default|new|class|extends|import|from|export|async|await|try|catch|finally|throw|typeof|in|of|def|elif|lambda|pass|None|True|False|and|or|not|is|with|as|print|null|undefined|true|false|this|public|private|static|void|int|string|float|double|bool|char)$/;
   const re = /(\/\/[^\n]*|#[^\n]*|\/\*[\s\S]*?\*\/)|("(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'|`(?:\\.|[^`\\])*`)|(\b\d+(?:\.\d+)?\b)|([A-Za-z_$][\w$]*)/g;
   const lg = (lang || '').toLowerCase(); let out = '', last = 0, m;
   if (code.length > 20000) return esc(code);
