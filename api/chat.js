@@ -10,7 +10,8 @@ export default async function handler(req, res) {
   const trace = [];
   let msgs = messages.slice(-20).map(m => ({ role: m.role === 'assistant' ? 'assistant' : 'user', content: String(m.content || '').slice(0, 8000) }));
   let sources = [];
-  if (useSearch && msgs.length) {
+  const smallTalk = q => { const t = String(q || '').trim(); if (t.length > 40) return false; return /^(اهلا|أهلا|السلام عليكم|سلام عليكم|سلام|هاي|هلا|صباح الخير|مساء الخير|شكرا|شكرًا|متشكر|تسلم|تمام|ازيك|إزيك|عامل ايه|hi|hello|hey|thanks|thank you|ok|okay|good morning|good evening)[\s!.,؟?]*$/i.test(t); };
+  if (useSearch && msgs.length && !smallTalk(msgs[msgs.length - 1].content)) {
     const q = msgs[msgs.length - 1].content;
     let hits = [];
     try { hits = await kbSearch(q, 6); } catch {}
