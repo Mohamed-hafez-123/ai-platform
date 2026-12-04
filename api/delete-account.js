@@ -27,6 +27,8 @@ export default async function handler(req, res) {
   if (!userId) return res.status(401).json({ ok: false, error: 'تعذر التحقق من الحساب.' });
 
   const admin = { apikey: SERVICE, Authorization: 'Bearer ' + SERVICE, 'Content-Type': 'application/json' };
+  // New Supabase secret keys (sb_secret_...) are not JWTs: apikey header only.
+  if (/^sb_secret_/.test(SERVICE)) delete admin.Authorization;
   const steps = {};
 
   // 2) Application data (chats, memory) for this user only.
