@@ -5,14 +5,14 @@
   const mk = (html) => { const d = document.createElement('div'); d.innerHTML = html.trim(); return d.firstChild; };
   const back = '<button type="button" class="icon vback" aria-label="رجوع">›</button>';
   const hub = mk('<section id="hub" class="view" hidden><div class="vhead">' + back + '<b>منصتي الذكية</b><span></span></div><div class="vbody">' +
-    '<div class="hbanner"><div class="ht">أطلق إمكانياتك مع<br>مساعد الذكاء الاصطناعي الأقوى</div><button type="button" id="hbDisc">✨ اكتشف المزايا</button></div>' +
+    '<div class="hintro"><b>كل المزايا</b><p>اختر أداة، أو اكتب في المحادثة مباشرة.</p></div>' +
     '<div class="fgrid" id="fgrid">' +
-    '<button type="button" data-go="img"><i>🖼</i><b>إنشاء الصور</b><small>بجودة عالية</small></button>' +
-    '<button type="button" data-go="web"><i>🌐</i><b>البحث على الإنترنت</b></button>' +
-    '<button type="button" data-go="file"><i>📁</i><b>تحليل الملفات</b><small>والوثائق</small></button>' +
-    '<button type="button" data-go="code"><i>&lt;/&gt;</i><b>البرمجة</b><small>وتشغيل الأكواد</small></button>' +
-    '<button type="button" data-go="voice"><i>🎙</i><b>المحادثة الصوتية</b><small>والصوت</small></button>' +
-    '<button type="button" data-go="agent"><i>🤖</i><b>AI Agent</b><small>الوكيل الذكي</small></button></div>' +
+    '<button type="button" data-go="img"><i data-ic="image"></i><b>إنشاء الصور</b><small>بجودة عالية</small></button>' +
+    '<button type="button" data-go="web"><i data-ic="web"></i><b>البحث على الإنترنت</b></button>' +
+    '<button type="button" data-go="file"><i data-ic="file"></i><b>تحليل الملفات</b><small>والوثائق</small></button>' +
+    '<button type="button" data-go="code"><i data-ic="code"></i><b>البرمجة</b><small>وتشغيل الأكواد</small></button>' +
+    '<button type="button" data-go="voice"><i data-ic="voice"></i><b>المحادثة الصوتية</b><small>والصوت</small></button>' +
+    '<button type="button" data-go="agent"><i data-ic="agent"></i><b>AI Agent</b><small>الوكيل الذكي</small></button></div>' +
     '<div class="facts"><div class="fh">💡 معلومات سريعة</div><div>✅ ذاكرة تحفظها بنفسك وتتزامن مع حسابك</div><div>✅ عدة نماذج ذكاء اصطناعي تعمل بالتناوب</div><div>✅ مفاتيح الخدمة محفوظة على الخادم وليست في الصفحة</div></div>' +
     '</div></section>');
   const img = mk('<section id="imgScr" class="view" hidden><div class="vhead">' + back + '<b>إنشاء الصور</b><span class="vic">🖼</span></div><div class="vbody">' +
@@ -26,9 +26,10 @@
     '<div id="ires" class="ires" hidden><img id="iout" alt="الصورة المولّدة"><div class="iact"><button type="button" id="isave">⬇ تحميل</button><button type="button" id="ishare">⤴ مشاركة</button><button type="button" id="izoom">⛶</button></div></div>' +
     '</div></section>');
   const lib = mk('<section id="libScr" class="view" hidden><div class="vhead">' + back + '<b>المكتبة</b><span></span></div><div class="vbody"><p class="hint">كل الصور التي أنشأتها في المحادثات.</p><div id="gal" class="gal"></div></div></section>');
-  const tabs = mk('<nav id="tabs" hidden><button type="button" data-t="home" class="on"><i>🏠</i>الرئيسية</button><button type="button" data-t="chat"><i>💬</i>المحادثات</button><button type="button" data-t="lib"><i>🗂</i>المكتبة</button><button type="button" data-t="set"><i>⚙</i>الإعدادات</button></nav>');
+  const tabs = mk('<nav id="tabs" hidden><button type="button" data-t="home" class="on"><i data-ic="home"></i>الرئيسية</button><button type="button" data-t="chat"><i data-ic="chat"></i>المحادثات</button><button type="button" data-t="lib"><i data-ic="grid"></i>المكتبة</button><button type="button" data-t="set"><i data-ic="gear"></i>الإعدادات</button></nav>');
   main.append(hub, img, lib, tabs);
   // suggestion chips live in the hub now (the home screen is clean like the mockup)
+  if (window.fillIcons) fillIcons();
   const chipBox = $('#chips'); if (chipBox) { chipBox.hidden = false; chipBox.classList.add('hubchips'); hub.querySelector('.vbody').append(chipBox); }
   const zoom = mk('<div id="zoom" class="modal" hidden><img alt=""></div>'); document.body.append(zoom);
   zoom.onclick = () => zoom.hidden = true;
@@ -55,16 +56,16 @@
     if (g === 'voice') click('#mic');
     if (g === 'agent') click('#mAgent');
   });
-  $('#hbDisc').onclick = () => $('#fgrid').scrollIntoView({ behavior: 'smooth' });
+  const hbD = $('#hbDisc'); if (hbD) hbD.onclick = () => $('#fgrid').scrollIntoView({ behavior: 'smooth' });
   tabs.querySelectorAll('button').forEach(b => b.onclick = () => {
     const t = b.dataset.t;
     if (t === 'home') view('hub'); else if (t === 'lib') view('lib'); else if (t === 'chat') view('chat'); else { $('#setModal').hidden = false; }
   });
   // drawer shortcuts for the two full screens (the home screen has no grid any more)
   const sett = $('#drSet');
-  const dh = document.createElement('button'); dh.type = 'button'; dh.className = 'dr-item'; dh.innerHTML = '<i>✦</i><span>كل المزايا</span>';
+  const dh = document.createElement('button'); dh.type = 'button'; dh.className = 'dr-item'; dh.innerHTML = '<i data-ic="grid"></i><span>كل المزايا</span>';
   dh.onclick = () => view('hub');
-  const dl = document.createElement('button'); dl.type = 'button'; dl.className = 'dr-item'; dl.innerHTML = '<i>🗂</i><span>المكتبة</span>';
+  const dl = document.createElement('button'); dl.type = 'button'; dl.className = 'dr-item'; dl.innerHTML = '<i data-ic="grid"></i><span>المكتبة</span>';
   dl.onclick = () => view('lib');
   if (sett) { sett.before(dh); sett.before(dl); }
 

@@ -7,8 +7,8 @@
 <title>منصتي الذكية</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=20261204s">
-<link rel="stylesheet" href="theme.css?v=20261204s">
+<link rel="stylesheet" href="style.css?v=20261204t">
+<link rel="stylesheet" href="theme.css?v=20261204t">
 </head>
 <body>
 <div id="app">
@@ -17,19 +17,19 @@
       <div class="dr-logo"><svg viewBox="0 0 64 64" width="64" height="64" aria-hidden="true"><defs><linearGradient id="dlg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#a855f7"/><stop offset="1" stop-color="#38bdf8"/></linearGradient></defs><path d="M32 32c0-9 8-14 13-14s11 5 11 14-6 14-11 14-13-5-13-14c0-9-8-14-13-14S8 23 8 32s6 14 11 14 13-5 13-14" fill="none" stroke="url(#dlg)" stroke-width="6" stroke-linecap="round"/></svg></div>
       <div class="brand">منصتي الذكية</div><div class="dr-sub">مساعدك الذكي المتطور</div></div>
     <nav class="dr-menu">
-      <button id="new" class="dr-item on" type="button"><i>✎</i><span>محادثة جديدة</span></button>
-      <button id="drHist" class="dr-item" type="button"><i>🕘</i><span>المحادثات السابقة</span></button>
+      <button id="new" class="dr-item on" type="button"><i data-ic="chat"></i><span>محادثة جديدة</span></button>
+      <button id="drHist" class="dr-item" type="button"><i data-ic="clock"></i><span>المحادثات السابقة</span></button>
       <div id="list" class="chat-list"></div>
-      <button id="memBtn" class="dr-item" type="button"><i>🧠</i><span>الذاكرة والمعرفة</span></button>
-      <button id="drAgent" class="dr-item" type="button"><i>🤖</i><span>الوكيل الذكي AI Agent</span></button>
-      <button id="drImg" class="dr-item" type="button"><i>🖼</i><span>إنشاء الصور</span></button>
-      <button id="drWeb" class="dr-item" type="button"><i>🌐</i><span>البحث على الإنترنت</span></button>
-      <button id="drFile" class="dr-item" type="button"><i>📁</i><span>تحليل الملفات</span></button>
-      <button id="drCode" class="dr-item" type="button"><i>&lt;/&gt;</i><span>البرمجة وتشغيل الأكواد</span></button>
-      <button id="drVoice" class="dr-item" type="button"><i>🎙</i><span>الصوت والمحادثة الصوتية</span></button>
-      <button id="drSet" class="dr-item" type="button"><i>⚙</i><span>الإعدادات</span></button>
-      <button id="drHelp" class="dr-item" type="button"><i>🎧</i><span>المساعدة والدعم</span></button>
-      <button id="drAbout" class="dr-item" type="button"><i>ⓘ</i><span>حول التطبيق</span></button>
+      <button id="memBtn" class="dr-item" type="button"><i data-ic="memory"></i><span>الذاكرة والمعرفة</span></button>
+      <button id="drAgent" class="dr-item" type="button"><i data-ic="agent"></i><span>الوكيل الذكي AI Agent</span></button>
+      <button id="drImg" class="dr-item" type="button"><i data-ic="image"></i><span>إنشاء الصور</span></button>
+      <button id="drWeb" class="dr-item" type="button"><i data-ic="web"></i><span>البحث على الإنترنت</span></button>
+      <button id="drFile" class="dr-item" type="button"><i data-ic="file"></i><span>تحليل الملفات</span></button>
+      <button id="drCode" class="dr-item" type="button"><i data-ic="code"></i><span>البرمجة وتشغيل الأكواد</span></button>
+      <button id="drVoice" class="dr-item" type="button"><i data-ic="voice"></i><span>الصوت والمحادثة الصوتية</span></button>
+      <button id="drSet" class="dr-item" type="button"><i data-ic="gear"></i><span>الإعدادات</span></button>
+      <button id="drHelp" class="dr-item" type="button"><i data-ic="help"></i><span>المساعدة والدعم</span></button>
+      <button id="drAbout" class="dr-item" type="button"><i data-ic="info"></i><span>حول التطبيق</span></button>
     </nav>
     <div class="side-bottom"></div>
   <div id="memModal" class="modal" hidden><div class="modal-box"><div class="modal-head"><b>🧠 الذاكرة</b><button type="button" id="memClose" class="icon">✕</button></div><p class="hint">معلومات تكتبها بنفسك ويستخدمها المساعد في ردوده. تُحفظ على جهازك فقط وتُرسل مع رسائلك لما تكون مفعّلة. تقدر تعدلها أو تمسحها في أي وقت.</p><label class="memrow"><input type="checkbox" id="memOn"> تفعيل الذاكرة</label><div id="memList"></div><div class="memadd"><input id="memNew" maxlength="300" placeholder="مثال: اسمي محمد وأنا طالب"><button type="button" id="memAdd" class="btn-new">إضافة</button></div><button type="button" id="memClear" class="ghost danger">مسح كل الذاكرة</button></div></div><div id="setModal" class="modal" hidden><div class="modal-box"><div class="modal-head"><b>⚙ الإعدادات</b><button type="button" class="icon mclose">✕</button></div><button id="theme" class="ghost" type="button">الوضع: داكن</button><button id="clrChats" class="ghost danger" type="button">مسح كل المحادثات</button><p class="hint">المحادثات والذاكرة تُحفظ على حسابك لو سجلت دخولك، أو على جهازك فقط كضيف.</p></div></div>
@@ -111,11 +111,11 @@
     <section id="agent" hidden><div class="ag-wrap" id="agMain"></div></section>
   </main>
 </div>
-<script src="app.js?v=20261204s"></script>
-<script src="agent.js?v=20261204s"></script>
-<script src="chat-task.js?v=20261204s"></script>
-<script src="nav.js?v=20261204s"></script>
-<script src="screens.js?v=20261204s"></script>
-<script src="auth.js?v=20261204s"></script>
+<script src="app.js?v=20261204t"></script>
+<script src="agent.js?v=20261204t"></script>
+<script src="chat-task.js?v=20261204t"></script>
+<script src="nav.js?v=20261204t"></script>
+<script src="screens.js?v=20261204t"></script>
+<script src="auth.js?v=20261204t"></script>
 </body>
 </html>

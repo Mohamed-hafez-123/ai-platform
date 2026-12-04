@@ -94,6 +94,22 @@ body.is-home .foot{display:none}
 body:not(.is-home) .homebar{display:none}
 [data-theme=light] .homebar{background:#17162a;opacity:.3}
 
+
+/* ---------- calm tools screen + one icon set ---------- */
+.hintro{padding:2px 4px 16px}
+.hintro b{display:block;font-size:18px;font-weight:700;margin-bottom:5px;color:var(--text)}
+.hintro p{margin:0;color:var(--mute);font-size:13.5px}
+.fgrid{gap:10px}
+.fgrid button{background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.07);border-radius:16px;padding:16px 10px;gap:3px}
+[data-theme=light] .fgrid button{background:#fff;border-color:rgba(20,12,60,.08)}
+.fgrid i{display:grid;place-items:center;width:40px;height:40px;border-radius:12px;background:rgba(255,255,255,.05);color:#C9C1F5;margin-bottom:8px}
+[data-theme=light] .fgrid i{background:#F1EEFB;color:#6D4BFF}
+.fgrid b{font-size:14.5px;font-weight:600}
+.fgrid small{font-size:12px;color:var(--mute)}
+.fgrid i svg,.dr-item i svg,#tabs button i svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.dr-item i{display:grid;place-items:center;width:26px;height:22px;opacity:.9}
+#tabs button i{display:grid;place-items:center;height:22px}
+
 /* ---------- messages ---------- */
 .row.user .bubble{background:var(--user);color:var(--text)}
 [data-theme=light] .row.user .bubble{background:#ece7ff;color:#1a1730}
