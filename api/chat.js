@@ -22,7 +22,7 @@ export default async function handler(req, res) {
     }
     // "Latest / newest" questions need fresh papers, not an encyclopedia snapshot.
     if (recency) {
-      try { await kbIngest(q, 'arxiv'); } catch {}
+      try { await kbIngest(q, 'arxiv', { fresh: true }); } catch {}
       try { hits = await kbSearch(q, 6); } catch {}
     }
     // Last resort: the older direct Wikipedia search, so search never silently returns nothing.

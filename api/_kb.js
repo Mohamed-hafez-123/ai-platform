@@ -81,8 +81,9 @@ async function wikiSearch(q, lang = 'ar') {
   }));
 }
 
-async function arxivSearch(q) {
-  const u = 'https://export.arxiv.org/api/query?search_query=' + encodeURIComponent('all:' + q) + '&start=0&max_results=4&sortBy=relevance';
+async function arxivSearch(q, fresh = false) {
+  const sort = fresh ? 'sortBy=submittedDate&sortOrder=descending' : 'sortBy=relevance';
+  const u = 'https://export.arxiv.org/api/query?search_query=' + encodeURIComponent('all:' + q) + '&start=0&max_results=4&' + sort;
   const xml = await (await fetch(u, { headers: UA, signal: AbortSignal.timeout(12000) })).text();
   const out = [];
   for (const block of xml.split('<entry>').slice(1)) {
@@ -115,9 +116,9 @@ const norm = w => String(w).replace(/[\u064b-\u0652]/g, '').replace(/[أإآ]/g,
 const terms = q => String(q).replace(/[؟?!.,،:؛"'()]/g, ' ').split(/\s+/).filter(w => w.length >= 3).map(norm);
 // Drop results that share no word with the question: "المريخ" must not pull a football club
 // unless it is the only thing found.
-function keepRelevant(q, docs) {
+function keepRelevant(q, docs, titleOnly = false) {
   const ts = terms(q); if (!ts.length || docs.length < 2) return docs;
-  const hit = d => { const hay = norm(d.title) + ' ' + norm((d.text || '').slice(0, 400)); return ts.some(t => hay.includes(t)); };
+  const hit = d => { const hay = norm(d.title) + (titleOnly ? '' : ' ' + norm((d.text || '').slice(0, 400))); return ts.some(t => hay.includes(t)); };
   const good = docs.filter(hit);
   return good.length ? good : docs.slice(0, 1);
 }
@@ -132,15 +133,15 @@ export async function kbSearch(q, k = 8) {
 }
 
 // Ingest on demand: Wikipedia (Arabic + English) first, arXiv for science-heavy questions.
-export async function kbIngest(q, src = 'wikipedia') {
+export async function kbIngest(q, src = 'wikipedia', opts = {}) {
   // arXiv is English-only, so an Arabic question is mapped to its English topic through
   // the Wikipedia interlanguage link instead of sending Arabic into an English index.
   let enQ = q;
   if (src === 'arxiv') {
     try { const ar = await wikiSearch(q, 'ar'); enQ = ar[0]?.en || ar[0]?.title || q; } catch {}
   }
-  const docs = src === 'arxiv' ? await arxivSearch(enQ) : [...await wikiSearch(q, 'ar'), ...await wikiSearch(q, 'en')];
-  const keep = keepRelevant(src === 'arxiv' ? enQ : q, docs);
+  const docs = src === 'arxiv' ? await arxivSearch(enQ, !!opts.fresh) : [...await wikiSearch(q, 'ar'), ...await wikiSearch(q, 'en')];
+  const keep = keepRelevant(src === 'arxiv' ? enQ : q, docs, src === 'arxiv');
   const saved = [];
   for (const d of keep.slice(0, 4)) {
     try { saved.push({ title: d.title, ...(await store(d)) }); } catch (e) { saved.push({ title: d.title, error: String(e.message).slice(0, 60) }); }
