@@ -142,7 +142,7 @@ export function rateLimit(req, res, max = 30, windowMs = 600000) {
 // guests are keyed by IP. If Supabase is unreachable we fail open so chat never breaks.
 const SB_URL = process.env.SUPABASE_URL || 'https://giulbepopzghtzvqaudt.supabase.co';
 const SB_ANON = process.env.SUPABASE_ANON_KEY || 'sb_publishable_oLJMfrkc2P1Qsz5JC9KSJg_yCDpyAlr';
-const DAILY = { chat: 25, agent: 15, image: 8, guest: 15, global: 120, kb: 200 };
+const DAILY = { chat: 25, agent: 15, image: 8, guest: 15, global: 400, kb: 400 };
 function quotaBlock(res, msg, left) {
   if (left !== undefined) res.setHeader('X-Usage-Left', String(left));
   res.status(429).json({ ok: false, busy: true, quota: true, error: msg, reply: msg });
