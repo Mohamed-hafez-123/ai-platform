@@ -4,6 +4,39 @@ const CF_ACCOUNT = process.env.CF_ACCOUNT_ID || '2580262a2e97430cf79e488dbb0d6f7
 const CF_TOKEN = process.env.CF_API_TOKEN || '';
 // 1) Cloudflare Workers AI (FLUX schnell, free daily allowance) generated on the server.
 // 2) Fallback: Pollinations URLs that the browser loads itself (the service refuses datacenter IPs).
+const CF_EDIT = (process.env.CF_EDIT_MODELS || '@cf/runwayml/stable-diffusion-v1-5-img2img,@cf/stabilityai/stable-diffusion-xl-base-1.0').split(',');
+
+// Real image editing: send the user's own photo to an image-to-image model and return the result.
+// Every provider here is tried for real; if none returns bytes we say so instead of faking it.
+async function editImage(imageDataUrl, promptEn, trace) {
+  const b64 = String(imageDataUrl).split(',')[1] || '';
+  if (!b64) return null;
+  const bytes = Array.from(Buffer.from(b64, 'base64'));
+  if (CF_TOKEN) {
+    for (const model of CF_EDIT) {
+      const t0 = Date.now();
+      try {
+        const r = await fetch(`https://api.cloudflare.com/client/v4/accounts/${CF_ACCOUNT}/ai/run/${model}`, {
+          method: 'POST',
+          headers: { Authorization: 'Bearer ' + CF_TOKEN, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ prompt: promptEn, image: bytes, strength: 0.72, num_steps: 8, guidance: 7 }),
+          signal: AbortSignal.timeout(45000),
+        });
+        const ct = r.headers.get('content-type') || '';
+        if (r.ok && ct.startsWith('image/')) {
+          const buf = Buffer.from(await r.arrayBuffer());
+          trace.push('edit:' + model.split('/').pop() + ':ok:' + (Date.now() - t0) + 'ms:' + buf.length);
+          return { data: 'data:' + ct.split(';')[0] + ';base64,' + buf.toString('base64'), provider: model };
+        }
+        let msg = '';
+        try { const j = await r.json(); msg = (j.errors?.[0]?.message || '').slice(0, 80); } catch {}
+        trace.push('edit:' + model.split('/').pop() + ':' + r.status + (msg ? ':' + msg : ''));
+      } catch (e) { trace.push('edit:' + model.split('/').pop() + ':err:' + e.name); }
+    }
+  }
+  return null;
+}
+
 export default async function handler(req, res) {
   if (!cors(req, res)) return;
   if (req.method !== 'POST') return res.status(405).json({ error: 'POST only' });
@@ -12,11 +45,18 @@ export default async function handler(req, res) {
   const prompt = String((req.body || {}).prompt || '').trim().slice(0, 400);
   if (!prompt) return res.status(400).json({ error: 'اكتب وصف الصورة' });
   const trace = []; let en = prompt;
+  const imgIn = String((req.body || {}).image || '');
+  const wantEdit = /^data:image\//.test(imgIn);
   if (/[\u0600-\u06FF]/.test(prompt)) {
     for (let k = 0; k < 2 && en === prompt; k++) {
       const t = await ask([{ role: 'system', content: 'Translate the user text into a short, vivid English image-generation prompt. Output only the English prompt, nothing else.' }, { role: 'user', content: prompt }], false, trace, { budgetMs: 12000, maxTokens: 120 });
       if (t && t.length < 500 && !/[\u0600-\u06FF]/.test(t)) en = t.trim();
     }
+  }
+  if (wantEdit) {
+    const edited = await editImage(imgIn, en, trace);
+    if (edited) return res.json({ data: edited.data, provider: edited.provider, prompt: en, edited: true, ...(req.body?.debug ? { trace } : {}) });
+    return res.status(503).json({ ok: false, edited: false, error: 'تعديل الصور مش متاح دلوقتي. جرب تاني بعد شوية.', ...(req.body?.debug ? { trace } : {}) });
   }
   if (CF_TOKEN) {
     try {
