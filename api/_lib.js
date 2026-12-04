@@ -147,10 +147,10 @@ const SB_ANON = process.env.SUPABASE_ANON_KEY || 'sb_publishable_oLJMfrkc2P1Qsz5
 // Cloudflare Workers AI 10,000 Neurons/day (~700 typical replies), OpenRouter free models
 // 20 req/min and 50 req/day per account, both reset at 00:00 UTC.
 const num = (v, d) => { const n = Number(v); return Number.isFinite(n) && n > 0 ? n : d; };
+// One counter per account per day (chat, agent steps and images all draw from it), so the number
+// the user sees is the number that applies. LIMIT_CHAT stays as an alias for older configs.
 const DAILY = {
-  chat: num(process.env.LIMIT_CHAT, 30),
-  agent: num(process.env.LIMIT_AGENT, 12),
-  image: num(process.env.LIMIT_IMAGE, 6),
+  user: num(process.env.LIMIT_USER, num(process.env.LIMIT_CHAT, 40)),
   guest: num(process.env.LIMIT_GUEST, 10),
   global: num(process.env.LIMIT_GLOBAL, 300),
   kb: num(process.env.LIMIT_KB, 200),
@@ -158,7 +158,7 @@ const DAILY = {
   // guest request also counts against its IP with a much higher ceiling.
   guestIp: num(process.env.LIMIT_GUEST_IP, 40),
 };
-const KIND_NOUN = { chat: 'رسالة', agent: 'مهمة', image: 'صورة', kb: 'طلب' };
+const nounFor = n => (n >= 3 && n <= 10 ? 'طلبات' : 'طلب');
 // Next 00:00 UTC expressed in Cairo local time, so the message says when the limit really returns.
 function resetText() {
   try {
@@ -182,7 +182,7 @@ export async function quota(req, res, kind = 'chat') {
     const dev = String(req.headers['x-device'] || '').trim().slice(0, 64);
     const devOk = /^[A-Za-z0-9_-]{8,64}$/.test(dev);
     const key = signed ? '' : (devOk ? 'dev:' + dev : 'ip:' + ip);
-    const limit = signed ? (DAILY[kind] || DAILY.chat) : DAILY.guest;
+    const limit = signed ? (kind === 'kb' ? DAILY.kb : DAILY.user) : DAILY.guest;
     const headers = { 'Content-Type': 'application/json', apikey: SB_ANON, Authorization: 'Bearer ' + (signed ? token : SB_ANON) };
     const rpc = (fn, body) => fetch(SB_URL + '/rest/v1/rpc/' + fn, { method: 'POST', headers, body: JSON.stringify(body), signal: AbortSignal.timeout(4000) })
       .then(async r => ({ ok: r.ok, v: await r.json().catch(() => null) })).catch(() => ({ ok: false, v: null }));
@@ -193,7 +193,7 @@ export async function quota(req, res, kind = 'chat') {
     const n = mine.v;
     res.setHeader('X-Usage-Limit', String(limit));
     res.setHeader('X-Usage-Left', String(Math.max(0, limit - n)));
-    const noun = KIND_NOUN[kind] || 'رسالة';
+    const noun = nounFor(limit);
     if (n > limit) return quotaBlock(res, signed
       ? `خلص حدك اليومي (${limit} ${noun} على حسابك). بيرجع يتجدد الساعة ${resetText()} بتوقيت القاهرة.`
       : `خلص حدك اليومي كضيف (${limit} ${noun}). اعمل حساب مجاني وحدك هيكون أعلى، أو جرب تاني الساعة ${resetText()} بتوقيت القاهرة.`, 0);
