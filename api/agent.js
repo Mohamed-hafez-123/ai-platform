@@ -76,8 +76,11 @@ async function runStep(body) {
 
   if (tool === 'search') {
     const q = clip(step.input || goal, 120);
-    let found = await searchRich(q);
-    if (!found.length) { const short = q.split(/\s+/).slice(0, 3).join(' '); if (short && short !== q) found = await searchRich(short); }
+    const STOP = /^(عن|في|من|على|و|معلومات|مميزات|عيوب|ومميزاتها|وعيوبها|مميزاتها|عيوبها|ابحث|بحث|تقرير|ملخص|لخص|اكتب|شرح|اشرح|حول|مع|إلى|الى|ثم|the|of|and|about|pros|cons|advantages|disadvantages)$/i;
+    const core = q.split(/\s+/).filter(w => !STOP.test(w)).slice(0, 4).join(' ');
+    let found = [];
+    for (const cand of [core, q]) { if (cand && !found.length) found = await searchRich(cand); }
+    if (!found.length) { const short = q.split(/\s+/).slice(0, 2).join(' '); if (short) found = await searchRich(short); }
     if (!found.length) return done({ ok: false, error: `لم أجد نتائج على ويكيبيديا للبحث: ${q}` });
     return done({ ok: true, output: found.map(s => `- ${s.title}: ${s.extract}`).join('\n'), sources: found.map(s => ({ title: s.title, url: s.url })) });
   }
