@@ -1,8 +1,9 @@
 import { getDocumentProxy, extractText } from 'unpdf';
 import mammoth from 'mammoth';
-import { rateLimit } from './_lib.js';
+import { rateLimit, cors } from './_lib.js';
 export const config = { api: { bodyParser: { sizeLimit: '4mb' } } };
 export default async function handler(req, res) {
+  if (!cors(req, res)) return;
   if (req.method !== 'POST') return res.status(405).json({ error: 'POST only' });
   if (!rateLimit(req, res, 20, 600000)) return;
   const { name = '', data = '' } = req.body || {};

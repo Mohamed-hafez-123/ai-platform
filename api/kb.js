@@ -1,11 +1,12 @@
 // Knowledge engine endpoint: explicit add / search / ingest actions.
 // The retrieval core lives in _kb.js and is shared with /api/chat.
-import { rateLimit, quota } from './_lib.js';
+import { rateLimit, quota, cors } from './_lib.js';
 import { RELIABILITY, SOURCE_NAMES, embed, chunk, store, rpc, kbSearch, kbIngest } from './_kb.js';
 
 export const config = { maxDuration: 60, api: { bodyParser: { sizeLimit: '2mb' } } };
 
 export default async function handler(req, res) {
+  if (!cors(req, res)) return;
   if (req.method !== 'POST') return res.status(405).json({ error: 'POST only' });
   if (!rateLimit(req, res, 60, 600000)) return;
   if (!(await quota(req, res, 'kb'))) return;

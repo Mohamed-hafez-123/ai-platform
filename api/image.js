@@ -1,10 +1,11 @@
-import { rateLimit, quota, ask } from './_lib.js';
+import { rateLimit, quota, ask, cors } from './_lib.js';
 export const config = { maxDuration: 60 };
 const CF_ACCOUNT = process.env.CF_ACCOUNT_ID || '2580262a2e97430cf79e488dbb0d6f77';
 const CF_TOKEN = process.env.CF_API_TOKEN || '';
 // 1) Cloudflare Workers AI (FLUX schnell, free daily allowance) generated on the server.
 // 2) Fallback: Pollinations URLs that the browser loads itself (the service refuses datacenter IPs).
 export default async function handler(req, res) {
+  if (!cors(req, res)) return;
   if (req.method !== 'POST') return res.status(405).json({ error: 'POST only' });
   if (!rateLimit(req, res, 15, 600000)) return;
   if (!(await quota(req, res, 'image'))) return;

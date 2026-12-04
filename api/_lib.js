@@ -170,6 +170,24 @@ export async function quota(req, res, kind = 'chat') {
   } catch { return true; }
 }
 
+// ---- CORS for the Android app shell ----
+// Narrow by design: only the listed origins get an allow header, never "*". The website is
+// same-origin and needs none of this; the app shell (Capacitor) does.
+const APP_ORIGINS = (process.env.APP_ORIGINS || 'https://ai-platform-ivory-psi.vercel.app,capacitor://localhost,http://localhost')
+  .split(',').map(x => x.trim()).filter(Boolean);
+export function cors(req, res) {
+  const origin = String(req.headers.origin || '');
+  if (origin && APP_ORIGINS.includes(origin)) {
+    res.setHeader('Access-Control-Allow-Origin', origin);
+    res.setHeader('Vary', 'Origin');
+    res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
+    res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
+    res.setHeader('Access-Control-Max-Age', '600');
+  }
+  if (req.method === 'OPTIONS') { res.status(204).end(); return false; }
+  return true;
+}
+
 const BAD = /api key|budget|rate limit|quota|insufficient|edit.*key|enter\.pollinations/i;
 // Streaming: tries providers in order; emits deltas only once a provider has produced
 // real text. Returns the full text, or null if every provider failed.
