@@ -1,5 +1,5 @@
 import { ask, askStream, searchBetter, BUSY_MSG, SYSTEM_PROMPT, rateLimit, quota, pickChunks } from './_lib.js';
-import { kbSearch, kbIngest } from './_kb.js';
+import { kbSearch, kbIngest, englishTopic } from './_kb.js';
 export const config = { maxDuration: 60, api: { bodyParser: { sizeLimit: '4mb' } } };
 export default async function handler(req, res) {
   if (req.method !== 'POST') return res.status(405).json({ error: 'POST only' });
@@ -22,8 +22,15 @@ export default async function handler(req, res) {
     }
     // "Latest / newest" questions need fresh papers, not an encyclopedia snapshot.
     if (recency) {
-      try { await kbIngest(q, 'arxiv', { fresh: true }); } catch {}
-      try { hits = await kbSearch(q, 6); } catch {}
+      // Fresh papers live in an English index, so search the English topic name too and merge.
+      const en = await englishTopic(q);
+      if (en) {
+        try { await kbIngest(en, 'arxiv', { fresh: true }); } catch {}
+        try { hits = [...(await kbSearch(en, 3)), ...hits]; } catch {}
+      } else {
+        try { await kbIngest(q, 'arxiv', { fresh: true }); } catch {}
+      }
+      try { hits = hits.concat(await kbSearch(q, 4)); } catch {}
     }
     // Last resort: the older direct Wikipedia search, so search never silently returns nothing.
     if (!hits.length) {

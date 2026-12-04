@@ -148,3 +148,9 @@ export async function kbIngest(q, src = 'wikipedia', opts = {}) {
   }
   return { found: docs.length, kept: keep.length, saved };
 }
+
+// The English name of an Arabic topic, taken from Wikipedia's interlanguage link. Used so an
+// Arabic "latest research about X" question can search an English-only index like arXiv.
+export async function englishTopic(q) {
+  try { const ar = await wikiSearch(q, 'ar'); return ar[0]?.en || ar[0]?.title || ''; } catch { return ''; }
+}
