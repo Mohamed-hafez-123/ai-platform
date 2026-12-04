@@ -47,8 +47,9 @@
     const m = root(); if (!m) return;
     const p = S.phase;
     let h = '<div class="ag-top" style="display:flex;align-items:center;gap:10px;margin-bottom:6px"><button class="ag-btn" type="button" data-a="backchat">→ المحادثة</button><span style="color:var(--mute);font-size:14px">الوكيل الذكي</span></div>';
-    h += '<div class="ag-hero"><div class="hero">🤖</div><h1>وكيل الذكاء الاصطناعي</h1><p>اكتب هدفًا أو مهمة كبيرة، والوكيل يخطط وينفذ خطوة بخطوة بعد موافقتك.</p></div>';
+
     if (p === 'input' || p === 'planning') {
+      h += '<div class="ag-hero"><div class="hero">🤖</div><h1>وكيل الذكاء الاصطناعي</h1><p>اكتب هدفًا أو مهمة كبيرة، والوكيل يخطط وينفذ خطوة بخطوة بعد موافقتك.</p></div>';
       h += `<div class="ag-card"><h3>الهدف</h3><textarea id="agGoal" placeholder="مثال: ابحث عن الطاقة الشمسية واكتب تقريرًا قصيرًا عن مميزاتها وعيوبها" ${p === 'planning' ? 'disabled' : ''}>${E(S.goal)}</textarea>
       <div class="ag-row"><label class="ag-btn">📎 إرفاق ملف (PDF / Word / TXT)<input type="file" id="agFile" accept=".pdf,.docx,.txt" hidden></label>${S.fileName ? `<span class="filechip">📄 ${E(S.fileName)} <button type="button" data-a="rmfile">✕</button></span>` : ''}</div>
       ${S.error ? `<div class="ag-warn">${E(S.error)}</div>` : ''}
