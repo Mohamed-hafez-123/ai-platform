@@ -43,6 +43,7 @@
       h += `<div class="ag-card"><h3>الهدف</h3><textarea id="agGoal" placeholder="مثال: ابحث عن الطاقة الشمسية واكتب تقريرًا قصيرًا عن مميزاتها وعيوبها" ${p === 'planning' ? 'disabled' : ''}>${E(S.goal)}</textarea>
       <div class="ag-row"><label class="ag-btn">📎 إرفاق ملف (PDF / Word / TXT)<input type="file" id="agFile" accept=".pdf,.docx,.txt" hidden></label>${S.fileName ? `<span class="filechip">📄 ${E(S.fileName)} <button type="button" data-a="rmfile">✕</button></span>` : ''}</div>
       ${S.error ? `<div class="ag-warn">${E(S.error)}</div>` : ''}
+      <div class="ag-row">${['ابحث عن أحدث اكتشافات المريخ ولخصها في 5 نقاط', 'قارن الطاقة الشمسية وطاقة الرياح: التكلفة والأثر', 'اشرح النسبية بمثال بسيط مع مصدر'].map(x => `<button class="ag-btn" type="button" data-a="ex" data-v="${E(x)}">${E(x)}</button>`).join('')}</div>
       <div class="ag-row"><button class="ag-btn pri" data-a="plan" ${p === 'planning' ? 'disabled' : ''}>${p === 'planning' ? 'جارٍ إعداد الخطة...' : 'إنشاء الخطة'}</button></div>
       <div class="ag-note">حدود الأمان: حتى ${LIMITS.steps} خطوات، حتى ${LIMITS.maxLlm} طلبات للنموذج في المهمة، وأقصى وقت ${LIMITS.maxMs / 60000} دقائق. الخدمة المجانية محدودة (حوالي 50 طلبًا في اليوم لكل الموقع)، فكل مهمة تستهلك عدة طلبات.</div></div>`;
       h += histHTML();
@@ -55,7 +56,7 @@
       <div class="ag-row"><button class="ag-btn pri" data-a="start">موافقة وبدء التنفيذ</button><button class="ag-btn" data-a="back">تعديل الهدف</button><button class="ag-btn dng" data-a="cancel">إلغاء</button></div></div>`;
     } else {
       const done = p === 'done';
-      h += `<div class="ag-card"><h3>${done ? 'اكتملت المهمة' : p === 'stopped' ? 'المهمة متوقفة' : 'جارٍ التنفيذ'}</h3><div class="ag-note" style="margin:0 0 6px">الهدف: ${E(S.goal)}</div>${stepsHTML(true)}
+      h += `<div class="ag-card"><h3>${done ? 'اكتملت المهمة' : p === 'stopped' ? 'المهمة متوقفة' : 'جارٍ التنفيذ'}${p === 'running' ? ` · الخطوة ${Math.min(S.steps.filter(s => s.status === 'completed').length + 1, S.steps.length)} من ${S.steps.length}` : ''}</h3><div class="ag-note" style="margin:0 0 6px">الهدف: ${E(S.goal)}</div>${stepsHTML(true)}
       ${S.error ? `<div class="ag-warn">${E(S.error)}</div>` : ''}
       <div class="ag-row">${running ? '<button class="ag-btn dng" data-a="stop">⏹ إيقاف</button>' : ''}${p === 'stopped' && !running && !S.steps.some(s => s.status === 'failed') ? '<button class="ag-btn pri" data-a="resume">متابعة</button>' : ''}${!running ? '<button class="ag-btn" data-a="new">مهمة جديدة</button>' : ''}</div></div>`;
       if (done && S.report) {
@@ -138,6 +139,7 @@
     if (a === 'resume') return run();
     if (a === 'retry') { S.steps[i].status = 'pending'; S.steps[i].error = ''; return run(); }
     if (a === 'skip') { S.steps[i].status = 'skipped'; S.steps[i].error = ''; return run(); }
+    if (a === 'ex') { S.goal = b.dataset.v || ''; S.error = ''; return render(); }
     if (a === 'back') { S.phase = 'input'; return render(); }
     if (a === 'cancel' || a === 'new') { const k = hist; S = fresh(); return render(); }
     if (a === 'rmfile') { S.fileName = ''; S.fileText = ''; return render(); }
