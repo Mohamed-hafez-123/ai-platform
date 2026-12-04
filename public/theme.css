@@ -2,8 +2,8 @@
 :root{
   --bg:#04050A;--panel:#0E0F16;--panel2:#16151F;--line:rgba(255,255,255,.12);
   --text:#F4F3F8;--mute:#8E8B9C;--accent:#7643FF;--accent2:#38b6ff;--user:#1E1B33;--code:#0A0A12;
-  --glass:rgba(170,158,255,.12);--glass2:rgba(160,148,255,.10);--stroke:rgba(255,255,255,.12);
-  --inner:rgba(255,255,255,.035);
+  --glass:rgba(170,158,255,.12);--glass2:rgba(190,180,255,.09);--stroke:rgba(255,255,255,.13);
+  --inner:rgba(255,255,255,.02);
 }
 [data-theme=light]{
   --bg:#F7F6FC;--panel:#FFFFFF;--panel2:#F0EEF9;--line:rgba(20,12,60,.10);
@@ -54,7 +54,7 @@ aside{background:linear-gradient(180deg,#121020,#08070c);width:300px;border:0;pa
 .logo-svg{display:none}
 [data-theme=light] .logo-img{display:none}
 [data-theme=light] .logo-svg{display:block;width:min(300px,84vw);filter:drop-shadow(0 0 26px rgba(124,58,237,.25))}
-.hero-title{font-size:40px;font-weight:700;color:#FDFDFF;margin:8px 0 12px;line-height:1.25;letter-spacing:0}
+.hero-title{font-size:40px;font-weight:700;color:#FDFDFF;margin:21px 0 12px;line-height:1.25;letter-spacing:0}
 [data-theme=light] .hero-title{color:#141322}
 .hero-sub{color:var(--mute);font-size:19px;margin:0;font-weight:400}
 #welcome .chips{display:none}
@@ -69,7 +69,7 @@ aside{background:linear-gradient(180deg,#121020,#08070c);width:300px;border:0;pa
 body.is-home .composer-wrap{padding-bottom:0}
 .composer{background:none;border:0;padding:0;box-shadow:none;border-radius:0;position:relative}
 .bar{display:flex;align-items:center;gap:6px;height:63px;padding:0 7px;border-radius:999px;background:var(--glass);border:1px solid var(--stroke);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);box-shadow:0 12px 34px rgba(0,0,0,.35)}
-#plus{order:2;width:50px;height:50px;border-radius:50%;border:1px solid var(--stroke);background:var(--glass2);color:#FBFAFF;font-size:27px;line-height:1;display:grid;place-items:center;flex:none;padding-bottom:3px;cursor:pointer;transition:transform .15s,background .15s}
+#plus{order:2;width:50px;height:50px;border-radius:50%;border:1px solid var(--stroke);background:rgba(255,255,255,.03);color:#FBFAFF;font-size:27px;line-height:1;display:grid;place-items:center;flex:none;padding-bottom:3px;cursor:pointer;transition:transform .15s,background .15s}
 [data-theme=light] #plus{color:#1A1730}
 #plus.open{transform:rotate(45deg);background:var(--accent);border-color:var(--accent);color:#fff}
 .cin{order:1;flex:1;min-width:0;position:relative;height:53px;display:flex;align-items:center;border-radius:999px;background:var(--inner)}
