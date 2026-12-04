@@ -11,8 +11,10 @@ export default async function handler(req, res) {
   if (!prompt) return res.status(400).json({ error: 'اكتب وصف الصورة' });
   const trace = []; let en = prompt;
   if (/[\u0600-\u06FF]/.test(prompt)) {
-    const t = await ask([{ role: 'system', content: 'Translate the user text into a short, vivid English image-generation prompt. Output only the English prompt, nothing else.' }, { role: 'user', content: prompt }], false, trace, { budgetMs: 12000, maxTokens: 120 });
-    if (t && t.length < 500 && !/[\u0600-\u06FF]/.test(t)) en = t.trim();
+    for (let k = 0; k < 2 && en === prompt; k++) {
+      const t = await ask([{ role: 'system', content: 'Translate the user text into a short, vivid English image-generation prompt. Output only the English prompt, nothing else.' }, { role: 'user', content: prompt }], false, trace, { budgetMs: 12000, maxTokens: 120 });
+      if (t && t.length < 500 && !/[\u0600-\u06FF]/.test(t)) en = t.trim();
+    }
   }
   if (CF_TOKEN) {
     try {
