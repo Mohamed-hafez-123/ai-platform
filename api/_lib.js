@@ -10,6 +10,10 @@ const OR_KEY = process.env.OPENROUTER_API_KEY || '';
 const OR_URL = process.env.OR_URL || 'https://openrouter.ai/api/v1/chat/completions';
 const OR_TEXT = (process.env.OR_TEXT_MODELS || 'nvidia/nemotron-3.5-super-vl:free,google/gemma-4-31b-it:free,google/gemma-4-26b-a4b-it:free,nvidia/nemotron-3.5-lightning:free,openrouter/free').split(',');
 const OR_VISION = (process.env.OR_VISION_MODELS || 'nvidia/nemotron-3.5-super-vl:free,google/gemma-4-31b-it:free,google/gemma-4-26b-a4b-it:free,openrouter/free').split(',');
+const CF_ACC = process.env.CF_ACCOUNT_ID || '2580262a2e97430cf79e488dbb0d6f77';
+const CF_KEY = process.env.CF_API_TOKEN || '';
+const CF_URL = `https://api.cloudflare.com/client/v4/accounts/${CF_ACC}/ai/v1/chat/completions`;
+const CF_TEXT = (process.env.CF_TEXT_MODELS || '@cf/meta/llama-3.3-70b-instruct-fp8-fast,@cf/qwen/qwen3-30b-a3b-fp8,@cf/meta/llama-3.1-8b-instruct').split(',');
 const POLL_URL = process.env.LLM_URL || 'https://text.pollinations.ai/openai';
 const POLL_KEY = process.env.LLM_KEY || '';
 
@@ -42,6 +46,7 @@ export async function ask(messages, hasImage = false, trace = [], opts = {}) {
   if (GEMINI_KEY) for (const m of GEMINI_MODELS) tries.push(() => call(GEMINI_URL, GEMINI_KEY, m.trim(), messages, trace, mt));
   if (GROQ_KEY) for (const m of (hasImage ? GROQ_VISION : GROQ_TEXT)) tries.push(() => call(GROQ_URL, GROQ_KEY, m.trim(), messages, trace, mt));
   if (OR_KEY) for (const m of (hasImage ? OR_VISION : OR_TEXT)) tries.push(() => call(OR_URL, OR_KEY, m.trim(), messages, trace, mt));
+  if (CF_KEY && !hasImage) for (const m of CF_TEXT) tries.push(() => call(CF_URL, CF_KEY, m.trim(), messages, trace, mt));
   if (process.env.USE_POLLINATIONS === '1' && POLL_KEY && !hasImage) tries.push(() => call(POLL_URL, POLL_KEY, 'openai', messages, trace, mt));
   for (const t of tries) { if (opts.budgetMs && Date.now() - t0 > opts.budgetMs) break; try { return await t(); } catch {} }
   return null;
@@ -98,6 +103,7 @@ export async function askStream(messages, hasImage, trace, onDelta, signal) {
   if (GEMINI_KEY) for (const m of GEMINI_MODELS) provs.push([GEMINI_URL, GEMINI_KEY, m.trim()]);
   if (GROQ_KEY) for (const m of (hasImage ? GROQ_VISION : GROQ_TEXT)) provs.push([GROQ_URL, GROQ_KEY, m.trim()]);
   if (OR_KEY) for (const m of (hasImage ? OR_VISION : OR_TEXT)) provs.push([OR_URL, OR_KEY, m.trim()]);
+  if (CF_KEY && !hasImage) for (const m of CF_TEXT) provs.push([CF_URL, CF_KEY, m.trim()]);
   const t00 = Date.now();
   for (const [url, key, model] of provs) {
     if (signal?.aborted || Date.now() - t00 > 40000) break;
@@ -147,7 +153,8 @@ export function pickChunks(text, query, limit = 9000) {
 }
 
 // Better search for chat: Wikipedia (Arabic + English) intro extracts; the top 2 pages get a longer text. Falls back to the plain title search.
-export async function searchBetter(q) {
+export async function searchBetter(q0) {
+  const q = String(q0).replace(/[؟?!.,،]/g, ' ').replace(/(^|\s)(من هو|من هي|من هم|ما هو|ما هي|ما هى|ما|ماذا|متى|اين|أين|كيف|لماذا|هل|اشرح|عرفني|قولي|قول لي|ومتى|وما|وأين|ولد|ولدت)(?=\s|$)/g, ' ').replace(/\s+/g, ' ').trim() || String(q0);
   let rich = [];
   try { rich = await searchRich(q); } catch {}
   if (!rich.length) return (await search(q)).map(s => ({ ...s, extract: s.snippet }));

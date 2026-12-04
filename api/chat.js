@@ -27,11 +27,11 @@ export default async function handler(req, res) {
     const ac = new AbortController(); res.on('close', () => ac.abort());
     const full = await askStream(msgs, hasImage, trace, v => w({ t: 'd', v }), ac.signal);
     if (!full) w({ t: 'err', v: hasImage ? 'تحليل الصور مش متاح دلوقتي. جرب بعد دقيقة.' : BUSY_MSG });
-    else w({ t: 'end', sources });
+    else w({ t: 'end', sources: sources.map(({ extract, ...r }) => r) });
     if (debug) w({ t: 'trace', v: trace });
     return res.end();
   }
   const reply = await ask(msgs, hasImage, trace);
-  if (!reply) return res.json({ reply: hasImage ? 'تحليل الصور مش متاح دلوقتي. جرب بعد دقيقة.' : BUSY_MSG, sources, busy: true, ...(debug ? { trace } : {}) });
-  res.json({ reply, sources, ...(debug ? { trace } : {}) });
+  if (!reply) return res.json({ reply: hasImage ? 'تحليل الصور مش متاح دلوقتي. جرب بعد دقيقة.' : BUSY_MSG, sources: sources.map(({ extract, ...r }) => r), busy: true, ...(debug ? { trace } : {}) });
+  res.json({ reply, sources: sources.map(({ extract, ...r }) => r), ...(debug ? { trace } : {}) });
 }
