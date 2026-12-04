@@ -3,7 +3,7 @@ const esc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&
 const SUGGEST = ['اشرحلي الذكاء الاصطناعي ببساطة', 'اكتب كود بايثون لحساب المتوسط', 'لخّص لي ملف PDF بعد ما أرفعه', 'ما هي عاصمة اليابان؟ (مع بحث)'];
 let chats = JSON.parse(localStorage.chats || '[]');
 let cur = null, imageData = '', fileText = '', fileName = '', webOn = false, imgOn = false, ttsOn = false, busy = false;
-const save = () => localStorage.chats = JSON.stringify(chats.slice(0, 60));
+const save = () => { let n = 60; while (n > 0) { try { localStorage.chats = JSON.stringify(chats.slice(0, n)); return; } catch { n = Math.floor(n / 2); } } };
 
 // theme
 const applyTheme = t => { document.documentElement.dataset.theme = t; localStorage.theme = t; $('#theme').textContent = 'الوضع: ' + (t === 'dark' ? 'داكن' : 'فاتح'); };
@@ -84,7 +84,10 @@ async function send() {
     if (imgOn) {
       const r = await post('/api/image', { prompt: t });
       let good = '';
-      for (const u of (r.urls || (r.url ? [r.url] : []))) {
+      if (r.data) {
+        good = await new Promise(ok => { const im = new Image(); im.onload = () => { const k = Math.min(1, 640 / Math.max(im.width, im.height)); const c = document.createElement('canvas'); c.width = Math.round(im.width * k); c.height = Math.round(im.height * k); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); ok(c.toDataURL('image/jpeg', 0.78)); }; im.onerror = () => ok(''); im.src = r.data; });
+      }
+      for (const u of (good ? [] : (r.urls || (r.url ? [r.url] : [])))) {
         if (abortCtl.signal.aborted) break;
         good = await new Promise(ok => { const im = new Image(); const tm = setTimeout(() => { im.src = ''; ok(''); }, 45000); im.onload = () => { clearTimeout(tm); ok(u); }; im.onerror = () => { clearTimeout(tm); ok(''); }; im.src = u; });
         if (good) break;
