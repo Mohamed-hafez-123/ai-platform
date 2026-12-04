@@ -50,7 +50,7 @@ function renderList() {
   });
 }
 function bubbleHTML(m) {
-  if (m.img) return `<img src="${m.img}" alt="صورة مولّدة">`;
+  if (m.img) return `<img src="${m.img}" alt="صورة مولّدة" onerror="this.outerHTML='<div class=&quot;md&quot;>تعذر تحميل الصورة. جرب تولدها تاني.</div>'">`;
   if (m.role === 'user') return esc(m.content);
   let h = `<div class="md">${md(m.content)}</div>`;
   if (m.sources?.length) h += '<div class="sources">' + m.sources.map((s, i) => `<a class="src" target="_blank" rel="noopener" href="${s.url}">[${i + 1}] ${esc(s.title)}</a>`).join('') + '</div>';
@@ -68,30 +68,55 @@ function render() {
     box.append(r);
   });
   box.querySelectorAll('.codeblock .copy').forEach(b => b.onclick = () => { navigator.clipboard.writeText(b.closest('.codeblock').querySelector('code').textContent); b.textContent = 'تم النسخ'; setTimeout(() => b.textContent = 'نسخ', 1200); });
-  if (busy) { const r = document.createElement('div'); r.className = 'row assistant'; r.innerHTML = '<div class="avatar">✦</div><div class="bubble"><div class="typing"><i></i><i></i><i></i></div></div>'; box.append(r); }
+  if (busy && cur.msgs[cur.msgs.length - 1]?.role !== 'assistant') { const r = document.createElement('div'); r.className = 'row assistant'; r.innerHTML = '<div class="avatar">✦</div><div class="bubble"><div class="typing"><i></i><i></i><i></i></div></div>'; box.append(r); }
   const s = $('#scroll'); s.scrollTop = s.scrollHeight;
 }
 const post = async (u, b) => (await fetch(u, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(b) })).json();
 
+let abortCtl = null;
+const setSendBtn = on => { const b = $('#send'); b.textContent = on ? '■' : '↑'; b.setAttribute('aria-label', on ? 'إيقاف' : 'إرسال'); b.classList.toggle('stop', on); };
 async function send() {
   const t = $('#q').value.trim(); if (!t || busy) return;
   $('#q').value = ''; autosize();
   if (!cur.msgs.length) cur.title = t.slice(0, 32);
-  cur.msgs.push({ role: 'user', content: t }); busy = true; render();
+  cur.msgs.push({ role: 'user', content: t }); busy = true; setSendBtn(true); abortCtl = new AbortController(); render();
   try {
-    if (imgOn) { const r = await post('/api/image', { prompt: t }); cur.msgs.push({ role: 'assistant', img: r.url }); }
-    else {
-      const r = await post('/api/chat', { messages: cur.msgs.filter(m => !m.img).map(({ role, content }) => ({ role, content })), useSearch: webOn, fileText, image: imageData });
-      cur.msgs.push({ role: 'assistant', content: r.reply || 'حصل خطأ، جرب تاني.', sources: r.sources });
-      if (ttsOn && r.reply) { const u = new SpeechSynthesisUtterance(r.reply.replace(/[`*#]/g, '')); u.lang = 'ar-EG'; speechSynthesis.speak(u); }
+    if (imgOn) {
+      const r = await post('/api/image', { prompt: t });
+      cur.msgs.push(r.url ? { role: 'assistant', img: r.url } : { role: 'assistant', content: r.error || 'تعذر توليد الصورة، جرب تاني.' });
+    } else {
+      const m = { role: 'assistant', content: '', sources: [] }; let started = false;
+      const res = await fetch('/api/chat', { method: 'POST', signal: abortCtl.signal, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ messages: cur.msgs.filter(x => !x.img && x.content).map(({ role, content }) => ({ role, content })), useSearch: webOn, fileText, image: imageData, stream: true }) });
+      if (/json/.test(res.headers.get('content-type') || '')) {
+        const r = await res.json(); cur.msgs.push({ role: 'assistant', content: r.reply || r.error || 'حصل خطأ، جرب تاني.', sources: r.sources });
+      } else {
+        const rd = res.body.getReader(), dec = new TextDecoder(); let buf = '', err = '';
+        const paint = () => { if (!started) { started = true; cur.msgs.push(m); } const rows = document.querySelectorAll('#msgs .row.assistant'); const last = rows[rows.length - 1]; if (last && started && last.dataset.live) last.querySelector('.md').innerHTML = md(m.content); else render(); const row = [...document.querySelectorAll('#msgs .row.assistant')].pop(); if (row) row.dataset.live = '1'; const s = $('#scroll'); s.scrollTop = s.scrollHeight; };
+        while (true) {
+          const { done, value } = await rd.read(); if (done) break;
+          buf += dec.decode(value, { stream: true }); let i;
+          while ((i = buf.indexOf('\n')) >= 0) {
+            const line = buf.slice(0, i); buf = buf.slice(i + 1); if (!line.trim()) continue;
+            let o; try { o = JSON.parse(line); } catch { continue; }
+            if (o.t === 'd') { m.content += o.v; paint(); } else if (o.t === 'end') m.sources = o.sources || []; else if (o.t === 'err') err = o.v;
+          }
+        }
+        if (!m.content) { m.content = err || 'حصل خطأ، جرب تاني.'; if (!started) cur.msgs.push(m); }
+        else if (!started) cur.msgs.push(m);
+        if (ttsOn && m.content) { const u = new SpeechSynthesisUtterance(m.content.replace(/[`*#]/g, '')); u.lang = 'ar-EG'; speechSynthesis.speak(u); }
+      }
     }
-  } catch { cur.msgs.push({ role: 'assistant', content: 'تعذر الاتصال بالخادم، جرب تاني.' }); }
-  busy = false; save(); render();
+  } catch (e) {
+    const last = cur.msgs[cur.msgs.length - 1];
+    if (e.name === 'AbortError') { if (!(last && last.role === 'assistant')) cur.msgs.push({ role: 'assistant', content: '⏹ تم الإيقاف.' }); else if (last.content) last.content += '\n\n⏹ تم الإيقاف.'; }
+    else cur.msgs.push({ role: 'assistant', content: 'تعذر الاتصال بالخادم، جرب تاني.' });
+  }
+  busy = false; abortCtl = null; setSendBtn(false); save(); render();
 }
 const autosize = () => { const q = $('#q'); q.style.height = 'auto'; q.style.height = Math.min(q.scrollHeight, 180) + 'px'; };
 $('#q').oninput = autosize;
-$('#q').onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); send(); } };
-$('#f').onsubmit = e => { e.preventDefault(); send(); };
+$('#q').onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); if (!busy) send(); } };
+$('#f').onsubmit = e => { e.preventDefault(); if (busy) { abortCtl && abortCtl.abort(); return; } send(); };
 $('#new').onclick = newChat;
 const toggle = (id, get, set) => { $(id).onclick = () => { set(!get()); $(id).classList.toggle('on', get()); }; };
 toggle('#web', () => webOn, v => webOn = v); toggle('#img', () => imgOn, v => imgOn = v); toggle('#tts', () => ttsOn, v => { ttsOn = v; if (!v) speechSynthesis.cancel(); });
