@@ -2,7 +2,7 @@ const $ = s => document.querySelector(s);
 const esc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 const SUGGEST = ['اشرحلي الذكاء الاصطناعي ببساطة', 'اكتب كود بايثون لحساب المتوسط', 'لخّص لي ملف PDF بعد ما أرفعه', 'ما هي عاصمة اليابان؟ (مع بحث)'];
 let chats = JSON.parse(localStorage.chats || '[]');
-let cur = null, imageData = '', fileText = '', fileName = '', webOn = false, imgOn = false, ttsOn = false, busy = false;
+let cur = null, imageData = '', fileText = '', fileName = '', webOn = true, imgOn = false, ttsOn = false, busy = false;
 const save = () => { let n = 60; while (n > 0) { try { localStorage.chats = JSON.stringify(chats.slice(0, n)); break; } catch { n = Math.floor(n / 2); } } if (window.syncPush) window.syncPush(); };
 
 // theme
@@ -142,6 +142,7 @@ $('#q').onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposin
 $('#f').onsubmit = e => { e.preventDefault(); if (busy) { abortCtl && abortCtl.abort(); return; } send(); };
 $('#new').onclick = newChat;
 const toggle = (id, get, set) => { $(id).onclick = () => { set(!get()); $(id).classList.toggle('on', get()); }; };
+if (webOn && $('#web')) $('#web').classList.add('on');
 toggle('#web', () => webOn, v => webOn = v); toggle('#img', () => imgOn, v => imgOn = v); toggle('#tts', () => ttsOn, v => { ttsOn = v; if (!v) speechSynthesis.cancel(); });
 
 $('#cam').onchange = () => { const f = $('#cam').files[0]; if (!f) return; const dt = new DataTransfer(); dt.items.add(f); $('#file').files = dt.files; $('#file').dispatchEvent(new Event('change')); $('#cam').value = ''; };
