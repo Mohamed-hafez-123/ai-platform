@@ -18,7 +18,7 @@
     document.getElementById('agent').hidden = !agent;
     document.getElementById('scroll').style.display = agent ? 'none' : '';
     document.querySelector('.composer-wrap').style.display = agent ? 'none' : '';
-    document.getElementById('mChat').classList.toggle('on', !agent);
+    const mC = document.getElementById('mChat'); if (mC) mC.classList.toggle('on', !agent);
     const mA = document.getElementById('mAgent'); if (mA) mA.classList.toggle('on', agent);
     if (agent) render();
   }
