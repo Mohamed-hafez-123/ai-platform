@@ -73,3 +73,62 @@ export async function searchRich(q) {
   }
   return out.slice(0, 5);
 }
+
+// ---- Phase 1 additions ----
+export const SYSTEM_PROMPT = 'أنت مساعد ذكاء اصطناعي ودود ودقيق. أجب بنفس لغة المستخدم (العربية بشكل افتراضي، ولهجته إن كتب بالعامية) بلغة نظيفة من غير كلمات بلغات أخرى لا داعي لها. كن مباشرًا ومنظمًا وابدأ بالجواب. اتبع تعليمات المستخدم بدقة وبالتفصيل المطلوب. لو سؤالك يحتاج معلومة لا تعرفها أو غير متأكد منها قل ذلك بصراحة ولا تخترع حقائق أو مصادر أو أرقامًا. في الأكواد: اكتب الكود كاملًا داخل كتل ``` مع اسم اللغة ثم اشرحه باختصار، ولا تدّعِ أنك شغّلته. في الحسابات والمنطق فكّر خطوة بخطوة قبل النتيجة.';
+
+// Best-effort per-IP rate limit. In-memory: each serverless instance keeps its own counter,
+// so this reduces abuse but is not a hard global cap.
+const HITS = new Map();
+export function rateLimit(req, res, max = 30, windowMs = 600000) {
+  const ip = String(req.headers['x-forwarded-for'] || req.socket?.remoteAddress || 'x').split(',')[0].trim();
+  const now = Date.now();
+  const arr = (HITS.get(ip) || []).filter(t => now - t < windowMs);
+  arr.push(now); HITS.set(ip, arr);
+  if (HITS.size > 2000) for (const [k, v] of HITS) if (!v.some(t => now - t < windowMs)) HITS.delete(k);
+  if (arr.length > max) { res.status(429).json({ ok: false, busy: true, error: 'طلبات كثيرة في وقت قصير. استنى شوية وجرب تاني.', reply: 'طلبات كثيرة في وقت قصير. استنى شوية وجرب تاني.' }); return false; }
+  return true;
+}
+
+const BAD = /api key|budget|rate limit|quota|insufficient|edit.*key|enter\.pollinations/i;
+// Streaming: tries providers in order; emits deltas only once a provider has produced
+// real text. Returns the full text, or null if every provider failed.
+export async function askStream(messages, hasImage, trace, onDelta, signal) {
+  const provs = [];
+  if (GEMINI_KEY) for (const m of GEMINI_MODELS) provs.push([GEMINI_URL, GEMINI_KEY, m.trim()]);
+  if (GROQ_KEY) for (const m of (hasImage ? GROQ_VISION : GROQ_TEXT)) provs.push([GROQ_URL, GROQ_KEY, m.trim()]);
+  if (OR_KEY) for (const m of (hasImage ? OR_VISION : OR_TEXT)) provs.push([OR_URL, OR_KEY, m.trim()]);
+  const t00 = Date.now();
+  for (const [url, key, model] of provs) {
+    if (signal?.aborted || Date.now() - t00 > 40000) break;
+    const t0 = Date.now(); let full = '', sent = 0, st = 0;
+    try {
+      const ctl = new AbortController(); const to = setTimeout(() => ctl.abort(), 20000);
+      signal?.addEventListener('abort', () => ctl.abort());
+      const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + key }, body: JSON.stringify({ model, messages, max_tokens: 1800, stream: true }), signal: ctl.signal });
+      st = r.status;
+      if (!r.ok || !r.body) { trace.push(`${model}:${st}:fail:${Date.now() - t0}ms`); clearTimeout(to); continue; }
+      const rd = r.body.getReader(); const dec = new TextDecoder(); let buf = '';
+      outer: while (true) {
+        const { done, value } = await rd.read(); if (done) break;
+        buf += dec.decode(value, { stream: true });
+        let i;
+        while ((i = buf.indexOf('\n')) >= 0) {
+          const line = buf.slice(0, i).trim(); buf = buf.slice(i + 1);
+          if (!line.startsWith('data:')) continue;
+          const d = line.slice(5).trim(); if (d === '[DONE]') break outer;
+          let j; try { j = JSON.parse(d); } catch { continue; }
+          if (j.error) { full = ''; break outer; }
+          const c = j.choices?.[0]?.delta?.content; if (!c) continue;
+          full += c;
+          if (full.length >= 40 || sent) { if (!sent && BAD.test(full.slice(0, 300))) { full = ''; break outer; } onDelta(full.slice(sent)); sent = full.length; }
+        }
+      }
+      clearTimeout(to);
+      if (!sent && full) { if (BAD.test(full.slice(0, 300)) && full.length < 600) full = ''; else { onDelta(full); sent = full.length; } }
+      if (full && sent) { trace.push(`${model}:${st}:ok:${Date.now() - t0}ms`); return full; }
+      trace.push(`${model}:${st}:empty:${Date.now() - t0}ms`);
+    } catch (e) { trace.push(`${model}:err:${e.name}`); if (sent) return full; }
+  }
+  return null;
+}

@@ -1,4 +1,19 @@
-export default function handler(req, res) {
-  const { prompt = '' } = req.body || {};
-  res.json({ url: 'https://image.pollinations.ai/prompt/' + encodeURIComponent(prompt) + '?width=768&height=768&nologo=true&seed=' + Date.now() });
+import { rateLimit } from './_lib.js';
+export const config = { maxDuration: 60 };
+// Builds a Pollinations image URL and checks that it really returns an image before handing it to the browser.
+export default async function handler(req, res) {
+  if (req.method !== 'POST') return res.status(405).json({ error: 'POST only' });
+  if (!rateLimit(req, res, 15, 600000)) return;
+  const prompt = String((req.body || {}).prompt || '').trim().slice(0, 400);
+  if (!prompt) return res.status(400).json({ error: 'اكتب وصف الصورة' });
+  const seed = Date.now();
+  for (const model of ['flux', 'turbo', '']) {
+    const url = 'https://image.pollinations.ai/prompt/' + encodeURIComponent(prompt) + '?width=768&height=768&nologo=true&seed=' + seed + (model ? '&model=' + model : '');
+    try {
+      const r = await fetch(url, { headers: { 'User-Agent': 'ai-platform-school-project/1.0' }, signal: AbortSignal.timeout(25000) });
+      const ct = r.headers.get('content-type') || '';
+      if (r.ok && /^image\//.test(ct)) { await r.arrayBuffer(); return res.json({ url, model: model || 'default' }); }
+    } catch {}
+  }
+  res.status(502).json({ error: 'تعذر توليد الصورة دلوقتي. جرب تاني بعد شوية.' });
 }

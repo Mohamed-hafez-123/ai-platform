@@ -1,4 +1,4 @@
-import { ask, searchRich } from './_lib.js';
+import { ask, searchRich, rateLimit } from './_lib.js';
 export const config = { maxDuration: 60, api: { bodyParser: { sizeLimit: '4mb' } } };
 
 // Tool registry. "llm" tools cost one model request. "external" tells the user what leaves the platform.
@@ -104,6 +104,7 @@ async function runStep(body) {
 
 export default async function handler(req, res) {
   if (req.method !== 'POST') return res.status(405).json({ error: 'POST only' });
+  if (!rateLimit(req, res, 40, 600000)) return;
   const body = req.body || {};
   try {
     if (body.action === 'plan') return res.json(await plan(body));

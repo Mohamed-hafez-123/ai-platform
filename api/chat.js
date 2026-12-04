@@ -1,21 +1,33 @@
-import { ask, search, BUSY_MSG } from './_lib.js';
+import { ask, askStream, search, BUSY_MSG, SYSTEM_PROMPT, rateLimit } from './_lib.js';
 export const config = { maxDuration: 60, api: { bodyParser: { sizeLimit: '4mb' } } };
 export default async function handler(req, res) {
   if (req.method !== 'POST') return res.status(405).json({ error: 'POST only' });
-  const { messages = [], useSearch = false, fileText = '', image = '', debug = false } = req.body || {};
+  if (!rateLimit(req, res, 30, 600000)) return;
+  const { messages = [], useSearch = false, fileText = '', image = '', debug = false, stream = false } = req.body || {};
   const trace = [];
-  let msgs = messages.slice(-20).map(m => ({ role: m.role, content: String(m.content || '') }));
+  let msgs = messages.slice(-20).map(m => ({ role: m.role === 'assistant' ? 'assistant' : 'user', content: String(m.content || '').slice(0, 8000) }));
   let sources = [];
   if (useSearch && msgs.length) {
     sources = await search(msgs[msgs.length - 1].content);
     const ctx = sources.map((s, i) => `[${i + 1}] ${s.title}: ${s.snippet} (${s.url})`).join('\n');
-    msgs = [{ role: 'system', content: 'Answer using these sources and cite them as [n]:\n' + ctx }, ...msgs];
+    msgs = [{ role: 'system', content: 'استخدم هذه المصادر في الإجابة واستشهد بها كأرقام [n]. لو المصادر لا تحتوي الجواب قل ذلك:\n' + ctx }, ...msgs];
   }
-  if (fileText) msgs = [{ role: 'system', content: 'The user attached a document. Answer based on it:\n' + fileText }, ...msgs];
+  if (fileText) msgs = [{ role: 'system', content: 'أرفق المستخدم مستندًا. أجب اعتمادًا عليه ولا تخترع ما ليس فيه:\n' + fileText }, ...msgs];
+  msgs = [{ role: 'system', content: SYSTEM_PROMPT }, ...msgs];
   const hasImage = !!image && /^data:image\//.test(image);
   if (hasImage && msgs.length) {
     const last = msgs[msgs.length - 1];
     msgs[msgs.length - 1] = { role: 'user', content: [{ type: 'text', text: last.content }, { type: 'image_url', image_url: { url: image } }] };
+  }
+  if (stream) {
+    res.setHeader('Content-Type', 'application/x-ndjson; charset=utf-8'); res.setHeader('Cache-Control', 'no-cache, no-transform');
+    const w = o => res.write(JSON.stringify(o) + '\n');
+    const ac = new AbortController(); res.on('close', () => ac.abort());
+    const full = await askStream(msgs, hasImage, trace, v => w({ t: 'd', v }), ac.signal);
+    if (!full) w({ t: 'err', v: hasImage ? 'تحليل الصور مش متاح دلوقتي. جرب بعد دقيقة.' : BUSY_MSG });
+    else w({ t: 'end', sources });
+    if (debug) w({ t: 'trace', v: trace });
+    return res.end();
   }
   const reply = await ask(msgs, hasImage, trace);
   if (!reply) return res.json({ reply: hasImage ? 'تحليل الصور مش متاح دلوقتي. جرب بعد دقيقة.' : BUSY_MSG, sources, busy: true, ...(debug ? { trace } : {}) });
