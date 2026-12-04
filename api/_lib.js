@@ -45,12 +45,42 @@ async function call(url, key, model, messages, trace, maxTokens = 1500) {
   }
 }
 
+// ---- Task router ----
+// One classifier, one config map. The model order per task comes from env vars, so adding or
+// reordering a model later is a config change on Vercel, not a code change. Until the benchmark
+// says otherwise every route falls back to the same list, so behaviour is unchanged today.
+const envList = (k, def) => (process.env[k] || def).split(',').map(x => x.trim()).filter(Boolean);
+const BASE = OR_TEXT.join(',');
+const ROUTES = {
+  general: envList('OR_ROUTE_GENERAL', BASE),
+  code: envList('OR_ROUTE_CODE', process.env.OR_ROUTE_GENERAL || BASE),
+  math: envList('OR_ROUTE_MATH', process.env.OR_ROUTE_GENERAL || BASE),
+  arabic: envList('OR_ROUTE_ARABIC', process.env.OR_ROUTE_GENERAL || BASE),
+  research: envList('OR_ROUTE_RESEARCH', process.env.OR_ROUTE_GENERAL || BASE),
+};
+const RX_CODE = /```|(^|\s)(python|javascript|typescript|java|c\+\+|html|css|react|sql|node|php|kotlin|swift|bash)(\s|$)|كود|برمج|دالة|فانكشن|خطأ في الكود|debug|bug/i;
+const RX_MATH = /احسب|احسبلي|معادلة|معادلات|جبر|تفاضل|تكامل|مشتقة|مصفوفة|احتمال|لوغاريتم|رياضيات|حل المسألة|integral|derivative|equation|matrix|probability|theorem|برهان/i;
+const RX_AR = /اكتب (لي )?(مقال|موضوع|رسالة|خطاب|تقرير|قصة|قصيدة)|صياغة|أعد صياغة|لخص|تلخيص|إعراب|نحو|بلاغة/i;
+export function routeFor(messages, hasImage = false, useSearch = false) {
+  const u = [...messages].reverse().find(m => m.role === 'user');
+  const t = typeof u?.content === 'string' ? u.content : (u?.content || []).map(x => x.text || '').join(' ');
+  if (hasImage) return 'vision';
+  if (useSearch) return 'research';
+  if (RX_CODE.test(t)) return 'code';
+  if (RX_MATH.test(t)) return 'math';
+  if (RX_AR.test(t)) return 'arabic';
+  return 'general';
+}
+const orList = (route, hasImage) => (hasImage ? OR_VISION : (ROUTES[route] || ROUTES.general));
+
 // hasImage: only some providers can read images.
 export async function ask(messages, hasImage = false, trace = [], opts = {}) {
   const tries = []; const t0 = Date.now(); const mt = opts.maxTokens || 1500;
   if (GEMINI_KEY) for (const m of GEMINI_MODELS) tries.push(() => call(GEMINI_URL, GEMINI_KEY, m.trim(), messages, trace, mt));
   if (GROQ_KEY) for (const m of (hasImage ? GROQ_VISION : GROQ_TEXT)) tries.push(() => call(GROQ_URL, GROQ_KEY, m.trim(), messages, trace, mt));
-  if (OR_KEY) for (const m of (hasImage ? OR_VISION : OR_TEXT)) tries.push(() => call(OR_URL, OR_KEY, m.trim(), messages, trace, mt));
+  const route = opts.route || routeFor(messages, hasImage);
+  if (route !== 'general') trace.push('route:' + route);
+  if (OR_KEY) for (const m of orList(route, hasImage)) tries.push(() => call(OR_URL, OR_KEY, m.trim(), messages, trace, mt));
   if (CF_KEY && !hasImage) for (const m of CF_TEXT) tries.push(() => call(CF_URL, CF_KEY, m.trim(), messages, trace, mt));
   if (process.env.USE_POLLINATIONS === '1' && POLL_KEY && !hasImage) tries.push(() => call(POLL_URL, POLL_KEY, 'openai', messages, trace, mt));
   const ar = wantsArabic(messages); let dirty = null;
@@ -143,11 +173,13 @@ export async function quota(req, res, kind = 'chat') {
 const BAD = /api key|budget|rate limit|quota|insufficient|edit.*key|enter\.pollinations/i;
 // Streaming: tries providers in order; emits deltas only once a provider has produced
 // real text. Returns the full text, or null if every provider failed.
-export async function askStream(messages, hasImage, trace, onDelta, signal) {
+export async function askStream(messages, hasImage, trace, onDelta, signal, opts = {}) {
   const provs = [];
+  const route = opts.route || routeFor(messages, hasImage);
+  if (route !== 'general') trace.push('route:' + route);
   if (GEMINI_KEY) for (const m of GEMINI_MODELS) provs.push([GEMINI_URL, GEMINI_KEY, m.trim()]);
   if (GROQ_KEY) for (const m of (hasImage ? GROQ_VISION : GROQ_TEXT)) provs.push([GROQ_URL, GROQ_KEY, m.trim()]);
-  if (OR_KEY) for (const m of (hasImage ? OR_VISION : OR_TEXT)) provs.push([OR_URL, OR_KEY, m.trim()]);
+  if (OR_KEY) for (const m of orList(route, hasImage)) provs.push([OR_URL, OR_KEY, m.trim()]);
   if (CF_KEY && !hasImage) for (const m of CF_TEXT) provs.push([CF_URL, CF_KEY, m.trim()]);
   const arab = wantsArabic(messages);
   const t00 = Date.now();
