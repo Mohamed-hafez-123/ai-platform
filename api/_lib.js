@@ -2,6 +2,10 @@
 const GEMINI_KEY = process.env.GEMINI_API_KEY || '';
 const GEMINI_URL = 'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions';
 const GEMINI_MODELS = (process.env.GEMINI_MODELS || 'gemini-3.8-flash,gemini-3.5-flash-lite').split(',');
+const GROQ_KEY = process.env.GROQ_API_KEY || '';
+const GROQ_URL = 'https://api.groq.com/openai/v1/chat/completions';
+const GROQ_TEXT = (process.env.GROQ_TEXT_MODELS || 'openai/gpt-oss-120b,openai/gpt-oss-20b').split(',');
+const GROQ_VISION = (process.env.GROQ_VISION_MODELS || 'qwen/qwen3.8-27b').split(',');
 const POLL_URL = process.env.LLM_URL || 'https://text.pollinations.ai/openai';
 const POLL_KEY = process.env.LLM_KEY || '';
 
@@ -24,6 +28,7 @@ async function call(url, key, model, messages) {
 export async function ask(messages, hasImage = false) {
   const tries = [];
   if (GEMINI_KEY) for (const m of GEMINI_MODELS) tries.push(() => call(GEMINI_URL, GEMINI_KEY, m.trim(), messages));
+  if (GROQ_KEY) for (const m of (hasImage ? GROQ_VISION : GROQ_TEXT)) tries.push(() => call(GROQ_URL, GROQ_KEY, m.trim(), messages));
   if (!hasImage) tries.push(() => call(POLL_URL, POLL_KEY, 'openai', messages));
   for (const t of tries) { try { return await t(); } catch {} }
   return null;
