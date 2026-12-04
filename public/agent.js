@@ -19,11 +19,12 @@
     document.getElementById('scroll').style.display = agent ? 'none' : '';
     document.querySelector('.composer-wrap').style.display = agent ? 'none' : '';
     document.getElementById('mChat').classList.toggle('on', !agent);
-    document.getElementById('mAgent').classList.toggle('on', agent);
+    const mA = document.getElementById('mAgent'); if (mA) mA.classList.toggle('on', agent);
     if (agent) render();
   }
   document.getElementById('mChat').onclick = () => setMode(false);
-  document.getElementById('mAgent').onclick = () => setMode(true);
+  const mA0 = document.getElementById('mAgent'); if (mA0) mA0.onclick = () => setMode(true);
+  window.__agentOpen = () => { try { if (window.showView) window.showView('chat'); } catch (e) {} setMode(true); };
 
   // ---- rendering ----
   const E = s => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
