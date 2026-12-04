@@ -85,7 +85,7 @@
       let lm = []; try { lm = JSON.parse(localStorage.mem || '[]'); } catch {}
       const mm = rm.concat(lm.filter(x => !rm.includes(x))).slice(0, 20);
       chats = merged; localStorage.mem = JSON.stringify(mm);
-      if (!chats.length || (chats[0].msgs && chats[0].msgs.length)) newChat(); else { cur = chats[0]; }
+      const keep = chats.find(c => String(c.id) === String(localStorage.curId || '')); if (keep) cur = keep; else if (!chats.length) newChat(); else cur = chats[0];
       save(); render();
     } finally { pulling = false; }
     push();
