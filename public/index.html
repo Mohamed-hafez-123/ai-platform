@@ -22,6 +22,7 @@
   <main>
     <header>
       <button id="menu" class="icon" aria-label="القائمة">☰</button>
+      <div class="modes" role="tablist"><button id="mChat" class="on" type="button">💬 محادثة</button><button id="mAgent" type="button">🤖 وكيل</button></div>
       <div class="title" id="title">محادثة جديدة</div>
       <button id="theme2" class="icon" aria-label="الوضع">◐</button>
     </header>
@@ -51,8 +52,10 @@
       </form>
       <div class="foot">قد يخطئ الذكاء الاصطناعي. راجع المعلومات المهمة.</div>
     </div>
+    <section id="agent" hidden><div class="ag-wrap" id="agMain"></div></section>
   </main>
 </div>
 <script src="app.js"></script>
+<script src="agent.js"></script>
 </body>
 </html>

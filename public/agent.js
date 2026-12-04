@@ -1,0 +1,152 @@
+// AI Agent mode. Plan -> user approval -> run step by step (one server call per step) -> report.
+(() => {
+  const LIMITS = { steps: 5, maxMs: 4 * 60 * 1000, maxLlm: 8 };
+  const STATUS = { pending: 'قيد الانتظار', running: 'جارٍ التنفيذ', completed: 'مكتملة', failed: 'فشلت', skipped: 'تم تخطيها' };
+  const TOOL_LABEL = { search: 'بحث على الإنترنت', analyze_file: 'تحليل الملف', analyze: 'تحليل وتلخيص', write_code: 'كتابة كود', report: 'تقرير' };
+  const LLM_TOOLS = ['analyze_file', 'analyze', 'write_code', 'report'];
+  let hist = JSON.parse(localStorage.agentTasks || '[]');
+  let S = fresh();
+  let ctl = null, stopFlag = false, running = false;
+
+  function fresh() { return { phase: 'input', goal: '', fileName: '', fileText: '', plan: null, steps: [], error: '', usedMs: 0, llm: 0, report: '', sources: [], id: 0 }; }
+  const saveHist = () => { try { localStorage.agentTasks = JSON.stringify(hist.slice(0, 15)); } catch {} };
+  const root = () => document.getElementById('agMain');
+  const A = (u, b, signal) => fetch(u, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(b), signal }).then(r => r.json());
+
+  // ---- mode switch ----
+  function setMode(agent) {
+    document.getElementById('agent').hidden = !agent;
+    document.getElementById('scroll').style.display = agent ? 'none' : '';
+    document.querySelector('.composer-wrap').style.display = agent ? 'none' : '';
+    document.getElementById('mChat').classList.toggle('on', !agent);
+    document.getElementById('mAgent').classList.toggle('on', agent);
+    if (agent) render();
+  }
+  document.getElementById('mChat').onclick = () => setMode(false);
+  document.getElementById('mAgent').onclick = () => setMode(true);
+
+  // ---- rendering ----
+  const E = s => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  function stepsHTML(showOut) {
+    return '<ol class="ag-steps">' + S.steps.map((s, i) => `<li class="ag-step ${s.status || ''}"><span class="n">${i + 1}</span><div class="b"><div class="t">${E(s.title)}</div><div class="tl">الأداة: ${E(TOOL_LABEL[s.tool] || s.tool)}${s.input && s.tool !== 'report' ? ' · ' + E(s.input) : ''}</div>${s.error ? `<div class="err">${E(s.error)}</div>` : ''}${showOut && s.output && s.tool !== 'report' ? `<details><summary>عرض نتيجة الخطوة</summary><pre>${E(s.output)}</pre></details>` : ''}${s.status === 'failed' && !running ? `<div class="ag-row"><button class="ag-btn" data-a="retry" data-i="${i}">إعادة المحاولة</button>${s.tool !== 'report' ? `<button class="ag-btn" data-a="skip" data-i="${i}">تخطي الخطوة</button>` : ''}</div>` : ''}</div>${s.status ? `<span class="st">${STATUS[s.status] || ''}</span>` : ''}</li>`).join('') + '</ol>';
+  }
+  function histHTML() {
+    if (!hist.length) return '';
+    return `<div class="ag-card"><h3>المهام السابقة</h3><div class="ag-hist">${hist.map((h, i) => `<button data-a="open" data-i="${i}"><span>${E(h.goal.slice(0, 60))}</span><span>${h.status === 'done' ? '✅ مكتملة' : '⚠️ غير مكتملة'}</span></button>`).join('')}</div></div>`;
+  }
+  function render() {
+    const m = root(); if (!m) return;
+    const p = S.phase;
+    let h = '<div class="ag-hero"><div class="hero">🤖</div><h1>وكيل الذكاء الاصطناعي</h1><p>اكتب هدفًا أو مهمة كبيرة، والوكيل يخطط وينفذ خطوة بخطوة بعد موافقتك.</p></div>';
+    if (p === 'input' || p === 'planning') {
+      h += `<div class="ag-card"><h3>الهدف</h3><textarea id="agGoal" placeholder="مثال: ابحث عن الطاقة الشمسية واكتب تقريرًا قصيرًا عن مميزاتها وعيوبها" ${p === 'planning' ? 'disabled' : ''}>${E(S.goal)}</textarea>
+      <div class="ag-row"><label class="ag-btn">📎 إرفاق ملف (PDF / Word / TXT)<input type="file" id="agFile" accept=".pdf,.docx,.txt" hidden></label>${S.fileName ? `<span class="filechip">📄 ${E(S.fileName)} <button type="button" data-a="rmfile">✕</button></span>` : ''}</div>
+      ${S.error ? `<div class="ag-warn">${E(S.error)}</div>` : ''}
+      <div class="ag-row"><button class="ag-btn pri" data-a="plan" ${p === 'planning' ? 'disabled' : ''}>${p === 'planning' ? 'جارٍ إعداد الخطة...' : 'إنشاء الخطة'}</button></div>
+      <div class="ag-note">حدود الأمان: حتى ${LIMITS.steps} خطوات، حتى ${LIMITS.maxLlm} طلبات للنموذج في المهمة، وأقصى وقت ${LIMITS.maxMs / 60000} دقائق. الخدمة المجانية محدودة (حوالي 50 طلبًا في اليوم لكل الموقع)، فكل مهمة تستهلك عدة طلبات.</div></div>`;
+      h += histHTML();
+    } else if (p === 'approve') {
+      const pl = S.plan;
+      h += `<div class="ag-card"><h3>خطة التنفيذ</h3>${pl.summary ? `<div class="ag-note" style="margin:0 0 6px">${E(pl.summary)}</div>` : ''}${stepsHTML(false)}
+      ${pl.fallback ? '<div class="ag-warn">هذه خطة افتراضية لأن النموذج لم يرجّع خطة مفهومة.</div>' : ''}
+      ${pl.unsupported?.length ? `<div class="ag-warn"><b>غير مدعوم حاليًا (لن يُنفذ):</b><br>${pl.unsupported.map(E).join('<br>')}</div>` : ''}
+      <div class="ag-warn"><b>طلب موافقة:</b> التنفيذ سيرسل بيانات إلى خدمات خارجية:<br>${pl.external.map(x => '• ' + E(x)).join('<br>')}<br>الوكيل لا يرسل بريدًا ولا ينشر ولا يعدّل أو يحذف ملفاتك. ملف التقرير لا يُحمَّل إلا لما تضغط تحميل. يستهلك حتى ${pl.llmRequests} طلبات للنموذج.</div>
+      <div class="ag-row"><button class="ag-btn pri" data-a="start">موافقة وبدء التنفيذ</button><button class="ag-btn" data-a="back">تعديل الهدف</button><button class="ag-btn dng" data-a="cancel">إلغاء</button></div></div>`;
+    } else {
+      const done = p === 'done';
+      h += `<div class="ag-card"><h3>${done ? 'اكتملت المهمة' : p === 'stopped' ? 'المهمة متوقفة' : 'جارٍ التنفيذ'}</h3><div class="ag-note" style="margin:0 0 6px">الهدف: ${E(S.goal)}</div>${stepsHTML(true)}
+      ${S.error ? `<div class="ag-warn">${E(S.error)}</div>` : ''}
+      <div class="ag-row">${running ? '<button class="ag-btn dng" data-a="stop">⏹ إيقاف</button>' : ''}${p === 'stopped' && !running && !S.steps.some(s => s.status === 'failed') ? '<button class="ag-btn pri" data-a="resume">متابعة</button>' : ''}${!running ? '<button class="ag-btn" data-a="new">مهمة جديدة</button>' : ''}</div></div>`;
+      if (done && S.report) {
+        h += `<div class="ag-card"><h3>النتيجة النهائية</h3><div class="md">${md(S.report)}</div>${S.sources.length ? '<div class="sources">' + S.sources.map((s, i) => `<a class="src" target="_blank" rel="noopener" href="${E(s.url)}">[${i + 1}] ${E(s.title)}</a>`).join('') + '</div>' : '<div class="ag-note">لم تُستخدم مصادر إنترنت في هذه المهمة.</div>'}
+        <div class="ag-row"><button class="ag-btn" data-a="copy">نسخ</button><button class="ag-btn" data-a="dlmd">تحميل .md</button><button class="ag-btn" data-a="dlhtml">تحميل .html</button></div></div>`;
+      }
+    }
+    m.innerHTML = h;
+    const sc = document.getElementById('agent');
+    if (p === 'running') sc.scrollTop = sc.scrollHeight;
+  }
+
+  // ---- actions ----
+  async function makePlan() {
+    const g = document.getElementById('agGoal')?.value.trim() ?? S.goal;
+    if (g.length < 5) { S.error = 'اكتب الهدف بتفصيل أكتر (5 حروف على الأقل).'; render(); return; }
+    S.goal = g; S.error = ''; S.phase = 'planning'; render();
+    try {
+      const r = await A('/api/agent', { action: 'plan', goal: g, hasFile: !!S.fileText, fileName: S.fileName });
+      if (!r.ok) { S.phase = 'input'; S.error = r.error || 'تعذر إنشاء الخطة.'; render(); return; }
+      S.plan = r; S.steps = r.steps.map(s => ({ ...s, status: '', output: '', sources: [], error: '' })); S.llm = 1; S.phase = 'approve';
+    } catch { S.phase = 'input'; S.error = 'تعذر الاتصال بالخادم، جرب تاني.'; }
+    render();
+  }
+  async function run() {
+    if (running) return;
+    running = true; stopFlag = false; S.phase = 'running'; S.error = '';
+    S.steps.forEach(s => { if (s.status === '' || s.status === 'running') s.status = 'pending'; });
+    render();
+    const t0 = Date.now(), base = S.usedMs;
+    for (let i = 0; i < S.steps.length; i++) {
+      const s = S.steps[i];
+      if (s.status === 'completed' || s.status === 'skipped') continue;
+      if (stopFlag) break;
+      S.usedMs = base + Date.now() - t0;
+      if (S.usedMs > LIMITS.maxMs) { S.error = 'تم الوصول لأقصى وقت للمهمة. تم الإيقاف.'; stopFlag = true; break; }
+      const isLlm = LLM_TOOLS.includes(s.tool);
+      if (isLlm && S.llm >= LIMITS.maxLlm + (s.tool === 'report' ? 2 : 0)) { S.error = 'تم الوصول لأقصى عدد طلبات للنموذج في هذه المهمة.'; stopFlag = true; break; }
+      s.status = 'running'; s.error = ''; render();
+      ctl = new AbortController();
+      const results = S.steps.slice(0, i).map(x => ({ title: x.title, tool: x.tool, status: x.status, output: x.output, sources: x.sources }));
+      try {
+        if (isLlm) S.llm++;
+        const r = await A('/api/agent', { action: 'step', goal: S.goal, step: { title: s.title, tool: s.tool, input: s.input }, results, fileText: S.fileText }, ctl.signal);
+        if (r.ok) { s.status = 'completed'; s.output = r.output; s.sources = r.sources || []; if (s.tool === 'report') { S.report = r.output; S.sources = r.sources || []; } }
+        else { s.status = 'failed'; s.error = r.error || 'فشلت الخطوة'; stopFlag = true; }
+      } catch (e) {
+        if (e.name === 'AbortError') { s.status = 'pending'; stopFlag = true; }
+        else { s.status = 'failed'; s.error = 'تعذر الاتصال بالخادم.'; stopFlag = true; }
+      }
+      render();
+    }
+    S.usedMs = base + Date.now() - t0;
+    running = false; ctl = null;
+    const last = S.steps[S.steps.length - 1];
+    S.phase = last.status === 'completed' ? 'done' : 'stopped';
+    record(); render();
+  }
+  function record() {
+    if (!S.id) S.id = Date.now();
+    const rec = { id: S.id, goal: S.goal, status: S.phase === 'done' ? 'done' : 'partial', steps: S.steps, report: S.report, sources: S.sources, at: Date.now() };
+    hist = hist.filter(h => h.id !== S.id); hist.unshift(rec); saveHist();
+  }
+  const dl = (name, type, text) => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type })); a.download = name; a.click(); };
+  const htmlDoc = () => `<!doctype html><html lang="ar" dir="rtl"><meta charset="utf-8"><title>${E(S.goal.slice(0, 60))}</title><body style="font-family:Tahoma,sans-serif;max-width:800px;margin:30px auto;line-height:1.8;padding:0 16px">${md(S.report)}${S.sources.length ? '<hr><h3>المصادر</h3><ol>' + S.sources.map(s => `<li><a href="${E(s.url)}">${E(s.title)}</a></li>`).join('') + '</ol>' : ''}</body></html>`;
+
+  root().addEventListener('click', async e => {
+    const b = e.target.closest('[data-a]'); if (!b) return;
+    const a = b.dataset.a, i = +b.dataset.i;
+    if (a === 'plan') return makePlan();
+    if (a === 'start') return run();
+    if (a === 'stop') { stopFlag = true; ctl?.abort(); return; }
+    if (a === 'resume') return run();
+    if (a === 'retry') { S.steps[i].status = 'pending'; S.steps[i].error = ''; return run(); }
+    if (a === 'skip') { S.steps[i].status = 'skipped'; S.steps[i].error = ''; return run(); }
+    if (a === 'back') { S.phase = 'input'; return render(); }
+    if (a === 'cancel' || a === 'new') { const k = hist; S = fresh(); return render(); }
+    if (a === 'rmfile') { S.fileName = ''; S.fileText = ''; return render(); }
+    if (a === 'copy') { navigator.clipboard.writeText(S.report); b.textContent = 'تم'; return; }
+    if (a === 'dlmd') return dl('report.md', 'text/markdown;charset=utf-8', S.report + (S.sources.length ? '\n\n## المصادر\n' + S.sources.map((s, n) => `${n + 1}. [${s.title}](${s.url})`).join('\n') : ''));
+    if (a === 'dlhtml') return dl('report.html', 'text/html;charset=utf-8', htmlDoc());
+    if (a === 'open') { const h = hist[i]; S = { ...fresh(), id: h.id, goal: h.goal, steps: h.steps, report: h.report, sources: h.sources, phase: h.status === 'done' ? 'done' : 'stopped' }; return render(); }
+  });
+  root().addEventListener('input', e => { if (e.target.id === 'agGoal') S.goal = e.target.value; });
+  root().addEventListener('change', async e => {
+    if (e.target.id !== 'agFile') return;
+    const f = e.target.files[0]; if (!f) return;
+    S.goal = document.getElementById('agGoal')?.value ?? S.goal;
+    const b64 = await new Promise(r => { const x = new FileReader(); x.onload = () => r(x.result.split(',')[1]); x.readAsDataURL(f); });
+    try { const r = await A('/api/extract', { name: f.name, data: b64 }); if (r.error) { S.error = r.error; } else { S.fileText = r.text; S.fileName = f.name; S.error = ''; } }
+    catch { S.error = 'تعذر رفع الملف.'; }
+    render();
+  });
+  window.addEventListener('beforeunload', e => { if (running) { e.preventDefault(); e.returnValue = ''; } });
+})();
