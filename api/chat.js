@@ -86,7 +86,7 @@ export default async function handler(req, res) {
   if (fileText) msgs = [{ role: 'system', content: 'أرفق المستخدم مستندًا. أجب اعتمادًا عليه ولا تخترع ما ليس فيه (قد يكون مقتطفات من مستند طويل مفصولة بـ [...]):\n' + pickChunks(fileText, msgs.length ? msgs[msgs.length - 1].content : '') }, ...msgs];
   const mem = (Array.isArray(memory) ? memory : []).slice(0, 20).map(x => String(x).slice(0, 300)).filter(Boolean);
   if (mem.length) msgs = [{ role: 'system', content: 'معلومات كتبها المستخدم بنفسه عن نفسه وعن تفضيلاته (يمكنه حذفها في أي وقت). استخدمها عند الصلة فقط ولا تذكرها بدون داعٍ:\n- ' + mem.join('\n- ') }, ...msgs];
-  msgs = [{ role: 'system', content: SYSTEM_PROMPT }, ...msgs];
+  msgs = [{ role: 'system', content: SYSTEM_PROMPT }, { role: 'system', content: 'أجب بنفس لغة رسالة المستخدم الأخيرة: لو كتب بالعربية أجب بالعربية (وبالعامية المصرية لو كتب عامية)، ولو كتب بالإنجليزية أجب بالإنجليزية، ولو بلغة أخرى أجب بنفسها. لا تخلط لغتين في الرد الواحد.' }, ...msgs];
   const hasImage = !!image && /^data:image\//.test(image);
   if (hasImage && msgs.length) {
     const last = msgs[msgs.length - 1];
