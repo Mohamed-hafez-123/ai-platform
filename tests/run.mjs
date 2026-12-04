@@ -19,6 +19,16 @@ for (const c of cases) {
   rows.push({ id: c.id, ok, ms: Date.now() - t0, via, fails: fails.join('; '), reply: reply.replace(/\s+/g, ' ').slice(0, 80) });
   await new Promise(r => setTimeout(r, 1500));
 }
+// Agent plan check (used by the unified chat): a task goal must produce a plan that has a search step and a final report step.
+{
+  const t0 = Date.now(); let fails = [];
+  try {
+    const r = await fetch(base + '/api/agent', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'plan', goal: 'ابحث عن الطاقة الشمسية واكتب تقريرا عن مميزاتها وعيوبها' }), signal: AbortSignal.timeout(70000) });
+    const j = await r.json(); const tools = (j.steps || []).map(s => s.tool);
+    if (!j.ok) fails.push('plan failed'); if (!tools.includes('search')) fails.push('no search step'); if (tools.at(-1) !== 'report') fails.push('no final report step');
+    rows.push({ id: 'agent-plan', ok: !fails.length, ms: Date.now() - t0, via: j.native ? 'native tools' : 'json plan', fails: fails.join('; '), reply: tools.join(' > ') }); if (!fails.length) pass++;
+  } catch (e) { rows.push({ id: 'agent-plan', ok: false, ms: Date.now() - t0, via: '', fails: String(e.name), reply: '' }); }
+}
 console.log('| case | result | ms | model | notes |\n|---|---|---|---|---|');
 for (const r of rows) console.log(`| ${r.id} | ${r.ok ? 'PASS' : 'FAIL'} | ${r.ms} | ${r.via} | ${r.fails || r.reply} |`);
 console.log(`\nScore: ${pass}/${rows.length}`);
