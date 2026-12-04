@@ -119,10 +119,10 @@ const norm = w => String(w).replace(/[\u064b-\u0652]/g, '').replace(/[Ø£Ø¥Ø
 const terms = q => String(q).replace(/[Ø?!.,Ø:Ø"'()]/g, ' ').split(/\s+/).filter(w => w.length >= 3).map(norm);
 // Drop results that share no word with the question: "Ø§ÙÙØ±ÙØ®" must not pull a football club
 // unless it is the only thing found.
-function keepRelevant(q, docs, titleOnly = false) {
-  const ts = terms(q); if (!ts.length || docs.length < 2) return docs;
+export function keepRelevant(q, docs, titleOnly = false) {
+  const ts = terms(q); if (!ts.length) return docs;
   // Academic titles must contain every term; encyclopedic results only need one (they are long).
-  const hit = d => { const hay = norm(d.title) + (titleOnly ? '' : ' ' + norm((d.text || '').slice(0, 400))); return titleOnly ? ts.every(t => hay.includes(t)) : ts.some(t => hay.includes(t)); };
+  const hit = d => { const hay = norm(d.title) + (titleOnly ? '' : ' ' + norm((d.text || d.body || '').slice(0, 400))); return titleOnly ? ts.every(t => hay.includes(t)) : ts.some(t => hay.includes(t)); };
   const good = docs.filter(hit);
   return good.length ? good : [];
 }
