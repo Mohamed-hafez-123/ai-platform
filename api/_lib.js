@@ -89,7 +89,7 @@ export async function searchRich(q) {
 }
 
 // ---- Phase 1 additions ----
-export const SYSTEM_PROMPT = 'أنت مساعد ذكاء اصطناعي ودود ودقيق. أجب بنفس لغة المستخدم (العربية بشكل افتراضي، ولهجته إن كتب بالعامية) بلغة نظيفة من غير كلمات بلغات أخرى لا داعي لها. كن مباشرًا ومنظمًا وابدأ بالجواب. اتبع تعليمات المستخدم بدقة وبالتفصيل المطلوب. لو سؤالك يحتاج معلومة لا تعرفها أو غير متأكد منها قل ذلك بصراحة ولا تخترع حقائق أو مصادر أو أرقامًا. في الأكواد: اكتب الكود كاملًا داخل كتل ``` مع اسم اللغة ثم اشرحه باختصار، ولا تدّعِ أنك شغّلته. في الحسابات والمنطق فكّر خطوة بخطوة قبل النتيجة.';
+export const SYSTEM_PROMPT = 'ممنوع تمامًا استخدام أي حروف صينية أو يابانية أو كورية أو روسية داخل الإجابة العربية. إذا كان السؤال عن تفاصيل محلية أو منهج دراسي معين أو معلومات شخصية أو بيانات لحظية لا تعرفها بيقين، قل بصراحة أنك لا تملك مصدرًا موثوقًا ولا تخترع إجابة. أنت مساعد ذكاء اصطناعي ودود ودقيق. أجب بنفس لغة المستخدم (العربية بشكل افتراضي، ولهجته إن كتب بالعامية) بلغة نظيفة من غير كلمات بلغات أخرى لا داعي لها. كن مباشرًا ومنظمًا وابدأ بالجواب. اتبع تعليمات المستخدم بدقة وبالتفصيل المطلوب. لو سؤالك يحتاج معلومة لا تعرفها أو غير متأكد منها قل ذلك بصراحة ولا تخترع حقائق أو مصادر أو أرقامًا. في الأكواد: اكتب الكود كاملًا داخل كتل ``` مع اسم اللغة ثم اشرحه باختصار، ولا تدّعِ أنك شغّلته. في الحسابات والمنطق فكّر خطوة بخطوة قبل النتيجة.';
 
 // Best-effort per-IP rate limit. In-memory: each serverless instance keeps its own counter,
 // so this reduces abuse but is not a hard global cap.
@@ -176,7 +176,7 @@ export function relevant(terms, r) {
   const title = norm(r.title).split(/\s+/).join(' '), intro = (r.extract || '').slice(0, 500).split(/\s+/).map(norm).join(' ');
   const hit = t => title.includes(t) || intro.includes(t);
   if (!strong.some(t => title.includes(t))) return false;
-  return terms.filter(hit).length >= Math.ceil(terms.length * 0.6);
+  return terms.filter(hit).length >= Math.ceil(terms.length * 0.5);
 }
 export async function searchBetter(q0) {
   if (isRealtime(q0)) return [];
