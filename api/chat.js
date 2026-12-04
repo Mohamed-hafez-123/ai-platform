@@ -23,7 +23,10 @@ export default async function handler(req, res) {
     if (!hits.length) {
       try { hits = (await searchBetter(q)).map(o => ({ title: o.title, body: o.extract || o.snippet, url: o.url, published: null, reliability: 3, score: 0.3, src: 'wikipedia' })); } catch {}
     }
-    sources = hits.map(h => ({ title: h.title, url: h.url, published: h.published || null, reliability: h.reliability || 3, snippet: String(h.body || '').slice(0, 240), score: h.score }));
+    // One entry per document for display (chunks of the same article collapse), full evidence in the prompt.
+    const seen = new Set();
+    sources = hits.filter(h => { const k = h.url || h.title; if (seen.has(k)) return false; seen.add(k); return true; })
+      .map(h => ({ title: h.title, url: h.url, published: h.published || null, reliability: h.reliability || 3, snippet: String(h.body || '').slice(0, 240), score: h.score }));
     const REL = { 1: 'جهة رسمية', 2: 'بحث محكّم', 3: 'مرجع/جامعي', 4: 'صحافة', 5: 'غير موثّق' };
     if (sources.length) {
       const ctx = hits.map((h, i) => `[${i + 1}] ${h.title} — ${h.src || 'مصدر'}${h.published ? '، ' + h.published : ''}، موثوقية: ${REL[h.reliability] || 'مرجع'}\n${String(h.body || '').slice(0, 1200)}\n${h.url || ''}`).join('\n\n');
