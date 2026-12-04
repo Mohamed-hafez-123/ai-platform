@@ -142,7 +142,29 @@ export function rateLimit(req, res, max = 30, windowMs = 600000) {
 // guests are keyed by IP. If Supabase is unreachable we fail open so chat never breaks.
 const SB_URL = process.env.SUPABASE_URL || 'https://giulbepopzghtzvqaudt.supabase.co';
 const SB_ANON = process.env.SUPABASE_ANON_KEY || 'sb_publishable_oLJMfrkc2P1Qsz5JC9KSJg_yCDpyAlr';
-const DAILY = { chat: 25, agent: 15, image: 8, guest: 15, global: 45, kb: 200 };
+// Limits, env-tunable. Per-account caps are the real guard; the global number is only a
+// last-resort breaker for the whole platform. Measured free ceilings (Dec 2026):
+// Cloudflare Workers AI 10,000 Neurons/day (~700 typical replies), OpenRouter free models
+// 20 req/min and 50 req/day per account, both reset at 00:00 UTC.
+const num = (v, d) => { const n = Number(v); return Number.isFinite(n) && n > 0 ? n : d; };
+const DAILY = {
+  chat: num(process.env.LIMIT_CHAT, 30),
+  agent: num(process.env.LIMIT_AGENT, 12),
+  image: num(process.env.LIMIT_IMAGE, 6),
+  guest: num(process.env.LIMIT_GUEST, 10),
+  global: num(process.env.LIMIT_GLOBAL, 300),
+  kb: num(process.env.LIMIT_KB, 200),
+};
+const KIND_NOUN = { chat: 'رسالة', agent: 'مهمة', image: 'صورة', kb: 'طلب' };
+// Next 00:00 UTC expressed in Cairo local time, so the message says when the limit really returns.
+function resetText() {
+  try {
+    const now = new Date();
+    const reset = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1));
+    const t = reset.toLocaleString('ar-EG-u-nu-latn', { timeZone: 'Africa/Cairo', hour: 'numeric', minute: '2-digit' });
+    return t || '2:00 صباحًا';
+  } catch { return '2:00 صباحًا'; }
+}
 function quotaBlock(res, msg, left) {
   if (left !== undefined) res.setHeader('X-Usage-Left', String(left));
   res.status(429).json({ ok: false, busy: true, quota: true, error: msg, reply: msg });
@@ -159,15 +181,21 @@ export async function quota(req, res, kind = 'chat') {
     const headers = { 'Content-Type': 'application/json', apikey: SB_ANON, Authorization: 'Bearer ' + (signed ? token : SB_ANON) };
     const rpc = (fn, body) => fetch(SB_URL + '/rest/v1/rpc/' + fn, { method: 'POST', headers, body: JSON.stringify(body), signal: AbortSignal.timeout(4000) })
       .then(async r => ({ ok: r.ok, v: await r.json().catch(() => null) })).catch(() => ({ ok: false, v: null }));
-    const [mine, glob] = await Promise.all([rpc('bump_usage', { p_key: key }), rpc('bump_global', {})]);
+    // Per-account first: a request over the caller's own limit must never consume the shared pool,
+    // otherwise one person can starve everyone else.
+    const mine = await rpc('bump_usage', { p_key: key });
     if (!mine.ok || typeof mine.v !== 'number') return true; // fail open
-    const n = mine.v, g = typeof glob.v === 'number' ? glob.v : 0;
+    const n = mine.v;
     res.setHeader('X-Usage-Limit', String(limit));
     res.setHeader('X-Usage-Left', String(Math.max(0, limit - n)));
-    if (g > DAILY.global) return quotaBlock(res, 'خلص الحد اليومي المجاني للمنصة كلها. الخدمة ترجع تشتغل بعد منتصف الليل بتوقيت UTC.', 0);
+    const noun = KIND_NOUN[kind] || 'رسالة';
     if (n > limit) return quotaBlock(res, signed
-      ? `خلص حدك اليومي (${limit} رسالة على الحساب). الحد يرجع يتجدد بعد منتصف الليل UTC.`
-      : `خلص حدك اليومي كضيف (${limit} رسالة). اعمل حساب مجاني أو جرب تاني بعد منتصف الليل UTC.`, 0);
+      ? `خلص حدك اليومي (${limit} ${noun} على حسابك). بيرجع يتجدد الساعة ${resetText()} بتوقيت القاهرة.`
+      : `خلص حدك اليومي كضيف (${limit} ${noun}). اعمل حساب مجاني وحدك هيكون أعلى، أو جرب تاني الساعة ${resetText()} بتوقيت القاهرة.`, 0);
+    // Global breaker: last resort only, and only after the caller passed their own limit.
+    const glob = await rpc('bump_global', {});
+    const g = typeof glob.v === 'number' ? glob.v : 0;
+    if (g > DAILY.global) return quotaBlock(res, `الخدمة وصلت لحدها اليومي المجاني كله (حماية للمنصة من الاستهلاك الزايد). بيرجع يشتغل الساعة ${resetText()} بتوقيت القاهرة.`, 0);
     return true;
   } catch { return true; }
 }
