@@ -121,6 +121,8 @@ body:not(.is-home) .homebar{display:none}
 .vbody{flex:1;overflow:auto;padding:6px 16px 118px;max-width:560px;width:100%;margin:0 auto;scrollbar-width:none;-ms-overflow-style:none}
 .vbody::-webkit-scrollbar{width:0;height:0}
 body.tabs-on .view{padding-bottom:64px}
+.vbody{-webkit-mask-image:linear-gradient(to bottom,#000 calc(100% - 26px),transparent);mask-image:linear-gradient(to bottom,#000 calc(100% - 26px),transparent)}
+#side{scrollbar-width:none}#side::-webkit-scrollbar{width:0}
 body.tabs-on .vbody{padding-bottom:18px}
 body.tabs-on .bar{display:none}
 .hbanner{padding:20px;border-radius:22px;background:linear-gradient(135deg,#27c4ff,#6b4bff 70%,#8b3dff);color:#fff;margin-bottom:14px}
