@@ -141,6 +141,7 @@ $('#new').onclick = newChat;
 const toggle = (id, get, set) => { $(id).onclick = () => { set(!get()); $(id).classList.toggle('on', get()); }; };
 toggle('#web', () => webOn, v => webOn = v); toggle('#img', () => imgOn, v => imgOn = v); toggle('#tts', () => ttsOn, v => { ttsOn = v; if (!v) speechSynthesis.cancel(); });
 
+$('#cam').onchange = () => { const f = $('#cam').files[0]; if (!f) return; const dt = new DataTransfer(); dt.items.add(f); $('#file').files = dt.files; $('#file').dispatchEvent(new Event('change')); $('#cam').value = ''; };
 $('#file').onchange = async e => {
   const f = e.target.files[0]; if (!f) return;
   if (/^image\//.test(f.type)) { imageData = await shrink(f); fileName = f.name; const c = $('#filechip'); c.hidden = false; c.innerHTML = `🖼 ${esc(f.name)} <button type="button">✕</button>`; c.querySelector('button').onclick = () => { imageData = ''; c.hidden = true; $('#file').value = ''; }; return; }
@@ -233,3 +234,16 @@ function imgDetect(t) {
     || /\b(generate|create|make|produce)\s+(me\s+)?(an?\s+)?(image|picture|photo|illustration|drawing)\b/i.test(t)
     || /\b(send|give|show)\s+me\s+(an?\s+)?(image|picture|photo)\s+of\b/i.test(t);
 }
+
+// ---- composer "+" menu and greeting ----
+(() => {
+  const menu = $('#plusmenu'), plus = $('#plus');
+  const set = open => { menu.hidden = !open; plus.setAttribute('aria-expanded', open); plus.classList.toggle('open', open); };
+  plus.onclick = e => { e.stopPropagation(); set(menu.hidden); };
+  document.addEventListener('click', e => { if (!menu.hidden && !e.target.closest('#plusmenu') && e.target !== plus) set(false); });
+  ['#img', '#web', '#tts'].forEach(id => $(id).addEventListener('click', () => setTimeout(() => set(false), 150)));
+  $('#file').addEventListener('click', () => setTimeout(() => set(false), 150)); $('#cam').addEventListener('click', () => setTimeout(() => set(false), 150));
+  const hr = new Date().getHours(); const hello = hr < 5 ? 'سهران' : hr < 12 ? 'صباح الخير' : hr < 18 ? 'أهلاً' : 'مساء الخير';
+  const nm = (() => { try { for (const x of JSON.parse(localStorage.mem || '[]')) { const m = String(x).match(/اسمي\s+([\u0600-\u06ffA-Za-z]+)/); if (m) return m[1]; } } catch {} return localStorage.userName || ''; })();
+  $('#greet').textContent = nm ? `${hello} يا ${nm}، تحب نعمل إيه النهاردة؟` : `${hello}، تحب نعمل إيه النهاردة؟`;
+})();
