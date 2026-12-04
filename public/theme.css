@@ -22,10 +22,10 @@ header{border:0;background:transparent;padding:max(38px,calc(env(safe-area-inset
 #menu{display:grid!important;width:34px;height:34px;border:0;background:none;backdrop-filter:none;color:#F5F4FA;margin-inline-start:-4px}
 [data-theme=light] #menu{color:#141322}
 .hbrand{flex:1;text-align:center;display:flex;flex-direction:column;line-height:1.32;min-width:0}
-.hbrand b{display:flex;align-items:center;justify-content:center;gap:8px;font-size:22px;font-weight:700;color:#FBFAFF;letter-spacing:0}
+.hbrand b{display:flex;align-items:center;justify-content:center;gap:7px;font-size:20px;font-weight:700;color:#FBFAFF;letter-spacing:0}
 [data-theme=light] .hbrand b{color:#141322}
 .hbrand b .hstar{flex:none;filter:drop-shadow(0 0 8px #8b5cf6aa)}
-.hbrand small{color:var(--mute);font-size:13.5px;font-weight:400;letter-spacing:0}
+.hbrand small{color:var(--mute);font-size:11.5px;font-weight:400;letter-spacing:0}
 header .title{display:none}
 .modes{display:none}
 
@@ -54,7 +54,7 @@ aside{background:linear-gradient(180deg,#121020,#08070c);width:300px;border:0;pa
 .logo-svg{display:none}
 [data-theme=light] .logo-img{display:none}
 [data-theme=light] .logo-svg{display:block;width:min(300px,84vw);filter:drop-shadow(0 0 26px rgba(124,58,237,.25))}
-.hero-title{font-size:40px;font-weight:700;color:#FDFDFF;margin:21px 0 12px;line-height:1.25;letter-spacing:0}
+.hero-title{font-size:26px;font-weight:700;color:#FDFDFF;margin:24px 0 14px;line-height:1.25;letter-spacing:0}
 [data-theme=light] .hero-title{color:#141322}
 .hero-sub{color:var(--mute);font-size:19px;margin:0;font-weight:400}
 #welcome .chips{display:none}
