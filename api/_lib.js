@@ -1,5 +1,5 @@
 // Providers are tried in order. A provider with no key is skipped. (v3)
-const GEMINI_KEY = process.env.GEMINI_API_KEY || '';
+const GEMINI_KEY = process.env.GOOGLE_API_KEY || process.env.GEMINI_API_KEY || '';
 const GEMINI_URL = 'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions';
 const GEMINI_MODELS = (process.env.GEMINI_MODELS || 'gemini-3.8-flash,gemini-3.5-flash-lite').split(',');
 const GROQ_KEY = process.env.GROQ_API_KEY || '';
@@ -142,7 +142,7 @@ export function rateLimit(req, res, max = 30, windowMs = 600000) {
 // guests are keyed by IP. If Supabase is unreachable we fail open so chat never breaks.
 const SB_URL = process.env.SUPABASE_URL || 'https://giulbepopzghtzvqaudt.supabase.co';
 const SB_ANON = process.env.SUPABASE_ANON_KEY || 'sb_publishable_oLJMfrkc2P1Qsz5JC9KSJg_yCDpyAlr';
-const DAILY = { chat: 25, agent: 15, image: 8, guest: 8, global: 45, kb: 200 };
+const DAILY = { chat: 25, agent: 15, image: 8, guest: 15, global: 45, kb: 200 };
 function quotaBlock(res, msg, left) {
   if (left !== undefined) res.setHeader('X-Usage-Left', String(left));
   res.status(429).json({ ok: false, busy: true, quota: true, error: msg, reply: msg });
