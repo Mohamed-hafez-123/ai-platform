@@ -1,1 +1,0 @@
-{"name":"ai-platform","version":"0.1.0","type":"module","scripts":{"start":"node server.js"},"engines":{"node":">=20"},"dependencies":{"mammoth":"^1.13.0","unpdf":"^2.2.3"}}
