@@ -1,4 +1,4 @@
-import { ask, searchRich, rateLimit } from './_lib.js';
+import { ask, searchRich, rateLimit, pickChunks } from './_lib.js';
 export const config = { maxDuration: 60, api: { bodyParser: { sizeLimit: '4mb' } } };
 
 // Tool registry. "llm" tools cost one model request. "external" tells the user what leaves the platform.
@@ -89,7 +89,7 @@ async function runStep(body) {
   let user;
   if (tool === 'analyze_file') {
     if (!fileText) return done({ ok: false, error: 'لا يوجد ملف مرفق' });
-    user = `الهدف العام: ${clip(goal, 800)}\nالمطلوب في هذه الخطوة: ${clip(step.title, 80)} - ${clip(step.input, 200)}\n\nمحتوى الملف:\n${clip(fileText, 9000)}`;
+    user = `الهدف العام: ${clip(goal, 800)}\nالمطلوب في هذه الخطوة: ${clip(step.title, 80)} - ${clip(step.input, 200)}\n\nمحتوى الملف:\n${pickChunks(fileText, (step.title || '') + ' ' + (step.input || '') + ' ' + goal, 9000)}`;
   } else if (tool === 'report') {
     user = `الهدف العام: ${clip(goal, 800)}\n\nاكتب التقرير النهائي بصيغة Markdown (عنوان، ملخص، التفاصيل، خاتمة). استخدم فقط المعلومات الواردة في نتائج الخطوات أدناه، واذكر المصادر بالأرقام مثل [1] عند الاستشهاد، وأضف في النهاية فقرة "ما تم تنفيذه فعليًا" تذكر فيها الخطوات المكتملة والخطوات التي لم تكتمل أو تم تخطيها بصدق. لا تذكر أي خطوة لم تُنفذ.\n\nنتائج الخطوات:\n${context(prior, srcs)}${fileText ? '\n\n(ملاحظة: الملف المرفق متاح فقط في خطوة تحليل الملف.)' : ''}`;
   } else if (tool === 'write_code') {

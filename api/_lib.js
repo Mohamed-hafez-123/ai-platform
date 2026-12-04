@@ -132,3 +132,16 @@ export async function askStream(messages, hasImage, trace, onDelta, signal) {
   }
   return null;
 }
+
+// Long-document helper: keeps the beginning plus the chunks that best match the question (keyword overlap, no model call).
+export function pickChunks(text, query, limit = 9000) {
+  text = String(text || ''); if (text.length <= limit) return text;
+  const size = 1200, chunks = [];
+  for (let i = 0; i < text.length; i += size) chunks.push(text.slice(i, i + size + 200));
+  const words = [...new Set(String(query || '').toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(w => w.length >= 3))];
+  const scored = chunks.map((c, i) => { const lc = c.toLowerCase(); let s = 0; for (const w of words) if (lc.includes(w)) s += 1; return { i, s }; });
+  const keep = new Set([0]);
+  scored.sort((a, b) => b.s - a.s || a.i - b.i);
+  for (const c of scored) { if (keep.size * size >= limit) break; if (c.s > 0 || keep.size < 4) keep.add(c.i); }
+  return [...keep].sort((a, b) => a - b).map(i => chunks[i]).join('\n[...]\n').slice(0, limit + 1500);
+}

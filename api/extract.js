@@ -15,5 +15,5 @@ export default async function handler(req, res) {
     else if (/\.(txt|md|csv)$/i.test(name)) text = buf.toString('utf8');
     else return res.status(400).json({ error: 'نوع الملف غير مدعوم (PDF, DOCX, TXT)' });
   } catch { return res.status(400).json({ error: 'تعذر قراءة الملف' }); }
-  res.json({ text: text.slice(0, 12000) });
+  res.json({ text: text.slice(0, 60000) });
 }
