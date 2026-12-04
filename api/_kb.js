@@ -59,14 +59,23 @@ async function wikiFull(pageid, lang) {
   } catch { return ''; }
 }
 async function wikiSearch(q, lang = 'ar') {
-  const u = `https://${lang}.wikipedia.org/w/api.php?action=query&generator=search&gsrlimit=3&prop=extracts|info|revisions&rvprop=timestamp&rvlimit=1&inprop=url&exintro=1&explaintext=1&exchars=3000&format=json&origin=*&gsrsearch=` + encodeURIComponent(q);
+  const u = `https://${lang}.wikipedia.org/w/api.php?action=query&generator=search&gsrlimit=3&prop=extracts|info&inprop=url&exintro=1&explaintext=1&format=json&origin=*&gsrsearch=` + encodeURIComponent(q);
   const j = await (await fetch(u, { headers: UA, signal: AbortSignal.timeout(9000) })).json();
   const pages = Object.values(j?.query?.pages || {}).sort((a, b) => a.index - b.index).filter(p => p.extract);
   if (pages[0]) { const full = await wikiFull(pages[0].pageid, lang); if (full.length > pages[0].extract.length) pages[0].extract = full; }
+  // Last revision date, fetched per page (the API refuses rvlimit together with a generator).
+  await Promise.all(pages.map(async p => {
+    try {
+      const ru = `https://${lang}.wikipedia.org/w/api.php?action=query&prop=revisions&rvprop=timestamp&rvlimit=1&format=json&origin=*&titles=` + encodeURIComponent(p.title);
+      const rj = await (await fetch(ru, { headers: UA, signal: AbortSignal.timeout(6000) })).json();
+      const pg = Object.values(rj?.query?.pages || {})[0];
+      p.revdate = (pg?.revisions?.[0]?.timestamp || '').slice(0, 10) || null;
+    } catch {}
+  }));
   return pages.map(p => ({
     src: 'wikipedia', ext_id: `${lang}:${p.pageid}`, title: p.title, url: p.fullurl,
     // Wikipedia has no publish date; the last revision date is the honest "as of" marker.
-    published: (p.revisions?.[0]?.timestamp || '').slice(0, 10) || null,
+    published: p.revdate || null,
     reliability: RELIABILITY.wikipedia, lang, text: p.extract,
   }));
 }
