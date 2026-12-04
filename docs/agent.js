@@ -41,7 +41,8 @@
   }
   function histHTML() {
     if (!hist.length) return '';
-    return `<div class="ag-card"><h3>المهام السابقة</h3><div class="ag-hist">${hist.map((h, i) => `<button data-a="open" data-i="${i}"><span>${E(h.goal.slice(0, 60))}</span><span>${h.status === 'done' ? '✅ مكتملة' : '⚠️ غير مكتملة'}</span></button>`).join('')}</div></div>`;
+    const d = t => { try { return new Date(t).toLocaleDateString('ar-EG', { day: 'numeric', month: 'short' }); } catch { return ''; } };
+    return `<div class="ag-card"><h3>المهام السابقة</h3><div class="ag-hist">${hist.map((h, i) => `<button data-a="open" data-i="${i}"><span>${E(h.goal.slice(0, 60))}</span><span>${h.status === 'done' ? '✅ مكتملة' : '⚠️ غير مكتملة'} · ${d(h.at)}</span></button>`).join('')}</div><div class="ag-row"><button class="ag-btn dng" data-a="clearhist">مسح السجل</button></div></div>`;
   }
   function render() {
     const m = root(); if (!m) return;
@@ -66,7 +67,7 @@
       <div class="ag-row"><button class="ag-btn pri" data-a="start">موافقة وبدء التنفيذ</button><button class="ag-btn" data-a="back">تعديل الهدف</button><button class="ag-btn dng" data-a="cancel">إلغاء</button></div></div>`;
     } else {
       const done = p === 'done';
-      h += `<div class="ag-card"><h3>${done ? 'اكتملت المهمة' : p === 'stopped' ? 'المهمة متوقفة' : 'جارٍ التنفيذ'}${p === 'running' ? ` · الخطوة ${Math.min(S.steps.filter(s => s.status === 'completed').length + 1, S.steps.length)} من ${S.steps.length}` : ''}</h3><div class="ag-note" style="margin:0 0 6px">الهدف: ${E(S.goal)}</div>${stepsHTML(true)}
+      h += `<div class="ag-card"><h3>${done ? 'اكتملت المهمة' : p === 'stopped' ? 'المهمة متوقفة' : 'جارٍ التنفيذ'}${p === 'running' ? ` · الخطوة ${Math.min(S.steps.filter(s => s.status === 'completed').length + 1, S.steps.length)} من ${S.steps.length}` : ''}</h3><div class="ag-note" style="margin:0 0 6px">الهدف: ${E(S.goal)}</div>${!running && (p === 'done' || p === 'stopped') ? `<div class="ag-note" style="margin:0 0 8px">${p === 'done' ? 'تم في' : 'توقفت بعد'} ${Math.max(1, Math.round(S.usedMs / 1000))} ثانية · ${S.llm} طلب للنموذج${p === 'stopped' && S.steps.some(s => s.status === 'failed') ? ' · خطوة فشلت، تقدر تعيدها أو تتخطاها' : ''}</div>` : ''}${stepsHTML(true)}
       ${S.error ? `<div class="ag-warn">${E(S.error)}</div>` : ''}
       <div class="ag-row">${running ? '<button class="ag-btn dng" data-a="stop">⏹ إيقاف</button>' : ''}${p === 'stopped' && !running && !S.steps.some(s => s.status === 'failed') ? '<button class="ag-btn pri" data-a="resume">متابعة</button>' : ''}${!running ? '<button class="ag-btn" data-a="new">مهمة جديدة</button>' : ''}</div></div>`;
       if (done && S.report) {
@@ -134,7 +135,7 @@
   }
   function record() {
     if (!S.id) S.id = Date.now();
-    const rec = { id: S.id, goal: S.goal, status: S.phase === 'done' ? 'done' : 'partial', steps: S.steps, report: S.report, sources: S.sources, at: Date.now() };
+    const rec = { id: S.id, goal: S.goal, status: S.phase === 'done' ? 'done' : 'partial', steps: S.steps, report: S.report, sources: S.sources, at: Date.now(), ms: S.usedMs, llm: S.llm };
     hist = hist.filter(h => h.id !== S.id); hist.unshift(rec); saveHist();
   }
   const dl = (name, type, text) => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type })); a.download = name; a.click(); };
@@ -154,6 +155,7 @@
     if (a === 'back') { S.phase = 'input'; return render(); }
     if (a === 'cancel' || a === 'new') { S = fresh(); return render(); }
     if (a === 'rmfile') { S.fileName = ''; S.fileText = ''; return render(); }
+    if (a === 'clearhist') { if (!confirm('مسح سجل المهام من هذا الجهاز؟')) return; hist = []; try { localStorage.removeItem('agentTasks'); } catch {} return render(); }
     if (a === 'copy') { navigator.clipboard.writeText(S.report); b.textContent = 'تم'; return; }
     if (a === 'dlmd') return dl('report.md', 'text/markdown;charset=utf-8', S.report + (S.sources.length ? '\n\n## المصادر\n' + S.sources.map((s, n) => `${n + 1}. [${s.title}](${s.url})`).join('\n') : ''));
     if (a === 'dlhtml') return dl('report.html', 'text/html;charset=utf-8', htmlDoc());
