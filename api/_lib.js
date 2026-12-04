@@ -154,6 +154,9 @@ const DAILY = {
   guest: num(process.env.LIMIT_GUEST, 10),
   global: num(process.env.LIMIT_GLOBAL, 300),
   kb: num(process.env.LIMIT_KB, 200),
+  // Abuse backstop for guests: a forged device id must not be enough to dodge the limit, so every
+  // guest request also counts against its IP with a much higher ceiling.
+  guestIp: num(process.env.LIMIT_GUEST_IP, 40),
 };
 const KIND_NOUN = { chat: 'رسالة', agent: 'مهمة', image: 'صورة', kb: 'طلب' };
 // Next 00:00 UTC expressed in Cairo local time, so the message says when the limit really returns.
@@ -176,7 +179,9 @@ export async function quota(req, res, kind = 'chat') {
     const token = raw.startsWith('Bearer ') ? raw.slice(7).trim() : '';
     const signed = token.split('.').length === 3;
     const ip = String(req.headers['x-forwarded-for'] || req.socket?.remoteAddress || 'x').split(',')[0].trim();
-    const key = signed ? '' : 'ip:' + ip;
+    const dev = String(req.headers['x-device'] || '').trim().slice(0, 64);
+    const devOk = /^[A-Za-z0-9_-]{8,64}$/.test(dev);
+    const key = signed ? '' : (devOk ? 'dev:' + dev : 'ip:' + ip);
     const limit = signed ? (DAILY[kind] || DAILY.chat) : DAILY.guest;
     const headers = { 'Content-Type': 'application/json', apikey: SB_ANON, Authorization: 'Bearer ' + (signed ? token : SB_ANON) };
     const rpc = (fn, body) => fetch(SB_URL + '/rest/v1/rpc/' + fn, { method: 'POST', headers, body: JSON.stringify(body), signal: AbortSignal.timeout(4000) })
@@ -192,6 +197,11 @@ export async function quota(req, res, kind = 'chat') {
     if (n > limit) return quotaBlock(res, signed
       ? `خلص حدك اليومي (${limit} ${noun} على حسابك). بيرجع يتجدد الساعة ${resetText()} بتوقيت القاهرة.`
       : `خلص حدك اليومي كضيف (${limit} ${noun}). اعمل حساب مجاني وحدك هيكون أعلى، أو جرب تاني الساعة ${resetText()} بتوقيت القاهرة.`, 0);
+    // Guest abuse backstop: same counter table, keyed by IP, generous ceiling.
+    if (!signed) {
+      const back = await rpc('bump_usage', { p_key: 'ipb:' + ip });
+      if (typeof back.v === 'number' && back.v > DAILY.guestIp) return quotaBlock(res, `عدد كبير من الرسائل طالع من نفس الشبكة النهاردة. جرب تاني الساعة ${resetText()} بتوقيت القاهرة، أو اعمل حساب مجاني وكمّل.`, 0);
+    }
     // Global breaker: last resort only, and only after the caller passed their own limit.
     const glob = await rpc('bump_global', {});
     const g = typeof glob.v === 'number' ? glob.v : 0;
