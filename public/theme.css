@@ -54,9 +54,9 @@ aside{background:linear-gradient(180deg,#121020,#08070c);width:300px;border:0;pa
 .logo-svg{display:none}
 [data-theme=light] .logo-img{display:none}
 [data-theme=light] .logo-svg{display:block;width:min(300px,84vw);filter:drop-shadow(0 0 26px rgba(124,58,237,.25))}
-.hero-title{font-size:26px;font-weight:700;color:#FDFDFF;margin:24px 0 14px;line-height:1.25;letter-spacing:0}
+.hero-title{font-size:34px;font-weight:700;color:#FDFDFF;margin:20px 0 12px;line-height:1.25;letter-spacing:0}
 [data-theme=light] .hero-title{color:#141322}
-.hero-sub{color:var(--mute);font-size:19px;margin:0;font-weight:400}
+.hero-sub{color:var(--mute);font-size:20px;margin:0;font-weight:400}
 #welcome .chips{display:none}
 
 /* ---------- chips (live in the hub) ---------- */
