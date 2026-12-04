@@ -160,12 +160,17 @@ export async function kbIngest(q, src = 'wikipedia', opts = {}) {
 
 // The English name of an Arabic topic, taken from Wikipedia's interlanguage link. Used so an
 // Arabic "latest research about X" question can search an English-only index like arXiv.
+const EN_CACHE = new Map();
 export async function englishTopic(q) {
+  const key = norm(String(q)).trim();
+  if (EN_CACHE.has(key)) return EN_CACHE.get(key);
   try {
     const ar = await wikiSearch(q, 'ar');
     const want = norm(q).trim();
     const exact = ar.find(p => norm(p.title).trim() === want) || ar[0];
-    return exact?.en || exact?.title || '';
+    const v = exact?.en || exact?.title || '';
+    EN_CACHE.set(key, v);
+    return v;
   } catch { return ''; }
 }
 
@@ -231,10 +236,14 @@ async function nasaSearch(q) {
 }
 
 const wdJSON = async (url, ms = 9000) => {
-  const r = await fetch(url, { headers: { ...UA, Accept: 'application/json' }, signal: AbortSignal.timeout(ms) });
-  const t = await r.text();
-  if (!r.ok || !t.trim().startsWith('{')) throw new Error('wikidata-' + r.status + ':' + t.slice(0, 40).replace(/\s+/g, ' '));
-  return JSON.parse(t);
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const r = await fetch(url, { headers: { ...UA, Accept: 'application/json' }, signal: AbortSignal.timeout(ms) });
+    const t = await r.text();
+    if (r.ok && t.trim().startsWith('{')) return JSON.parse(t);
+    if (r.status === 429 && attempt === 0) { await new Promise(ok => setTimeout(ok, 800)); continue; }
+    throw new Error('wikidata-' + r.status + ':' + t.slice(0, 40).replace(/\s+/g, ' '));
+  }
+  return {};
 };
 async function wikidataSearch(q) {
   const su = 'https://www.wikidata.org/w/api.php?action=wbsearchentities&format=json&limit=3&language=ar&uselang=ar&search=' + encodeURIComponent(q);
