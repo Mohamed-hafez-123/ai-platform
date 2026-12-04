@@ -137,7 +137,11 @@ export async function kbSearch(q, k = 8) {
 }
 
 // Ingest on demand: Wikipedia (Arabic + English) first, arXiv for science-heavy questions.
+const INGEST_CACHE = new Map(); // same source + same question within 15 min must not hit the API twice
 export async function kbIngest(q, src = 'wikipedia', opts = {}) {
+  const ck = src + '|' + norm(String(q)).trim() + (opts.fresh ? '|fresh' : '');
+  const hit = INGEST_CACHE.get(ck);
+  if (hit && Date.now() - hit.at < 900000) return { ...hit.out, cached: true };
   // arXiv is English-only, so an Arabic question is mapped to its English topic through
   // the Wikipedia interlanguage link instead of sending Arabic into an English index.
   let enQ = q;
@@ -155,7 +159,9 @@ export async function kbIngest(q, src = 'wikipedia', opts = {}) {
   for (const d of keep.slice(0, 4)) {
     try { saved.push({ title: d.title, ...(await store(d)) }); } catch (e) { saved.push({ title: d.title, error: String(e.message).slice(0, 60) }); }
   }
-  return { found: docs.length, kept: keep.length, saved };
+  const out = { found: docs.length, kept: keep.length, saved };
+  INGEST_CACHE.set(ck, { at: Date.now(), out });
+  return out;
 }
 
 // The English name of an Arabic topic, taken from Wikipedia's interlanguage link. Used so an
