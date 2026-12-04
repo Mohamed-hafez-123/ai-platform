@@ -1,5 +1,11 @@
 import { ask, askStream, searchBetter, BUSY_MSG, SYSTEM_PROMPT, rateLimit, quota, pickChunks, cors } from './_lib.js';
-import { kbSearch, kbIngest, englishTopic, keepRelevant } from './_kb.js';
+import { kbSearch, kbIngest, englishTopic } from './_kb.js';
+
+// The relevance check lives in this file so the API never depends on an export that might not be
+// deployed yet. An item counts as evidence only if it shares a real term with the question.
+const normW = w => String(w).replace(/[\u064b-\u0652]/g, '').replace(/[\u0623\u0625\u0622]/g, '\u0627').replace(/\u0629/g, '\u0647').replace(/\u0649/g, '\u064a').toLowerCase();
+const relTerms = q => String(q).replace(/[?!.,:;\"'()\u060c\u061b]/g, ' ').split(/\s+/).filter(w => w.length >= 3).map(normW);
+const relevantOnly = (q, docs) => { const ts = relTerms(q); if (!ts.length) return docs || []; return (docs || []).filter(d => { const hay = normW(d.title || '') + ' ' + normW(String(d.text || d.body || '').slice(0, 400)); return ts.some(t => hay.indexOf(t) >= 0); }); };
 export const config = { maxDuration: 60, api: { bodyParser: { sizeLimit: '4mb' } } };
 export default async function handler(req, res) {
   if (!cors(req, res)) return;
@@ -10,7 +16,7 @@ export default async function handler(req, res) {
   const trace = [];
   let msgs = messages.slice(-20).map(m => ({ role: m.role === 'assistant' ? 'assistant' : 'user', content: String(m.content || '').slice(0, 8000) }));
   let sources = [];
-  const smallTalk = q => { const t = String(q || '').trim(); if (!t || t.length > 40) return false; const words = t.replace(/[!.,؟?،]/g, ' ').split(/\s+/).filter(Boolean); if (!words.length || words.length > 4) return false; const G = new Set(['اهلا','أهلا','اهلين','السلام','عليكم','ورحمة','الله','وبركاته','سلام','هاي','هلا','صباح','مساء','الخير','شكرا','شكرًا','متشكر','تسلم','تمام','ازيك','إزيك','عامل','ايه','يا','استاذ','hi','hello','hey','thanks','thank','you','ok','okay','good','morning','evening']); return words.every(w => G.has(w.toLowerCase())); };
+  const smallTalk = q => { const t = String(q || '').trim(); if (!t || t.length > 40) return false; const words = t.replace(/[!.,؟?،]/g, ' ').split(/\s+/).filter(Boolean); if (!words.length || words.length > 4) return false; const G = new Set(['اهلا','أهلا','اهلين','السلام','عليكم','ورحمة','الله','وبركاته','سلام','هاي','هلا','صباح','مساء','الخير','شكرا','شكرًا','متشكر','تسلم','تمام','ازيك','إزيك','عامل','ايه','يا','استاذ','hi','hello','hey','thanks','thank','you','ok','okay','good','morning','evening','كيفك','كيف','حالك','اخبارك','أخبارك','بخير','الحمد','الحمدلله','عاملة','عاملين','يومك','ماشي','طيب','اكيد','أكيد','بالتوفيق','تصبح','وحشتني']); return words.every(w => G.has(w.toLowerCase())); };
   if (useSearch && msgs.length && !smallTalk(msgs[msgs.length - 1].content)) {
     const q = msgs[msgs.length - 1].content;
     let hits = [];
@@ -36,14 +42,14 @@ export default async function handler(req, res) {
     }
     // Last resort: the older direct Wikipedia search, so search never silently returns nothing.
     if (!hits.length) {
-      try { hits = keepRelevant(q, (await searchBetter(q)).map(o => ({ title: o.title, text: o.extract || o.snippet, body: o.extract || o.snippet, url: o.url, published: null, reliability: 3, score: 0.3, src: 'wikipedia' }))); } catch {}
+      try { hits = relevantOnly(q, (await searchBetter(q)).map(o => ({ title: o.title, text: o.extract || o.snippet, body: o.extract || o.snippet, url: o.url, published: null, reliability: 3, score: 0.3, src: 'wikipedia' }))); } catch {}
     }
     // Relevance floor: every item must share a real term with the question (or with its English
     // topic name). Anything else is dropped instead of being handed to the model as evidence.
     if (hits.length) {
       const floor = [q];
       if (/[\u0600-\u06ff]/.test(q)) { try { const enq = await englishTopic(q); if (enq) floor.push(enq); } catch {} }
-      hits = hits.filter(h => floor.some(f => keepRelevant(f, [h]).length));
+      hits = hits.filter(h => floor.some(f => relevantOnly(f, [h]).length));
     }
     // Ranking: relevance first, then source reliability and freshness, then drop weak tails so a
     // namesake (a club called المريخ) does not sit beside the planet.
