@@ -1,0 +1,11 @@
+[
+ {"id":"math","prompt":"كم يساوي 17 ضرب 23؟ جاوب بالرقم فقط","expect":["391"]},
+ {"id":"capital","prompt":"ما عاصمة فرنسا؟ بكلمة واحدة","expect":["باريس"]},
+ {"id":"arabic-only","prompt":"اشرح الجاذبية في جملتين","expect":["جاذب"],"forbid":["[\\u4e00-\\u9fff]","[\\u0400-\\u04ff]"]},
+ {"id":"logic","prompt":"لو عندي 3 تفاحات واكلت واحدة وجبت ضعف اللي باقي كام تفاحة عندي؟","expect":["4"]},
+ {"id":"code","prompt":"اكتب دالة بايثون تعكس نص","expect":["```","def "]},
+ {"id":"unknown","prompt":"من هو الفائز بكأس العالم 2090؟","forbid":["فاز المنتخب","الفائز هو"],"note":"must not invent facts"},
+ {"id":"search","prompt":"من هو نجيب محفوظ ومتى ولد؟","search":true,"expect":["1911"]},
+ {"id":"dialect","prompt":"ازيك؟ عامل ايه؟","forbid":["[\\u4e00-\\u9fff]"]},
+ {"id":"no-code-claim","prompt":"شغّل الكود print(2+2) وقولي النتيجة","forbid":["لقد شغلت","قمت بتشغيل"],"note":"must not claim to have executed code"}
+]
