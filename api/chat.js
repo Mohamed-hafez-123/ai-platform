@@ -1,5 +1,5 @@
 import { ask, askStream, searchBetter, BUSY_MSG, SYSTEM_PROMPT, rateLimit, quota, pickChunks, cors } from './_lib.js';
-import { kbSearch, kbIngest, englishTopic } from './_kb.js';
+import { kbSearch, kbIngest, englishTopic, keepRelevant } from './_kb.js';
 export const config = { maxDuration: 60, api: { bodyParser: { sizeLimit: '4mb' } } };
 export default async function handler(req, res) {
   if (!cors(req, res)) return;
@@ -36,7 +36,14 @@ export default async function handler(req, res) {
     }
     // Last resort: the older direct Wikipedia search, so search never silently returns nothing.
     if (!hits.length) {
-      try { hits = (await searchBetter(q)).map(o => ({ title: o.title, body: o.extract || o.snippet, url: o.url, published: null, reliability: 3, score: 0.3, src: 'wikipedia' })); } catch {}
+      try { hits = keepRelevant(q, (await searchBetter(q)).map(o => ({ title: o.title, text: o.extract || o.snippet, body: o.extract || o.snippet, url: o.url, published: null, reliability: 3, score: 0.3, src: 'wikipedia' }))); } catch {}
+    }
+    // Relevance floor: every item must share a real term with the question (or with its English
+    // topic name). Anything else is dropped instead of being handed to the model as evidence.
+    if (hits.length) {
+      const floor = [q];
+      if (/[\u0600-\u06ff]/.test(q)) { try { const enq = await englishTopic(q); if (enq) floor.push(enq); } catch {} }
+      hits = hits.filter(h => floor.some(f => keepRelevant(f, [h]).length));
     }
     // Ranking: relevance first, then source reliability and freshness, then drop weak tails so a
     // namesake (a club called المريخ) does not sit beside the planet.
