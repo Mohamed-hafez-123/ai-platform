@@ -24,10 +24,18 @@
   }
   const mC0 = document.getElementById('mChat'); if (mC0) mC0.onclick = () => setMode(false);
   const mA0 = document.getElementById('mAgent'); if (mA0) mA0.onclick = () => setMode(true);
-  window.__agentOpen = () => { try { if (window.showView) window.showView('chat'); } catch (e) {} setMode(true); };
+  function wrapShowView() {
+    if (window.__agWrapped || typeof window.showView !== 'function') return;
+    window.__agWrapped = 1;
+    const sv = window.showView;
+    window.showView = function (v) { if (v !== 'agent') setMode(false); return sv.apply(this, arguments); };
+  }
+  window.__agentClose = () => setMode(false);
+  window.__agentOpen = () => { try { if (window.showView) window.showView('chat'); } catch (e) {} wrapShowView(); setMode(true); };
 
   // ---- rendering ----
   const E = s => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  const AT = s => E(s).replace(/"/g, '&quot;');
   function stepsHTML(showOut) {
     return '<ol class="ag-steps">' + S.steps.map((s, i) => `<li class="ag-step ${s.status || ''}"><span class="n">${i + 1}</span><div class="b"><div class="t">${E(s.title)}</div><div class="tl">الأداة: ${E(TOOL_LABEL[s.tool] || s.tool)}${s.input && s.tool !== 'report' ? ' · ' + E(s.input) : ''}</div>${s.error ? `<div class="err">${E(s.error)}</div>` : ''}${showOut && s.output && s.tool !== 'report' ? `<details><summary>عرض نتيجة الخطوة</summary><pre>${E(s.output)}</pre></details>` : ''}${s.status === 'failed' && !running ? `<div class="ag-row"><button class="ag-btn" data-a="retry" data-i="${i}">إعادة المحاولة</button>${s.tool !== 'report' ? `<button class="ag-btn" data-a="skip" data-i="${i}">تخطي الخطوة</button>` : ''}</div>` : ''}</div>${s.status ? `<span class="st">${STATUS[s.status] || ''}</span>` : ''}</li>`).join('') + '</ol>';
   }
@@ -38,7 +46,8 @@
   function render() {
     const m = root(); if (!m) return;
     const p = S.phase;
-    let h = '<div class="ag-hero"><div class="hero">🤖</div><h1>وكيل الذكاء الاصطناعي</h1><p>اكتب هدفًا أو مهمة كبيرة، والوكيل يخطط وينفذ خطوة بخطوة بعد موافقتك.</p></div>';
+    let h = '<div class="ag-top" style="display:flex;align-items:center;gap:10px;margin-bottom:6px"><button class="ag-btn" type="button" data-a="backchat">→ المحادثة</button><span style="color:var(--mute);font-size:14px">الوكيل الذكي</span></div>';
+    h += '<div class="ag-hero"><div class="hero">🤖</div><h1>وكيل الذكاء الاصطناعي</h1><p>اكتب هدفًا أو مهمة كبيرة، والوكيل يخطط وينفذ خطوة بخطوة بعد موافقتك.</p></div>';
     if (p === 'input' || p === 'planning') {
       h += `<div class="ag-card"><h3>الهدف</h3><textarea id="agGoal" placeholder="مثال: ابحث عن الطاقة الشمسية واكتب تقريرًا قصيرًا عن مميزاتها وعيوبها" ${p === 'planning' ? 'disabled' : ''}>${E(S.goal)}</textarea>
       <div class="ag-row"><label class="ag-btn">📎 إرفاق ملف (PDF / Word / TXT)<input type="file" id="agFile" accept=".pdf,.docx,.txt" hidden></label>${S.fileName ? `<span class="filechip">📄 ${E(S.fileName)} <button type="button" data-a="rmfile">✕</button></span>` : ''}</div>
@@ -60,7 +69,7 @@
       ${S.error ? `<div class="ag-warn">${E(S.error)}</div>` : ''}
       <div class="ag-row">${running ? '<button class="ag-btn dng" data-a="stop">⏹ إيقاف</button>' : ''}${p === 'stopped' && !running && !S.steps.some(s => s.status === 'failed') ? '<button class="ag-btn pri" data-a="resume">متابعة</button>' : ''}${!running ? '<button class="ag-btn" data-a="new">مهمة جديدة</button>' : ''}</div></div>`;
       if (done && S.report) {
-        h += `<div class="ag-card"><h3>النتيجة النهائية</h3><div class="md">${md(S.report)}</div>${S.sources.length ? '<div class="sources">' + S.sources.map((s, i) => `<a class="src" target="_blank" rel="noopener" href="${E(s.url)}">[${i + 1}] ${E(s.title)}</a>`).join('') + '</div>' : '<div class="ag-note">لم تُستخدم مصادر إنترنت في هذه المهمة.</div>'}
+        h += `<div class="ag-card"><h3>النتيجة النهائية</h3><div class="md">${md(S.report)}</div>${S.sources.length ? '<div class="sources">' + S.sources.map((s, i) => `<a class="src" target="_blank" rel="noopener" href="${AT(s.url)}">[${i + 1}] ${E(s.title)}</a>`).join('') + '</div>' : '<div class="ag-note">لم تُستخدم مصادر إنترنت في هذه المهمة.</div>'}
         <div class="ag-row"><button class="ag-btn" data-a="copy">نسخ</button><button class="ag-btn" data-a="dlmd">تحميل .md</button><button class="ag-btn" data-a="dlhtml">تحميل .html</button></div></div>`;
       }
     }
@@ -119,7 +128,7 @@
     S.usedMs = base + Date.now() - t0;
     running = false; ctl = null;
     const last = S.steps[S.steps.length - 1];
-    S.phase = last.status === 'completed' ? 'done' : 'stopped';
+    S.phase = (last.status === 'completed' || last.status === 'skipped') && !S.steps.some(s => s.status === 'failed') ? 'done' : 'stopped';
     record(); render();
   }
   function record() {
@@ -128,11 +137,12 @@
     hist = hist.filter(h => h.id !== S.id); hist.unshift(rec); saveHist();
   }
   const dl = (name, type, text) => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type })); a.download = name; a.click(); };
-  const htmlDoc = () => `<!doctype html><html lang="ar" dir="rtl"><meta charset="utf-8"><title>${E(S.goal.slice(0, 60))}</title><body style="font-family:Tahoma,sans-serif;max-width:800px;margin:30px auto;line-height:1.8;padding:0 16px">${md(S.report)}${S.sources.length ? '<hr><h3>المصادر</h3><ol>' + S.sources.map(s => `<li><a href="${E(s.url)}">${E(s.title)}</a></li>`).join('') + '</ol>' : ''}</body></html>`;
+  const htmlDoc = () => `<!doctype html><html lang="ar" dir="rtl"><meta charset="utf-8"><title>${E(S.goal.slice(0, 60))}</title><body style="font-family:Tahoma,sans-serif;max-width:800px;margin:30px auto;line-height:1.8;padding:0 16px">${md(S.report)}${S.sources.length ? '<hr><h3>المصادر</h3><ol>' + S.sources.map(s => `<li><a href="${AT(s.url)}">${E(s.title)}</a></li>`).join('') + '</ol>' : ''}</body></html>`;
 
   root().addEventListener('click', async e => {
     const b = e.target.closest('[data-a]'); if (!b) return;
     const a = b.dataset.a, i = +b.dataset.i;
+    if (a === 'backchat') return setMode(false);
     if (a === 'plan') return makePlan();
     if (a === 'start') return run();
     if (a === 'stop') { stopFlag = true; ctl?.abort(); return; }
@@ -141,7 +151,7 @@
     if (a === 'skip') { S.steps[i].status = 'skipped'; S.steps[i].error = ''; return run(); }
     if (a === 'ex') { S.goal = b.dataset.v || ''; S.error = ''; return render(); }
     if (a === 'back') { S.phase = 'input'; return render(); }
-    if (a === 'cancel' || a === 'new') { const k = hist; S = fresh(); return render(); }
+    if (a === 'cancel' || a === 'new') { S = fresh(); return render(); }
     if (a === 'rmfile') { S.fileName = ''; S.fileText = ''; return render(); }
     if (a === 'copy') { navigator.clipboard.writeText(S.report); b.textContent = 'تم'; return; }
     if (a === 'dlmd') return dl('report.md', 'text/markdown;charset=utf-8', S.report + (S.sources.length ? '\n\n## المصادر\n' + S.sources.map((s, n) => `${n + 1}. [${s.title}](${s.url})`).join('\n') : ''));
