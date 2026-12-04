@@ -8,8 +8,8 @@ const GROQ_TEXT = (process.env.GROQ_TEXT_MODELS || 'openai/gpt-oss-120b,openai/g
 const GROQ_VISION = (process.env.GROQ_VISION_MODELS || 'qwen/qwen3.8-27b').split(',');
 const OR_KEY = process.env.OPENROUTER_API_KEY || '';
 const OR_URL = process.env.OR_URL || 'https://openrouter.ai/api/v1/chat/completions';
-const OR_TEXT = (process.env.OR_TEXT_MODELS || 'google/gemma-4-31b-it:free,google/gemma-4-26b-a4b-it:free,nvidia/nemotron-3.5-super-vl:free,nvidia/nemotron-3.5-lightning:free,openrouter/free').split(',');
-const OR_VISION = (process.env.OR_VISION_MODELS || 'google/gemma-4-31b-it:free,google/gemma-4-26b-a4b-it:free,nvidia/nemotron-3.5-super-vl:free,openrouter/free').split(',');
+const OR_TEXT = (process.env.OR_TEXT_MODELS || 'nvidia/nemotron-3.5-super-vl:free,google/gemma-4-31b-it:free,google/gemma-4-26b-a4b-it:free,nvidia/nemotron-3.5-lightning:free,openrouter/free').split(',');
+const OR_VISION = (process.env.OR_VISION_MODELS || 'nvidia/nemotron-3.5-super-vl:free,google/gemma-4-31b-it:free,google/gemma-4-26b-a4b-it:free,openrouter/free').split(',');
 const POLL_URL = process.env.LLM_URL || 'https://text.pollinations.ai/openai';
 const POLL_KEY = process.env.LLM_KEY || '';
 
