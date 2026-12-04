@@ -40,6 +40,20 @@ export default async function handler(req, res) {
       const out = await kbIngest(q, src);
       return res.json({ ok: true, ...out });
     }
+    if (action === 'stats') {
+      const r = await rpc('kb_stats', {});
+      return res.json({ ok: r.ok, stats: r.v });
+    }
+    if (action === 'list') {
+      const r = await rpc('kb_list', { p_limit: Math.min(Number(b.limit) || 80, 200) });
+      return res.json({ ok: r.ok, docs: r.v || [] });
+    }
+    if (action === 'delete') {
+      const ids = (Array.isArray(b.ids) ? b.ids : []).map(Number).filter(n => n > 0).slice(0, 200);
+      if (!ids.length) return res.status(400).json({ error: 'محتاج ids' });
+      const r = await rpc('kb_del', { p_ids: ids });
+      return res.json({ ok: r.ok, deleted: r.v });
+    }
     if (action === 'probe') {
       // Access test for every source: one real query each, no storage. Used to prove a source works.
       const q = String(b.q || 'Mars water').slice(0, 80);
