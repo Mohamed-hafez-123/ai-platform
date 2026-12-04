@@ -2,7 +2,7 @@ const $ = s => document.querySelector(s);
 const esc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 const SUGGEST = ['اشرحلي الذكاء الاصطناعي ببساطة', 'اكتب كود بايثون لحساب المتوسط', 'لخّص لي ملف PDF بعد ما أرفعه', 'ما هي عاصمة اليابان؟ (مع بحث)'];
 let chats = JSON.parse(localStorage.chats || '[]');
-let cur = null, fileText = '', fileName = '', webOn = false, imgOn = false, ttsOn = false, busy = false;
+let cur = null, imageData = '', fileText = '', fileName = '', webOn = false, imgOn = false, ttsOn = false, busy = false;
 const save = () => localStorage.chats = JSON.stringify(chats.slice(0, 60));
 
 // theme
@@ -81,7 +81,7 @@ async function send() {
   try {
     if (imgOn) { const r = await post('/api/image', { prompt: t }); cur.msgs.push({ role: 'assistant', img: r.url }); }
     else {
-      const r = await post('/api/chat', { messages: cur.msgs.filter(m => !m.img).map(({ role, content }) => ({ role, content })), useSearch: webOn, fileText });
+      const r = await post('/api/chat', { messages: cur.msgs.filter(m => !m.img).map(({ role, content }) => ({ role, content })), useSearch: webOn, fileText, image: imageData });
       cur.msgs.push({ role: 'assistant', content: r.reply || 'حصل خطأ، جرب تاني.', sources: r.sources });
       if (ttsOn && r.reply) { const u = new SpeechSynthesisUtterance(r.reply.replace(/[`*#]/g, '')); u.lang = 'ar-EG'; speechSynthesis.speak(u); }
     }
@@ -98,6 +98,7 @@ toggle('#web', () => webOn, v => webOn = v); toggle('#img', () => imgOn, v => im
 
 $('#file').onchange = async e => {
   const f = e.target.files[0]; if (!f) return;
+  if (/^image\//.test(f.type)) { imageData = await shrink(f); fileName = f.name; const c = $('#filechip'); c.hidden = false; c.innerHTML = `🖼 ${esc(f.name)} <button type="button">✕</button>`; c.querySelector('button').onclick = () => { imageData = ''; c.hidden = true; $('#file').value = ''; }; return; }
   const b64 = await new Promise(r => { const x = new FileReader(); x.onload = () => r(x.result.split(',')[1]); x.readAsDataURL(f); });
   const r = await post('/api/extract', { name: f.name, data: b64 });
   if (r.error) { alert(r.error); return; }
@@ -105,6 +106,12 @@ $('#file').onchange = async e => {
   const c = $('#filechip'); c.hidden = false; c.innerHTML = `📄 ${esc(f.name)} <button type="button">✕</button>`;
   c.querySelector('button').onclick = () => { fileText = ''; c.hidden = true; $('#file').value = ''; };
 };
+async function shrink(file) {
+  const img = new Image(); img.src = URL.createObjectURL(file); await img.decode();
+  const k = Math.min(1, 1024 / Math.max(img.width, img.height)); const c = document.createElement('canvas');
+  c.width = Math.round(img.width * k); c.height = Math.round(img.height * k); c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+  return c.toDataURL('image/jpeg', 0.82);
+}
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 $('#mic').onclick = () => {
   if (!SR) return alert('المتصفح لا يدعم الإدخال الصوتي، جرب Chrome');
