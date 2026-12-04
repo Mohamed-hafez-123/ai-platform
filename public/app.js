@@ -89,9 +89,10 @@ async function send() {
   $('#q').value = ''; autosize();
   if (!cur.msgs.length) cur.title = t.slice(0, 32);
   cur.msgs.push({ role: 'user', content: t }); busy = true; setSendBtn(true); abortCtl = new AbortController(); render();
+  const useImg = imgOn || (!imageData && imgDetect(t));
   try {
-    if (!imgOn && !imageData && window.taskDetect && window.taskDetect(t) && await window.taskStart(t)) { busy = false; abortCtl = null; setSendBtn(false); save(); render(); return; }
-    if (imgOn) {
+    if (!useImg && !imageData && window.taskDetect && window.taskDetect(t) && await window.taskStart(t)) { busy = false; abortCtl = null; setSendBtn(false); save(); render(); return; }
+    if (useImg) {
       const r = await post('/api/image', { prompt: t });
       let good = '';
       if (r.data) {
@@ -222,3 +223,13 @@ document.addEventListener('click', e => {
   const run = `<script>try{${code.replace(/<\/script/gi, '<\\/script')}\n}catch(e){P('err',e&&e.message||e)}P('done','')<\/script>`;
   fr.srcdoc = boot + run; document.body.appendChild(fr);
 });
+
+// Chat routes plain image requests to image generation automatically (the 🎨 button still works). No model call.
+function imgDetect(t) {
+  if (t.length > 400) return false;
+  return /(^|\s)(ارسم|ارسمي|ارسملي|ارسم لي|صمم لي صورة|صممي صورة)(\s|$)/.test(t)
+    || /(ابعت|ابعتلي|ابعث|ابعثلي|هات|هاتلي|جيب|جيبلي|اعمل|اعملي|اعمللي|سوي|سويلي|ولد|ولّد|أنشئ|انشئ|انشيء|صمم|عايز|عاوز|عايزة|أريد|اريد|محتاج|اطلب|ارغب)(\s+(لي|لى|ليا|لنا|منك))?\s+(صورة|صوره|صور|لوحة|لوحه|رسمة|رسمه|رسم)(?=\s|$|[،.!؟?])/.test(t)
+    || /\b(draw|paint|sketch)\b.{3,}/i.test(t) && /^(please\s+)?(draw|paint|sketch)\b/i.test(t)
+    || /\b(generate|create|make|produce)\s+(me\s+)?(an?\s+)?(image|picture|photo|illustration|drawing)\b/i.test(t)
+    || /\b(send|give|show)\s+me\s+(an?\s+)?(image|picture|photo)\s+of\b/i.test(t);
+}
