@@ -9,6 +9,19 @@ const TOOLS = {
   write_code: { label: 'كتابة كود وشرحه', llm: true, external: 'الطلب يُرسل إلى نموذج الذكاء الاصطناعي' },
   report: { label: 'كتابة التقرير النهائي', llm: true, external: 'النصوص تُرسل إلى نموذج الذكاء الاصطناعي' },
 };
+// Things the agent cannot do. Detected from the goal text so the approval screen never promises them,
+// even when the model forgets to list them.
+const CANNOT = [
+  [/بريد|ايميل|إيميل|email/i, 'إرسال بريد إلكتروني أو قراءة صندوق البريد'],
+  [/واتساب|whatsapp|تلجرام|telegram|رسالة نصية|\bsms\b/i, 'إرسال رسائل على واتساب أو أي تطبيق محادثة'],
+  [/انشر|أنشر|نشر على|بوست|publish/i, 'النشر على مواقع التواصل أو أي موقع'],
+  [/احذف|امسح|تعديل ملف|عدّل ملف|delete file/i, 'تعديل أو حذف ملفاتك'],
+  [/احجز|حجز|booking|reservation/i, 'الحجز أو الدفع'],
+  [/شغّل الكود|نفّذ الكود|run code|execute code/i, 'تشغيل الكود فعليًا (الوكيل يكتب الكود فقط)'],
+];
+const cannotDo = (goal) => CANNOT.filter(([re]) => re.test(String(goal || ''))).map(([, msg]) => msg).slice(0, 3);
+const mergeUnsupported = (goal, list) => [...new Set([...(Array.isArray(list) ? list : []), ...cannotDo(goal)])].slice(0, 5);
+
 const MAX_STEPS = 5; // including the final report
 const BUDGET_MS = 42000;
 
@@ -46,7 +59,7 @@ async function plan(body) {
     log({ action: 'plan-native', ok: nsteps.length > 0, trace: ntrace });
     if (nsteps.length) {
       nsteps.push({ title: 'كتابة التقرير النهائي', tool: 'report', input: '' });
-      return { ok: true, summary: 'خطة من استدعاء الأدوات الأصلي للنموذج (native tool calling).', steps: nsteps, external: [...new Set(nsteps.map(s => TOOLS[s.tool].external))], unsupported: [], fallback: false, native: true, llmRequests: 1 + nsteps.filter(s => TOOLS[s.tool].llm).length };
+      return { ok: true, summary: 'خطة مبنية على اختيار النموذج للأدوات المناسبة للمهمة.', steps: nsteps, external: [...new Set(nsteps.map(s => TOOLS[s.tool].external))], unsupported: mergeUnsupported(goal, []), fallback: false, native: true, llmRequests: 1 + nsteps.filter(s => TOOLS[s.tool].llm).length };
     }
   } catch (e) { log({ action: 'plan-native', ok: false, err: String(e?.message || e).slice(0, 80) }); }
   const sys = `You are the planning module of an AI agent. Output ONLY one JSON object, no markdown.
@@ -72,7 +85,7 @@ The agent CANNOT send emails/messages, publish, edit or delete the user's files,
   }
   steps.push({ title: 'كتابة التقرير النهائي', tool: 'report', input: '' });
   const external = [...new Set(steps.map(s => TOOLS[s.tool].external))];
-  const unsupported = Array.isArray(j?.unsupported) ? j.unsupported.map(u => clip(u, 120)).slice(0, 5) : [];
+  const unsupported = mergeUnsupported(goal, Array.isArray(j?.unsupported) ? j.unsupported.map(u => clip(u, 120)) : []);
   log({ action: 'plan', ok: true, steps: steps.map(s => s.tool), fallback, ms: Date.now() - t0, trace });
   return { ok: true, summary: clip(j?.summary, 200) || (fallback ? 'خطة افتراضية (لم أستطع تحليل رد النموذج بدقة).' : ''), steps, external, unsupported, fallback, llmRequests: 1 + steps.filter(s => TOOLS[s.tool].llm).length };
 }
