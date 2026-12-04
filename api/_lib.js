@@ -173,7 +173,7 @@ export async function quota(req, res, kind = 'chat') {
 // ---- CORS for the Android app shell ----
 // Narrow by design: only the listed origins get an allow header, never "*". The website is
 // same-origin and needs none of this; the app shell (Capacitor) does.
-const APP_ORIGINS = (process.env.APP_ORIGINS || 'https://ai-platform-ivory-psi.vercel.app,capacitor://localhost,http://localhost')
+const APP_ORIGINS = (process.env.APP_ORIGINS || 'https://ai-platform-ivory-psi.vercel.app,https://localhost,capacitor://localhost,http://localhost')
   .split(',').map(x => x.trim()).filter(Boolean);
 export function cors(req, res) {
   const origin = String(req.headers.origin || '');
