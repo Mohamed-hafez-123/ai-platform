@@ -1,0 +1,108 @@
+// Real login with Supabase (email, GitHub, optional Google). The URL and publishable key are public by design;
+// data is protected by row-level security (each user can only read/write their own row).
+(function () {
+  const SB_URL = 'https://giulbepopzghtzvqaudt.supabase.co';
+  const SB_KEY = 'sb_publishable_oLJMfrkc2P1Qsz5JC9KSJg_yCDpyAlr';
+  const GOOGLE_ON = false;
+  const $ = s => document.querySelector(s);
+  let sb = null, user = null, timer = null, pulling = false;
+
+  const modal = document.createElement('div');
+  modal.id = 'authModal'; modal.className = 'modal'; modal.hidden = true;
+  modal.innerHTML = '<div class="modal-box"><div class="modal-head"><b id="auTitle">تسجيل الدخول</b><button type="button" id="auClose" class="icon">✕</button></div>' +
+    '<button type="button" id="auGh" class="btn-new auth-oauth">الدخول بحساب GitHub</button>' +
+    (GOOGLE_ON ? '<button type="button" id="auGg" class="btn-new auth-oauth">الدخول بحساب Google</button>' : '') +
+    '<div class="auth-or">أو بالبريد الإلكتروني</div>' +
+    '<input id="auEmail" type="email" autocomplete="email" placeholder="البريد الإلكتروني" dir="ltr">' +
+    '<input id="auPass" type="password" autocomplete="current-password" placeholder="كلمة المرور (٦ أحرف على الأقل)" dir="ltr">' +
+    '<div class="auth-row"><button type="button" id="auIn" class="btn-new">دخول</button><button type="button" id="auUp" class="ghost">إنشاء حساب</button></div>' +
+    '<p id="auMsg" class="hint"></p><p class="hint">تقدر تكمل كضيف بدون حساب. بعد الدخول تتحفظ محادثاتك وذاكرتك على حسابك وتظهر على أي جهاز.</p></div>';
+  document.body.append(modal);
+  const btn = document.createElement('button');
+  btn.id = 'authBtn'; btn.type = 'button'; btn.className = 'ghost'; btn.textContent = '👤 تسجيل الدخول';
+  const sbot = document.querySelector('.side-bottom'); if (sbot) sbot.prepend(btn);
+  const msg = (t, bad) => { const m = $('#auMsg'); m.textContent = t; m.style.color = bad ? '#ef6c6c' : ''; };
+  const arErr = e => {
+    const m = String((e && e.message) || e || '');
+    if (/Invalid login/i.test(m)) return 'البريد أو كلمة المرور غير صحيحة.';
+    if (/already registered|already been registered/i.test(m)) return 'هذا البريد مسجّل بالفعل، جرّب «دخول».';
+    if (/Password should be/i.test(m)) return 'كلمة المرور ضعيفة: ٦ أحرف على الأقل.';
+    if (/valid email|invalid format|Unable to validate/i.test(m)) return 'البريد الإلكتروني غير صحيح.';
+    if (/rate limit/i.test(m)) return 'محاولات كثيرة، جرّب بعد قليل.';
+    if (/not enabled|provider is not/i.test(m)) return 'هذه الطريقة غير مفعّلة بعد.';
+    if (/confirm/i.test(m)) return 'لازم تأكيد البريد أولًا.';
+    return 'حصل خطأ، جرّب تاني.';
+  };
+  function ui() {
+    if (user) {
+      const nm = (user.user_metadata && (user.user_metadata.user_name || user.user_metadata.full_name)) || (user.email || '').split('@')[0];
+      btn.textContent = '👤 ' + nm + ' · تسجيل الخروج';
+      if (nm) localStorage.userName = nm;
+    } else btn.textContent = '👤 تسجيل الدخول';
+    if (window.renderGreeting) try { window.renderGreeting(); } catch {}
+  }
+  btn.onclick = async () => {
+    if (user) { if (confirm('تسجيل الخروج؟ محادثاتك محفوظة في حسابك.')) { await sb.auth.signOut(); } return; }
+    msg(''); modal.hidden = false; if (window.side) try { side(false); } catch {}
+  };
+  $('#auClose').onclick = () => modal.hidden = true;
+  modal.onclick = e => { if (e.target === modal) modal.hidden = true; };
+  const creds = () => ({ email: $('#auEmail').value.trim(), password: $('#auPass').value });
+  $('#auIn').onclick = async () => {
+    const c = creds(); if (!c.email || !c.password) return msg('اكتب البريد وكلمة المرور.', 1);
+    msg('جارٍ الدخول...'); const { error } = await sb.auth.signInWithPassword(c);
+    if (error) msg(arErr(error), 1); else { modal.hidden = true; }
+  };
+  $('#auUp').onclick = async () => {
+    const c = creds(); if (!c.email || !c.password) return msg('اكتب البريد وكلمة المرور.', 1);
+    msg('جارٍ إنشاء الحساب...'); const { data, error } = await sb.auth.signUp(c);
+    if (error) return msg(arErr(error), 1);
+    if (data.session) modal.hidden = true; else msg('تم إنشاء الحساب. افتح رسالة التأكيد على بريدك ثم ادخل.');
+  };
+  $('#auGh').onclick = () => sb.auth.signInWithOAuth({ provider: 'github', options: { redirectTo: location.origin + '/' } });
+  if (GOOGLE_ON) $('#auGg').onclick = () => sb.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: location.origin + '/' } });
+
+  const strip = (k, v) => (typeof v === 'string' && v.startsWith('data:') && v.length > 4000) ? '' : v;
+  async function push() {
+    if (!user || pulling) return;
+    try {
+      const chatsJ = JSON.parse(JSON.stringify(chats.slice(0, 60), strip));
+      let mem = []; try { mem = JSON.parse(localStorage.mem || '[]'); } catch {}
+      const { error } = await sb.from('user_data').upsert({ user_id: user.id, chats: chatsJ, memory: mem, updated_at: new Date().toISOString() });
+      if (error) console.warn('sync push', error.message);
+    } catch (e) { console.warn('sync push', e); }
+  }
+  window.syncPush = () => { if (!user) return; clearTimeout(timer); timer = setTimeout(push, 1200); };
+  async function pull() {
+    pulling = true;
+    try {
+      const { data, error } = await sb.from('user_data').select('chats,memory').eq('user_id', user.id).maybeSingle();
+      if (error) { console.warn('sync pull', error.message); return; }
+      const local = chats.filter(c => c.msgs && c.msgs.length);
+      let rc = (data && data.chats) || [], rm = (data && data.memory) || [];
+      const ids = new Set(rc.map(c => c.id));
+      const merged = rc.concat(local.filter(c => !ids.has(c.id))).sort((a, b) => b.id - a.id).slice(0, 60);
+      let lm = []; try { lm = JSON.parse(localStorage.mem || '[]'); } catch {}
+      const mm = rm.concat(lm.filter(x => !rm.includes(x))).slice(0, 20);
+      chats = merged; localStorage.mem = JSON.stringify(mm);
+      if (!chats.length) newChat(); else { cur = chats[0]; }
+      save(); render();
+    } finally { pulling = false; }
+    push();
+  }
+  function reset() { chats = []; localStorage.mem = '[]'; localStorage.removeItem('userName'); newChat(); render(); }
+  function boot() {
+    if (!window.supabase) return;
+    sb = window.supabase.createClient(SB_URL, SB_KEY, { auth: { persistSession: true, detectSessionInUrl: true, flowType: 'pkce' } });
+    window.sbClient = sb;
+    sb.auth.onAuthStateChange((ev, session) => {
+      const was = user; user = session ? session.user : null; ui();
+      if (user && (!was || was.id !== user.id)) setTimeout(pull, 0);
+      if (!user && was && ev === 'SIGNED_OUT') reset();
+    });
+  }
+  const s = document.createElement('script');
+  s.src = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js';
+  s.onload = boot; s.onerror = () => { btn.textContent = '👤 الدخول غير متاح الآن'; btn.disabled = true; };
+  document.head.append(s);
+})();

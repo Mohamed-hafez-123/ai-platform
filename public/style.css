@@ -162,3 +162,6 @@ header .title{flex:1;text-align:center;font-weight:500;overflow:hidden;text-over
 .mi:hover{background:var(--panel2)}.mi.on{background:var(--accent);color:#fff}
 .mi span{flex:1}
 @media(max-width:800px){.composer-wrap{padding:0 10px calc(8px + env(safe-area-inset-bottom))}#welcome h1{font-size:24px}}
+
+.modal-box input[type=email],.modal-box input[type=password]{background:transparent;border:1px solid var(--border,#2a2d35);border-radius:10px;color:inherit;padding:11px;font:inherit}
+.auth-oauth{width:100%}.auth-or{text-align:center;opacity:.6;font-size:13px}.auth-row{display:flex;gap:8px}.auth-row button{flex:1}

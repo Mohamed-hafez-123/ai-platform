@@ -3,7 +3,7 @@ const esc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&
 const SUGGEST = ['اشرحلي الذكاء الاصطناعي ببساطة', 'اكتب كود بايثون لحساب المتوسط', 'لخّص لي ملف PDF بعد ما أرفعه', 'ما هي عاصمة اليابان؟ (مع بحث)'];
 let chats = JSON.parse(localStorage.chats || '[]');
 let cur = null, imageData = '', fileText = '', fileName = '', webOn = false, imgOn = false, ttsOn = false, busy = false;
-const save = () => { let n = 60; while (n > 0) { try { localStorage.chats = JSON.stringify(chats.slice(0, n)); return; } catch { n = Math.floor(n / 2); } } };
+const save = () => { let n = 60; while (n > 0) { try { localStorage.chats = JSON.stringify(chats.slice(0, n)); break; } catch { n = Math.floor(n / 2); } } if (window.syncPush) window.syncPush(); };
 
 // theme
 const applyTheme = t => { document.documentElement.dataset.theme = t; localStorage.theme = t; $('#theme').textContent = 'الوضع: ' + (t === 'dark' ? 'داكن' : 'فاتح'); };
@@ -170,7 +170,7 @@ chats.length ? cur = chats[0] : newChat(); render();
 
 // ---- memory (stored only in this browser; sent with chat requests only when enabled) ----
 const memGet = () => { try { return JSON.parse(localStorage.mem || '[]'); } catch { return []; } };
-const memSet = v => localStorage.mem = JSON.stringify(v.slice(0, 20));
+const memSet = v => { localStorage.mem = JSON.stringify(v.slice(0, 20)); if (window.syncPush) window.syncPush(); };
 const memEnabled = () => localStorage.memOn !== '0';
 function memRender() {
   const l = $('#memList'); l.innerHTML = ''; $('#memOn').checked = memEnabled();
