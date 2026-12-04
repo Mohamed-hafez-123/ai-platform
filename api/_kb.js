@@ -83,7 +83,10 @@ async function wikiSearch(q, lang = 'ar') {
 
 async function arxivSearch(q, fresh = false) {
   const sort = fresh ? 'sortBy=submittedDate&sortOrder=descending' : 'sortBy=relevance';
-  const u = 'https://export.arxiv.org/api/query?search_query=' + encodeURIComponent('all:' + q) + '&start=0&max_results=4&' + sort;
+  // Word-by-word abstract search beats the loose "all:" field, which matches unrelated papers.
+  const words = String(q).replace(/[^\p{L}\p{N} ]+/gu, ' ').split(/\s+/).filter(w => w.length > 2).slice(0, 4);
+  const query = words.length ? words.map(w => 'abs:"' + w + '"').join(' AND ') : 'all:' + q;
+  const u = 'https://export.arxiv.org/api/query?search_query=' + encodeURIComponent(query) + '&start=0&max_results=4&' + sort;
   const xml = await (await fetch(u, { headers: UA, signal: AbortSignal.timeout(12000) })).text();
   const out = [];
   for (const block of xml.split('<entry>').slice(1)) {
@@ -226,13 +229,19 @@ async function nasaSearch(q) {
   }).filter(d => d.title && d.text);
 }
 
+const wdJSON = async (url, ms = 9000) => {
+  const r = await fetch(url, { headers: { ...UA, Accept: 'application/json' }, signal: AbortSignal.timeout(ms) });
+  const t = await r.text();
+  if (!r.ok || !t.trim().startsWith('{')) throw new Error('wikidata-' + r.status + ':' + t.slice(0, 40).replace(/\s+/g, ' '));
+  return JSON.parse(t);
+};
 async function wikidataSearch(q) {
-  const su = 'https://www.wikidata.org/w/api.php?action=wbsearchentities&format=json&origin=*&limit=3&language=ar&uselang=ar&search=' + encodeURIComponent(q);
-  const sj = await (await fetch(su, { headers: UA, signal: AbortSignal.timeout(9000) })).json();
+  const su = 'https://www.wikidata.org/w/api.php?action=wbsearchentities&format=json&limit=3&language=ar&uselang=ar&search=' + encodeURIComponent(q);
+  const sj = await wdJSON(su);
   const ids = (sj?.search || []).map(x => x.id).slice(0, 2);
   if (!ids.length) return [];
-  const eu = 'https://www.wikidata.org/w/api.php?action=wbgetentities&format=json&origin=*&props=labels|descriptions|claims|sitelinks&languages=ar|en&sitefilter=enwiki&ids=' + ids.join('|');
-  const ej = await (await fetch(eu, { headers: UA, signal: AbortSignal.timeout(10000) })).json();
+  const eu = 'https://www.wikidata.org/w/api.php?action=wbgetentities&format=json&props=labels|descriptions|claims|sitelinks&languages=ar|en&sitefilter=enwiki&ids=' + ids.join('|');
+  const ej = await wdJSON(eu, 10000);
   const out = [];
   for (const [qid, e] of Object.entries(ej?.entities || {})) {
     const label = e.labels?.ar?.value || e.labels?.en?.value || qid;
@@ -240,8 +249,8 @@ async function wikidataSearch(q) {
     const p31 = (e.claims?.P31 || []).map(c => c.mainsnak?.datavalue?.value?.id).filter(Boolean).slice(0, 3);
     let kinds = [];
     if (p31.length) {
-      const ku = 'https://www.wikidata.org/w/api.php?action=wbgetentities&format=json&origin=*&props=labels&languages=ar|en&ids=' + p31.join('|');
-      const kj = await (await fetch(ku, { headers: UA, signal: AbortSignal.timeout(8000) })).json().catch(() => ({}));
+      const ku = 'https://www.wikidata.org/w/api.php?action=wbgetentities&format=json&props=labels&languages=ar|en&ids=' + p31.join('|');
+      const kj = await wdJSON(ku, 8000).catch(() => ({}));
       kinds = Object.values(kj?.entities || {}).map(x => x.labels?.ar?.value || x.labels?.en?.value).filter(Boolean);
     }
     const link = e.sitelinks?.enwiki?.title;
