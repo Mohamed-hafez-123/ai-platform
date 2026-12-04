@@ -14,9 +14,15 @@ export default async function handler(req, res) {
     let hits = [];
     try { hits = await kbSearch(q, 6); } catch {}
     // Nothing useful in the index yet: ingest from the free sources first, then search again.
+    const recency = /أحدث|احدث|آخر|اخر|جديد|حديث|latest|recent|newest/i.test(q);
     if (hits.length < 3) {
       const sci = /arxiv|paper|دراس|بحث علمي|فيزياء|كيمياء|أحياء|فضاء|astro|quantum|نسبية|مريخ/i.test(q);
       try { await kbIngest(q, sci ? 'arxiv' : 'wikipedia'); } catch {}
+      try { hits = await kbSearch(q, 6); } catch {}
+    }
+    // "Latest / newest" questions need fresh papers, not an encyclopedia snapshot.
+    if (recency) {
+      try { await kbIngest(q, 'arxiv'); } catch {}
       try { hits = await kbSearch(q, 6); } catch {}
     }
     // Last resort: the older direct Wikipedia search, so search never silently returns nothing.
@@ -30,7 +36,7 @@ export default async function handler(req, res) {
     const REL = { 1: 'جهة رسمية', 2: 'بحث محكّم', 3: 'مرجع/جامعي', 4: 'صحافة', 5: 'غير موثّق' };
     if (sources.length) {
       const ctx = hits.map((h, i) => `[${i + 1}] ${h.title} — ${h.src || 'مصدر'}${h.published ? '، ' + h.published : ''}، موثوقية: ${REL[h.reliability] || 'مرجع'}\n${String(h.body || '').slice(0, 1200)}\n${h.url || ''}`).join('\n\n');
-      msgs = [{ role: 'system', content: 'أجب اعتمادًا على الأدلة التالية فقط. استشهد برقم المصدر [n] بعد كل معلومة، واذكر تاريخ المصدر لو موجود. ميّز بوضوح بين حقيقة ثابتة ونتيجة بحث وفرضية. لو الأدلة ضعيفة أو متعارضة قل ذلك بصراحة بدل التخمين، وممنوع تمامًا اختراع مصادر أو أرقام أو روابط:\n\n' + ctx }, ...msgs];
+      msgs = [{ role: 'system', content: `الأرقام المسموح بها للاستشهاد هي من [1] إلى [${sources.length}] فقط، وأي رقم خارجها ممنوع. أجب اعتمادًا على الأدلة التالية فقط. استشهد برقم المصدر [n] بعد كل معلومة، واذكر تاريخ المصدر لو موجود. ميّز بوضوح بين حقيقة ثابتة ونتيجة بحث وفرضية. لو الأدلة ضعيفة أو متعارضة قل ذلك بصراحة بدل التخمين، وممنوع تمامًا اختراع مصادر أو أرقام أو روابط:\n\n${ctx}` }, ...msgs];
     } else {
       msgs = [{ role: 'system', content: 'بحثت في مصادر المعرفة ولم أجد دليلًا مناسبًا لهذا السؤال. ابدأ إجابتك بالجملة: «لم أجد مصدرًا موثوقًا لهذا السؤال.» ثم قدّم فقط معلومات عامة مؤكدة إن وُجدت، ولا تخمّن تفاصيل محلية أو دراسية أو بيانات لحظية.' }, ...msgs];
     }
@@ -56,5 +62,8 @@ export default async function handler(req, res) {
   }
   const reply = await ask(msgs, hasImage, trace, { route: useSearch ? 'research' : '' });
   if (!reply) return res.json({ reply: hasImage ? 'تحليل الصور مش متاح دلوقتي. جرب بعد دقيقة.' : BUSY_MSG, sources: sources.map(({ extract, ...r }) => r), busy: true, ...(debug ? { trace } : {}) });
-  res.json({ reply, sources: sources.map(({ extract, ...r }) => r), ...(debug ? { trace } : {}) });
+  // Guard against invented citation numbers: a [7] with six sources is a wrong reference, so drop it.
+  const maxCite = sources.length;
+  const safe = String(reply).replace(/\[(\d+)\]/g, (m, n) => (Number(n) >= 1 && Number(n) <= maxCite ? m : ''));
+  res.json({ reply: safe, sources: sources.map(({ extract, ...r }) => r), ...(debug ? { trace } : {}) });
 }
