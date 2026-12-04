@@ -95,6 +95,9 @@
     if (!window.supabase) return;
     sb = window.supabase.createClient(SB_URL, SB_KEY, { auth: { persistSession: true, detectSessionInUrl: true, flowType: 'pkce' } });
     window.sbClient = sb;
+    // Header helper for API calls: the server reads the Supabase access token to key the
+    // daily usage counter to this account (guests are counted by IP instead).
+    window.authHdr = async () => { try { const { data } = await sb.auth.getSession(); const t = data && data.session && data.session.access_token; return t ? { Authorization: 'Bearer ' + t } : {}; } catch { return {}; } };
     sb.auth.onAuthStateChange((ev, session) => {
       const was = user; user = session ? session.user : null; ui();
       if (user && (!was || was.id !== user.id)) setTimeout(pull, 0);
