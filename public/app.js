@@ -92,7 +92,7 @@ async function send() {
       cur.msgs.push(good ? { role: 'assistant', img: good } : { role: 'assistant', content: r.error || 'تعذر توليد الصورة دلوقتي. جرب تاني بعد شوية.' });
     } else {
       const m = { role: 'assistant', content: '', sources: [] }; let started = false;
-      const res = await fetch('/api/chat', { method: 'POST', signal: abortCtl.signal, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ messages: cur.msgs.filter(x => !x.img && x.content).map(({ role, content }) => ({ role, content })), useSearch: webOn, fileText, image: imageData, stream: true }) });
+      const res = await fetch('/api/chat', { method: 'POST', signal: abortCtl.signal, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ messages: cur.msgs.filter(x => !x.img && x.content).map(({ role, content }) => ({ role, content })), useSearch: webOn, fileText, image: imageData, stream: true, memory: memEnabled() ? memGet() : [] }) });
       if (/^application\/json/.test(res.headers.get('content-type') || '')) {
         const r = await res.json(); cur.msgs.push({ role: 'assistant', content: r.reply || r.error || 'حصل خطأ، جرب تاني.', sources: r.sources });
       } else {
@@ -152,3 +152,27 @@ $('#mic').onclick = () => {
 };
 SUGGEST.forEach(s => { const b = document.createElement('button'); b.className = 'chip'; b.type = 'button'; b.textContent = s; b.onclick = () => { $('#q').value = s; if (/مع بحث/.test(s)) { webOn = true; $('#web').classList.add('on'); } send(); }; $('#chips').append(b); });
 chats.length ? cur = chats[0] : newChat(); render();
+
+// ---- memory (stored only in this browser; sent with chat requests only when enabled) ----
+const memGet = () => { try { return JSON.parse(localStorage.mem || '[]'); } catch { return []; } };
+const memSet = v => localStorage.mem = JSON.stringify(v.slice(0, 20));
+const memEnabled = () => localStorage.memOn !== '0';
+function memRender() {
+  const l = $('#memList'); l.innerHTML = ''; $('#memOn').checked = memEnabled();
+  const m = memGet();
+  if (!m.length) l.innerHTML = '<p class="hint">لا توجد معلومات محفوظة.</p>';
+  m.forEach((t, i) => {
+    const d = document.createElement('div'); d.className = 'memitem';
+    d.innerHTML = '<input maxlength="300"><button type="button" title="حذف">🗑</button>';
+    const inp = d.querySelector('input'); inp.value = t;
+    inp.onchange = () => { const a = memGet(); a[i] = inp.value.trim(); memSet(a.filter(Boolean)); memRender(); };
+    d.querySelector('button').onclick = () => { const a = memGet(); a.splice(i, 1); memSet(a); memRender(); };
+    l.append(d);
+  });
+}
+$('#memBtn').onclick = () => { memRender(); $('#memModal').hidden = false; side(false); };
+$('#memClose').onclick = () => $('#memModal').hidden = true;
+$('#memModal').onclick = e => { if (e.target.id === 'memModal') $('#memModal').hidden = true; };
+$('#memOn').onchange = e => { localStorage.memOn = e.target.checked ? '1' : '0'; };
+$('#memAdd').onclick = () => { const v = $('#memNew').value.trim(); if (!v) return; const a = memGet(); if (a.length >= 20) return alert('الحد الأقصى 20 معلومة'); a.push(v); memSet(a); $('#memNew').value = ''; memRender(); };
+$('#memClear').onclick = () => { if (confirm('مسح كل الذاكرة؟')) { memSet([]); memRender(); } };

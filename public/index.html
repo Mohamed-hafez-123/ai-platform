@@ -16,7 +16,8 @@
       <button id="new" class="btn-new">+ محادثة جديدة</button>
     </div>
     <div id="list" class="chat-list"></div>
-    <div class="side-bottom"><button id="theme" class="ghost">الوضع: داكن</button></div>
+    <div class="side-bottom"><button id="memBtn" class="ghost" type="button">🧠 الذاكرة</button><button id="theme" class="ghost">الوضع: داكن</button></div>
+  <div id="memModal" class="modal" hidden><div class="modal-box"><div class="modal-head"><b>🧠 الذاكرة</b><button type="button" id="memClose" class="icon">✕</button></div><p class="hint">معلومات تكتبها بنفسك ويستخدمها المساعد في ردوده. تُحفظ على جهازك فقط وتُرسل مع رسائلك لما تكون مفعّلة. تقدر تعدلها أو تمسحها في أي وقت.</p><label class="memrow"><input type="checkbox" id="memOn"> تفعيل الذاكرة</label><div id="memList"></div><div class="memadd"><input id="memNew" maxlength="300" placeholder="مثال: اسمي محمد وأنا طالب"><button type="button" id="memAdd" class="btn-new">إضافة</button></div><button type="button" id="memClear" class="ghost danger">مسح كل الذاكرة</button></div></div>
   </aside>
   <div id="scrim"></div>
   <main>

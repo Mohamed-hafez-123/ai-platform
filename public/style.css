@@ -121,3 +121,16 @@ header .title{flex:1;text-align:center;font-weight:500;overflow:hidden;text-over
 @media(max-width:520px){header .title{display:none}.modes{margin-inline:auto}}
 
 .send.stop{background:#e5484d;font-size:16px}
+
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;z-index:50;padding:16px}
+.modal[hidden]{display:none}
+.modal-box{background:var(--panel,#16181d);color:inherit;border:1px solid var(--border,#2a2d35);border-radius:16px;padding:16px;width:min(480px,100%);max-height:85vh;overflow:auto;display:flex;flex-direction:column;gap:10px}
+.modal-head{display:flex;justify-content:space-between;align-items:center}
+.hint{font-size:13px;opacity:.7;margin:0}
+.memrow{display:flex;gap:8px;align-items:center;font-size:14px}
+.memitem{display:flex;gap:6px;align-items:center;border:1px solid var(--border,#2a2d35);border-radius:10px;padding:6px 8px}
+.memitem input{flex:1;background:transparent;border:0;color:inherit;font:inherit;min-width:0}
+.memitem button{background:transparent;border:0;color:inherit;cursor:pointer;opacity:.8}
+.memadd{display:flex;gap:6px}.memadd input{flex:1;background:transparent;border:1px solid var(--border,#2a2d35);border-radius:10px;color:inherit;padding:8px;font:inherit;min-width:0}
+.danger{color:#e5484d}
+.side-bottom{display:flex;flex-direction:column;gap:6px}
