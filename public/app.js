@@ -1,12 +1,12 @@
 const $ = s => document.querySelector(s);
 const esc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-const SUGGEST = ['Ø§Ø´Ø±Ø­ÙÙ Ø§ÙØ°ÙØ§Ø¡ Ø§ÙØ§ØµØ·ÙØ§Ø¹Ù Ø¨Ø¨Ø³Ø§Ø·Ø©', 'Ø§ÙØªØ¨ ÙÙØ¯ Ø¨Ø§ÙØ«ÙÙ ÙØ­Ø³Ø§Ø¨ Ø§ÙÙØªÙØ³Ø·', 'ÙØ®ÙØµ ÙÙ ÙÙÙ PDF Ø¨Ø¹Ø¯ ÙØ§ Ø£Ø±ÙØ¹Ù', 'ÙØ§ ÙÙ Ø¹Ø§ØµÙØ© Ø§ÙÙØ§Ø¨Ø§ÙØ (ÙØ¹ Ø¨Ø­Ø«)'];
+const SUGGEST = ['اشرحلي الذكاء الاصطناعي ببساطة', 'اكتب كود بايثون لحساب المتوسط', 'لخّص لي ملف PDF بعد ما أرفعه', 'ما هي عاصمة اليابان؟ (مع بحث)'];
 let chats = JSON.parse(localStorage.chats || '[]');
 let cur = null, imageData = '', fileText = '', fileName = '', webOn = true, imgOn = false, ttsOn = false, busy = false;
 const save = () => { let n = 60; while (n > 0) { try { localStorage.chats = JSON.stringify(chats.slice(0, n)); break; } catch { n = Math.floor(n / 2); } } if (window.syncPush) window.syncPush(); };
 
 // theme
-const applyTheme = t => { document.documentElement.dataset.theme = t; localStorage.theme = t; $('#theme').textContent = 'Ø§ÙÙØ¶Ø¹: ' + (t === 'dark' ? 'Ø¯Ø§ÙÙ' : 'ÙØ§ØªØ­'); };
+const applyTheme = t => { document.documentElement.dataset.theme = t; localStorage.theme = t; $('#theme').textContent = 'الوضع: ' + (t === 'dark' ? 'داكن' : 'فاتح'); };
 applyTheme(localStorage.theme || 'dark');
 const flip = () => applyTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark');
 $('#theme').onclick = flip; $('#theme2').onclick = flip;
@@ -42,16 +42,16 @@ function md(src) {
   }
   close();
   return out.join('').replace(/\u0000(\d+)\u0000/g, (_, i) => {
-    const b = blocks[i]; return `</p><div class="codeblock"><div class="bar"><span>${esc(b.lang || 'code')}</span><span>${/^(js|javascript)$/i.test(b.lang) ? '<button class="run" type="button">â¶ ØªØ´ØºÙÙ</button> ' : ''}<button class="copy" type="button">ÙØ³Ø®</button></span></div><pre><code>${hl(b.code, b.lang)}</code></pre>${/^(js|javascript)$/i.test(b.lang) ? '<div class="runout" hidden></div>' : ''}</div><p>`;
+    const b = blocks[i]; return `</p><div class="codeblock"><div class="bar"><span>${esc(b.lang || 'code')}</span><span>${/^(js|javascript)$/i.test(b.lang) ? '<button class="run" type="button">▶ تشغيل</button> ' : ''}<button class="copy" type="button">نسخ</button></span></div><pre><code>${hl(b.code, b.lang)}</code></pre>${/^(js|javascript)$/i.test(b.lang) ? '<div class="runout" hidden></div>' : ''}</div><p>`;
   }).replace(/<p><\/p>/g, '').replace(/<p>(<div class="codeblock">)/g, '$1').replace(/(<\/div>)<\/p>/g, '$1');
 }
 
-function newChat() { window.__picked = 1; cur = { id: Date.now(), title: 'ÙØ­Ø§Ø¯Ø«Ø© Ø¬Ø¯ÙØ¯Ø©', msgs: [] }; chats.unshift(cur); save(); render(); side(false); const L = $('#list'); if (L) L.classList.remove('open'); }
+function newChat() { window.__picked = 1; cur = { id: Date.now(), title: 'محادثة جديدة', msgs: [] }; chats.unshift(cur); save(); render(); side(false); const L = $('#list'); if (L) L.classList.remove('open'); }
 function renderList() {
   const l = $('#list'); l.innerHTML = '';
   chats.filter(c => c.msgs && c.msgs.length).forEach(c => {
     const d = document.createElement('div'); d.className = 'item' + (c === cur ? ' on' : '');
-    d.innerHTML = `<span class="t">${esc(c.title)}</span><button class="del" title="Ø­Ø°Ù">ð</button>`;
+    d.innerHTML = `<span class="t">${esc(c.title)}</span><button class="del" title="حذف">🗑</button>`;
     d.onclick = () => { window.__picked = 1; cur = c; save(); render(); side(false); const L = $('#list'); if (L) L.classList.remove('open'); };
     d.querySelector('.del').onclick = e => { e.stopPropagation(); chats = chats.filter(x => x !== c); if (cur === c) cur = chats[0] || null; if (!cur) newChat(); else { save(); render(); } };
     l.append(d);
@@ -59,7 +59,7 @@ function renderList() {
 }
 function bubbleHTML(m) {
   if (m.task && window.taskHTML) return window.taskHTML(m);
-  if (m.img) return `<img src="${m.img}" alt="ØµÙØ±Ø© ÙÙÙÙØ¯Ø©" onerror="this.outerHTML='<div class=&quot;md&quot;>ØªØ¹Ø°Ø± ØªØ­ÙÙÙ Ø§ÙØµÙØ±Ø©. Ø¬Ø±Ø¨ ØªÙÙØ¯ÙØ§ ØªØ§ÙÙ.</div>'">`;
+  if (m.img) return `<img src="${m.img}" alt="صورة مولّدة" onerror="this.outerHTML='<div class=&quot;md&quot;>تعذر تحميل الصورة. جرب تولدها تاني.</div>'">`;
   if (m.role === 'user') return esc(m.content);
   let h = `<div class="md">${md(m.content)}</div>`;
   if (m.sources?.length) h += '<div class="sources">' + m.sources.map((s, i) => `<a class="src" target="_blank" rel="noopener" href="${s.url}">[${i + 1}] ${esc(s.title)}</a>`).join('') + '</div>';
@@ -74,11 +74,11 @@ function render() {
   const box = $('#msgs'); box.innerHTML = '';
   cur.msgs.forEach(m => {
     const r = document.createElement('div'); r.className = 'row ' + m.role;
-    r.innerHTML = `<div class="avatar">â¦</div><div class="bubble">${bubbleHTML(m)}${m.role === 'assistant' && m.content ? '<div class="actions"><button type="button" class="cp">ÙØ³Ø®</button></div>' : ''}</div>`;
-    const cp = r.querySelector('.cp'); if (cp) cp.onclick = () => { navigator.clipboard.writeText(m.content); cp.textContent = 'ØªÙ'; setTimeout(() => cp.textContent = 'ÙØ³Ø®', 1200); };
+    r.innerHTML = `<div class="avatar">✦</div><div class="bubble">${bubbleHTML(m)}${m.role === 'assistant' && m.content ? '<div class="actions"><button type="button" class="cp">نسخ</button></div>' : ''}</div>`;
+    const cp = r.querySelector('.cp'); if (cp) cp.onclick = () => { navigator.clipboard.writeText(m.content); cp.textContent = 'تم'; setTimeout(() => cp.textContent = 'نسخ', 1200); };
     box.append(r);
   });
-  box.querySelectorAll('.codeblock .copy').forEach(b => b.onclick = () => { navigator.clipboard.writeText(b.closest('.codeblock').querySelector('code').textContent); b.textContent = 'ØªÙ Ø§ÙÙØ³Ø®'; setTimeout(() => b.textContent = 'ÙØ³Ø®', 1200); });
+  box.querySelectorAll('.codeblock .copy').forEach(b => b.onclick = () => { navigator.clipboard.writeText(b.closest('.codeblock').querySelector('code').textContent); b.textContent = 'تم النسخ'; setTimeout(() => b.textContent = 'نسخ', 1200); });
   if (busy && cur.msgs[cur.msgs.length - 1]?.role !== 'assistant') { const r = document.createElement('div'); r.className = 'row assistant'; r.innerHTML = '<div class="avatar">â¦</div><div class="bubble"><div class="typing"><i></i><i></i><i></i></div></div>'; box.append(r); }
   const s = $('#scroll'); s.scrollTop = s.scrollHeight;
 }
@@ -87,7 +87,7 @@ const post = async (u, b) => (await fetch(window.apiUrl ? window.apiUrl(u) : u, 
 let abortCtl = null;
 const SEND_PLANE = '<svg viewBox="0 0 24 24" width="21" height="21" aria-hidden="true"><path d="M3.4 11.2 19.8 4.1c1-.4 1.9.5 1.5 1.5l-7.1 16.4c-.4 1-1.9 1-2.3 0l-2.3-5.6-5.6-2.3c-1-.4-1-1.9 0-2.3Z" fill="#fff"/></svg>';
 const SEND_STOP = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><rect x="5" y="5" width="14" height="14" rx="3" fill="#fff"/></svg>';
-const setSendBtn = on => { const b = $('#send'); b.innerHTML = on ? SEND_STOP : SEND_PLANE; b.setAttribute('aria-label', on ? 'Ø¥ÙÙØ§Ù' : 'Ø¥Ø±Ø³Ø§Ù'); b.classList.toggle('stop', on); };
+const setSendBtn = on => { const b = $('#send'); b.innerHTML = on ? SEND_STOP : SEND_PLANE; b.setAttribute('aria-label', on ? 'إيقاف' : 'إرسال'); b.classList.toggle('stop', on); };
 async function send() {
   const t = $('#q').value.trim(); if (!t || busy) return;
   $('#q').value = ''; autosize();
@@ -107,12 +107,12 @@ async function send() {
         good = await new Promise(ok => { const im = new Image(); const tm = setTimeout(() => { im.src = ''; ok(''); }, 45000); im.onload = () => { clearTimeout(tm); ok(u); }; im.onerror = () => { clearTimeout(tm); ok(''); }; im.src = u; });
         if (good) break;
       }
-      cur.msgs.push(good ? { role: 'assistant', img: good } : { role: 'assistant', content: r.error || 'ØªØ¹Ø°Ø± ØªÙÙÙØ¯ Ø§ÙØµÙØ±Ø© Ø¯ÙÙÙØªÙ. Ø¬Ø±Ø¨ ØªØ§ÙÙ Ø¨Ø¹Ø¯ Ø´ÙÙØ©.' });
+      cur.msgs.push(good ? { role: 'assistant', img: good } : { role: 'assistant', content: r.error || 'تعذر توليد الصورة دلوقتي. جرب تاني بعد شوية.' });
     } else {
       const m = { role: 'assistant', content: '', sources: [] }; let started = false;
       const res = await fetch(window.apiUrl ? window.apiUrl('/api/chat') : '/api/chat', { method: 'POST', signal: abortCtl.signal, headers: { 'Content-Type': 'application/json', ...(window.authHdr ? await window.authHdr() : {}) }, body: JSON.stringify({ messages: cur.msgs.filter(x => !x.img && x.content).map(({ role, content }) => ({ role, content })), useSearch: webOn, fileText, image: imageData, stream: true, memory: memEnabled() ? memGet() : [] }) });
       if (/^application\/json/.test(res.headers.get('content-type') || '')) {
-        const r = await res.json(); cur.msgs.push({ role: 'assistant', content: r.reply || r.error || 'Ø­ØµÙ Ø®Ø·Ø£Ø Ø¬Ø±Ø¨ ØªØ§ÙÙ.', sources: r.sources });
+        const r = await res.json(); cur.msgs.push({ role: 'assistant', content: r.reply || r.error || 'حصل خطأ، جرب تاني.', sources: r.sources });
       } else {
         const rd = res.body.getReader(), dec = new TextDecoder(); let buf = '', err = '';
         const paint = () => { if (!started) { started = true; cur.msgs.push(m); } const rows = document.querySelectorAll('#msgs .row.assistant'); const last = rows[rows.length - 1]; if (last && started && last.dataset.live) last.querySelector('.md').innerHTML = md(m.content); else render(); const row = [...document.querySelectorAll('#msgs .row.assistant')].pop(); if (row) row.dataset.live = '1'; const s = $('#scroll'); s.scrollTop = s.scrollHeight; };
@@ -125,15 +125,15 @@ async function send() {
             if (o.t === 'd') { m.content += o.v; paint(); } else if (o.t === 'end') m.sources = o.sources || []; else if (o.t === 'err') err = o.v;
           }
         }
-        if (!m.content) { m.content = err || 'Ø­ØµÙ Ø®Ø·Ø£Ø Ø¬Ø±Ø¨ ØªØ§ÙÙ.'; if (!started) cur.msgs.push(m); }
+        if (!m.content) { m.content = err || 'حصل خطأ، جرب تاني.'; if (!started) cur.msgs.push(m); }
         else if (!started) cur.msgs.push(m);
         if (ttsOn && m.content) { const u = new SpeechSynthesisUtterance(m.content.replace(/[`*#]/g, '')); u.lang = 'ar-EG'; speechSynthesis.speak(u); }
       }
     }
   } catch (e) {
     const last = cur.msgs[cur.msgs.length - 1];
-    if (e.name === 'AbortError') { if (!(last && last.role === 'assistant')) cur.msgs.push({ role: 'assistant', content: 'â¹ ØªÙ Ø§ÙØ¥ÙÙØ§Ù.' }); else if (last.content) last.content += '\n\nâ¹ ØªÙ Ø§ÙØ¥ÙÙØ§Ù.'; }
-    else cur.msgs.push({ role: 'assistant', content: 'ØªØ¹Ø°Ø± Ø§ÙØ§ØªØµØ§Ù Ø¨Ø§ÙØ®Ø§Ø¯ÙØ Ø¬Ø±Ø¨ ØªØ§ÙÙ.' });
+    if (e.name === 'AbortError') { if (!(last && last.role === 'assistant')) cur.msgs.push({ role: 'assistant', content: '⏹ تم الإيقاف.' }); else if (last.content) last.content += '\n\n⏹ تم الإيقاف.'; }
+    else cur.msgs.push({ role: 'assistant', content: 'تعذر الاتصال بالخادم، جرب تاني.' });
   }
   busy = false; abortCtl = null; setSendBtn(false); save(); render();
 }
@@ -165,12 +165,12 @@ async function shrink(file) {
 }
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 $('#mic').onclick = () => {
-  if (!SR) return alert('Ø§ÙÙØªØµÙØ­ ÙØ§ ÙØ¯Ø¹Ù Ø§ÙØ¥Ø¯Ø®Ø§Ù Ø§ÙØµÙØªÙØ Ø¬Ø±Ø¨ Chrome');
+  if (!SR) return alert('المتصفح لا يدعم الإدخال الصوتي، جرب Chrome');
   const r = new SR(); r.lang = 'ar-EG'; $('#mic').classList.add('on');
   r.onresult = e => { $('#q').value = e.results[0][0].transcript; autosize(); send(); };
   r.onend = () => $('#mic').classList.remove('on'); r.start();
 };
-const chipBox = $('#chips'); if (chipBox) SUGGEST.forEach(s => { const b = document.createElement('button'); b.className = 'chip'; b.type = 'button'; b.textContent = s; b.onclick = () => { if (window.showView) showView('chat'); $('#q').value = s; if (/ÙØ¹ Ø¨Ø­Ø«/.test(s)) { webOn = true; $('#web').classList.add('on'); } send(); }; chipBox.append(b); });
+const chipBox = $('#chips'); if (chipBox) SUGGEST.forEach(s => { const b = document.createElement('button'); b.className = 'chip'; b.type = 'button'; b.textContent = s; b.onclick = () => { if (window.showView) showView('chat'); $('#q').value = s; if (/مع بحث/.test(s)) { webOn = true; $('#web').classList.add('on'); } send(); }; chipBox.append(b); });
 chats.length ? (cur = chats.find(c => String(c.id) === String(localStorage.curId || '')) || chats[0]) : newChat(); render();
 // after cloud sync settles, restore the chat the user was in (never yank a chat they are already using)
 setTimeout(() => { try { const want = chats.find(c => String(c.id) === String(localStorage.curId || '')); if (want && cur && String(cur.id) !== String(want.id) && !window.__picked) { cur = want; render(); } } catch {} }, 1800);
@@ -182,10 +182,10 @@ const memEnabled = () => localStorage.memOn !== '0';
 function memRender() {
   const l = $('#memList'); l.innerHTML = ''; $('#memOn').checked = memEnabled();
   const m = memGet();
-  if (!m.length) l.innerHTML = '<p class="hint">ÙØ§ ØªÙØ¬Ø¯ ÙØ¹ÙÙÙØ§Øª ÙØ­ÙÙØ¸Ø©.</p>';
+  if (!m.length) l.innerHTML = '<p class="hint">لا توجد معلومات محفوظة.</p>';
   m.forEach((t, i) => {
     const d = document.createElement('div'); d.className = 'memitem';
-    d.innerHTML = '<input maxlength="300"><button type="button" title="Ø­Ø°Ù">ð</button>';
+    d.innerHTML = '<input maxlength="300"><button type="button" title="حذف">🗑</button>';
     const inp = d.querySelector('input'); inp.value = t;
     inp.onchange = () => { const a = memGet(); a[i] = inp.value.trim(); memSet(a.filter(Boolean)); memRender(); };
     d.querySelector('button').onclick = () => { const a = memGet(); a.splice(i, 1); memSet(a); memRender(); };
@@ -196,8 +196,8 @@ $('#memBtn').onclick = () => { memRender(); $('#memModal').hidden = false; side(
 $('#memClose').onclick = () => $('#memModal').hidden = true;
 $('#memModal').onclick = e => { if (e.target.id === 'memModal') $('#memModal').hidden = true; };
 $('#memOn').onchange = e => { localStorage.memOn = e.target.checked ? '1' : '0'; };
-$('#memAdd').onclick = () => { const v = $('#memNew').value.trim(); if (!v) return; const a = memGet(); if (a.length >= 20) return alert('Ø§ÙØ­Ø¯ Ø§ÙØ£ÙØµÙ 20 ÙØ¹ÙÙÙØ©'); a.push(v); memSet(a); $('#memNew').value = ''; memRender(); };
-$('#memClear').onclick = () => { if (confirm('ÙØ³Ø­ ÙÙ Ø§ÙØ°Ø§ÙØ±Ø©Ø')) { memSet([]); memRender(); } };
+$('#memAdd').onclick = () => { const v = $('#memNew').value.trim(); if (!v) return; const a = memGet(); if (a.length >= 20) return alert('الحد الأقصى 20 معلومة'); a.push(v); memSet(a); $('#memNew').value = ''; memRender(); };
+$('#memClear').onclick = () => { if (confirm('مسح كل الذاكرة؟')) { memSet([]); memRender(); } };
 
 // ---- syntax highlighting (no libraries) ----
 function hl(code, lang) {
@@ -220,13 +220,13 @@ function hl(code, lang) {
 document.addEventListener('click', e => {
   const btn = e.target.closest && e.target.closest('.codeblock .run'); if (!btn) return;
   const cb = btn.closest('.codeblock'), out = cb.querySelector('.runout'), code = cb.querySelector('code').textContent;
-  out.hidden = false; out.textContent = 'â³ Ø¬Ø§Ø±Ù Ø§ÙØªØ´ØºÙÙ...'; btn.disabled = true;
+  out.hidden = false; out.textContent = '⏳ جاري التشغيل...'; btn.disabled = true;
   const id = 'r' + Math.random().toString(36).slice(2); const lines = []; let done = false;
   const fr = document.createElement('iframe'); fr.setAttribute('sandbox', 'allow-scripts'); fr.style.display = 'none';
-  const finish = msg => { if (done) return; done = true; window.removeEventListener('message', on); clearTimeout(tm); fr.remove(); btn.disabled = false; out.textContent = (lines.join('\n') + (msg ? '\n' + msg : '')).trim() || '(ÙØ§ ÙÙØ¬Ø¯ ÙØ®Ø±Ø¬Ø§Øª)'; };
-  const on = ev => { if (ev.source !== fr.contentWindow || !ev.data || ev.data.id !== id) return; if (ev.data.k === 'log') { lines.push(ev.data.v); if (lines.length > 200) lines.length = 200; } else finish(ev.data.k === 'err' ? 'â ï¸ Ø®Ø·Ø£: ' + ev.data.v : ''); };
+  const finish = msg => { if (done) return; done = true; window.removeEventListener('message', on); clearTimeout(tm); fr.remove(); btn.disabled = false; out.textContent = (lines.join('\n') + (msg ? '\n' + msg : '')).trim() || '(لا يوجد مخرجات)'; };
+  const on = ev => { if (ev.source !== fr.contentWindow || !ev.data || ev.data.id !== id) return; if (ev.data.k === 'log') { lines.push(ev.data.v); if (lines.length > 200) lines.length = 200; } else finish(ev.data.k === 'err' ? '⚠️ خطأ: ' + ev.data.v : ''); };
   window.addEventListener('message', on);
-  const tm = setTimeout(() => finish('â¹ ØªÙÙÙ: ØªØ¬Ø§ÙØ² 5 Ø«ÙØ§ÙÙ'), 5000);
+  const tm = setTimeout(() => finish('⏹ توقف: تجاوز 5 ثواني'), 5000);
   const boot = `<script>const P=(k,v)=>parent.postMessage({id:${JSON.stringify(id)},k,v:String(v)},'*');const f=a=>typeof a==='string'?a:(()=>{try{return JSON.stringify(a)}catch(e){return String(a)}})();console.log=(...a)=>P('log',a.map(f).join(' '));console.error=console.warn=console.info=console.log;window.onerror=(m)=>{P('err',m);return true};window.onunhandledrejection=e=>P('err',e.reason);<\/script>`;
   const run = `<script>try{${code.replace(/<\/script/gi, '<\\/script')}\n}catch(e){P('err',e&&e.message||e)}P('done','')<\/script>`;
   fr.srcdoc = boot + run; document.body.appendChild(fr);
@@ -235,8 +235,8 @@ document.addEventListener('click', e => {
 // Chat routes plain image requests to image generation automatically (the ð¨ button still works). No model call.
 function imgDetect(t) {
   if (t.length > 400) return false;
-  return /(^|\s)(Ø§Ø±Ø³Ù|Ø§Ø±Ø³ÙÙ|Ø§Ø±Ø³ÙÙÙ|Ø§Ø±Ø³Ù ÙÙ|ØµÙÙ ÙÙ ØµÙØ±Ø©|ØµÙÙÙ ØµÙØ±Ø©)(\s|$)/.test(t)
-    || /(Ø§Ø¨Ø¹Øª|Ø§Ø¨Ø¹ØªÙÙ|Ø§Ø¨Ø¹Ø«|Ø§Ø¨Ø¹Ø«ÙÙ|ÙØ§Øª|ÙØ§ØªÙÙ|Ø¬ÙØ¨|Ø¬ÙØ¨ÙÙ|Ø§Ø¹ÙÙ|Ø§Ø¹ÙÙÙ|Ø§Ø¹ÙÙÙÙ|Ø³ÙÙ|Ø³ÙÙÙÙ|ÙÙØ¯|ÙÙÙØ¯|Ø£ÙØ´Ø¦|Ø§ÙØ´Ø¦|Ø§ÙØ´ÙØ¡|ØµÙÙ|Ø¹Ø§ÙØ²|Ø¹Ø§ÙØ²|Ø¹Ø§ÙØ²Ø©|Ø£Ø±ÙØ¯|Ø§Ø±ÙØ¯|ÙØ­ØªØ§Ø¬|Ø§Ø·ÙØ¨|Ø§Ø±ØºØ¨)(\s+(ÙÙ|ÙÙ|ÙÙØ§|ÙÙØ§|ÙÙÙ))?\s+(ØµÙØ±Ø©|ØµÙØ±Ù|ØµÙØ±|ÙÙØ­Ø©|ÙÙØ­Ù|Ø±Ø³ÙØ©|Ø±Ø³ÙÙ|Ø±Ø³Ù)(?=\s|$|[Ø.!Ø?])/.test(t)
+  return /(^|\s)(ارسم|ارسمي|ارسملي|ارسم لي|صمم لي صورة|صممي صورة)(\s|$)/.test(t)
+    || /(ابعت|ابعتلي|ابعث|ابعثلي|هات|هاتلي|جيب|جيبلي|اعمل|اعملي|اعمللي|سوي|سويلي|ولد|ولّد|أنشئ|انشئ|انشيء|صمم|عايز|عاوز|عايزة|أريد|اريد|محتاج|اطلب|ارغب)(\s+(لي|لى|ليا|لنا|منك))?\s+(صورة|صوره|صور|لوحة|لوحه|رسمة|رسمه|رسم)(?=\s|$|[،.!؟?])/.test(t)
     || /\b(draw|paint|sketch)\b.{3,}/i.test(t) && /^(please\s+)?(draw|paint|sketch)\b/i.test(t)
     || /\b(generate|create|make|produce)\s+(me\s+)?(an?\s+)?(image|picture|photo|illustration|drawing)\b/i.test(t)
     || /\b(send|give|show)\s+me\s+(an?\s+)?(image|picture|photo)\s+of\b/i.test(t);
@@ -253,7 +253,7 @@ function imgDetect(t) {
   const ci = document.querySelector('.cin'), qq = $('#q');
   if (ci && qq) { const sync = () => ci.classList.toggle('typing', !!qq.value || document.activeElement === qq);
     qq.addEventListener('input', sync); qq.addEventListener('focus', sync); qq.addEventListener('blur', sync); sync(); }
-  const hr = new Date().getHours(); const hello = hr < 5 ? 'Ø³ÙØ±Ø§Ù' : hr < 12 ? 'ØµØ¨Ø§Ø­ Ø§ÙØ®ÙØ±' : hr < 18 ? 'Ø£ÙÙØ§Ù' : 'ÙØ³Ø§Ø¡ Ø§ÙØ®ÙØ±';
-  const nm = (() => { try { for (const x of JSON.parse(localStorage.mem || '[]')) { const m = String(x).match(/Ø§Ø³ÙÙ\s+([\u0600-\u06ffA-Za-z]+)/); if (m) return m[1]; } } catch {} return localStorage.userName || ''; })();
-  const gEl = $('#greet'); if (gEl) gEl.textContent = nm ? `${hello} ÙØ§ ${nm}Ø ØªØ­Ø¨ ÙØ¹ÙÙ Ø¥ÙÙ Ø§ÙÙÙØ§Ø±Ø¯Ø©Ø` : `${hello}Ø ØªØ­Ø¨ ÙØ¹ÙÙ Ø¥ÙÙ Ø§ÙÙÙØ§Ø±Ø¯Ø©Ø`;
+  const hr = new Date().getHours(); const hello = hr < 5 ? 'سهران' : hr < 12 ? 'صباح الخير' : hr < 18 ? 'أهلاً' : 'مساء الخير';
+  const nm = (() => { try { for (const x of JSON.parse(localStorage.mem || '[]')) { const m = String(x).match(/اسمي\s+([\u0600-\u06ffA-Za-z]+)/); if (m) return m[1]; } } catch {} return localStorage.userName || ''; })();
+  const gEl = $('#greet'); if (gEl) gEl.textContent = nm ? `${hello} يا ${nm}، تحب نعمل إيه النهاردة؟` : `${hello}، تحب نعمل إيه النهاردة؟`;
 })();
