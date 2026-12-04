@@ -53,6 +53,34 @@ export default async function handler(req, res) {
       if (t && t.length < 500 && !/[\u0600-\u06FF]/.test(t)) en = t.trim();
     }
   }
+  if (req.body?.probe) {
+    const out = [];
+    const b64 = String((req.body || {}).image || '').split(',')[1] || '';
+    const bytes = b64 ? Array.from(Buffer.from(b64, 'base64')) : null;
+    const models = ['@cf/black-forest-labs/flux-2-klein','@cf/leonardo/phoenix-1.0','@cf/leonardo/lucid-origin','@cf/runwayml/stable-diffusion-v1-5-inpainting','@cf/bytedance/stable-diffusion-xl-lightning','@cf/black-forest-labs/flux-1-schnell'];
+    for (const m of models) {
+      const t0 = Date.now();
+      try {
+        const r = await fetch(`https://api.cloudflare.com/client/v4/accounts/${CF_ACCOUNT}/ai/run/${m}`, { method: 'POST', headers: { Authorization: 'Bearer ' + CF_TOKEN, 'Content-Type': 'application/json' }, body: JSON.stringify({ prompt: 'professional photo, shot on iPhone, natural light', ...(bytes ? { image: bytes, strength: 0.7 } : {}) }), signal: AbortSignal.timeout(30000) });
+        const ct = r.headers.get('content-type') || '';
+        let note = '';
+        if (!ct.startsWith('image/')) { try { const j = await r.json(); note = (j.errors?.[0]?.message || '').slice(0, 70); } catch {} }
+        out.push({ m, status: r.status, ct: ct.split(';')[0], ms: Date.now() - t0, note });
+      } catch (e) { out.push({ m, err: e.name }); }
+    }
+    const src = 'https://ai-platform-ivory-psi.vercel.app/icon-512.png';
+    for (const model of ['kontext', 'nanobanana', 'gptimage']) {
+      const t0 = Date.now();
+      try {
+        const u = `https://image.pollinations.ai/prompt/${encodeURIComponent('professional photo, shot on iPhone, natural light')}?model=${model}&image=${encodeURIComponent(src)}&nologo=true&width=512&height=512`;
+        const r = await fetch(u, { signal: AbortSignal.timeout(35000) });
+        const ct = r.headers.get('content-type') || '';
+        const buf = Buffer.from(await r.arrayBuffer());
+        out.push({ m: 'pollinations:' + model, status: r.status, ct: ct.split(';')[0], bytes: buf.length, ms: Date.now() - t0, head: buf.slice(0, 40).toString('utf8').replace(/\s+/g, ' ').slice(0, 60) });
+      } catch (e) { out.push({ m: 'pollinations:' + model, err: e.name }); }
+    }
+    return res.json({ ok: true, probe: out, cfToken: !!CF_TOKEN });
+  }
   if (wantEdit) {
     const edited = await editImage(imgIn, en, trace);
     if (edited) return res.json({ data: edited.data, provider: edited.provider, prompt: en, edited: true, ...(req.body?.debug ? { trace } : {}) });
