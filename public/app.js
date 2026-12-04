@@ -34,7 +34,7 @@ function md(src) {
   }
   close();
   return out.join('').replace(/\u0000(\d+)\u0000/g, (_, i) => {
-    const b = blocks[i]; return `</p><div class="codeblock"><div class="bar"><span>${esc(b.lang || 'code')}</span><button class="copy" type="button">نسخ</button></div><pre><code>${esc(b.code)}</code></pre></div><p>`;
+    const b = blocks[i]; return `</p><div class="codeblock"><div class="bar"><span>${esc(b.lang || 'code')}</span><span>${/^(js|javascript)$/i.test(b.lang) ? '<button class="run" type="button">▶ تشغيل</button> ' : ''}<button class="copy" type="button">نسخ</button></span></div><pre><code>${hl(b.code, b.lang)}</code></pre>${/^(js|javascript)$/i.test(b.lang) ? '<div class="runout" hidden></div>' : ''}</div><p>`;
   }).replace(/<p><\/p>/g, '').replace(/<p>(<div class="codeblock">)/g, '$1').replace(/(<\/div>)<\/p>/g, '$1');
 }
 
@@ -179,3 +179,36 @@ $('#memModal').onclick = e => { if (e.target.id === 'memModal') $('#memModal').h
 $('#memOn').onchange = e => { localStorage.memOn = e.target.checked ? '1' : '0'; };
 $('#memAdd').onclick = () => { const v = $('#memNew').value.trim(); if (!v) return; const a = memGet(); if (a.length >= 20) return alert('الحد الأقصى 20 معلومة'); a.push(v); memSet(a); $('#memNew').value = ''; memRender(); };
 $('#memClear').onclick = () => { if (confirm('مسح كل الذاكرة؟')) { memSet([]); memRender(); } };
+
+// ---- syntax highlighting (no libraries) ----
+const KW = /^(?:function|return|const|let|var|if|else|for|while|do|break|continue|switch|case|default|new|class|extends|import|from|export|async|await|try|catch|finally|throw|typeof|in|of|def|elif|lambda|pass|None|True|False|and|or|not|is|with|as|print|null|undefined|true|false|this|public|private|static|void|int|string|float|double|bool|char)$/;
+function hl(code, lang) {
+  const re = /(\/\/[^\n]*|#[^\n]*|\/\*[\s\S]*?\*\/)|("(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'|`(?:\\.|[^`\\])*`)|(\b\d+(?:\.\d+)?\b)|([A-Za-z_$][\w$]*)/g;
+  const lg = (lang || '').toLowerCase(); let out = '', last = 0, m;
+  if (code.length > 20000) return esc(code);
+  while ((m = re.exec(code))) {
+    out += esc(code.slice(last, m.index)); last = re.lastIndex;
+    const [t, com, str, num, id] = m;
+    if (com) { if (com[0] === '#' && !/^(py|python|sh|bash|yaml|yml|rb|ruby)$/.test(lg)) out += esc(t); else out += `<span class="tk-c">${esc(t)}</span>`; }
+    else if (str) out += `<span class="tk-s">${esc(t)}</span>`;
+    else if (num) out += `<span class="tk-n">${esc(t)}</span>`;
+    else if (id && KW.test(id)) out += `<span class="tk-k">${esc(t)}</span>`;
+    else out += esc(t);
+  }
+  return out + esc(code.slice(last));
+}
+// ---- JS runner: sandboxed iframe (no access to the page, cookies or storage), 5 s limit ----
+document.addEventListener('click', e => {
+  const btn = e.target.closest && e.target.closest('.codeblock .run'); if (!btn) return;
+  const cb = btn.closest('.codeblock'), out = cb.querySelector('.runout'), code = cb.querySelector('code').textContent;
+  out.hidden = false; out.textContent = '⏳ جاري التشغيل...'; btn.disabled = true;
+  const id = 'r' + Math.random().toString(36).slice(2); const lines = []; let done = false;
+  const fr = document.createElement('iframe'); fr.setAttribute('sandbox', 'allow-scripts'); fr.style.display = 'none';
+  const finish = msg => { if (done) return; done = true; window.removeEventListener('message', on); clearTimeout(tm); fr.remove(); btn.disabled = false; out.textContent = (lines.join('\n') + (msg ? '\n' + msg : '')).trim() || '(لا يوجد مخرجات)'; };
+  const on = ev => { if (ev.source !== fr.contentWindow || !ev.data || ev.data.id !== id) return; if (ev.data.k === 'log') { lines.push(ev.data.v); if (lines.length > 200) lines.length = 200; } else finish(ev.data.k === 'err' ? '⚠️ خطأ: ' + ev.data.v : ''); };
+  window.addEventListener('message', on);
+  const tm = setTimeout(() => finish('⏹ توقف: تجاوز 5 ثواني'), 5000);
+  const boot = `<script>const P=(k,v)=>parent.postMessage({id:${JSON.stringify(id)},k,v:String(v)},'*');const f=a=>typeof a==='string'?a:(()=>{try{return JSON.stringify(a)}catch(e){return String(a)}})();console.log=(...a)=>P('log',a.map(f).join(' '));console.error=console.warn=console.info=console.log;window.onerror=(m)=>{P('err',m);return true};window.onunhandledrejection=e=>P('err',e.reason);<\/script>`;
+  const run = `<script>try{${code.replace(/<\/script/gi, '<\\/script')}\n}catch(e){P('err',e&&e.message||e)}P('done','')<\/script>`;
+  fr.srcdoc = boot + run; document.body.appendChild(fr);
+});
