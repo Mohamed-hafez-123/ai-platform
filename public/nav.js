@@ -49,7 +49,7 @@
   act('#drImg', () => { if (window.showView) { showView('img'); return; } close(); if (!$('#img').classList.contains('on')) $('#img').click(); $('#q').placeholder = 'صف الصورة التي تريد إنشاءها...'; $('#q').focus(); });
   act('#drWeb', () => { close(); if (!$('#web').classList.contains('on')) $('#web').click(); $('#q').focus(); });
   act('#drFile', () => { close(); $('#file').click(); });
-  act('#drCode', () => { close(); $('#mChat').click(); $('#q').value = 'اكتب لي كود بايثون يطبع الأرقام من 1 إلى 10 ثم شغّله'; $('#q').focus(); });
+  act('#drCode', () => { close(); try { if (window.showView) window.showView('chat'); } catch (e) {} const q = $('#q'); if (q) { q.value = 'اكتب لي كود بايثون يطبع الأرقام من 1 إلى 10 ثم شغّله'; q.focus(); } });
   act('#drVoice', () => { close(); $('#mic').click(); });
   const open = id => { close(); $(id).hidden = false; };
   act('#drSet', () => open('#setModal')); act('#drHelp', () => open('#helpModal')); act('#drAbout', () => open('#aboutModal'));
