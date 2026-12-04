@@ -13,7 +13,7 @@ const OR_VISION = (process.env.OR_VISION_MODELS || 'nvidia/nemotron-3.5-super-vl
 const CF_ACC = process.env.CF_ACCOUNT_ID || '2580262a2e97430cf79e488dbb0d6f77';
 const CF_KEY = process.env.CF_API_TOKEN || '';
 const CF_URL = `https://api.cloudflare.com/client/v4/accounts/${CF_ACC}/ai/v1/chat/completions`;
-const CF_TEXT = (process.env.CF_TEXT_MODELS || '@cf/meta/llama-3.3-70b-instruct-fp8-fast,@cf/qwen/qwen3-30b-a3b-fp8,@cf/meta/llama-3.1-8b-instruct').split(',');
+const CF_TEXT = (process.env.CF_TEXT_MODELS || '@cf/google/gemma-4-26b-a4b-it,@cf/meta/llama-3.3-70b-instruct-fp8-fast,@cf/openai/gpt-oss-20b,@cf/meta/llama-3.1-8b-instruct-fp8').split(',');
 const POLL_URL = process.env.LLM_URL || 'https://text.pollinations.ai/openai';
 const POLL_KEY = process.env.LLM_KEY || '';
 
@@ -26,7 +26,7 @@ async function call(url, key, model, messages, trace, maxTokens = 1500) {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', ...(key ? { Authorization: 'Bearer ' + key } : {}) },
       body: JSON.stringify({ model, messages, max_tokens: maxTokens }),
-      signal: AbortSignal.timeout(14000),
+      signal: AbortSignal.timeout(url === CF_URL ? 26000 : 14000),
     });
     const j = await r.json().catch(() => ({}));
     const text = j.choices?.[0]?.message?.content;
