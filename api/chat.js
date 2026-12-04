@@ -16,8 +16,10 @@ export default async function handler(req, res) {
   const trace = [];
   let msgs = messages.slice(-20).map(m => ({ role: m.role === 'assistant' ? 'assistant' : 'user', content: String(m.content || '').slice(0, 8000) }));
   let sources = [];
+  let searched = false;
   const smallTalk = q => { const t = String(q || '').trim(); if (!t || t.length > 40) return false; const words = t.replace(/[!.,؟?،]/g, ' ').split(/\s+/).filter(Boolean); if (!words.length || words.length > 4) return false; const G = new Set(['اهلا','أهلا','اهلين','السلام','عليكم','ورحمة','الله','وبركاته','سلام','هاي','هلا','صباح','مساء','الخير','شكرا','شكرًا','متشكر','تسلم','تمام','ازيك','إزيك','عامل','ايه','يا','استاذ','hi','hello','hey','thanks','thank','you','ok','okay','good','morning','evening','كيفك','كيف','حالك','اخبارك','أخبارك','بخير','الحمد','الحمدلله','عاملة','عاملين','يومك','ماشي','طيب','اكيد','أكيد','بالتوفيق','تصبح','وحشتني']); return words.every(w => G.has(w.toLowerCase())); };
   if (useSearch && msgs.length && !smallTalk(msgs[msgs.length - 1].content)) {
+    searched = true;
     const q = msgs[msgs.length - 1].content;
     let hits = [];
     try { hits = await kbSearch(q, 6); } catch {}
@@ -72,8 +74,8 @@ export default async function handler(req, res) {
     if (sources.length) {
       const ctx = hits.map((h, i) => `[${i + 1}] ${h.title} — ${h.src || 'مصدر'}${h.published ? '، ' + h.published : ''}، موثوقية: ${REL[h.reliability] || 'مرجع'}\n${String(h.body || '').slice(0, 1200)}\n${h.url || ''}`).join('\n\n');
       msgs = [{ role: 'system', content: `الأرقام المسموح بها للاستشهاد هي من [1] إلى [${sources.length}] فقط، وأي رقم خارجها ممنوع. أجب اعتمادًا على الأدلة التالية فقط. استشهد برقم المصدر [n] بعد كل معلومة، واذكر تاريخ المصدر لو موجود. ميّز بوضوح بين حقيقة ثابتة ونتيجة بحث وفرضية. لو الأدلة ضعيفة أو متعارضة قل ذلك بصراحة بدل التخمين، وممنوع تمامًا اختراع مصادر أو أرقام أو روابط. الأدلة المسموح بها هي المذكورة في هذه الرسالة فقط: لا تنقل معلومات ولا أرقام استشهاد من رسائل سابقة في المحادثة، ولو كان السؤال عن موضوع مختلف فتجاهل أي مادة قديمة تمامًا:\n\n${ctx}` }, ...msgs];
-    } else {
-      msgs = [{ role: 'system', content: 'بحثت في مصادر المعرفة ولم أجد دليلًا مناسبًا لهذا السؤال. ابدأ إجابتك بالجملة: «لم أجد مصدرًا موثوقًا لهذا السؤال.» ثم قدّم فقط معلومات عامة مؤكدة إن وُجدت، ولا تخمّن تفاصيل محلية أو دراسية أو بيانات لحظية، ولا تنقل أي مادة أو أرقام مصادر من رسائل سابقة، واكتب جملتين فقط: أنك لم تجد دليلًا موثوقًا، وسؤال توضيحي واحد لو يفيد.' }, ...msgs];
+    } else if (searched) {
+      msgs = [{ role: 'system', content: 'بحثت في مصادر المعرفة ولم أجد دليلًا مناسبًا لهذا السؤال. ابدأ إجابتك بالجملة: «لم أجد مصدرًا موثوقًا لهذا السؤال.» ثم قدّم فقط معلومات عامة مؤكدة إن وُجدت، ولا تخمّن تفاصيل محلية أو دراسية أو بيانات لحظية، ولا تنقل أي مادة أو أرقام مصادر من رسائل سابقة، وأجب من معرفتك العامة المؤكدة إن كانت تكفي مع توضيح أن الإجابة عامة وبدون مصدر، واسأل سؤالًا توضيحيًا واحدًا فقط لو كان السؤال ناقصًا.' }, ...msgs];
     }
   }
   if (fileText) msgs = [{ role: 'system', content: 'أرفق المستخدم مستندًا. أجب اعتمادًا عليه ولا تخترع ما ليس فيه (قد يكون مقتطفات من مستند طويل مفصولة بـ [...]):\n' + pickChunks(fileText, msgs.length ? msgs[msgs.length - 1].content : '') }, ...msgs];
