@@ -246,6 +246,9 @@ function imgDetect(t) {
   document.addEventListener('click', e => { if (!menu.hidden && !e.target.closest('#plusmenu') && e.target !== plus) set(false); });
   ['#img', '#web', '#tts'].forEach(id => $(id).addEventListener('click', () => setTimeout(() => set(false), 150)));
   $('#file').addEventListener('click', () => setTimeout(() => set(false), 150)); $('#cam').addEventListener('click', () => setTimeout(() => set(false), 150));
+  const ci = document.querySelector('.cin'), qq = $('#q');
+  if (ci && qq) { const sync = () => ci.classList.toggle('typing', !!qq.value || document.activeElement === qq);
+    qq.addEventListener('input', sync); qq.addEventListener('focus', sync); qq.addEventListener('blur', sync); sync(); }
   const hr = new Date().getHours(); const hello = hr < 5 ? 'سهران' : hr < 12 ? 'صباح الخير' : hr < 18 ? 'أهلاً' : 'مساء الخير';
   const nm = (() => { try { for (const x of JSON.parse(localStorage.mem || '[]')) { const m = String(x).match(/اسمي\s+([\u0600-\u06ffA-Za-z]+)/); if (m) return m[1]; } } catch {} return localStorage.userName || ''; })();
   const gEl = $('#greet'); if (gEl) gEl.textContent = nm ? `${hello} يا ${nm}، تحب نعمل إيه النهاردة؟` : `${hello}، تحب نعمل إيه النهاردة؟`;
