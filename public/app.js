@@ -49,7 +49,7 @@ function md(src) {
 function newChat() { window.__picked = 1; cur = { id: Date.now(), title: 'ÙØ­Ø§Ø¯Ø«Ø© Ø¬Ø¯ÙØ¯Ø©', msgs: [] }; chats.unshift(cur); save(); render(); side(false); const L = $('#list'); if (L) L.classList.remove('open'); }
 function renderList() {
   const l = $('#list'); l.innerHTML = '';
-  chats.forEach(c => {
+  chats.filter(c => c.msgs && c.msgs.length).forEach(c => {
     const d = document.createElement('div'); d.className = 'item' + (c === cur ? ' on' : '');
     d.innerHTML = `<span class="t">${esc(c.title)}</span><button class="del" title="Ø­Ø°Ù">ð</button>`;
     d.onclick = () => { window.__picked = 1; cur = c; save(); render(); side(false); const L = $('#list'); if (L) L.classList.remove('open'); };
