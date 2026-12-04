@@ -172,6 +172,8 @@ $('#mic').onclick = () => {
 };
 const chipBox = $('#chips'); if (chipBox) SUGGEST.forEach(s => { const b = document.createElement('button'); b.className = 'chip'; b.type = 'button'; b.textContent = s; b.onclick = () => { if (window.showView) showView('chat'); $('#q').value = s; if (/مع بحث/.test(s)) { webOn = true; $('#web').classList.add('on'); } send(); }; chipBox.append(b); });
 chats.length ? (cur = chats.find(c => String(c.id) === String(localStorage.curId || '')) || chats[0]) : newChat(); render();
+// after cloud sync settles, restore the chat the user was in (never yank a chat they are already using)
+setTimeout(() => { try { const want = chats.find(c => String(c.id) === String(localStorage.curId || '')); if (want && cur && String(cur.id) !== String(want.id) && !cur.msgs.length) { cur = want; render(); } } catch {} }, 1800);
 
 // ---- memory (stored only in this browser; sent with chat requests only when enabled) ----
 const memGet = () => { try { return JSON.parse(localStorage.mem || '[]'); } catch { return []; } };
