@@ -46,13 +46,13 @@ function md(src) {
   }).replace(/<p><\/p>/g, '').replace(/<p>(<div class="codeblock">)/g, '$1').replace(/(<\/div>)<\/p>/g, '$1');
 }
 
-function newChat() { cur = { id: Date.now(), title: 'محادثة جديدة', msgs: [] }; chats.unshift(cur); save(); render(); side(false); }
+function newChat() { cur = { id: Date.now(), title: 'محادثة جديدة', msgs: [] }; chats.unshift(cur); save(); render(); side(false); const L = $('#list'); if (L) L.classList.remove('open'); }
 function renderList() {
   const l = $('#list'); l.innerHTML = '';
   chats.forEach(c => {
     const d = document.createElement('div'); d.className = 'item' + (c === cur ? ' on' : '');
     d.innerHTML = `<span class="t">${esc(c.title)}</span><button class="del" title="حذف">🗑</button>`;
-    d.onclick = () => { cur = c; render(); side(false); };
+    d.onclick = () => { cur = c; save(); render(); side(false); const L = $('#list'); if (L) L.classList.remove('open'); };
     d.querySelector('.del').onclick = e => { e.stopPropagation(); chats = chats.filter(x => x !== c); if (cur === c) cur = chats[0] || null; if (!cur) newChat(); else { save(); render(); } };
     l.append(d);
   });
@@ -66,6 +66,7 @@ function bubbleHTML(m) {
   return h;
 }
 function render() {
+  if (cur) { try { localStorage.curId = String(cur.id); } catch {} }
   renderList();
   const tEl = $('#title'); if (tEl) tEl.textContent = cur.title;
   $('#welcome').style.display = cur.msgs.length ? 'none' : '';
@@ -170,7 +171,7 @@ $('#mic').onclick = () => {
   r.onend = () => $('#mic').classList.remove('on'); r.start();
 };
 const chipBox = $('#chips'); if (chipBox) SUGGEST.forEach(s => { const b = document.createElement('button'); b.className = 'chip'; b.type = 'button'; b.textContent = s; b.onclick = () => { if (window.showView) showView('chat'); $('#q').value = s; if (/مع بحث/.test(s)) { webOn = true; $('#web').classList.add('on'); } send(); }; chipBox.append(b); });
-chats.length ? cur = chats[0] : newChat(); render();
+chats.length ? (cur = chats.find(c => String(c.id) === String(localStorage.curId || '')) || chats[0]) : newChat(); render();
 
 // ---- memory (stored only in this browser; sent with chat requests only when enabled) ----
 const memGet = () => { try { return JSON.parse(localStorage.mem || '[]'); } catch { return []; } };
