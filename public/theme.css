@@ -10,7 +10,7 @@
 body{background-color:var(--bg);background-image:radial-gradient(78% 42% at 50% 26%,var(--glow) 0%,transparent 72%);background-attachment:fixed;background-repeat:no-repeat}
 
 /* ---------- header ---------- */
-header{border:0;background:transparent;padding:10px 14px 4px;gap:8px;align-items:center}
+header{border:0;background:transparent;padding:calc(14px + env(safe-area-inset-top)) 14px 6px;gap:8px;align-items:center}
 .hbrand{flex:1;text-align:center;display:flex;flex-direction:column;line-height:1.35;min-width:0}
 .hbrand b{display:flex;align-items:center;justify-content:center;gap:7px;font-size:22px;font-weight:700;color:var(--text);letter-spacing:-.2px}
 .hbrand b .hstar{flex:none;filter:drop-shadow(0 0 8px #8b5cf6aa)}
