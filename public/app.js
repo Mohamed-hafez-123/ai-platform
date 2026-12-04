@@ -87,7 +87,7 @@ async function send() {
     } else {
       const m = { role: 'assistant', content: '', sources: [] }; let started = false;
       const res = await fetch('/api/chat', { method: 'POST', signal: abortCtl.signal, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ messages: cur.msgs.filter(x => !x.img && x.content).map(({ role, content }) => ({ role, content })), useSearch: webOn, fileText, image: imageData, stream: true }) });
-      if (/json/.test(res.headers.get('content-type') || '')) {
+      if (/^application\/json/.test(res.headers.get('content-type') || '')) {
         const r = await res.json(); cur.msgs.push({ role: 'assistant', content: r.reply || r.error || 'حصل خطأ، جرب تاني.', sources: r.sources });
       } else {
         const rd = res.body.getReader(), dec = new TextDecoder(); let buf = '', err = '';
