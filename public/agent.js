@@ -74,7 +74,11 @@
     if (g.length < 5) { S.error = 'اكتب الهدف بتفصيل أكتر (5 حروف على الأقل).'; render(); return; }
     S.goal = g; S.error = ''; S.phase = 'planning'; render();
     try {
-      const r = await A('/api/agent', { action: 'plan', goal: g, hasFile: !!S.fileText, fileName: S.fileName });
+      const pc = new AbortController(); const pt = setTimeout(() => pc.abort(), 40000);
+      let r;
+      try { r = await A('/api/agent', { action: 'plan', goal: g, hasFile: !!S.fileText, fileName: S.fileName }, pc.signal); }
+      catch (e) { clearTimeout(pt); S.phase = 'input'; S.error = e.name === 'AbortError' ? 'التحليل خد وقت طويل. جرب تاني أو اكتب الهدف أقصر.' : 'تعذر الاتصال بالخادم، جرب تاني.'; render(); return; }
+      clearTimeout(pt);
       if (!r.ok) { S.phase = 'input'; S.error = r.error || 'تعذر إنشاء الخطة.'; render(); return; }
       S.plan = r; S.steps = r.steps.map(s => ({ ...s, status: '', output: '', sources: [], error: '' })); S.llm = 1; S.phase = 'approve';
     } catch { S.phase = 'input'; S.error = 'تعذر الاتصال بالخادم، جرب تاني.'; }
@@ -96,6 +100,8 @@
       if (isLlm && S.llm >= LIMITS.maxLlm + (s.tool === 'report' ? 2 : 0)) { S.error = 'تم الوصول لأقصى عدد طلبات للنموذج في هذه المهمة.'; stopFlag = true; break; }
       s.status = 'running'; s.error = ''; render();
       ctl = new AbortController();
+      let stepTimedOut = false;
+      const stepTimer = setTimeout(() => { stepTimedOut = true; try { ctl.abort(); } catch (e) {} }, 45000);
       const results = S.steps.slice(0, i).map(x => ({ title: x.title, tool: x.tool, status: x.status, output: x.output, sources: x.sources }));
       try {
         if (isLlm) S.llm++;
@@ -103,9 +109,10 @@
         if (r.ok) { s.status = 'completed'; s.output = r.output; s.sources = r.sources || []; if (s.tool === 'report') { S.report = r.output; S.sources = r.sources || []; } }
         else { s.status = 'failed'; s.error = r.error || 'فشلت الخطوة'; stopFlag = true; }
       } catch (e) {
-        if (e.name === 'AbortError') { s.status = 'pending'; stopFlag = true; }
-        else { s.status = 'failed'; s.error = 'تعذر الاتصال بالخادم.'; stopFlag = true; }
-      }
+        if (stepTimedOut) { s.status = 'failed'; s.error = 'الخطوة خدت أكتر من 45 ثانية. جرب تعيدها، ولو بتتكرر اختصر الهدف أو قسّمه لخطوات أقل.'; stopFlag = true; }
+        else if (e.name === 'AbortError') { s.status = 'pending'; stopFlag = true; }
+        else { s.status = 'failed'; s.error = 'تعذر الاتصال بالخادم. جرب تاني.'; stopFlag = true; }
+      } finally { clearTimeout(stepTimer); }
       render();
     }
     S.usedMs = base + Date.now() - t0;
