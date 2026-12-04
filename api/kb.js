@@ -38,7 +38,7 @@ function chunk(text, size = 900) {
     else buf += ' ' + sent;
   }
   if (buf.trim()) parts.push(buf.trim());
-  return parts.slice(0, 24);
+  return parts.slice(0, 40);
 }
 
 const rpc = (fn, body, headers = {}) => fetch(SB_URL + '/rest/v1/rpc/' + fn, {
@@ -52,11 +52,22 @@ const rpc = (fn, body, headers = {}) => fetch(SB_URL + '/rest/v1/rpc/' + fn, {
 // short excerpts used for retrieval, and every result keeps its source URL and date. ----
 const UA = { 'User-Agent': 'ai-platform-school-project/1.0 (student demo)' };
 
+// Intros for the first results, then the full article body for the best one: depth questions
+// ("water on Mars") need sections the intro never mentions.
+async function wikiFull(pageid, lang) {
+  try {
+    const u = `https://${lang}.wikipedia.org/w/api.php?action=query&prop=extracts&explaintext=1&format=json&origin=*&pageids=` + pageid;
+    const j = await (await fetch(u, { headers: UA, signal: AbortSignal.timeout(12000) })).json();
+    const pg = Object.values(j?.query?.pages || {})[0];
+    return pg?.extract ? pg.extract.slice(0, 14000) : '';
+  } catch { return ''; }
+}
 async function wikiSearch(q, lang = 'ar') {
   const u = `https://${lang}.wikipedia.org/w/api.php?action=query&generator=search&gsrlimit=3&prop=extracts|info&inprop=url&exintro=1&explaintext=1&exchars=3000&format=json&origin=*&gsrsearch=` + encodeURIComponent(q);
   const j = await (await fetch(u, { headers: UA, signal: AbortSignal.timeout(9000) })).json();
-  const pages = Object.values(j?.query?.pages || {}).sort((a, b) => a.index - b.index);
-  return pages.filter(p => p.extract).map(p => ({
+  const pages = Object.values(j?.query?.pages || {}).sort((a, b) => a.index - b.index).filter(p => p.extract);
+  if (pages[0]) { const full = await wikiFull(pages[0].pageid, lang); if (full.length > pages[0].extract.length) pages[0].extract = full; }
+  return pages.map(p => ({
     src: 'wikipedia', ext_id: `${lang}:${p.pageid}`, title: p.title, url: p.fullurl,
     published: null, reliability: RELIABILITY.wikipedia, lang, text: p.extract,
   }));
