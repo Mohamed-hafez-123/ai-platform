@@ -37,6 +37,19 @@ export default async function handler(req, res) {
     if (!hits.length) {
       try { hits = (await searchBetter(q)).map(o => ({ title: o.title, body: o.extract || o.snippet, url: o.url, published: null, reliability: 3, score: 0.3, src: 'wikipedia' })); } catch {}
     }
+    // Ranking: relevance first, then source reliability and freshness, then drop weak tails so a
+    // namesake (a club called المريخ) does not sit beside the planet.
+    if (hits.length) {
+      const rank = h => {
+        const rel = Number(h.reliability) || 3;
+        let r = (Number(h.score) || 0) * (1 + (5 - rel) * 0.06);
+        if (h.published) { const age = (Date.now() - new Date(h.published).getTime()) / 86400000; if (age >= 0 && age < 500) r += 0.04; }
+        return r;
+      };
+      hits = hits.slice().sort((a, b) => rank(b) - rank(a));
+      const top = rank(hits[0]);
+      hits = hits.filter(h => rank(h) >= top * 0.8).slice(0, 8);
+    }
     // One entry per document for display (chunks of the same article collapse), full evidence in the prompt.
     const seen = new Set();
     sources = hits.filter(h => { const k = h.url || h.title; if (seen.has(k)) return false; seen.add(k); return true; })
