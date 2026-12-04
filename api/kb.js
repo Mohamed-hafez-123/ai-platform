@@ -1,7 +1,7 @@
 // Knowledge engine endpoint: explicit add / search / ingest actions.
 // The retrieval core lives in _kb.js and is shared with /api/chat.
 import { rateLimit, quota } from './_lib.js';
-import { RELIABILITY, embed, chunk, store, rpc, kbSearch, kbIngest } from './_kb.js';
+import { RELIABILITY, SOURCE_NAMES, embed, chunk, store, rpc, kbSearch, kbIngest } from './_kb.js';
 
 export const config = { maxDuration: 60, api: { bodyParser: { sizeLimit: '2mb' } } };
 
@@ -38,6 +38,18 @@ export default async function handler(req, res) {
       if (src !== 'wikipedia' && src !== 'arxiv') return res.status(400).json({ error: 'مصدر غير مدعوم' });
       const out = await kbIngest(q, src);
       return res.json({ ok: true, ...out });
+    }
+    if (action === 'probe') {
+      // Access test for every source: one real query each, no storage. Used to prove a source works.
+      const q = String(b.q || 'Mars water').slice(0, 80);
+      const out = {};
+      for (const src of SOURCE_NAMES) {
+        try {
+          const r = await kbIngest(q, src, { fresh: true });
+          out[src] = { found: r.found, kept: r.kept, sample: (r.saved || []).slice(0, 2).map(x => x.title) };
+        } catch (e) { out[src] = { error: String(e.message || e).slice(0, 90) }; }
+      }
+      return res.json({ ok: true, q, out });
     }
     return res.status(400).json({ error: 'action غير معروف' });
   } catch (e) {

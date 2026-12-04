@@ -137,10 +137,15 @@ export async function kbIngest(q, src = 'wikipedia', opts = {}) {
   // arXiv is English-only, so an Arabic question is mapped to its English topic through
   // the Wikipedia interlanguage link instead of sending Arabic into an English index.
   let enQ = q;
-  if (src === 'arxiv') {
-    try { const ar = await wikiSearch(q, 'ar'); enQ = ar[0]?.en || ar[0]?.title || q; } catch {}
+  // Every source except Wikipedia is an English index, so an Arabic question is mapped to its
+  // English topic name through Wikipedia's interlanguage link before searching.
+  if (src !== 'wikipedia' && /[\u0600-\u06ff]/.test(q)) {
+    try { enQ = (await englishTopic(q)) || q; } catch {}
   }
-  const docs = src === 'arxiv' ? await arxivSearch(enQ, !!opts.fresh) : [...await wikiSearch(q, 'ar'), ...await wikiSearch(q, 'en')];
+  let docs;
+  if (src === 'arxiv') docs = await arxivSearch(enQ, !!opts.fresh);
+  else if (SOURCE_FN[src]) docs = await SOURCE_FN[src](enQ);
+  else docs = [...await wikiSearch(q, 'ar'), ...await wikiSearch(q, 'en')];
   const keep = keepRelevant(src === 'arxiv' ? enQ : q, docs, src === 'arxiv');
   const saved = [];
   for (const d of keep.slice(0, 4)) {
@@ -152,5 +157,102 @@ export async function kbIngest(q, src = 'wikipedia', opts = {}) {
 // The English name of an Arabic topic, taken from Wikipedia's interlanguage link. Used so an
 // Arabic "latest research about X" question can search an English-only index like arXiv.
 export async function englishTopic(q) {
-  try { const ar = await wikiSearch(q, 'ar'); return ar[0]?.en || ar[0]?.title || ''; } catch { return ''; }
+  try {
+    const ar = await wikiSearch(q, 'ar');
+    const want = norm(q).trim();
+    const exact = ar.find(p => norm(p.title).trim() === want) || ar[0];
+    return exact?.en || exact?.title || '';
+  } catch { return ''; }
 }
+
+// ---- Wider free sources. Each one is keyless and public; none of them is trusted blindly:
+// every result keeps its own URL, date and reliability rank. Only short excerpts are stored. ----
+const strip = h => String(h || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+
+async function openalexSearch(q) {
+  const u = 'https://api.openalex.org/works?per_page=4&search=' + encodeURIComponent(q) + '&mailto=school-project@example.com';
+  const j = await (await fetch(u, { headers: UA, signal: AbortSignal.timeout(12000) })).json();
+  return (j?.results || []).map(w => {
+    let text = '';
+    const inv = w.abstract_inverted_index;
+    if (inv) { const arr = []; for (const [word, pos] of Object.entries(inv)) for (const i of pos) arr[i] = word; text = arr.filter(Boolean).join(' '); }
+    const authors = (w.authorships || []).slice(0, 3).map(a => a.author?.display_name).filter(Boolean).join('، ');
+    return {
+      src: 'openalex', ext_id: (w.id || '').split('/').pop() || String(w.title), title: strip(w.title) || 'بدون عنوان',
+      url: w.doi ? 'https://doi.org/' + String(w.doi).replace(/^https?:\/\/doi.org\//, '') : (w.id || ''),
+      published: w.publication_date || null, reliability: RELIABILITY.openalex, lang: 'en',
+      text: (text ? text + ' ' : '') + (authors ? 'المؤلفون: ' + authors : ''),
+    };
+  }).filter(d => d.title && d.text);
+}
+
+async function crossrefSearch(q) {
+  const u = 'https://api.crossref.org/works?rows=4&query=' + encodeURIComponent(q) + '&select=DOI,title,issued,abstract,author';
+  const j = await (await fetch(u, { headers: UA, signal: AbortSignal.timeout(12000) })).json();
+  return (j?.message?.items || []).map(w => {
+    const dp = w.issued?.['date-parts']?.[0] || [];
+    const date = dp[0] ? [dp[0], String(dp[1] || 1).padStart(2, '0'), String(dp[2] || 1).padStart(2, '0')].join('-') : null;
+    const authors = (w.author || []).slice(0, 3).map(a => [a.given, a.family].filter(Boolean).join(' ')).join('، ');
+    const abs = strip(w.abstract || '');
+    return {
+      src: 'crossref', ext_id: w.DOI || strip(w.title?.[0]) || '', title: strip((w.title || [])[0]) || 'بدون عنوان',
+      url: w.DOI ? 'https://doi.org/' + w.DOI : '', published: date, reliability: RELIABILITY.crossref, lang: 'en',
+      text: (abs ? abs + ' ' : '') + (authors ? 'المؤلفون: ' + authors : ''),
+    };
+  }).filter(d => d.title && d.ext_id && d.text);
+}
+
+async function europePmcSearch(q) {
+  const u = 'https://www.ebi.ac.uk/europepmc/webservices/rest/search?format=json&pageSize=4&resultType=core&query=' + encodeURIComponent(q);
+  const j = await (await fetch(u, { headers: UA, signal: AbortSignal.timeout(12000) })).json();
+  return (j?.resultList?.result || []).map(r => ({
+    src: 'pubmed', ext_id: r.pmid || r.id || r.doi || '', title: strip(r.title) || 'بدون عنوان',
+    url: r.pmid ? 'https://pubmed.ncbi.nlm.nih.gov/' + r.pmid + '/' : (r.doi ? 'https://doi.org/' + r.doi : ''),
+    published: (r.firstPublicationDate || '').slice(0, 10) || null, reliability: RELIABILITY.pubmed, lang: 'en',
+    text: strip(r.abstractText || r.title || ''),
+  })).filter(d => d.title && d.ext_id && d.text);
+}
+
+async function nasaSearch(q) {
+  const u = 'https://images-api.nasa.gov/search?media_type=image&q=' + encodeURIComponent(q);
+  const j = await (await fetch(u, { headers: UA, signal: AbortSignal.timeout(12000) })).json();
+  return ((j?.collection?.items) || []).slice(0, 4).map(it => {
+    const d = it.data?.[0] || {};
+    return {
+      src: 'nasa', ext_id: d.nasa_id || d.title, title: strip(d.title) || 'بدون عنوان',
+      url: d.nasa_id ? 'https://images.nasa.gov/details/' + d.nasa_id : '', published: (d.date_created || '').slice(0, 10) || null,
+      reliability: RELIABILITY.nasa, lang: 'en', text: strip([d.title, d.description].filter(Boolean).join('. ')),
+    };
+  }).filter(d => d.title && d.text);
+}
+
+async function wikidataSearch(q) {
+  const su = 'https://www.wikidata.org/w/api.php?action=wbsearchentities&format=json&origin=*&limit=3&language=ar&uselang=ar&search=' + encodeURIComponent(q);
+  const sj = await (await fetch(su, { headers: UA, signal: AbortSignal.timeout(9000) })).json();
+  const ids = (sj?.search || []).map(x => x.id).slice(0, 2);
+  if (!ids.length) return [];
+  const eu = 'https://www.wikidata.org/w/api.php?action=wbgetentities&format=json&origin=*&props=labels|descriptions|claims|sitelinks&languages=ar|en&sitefilter=enwiki&ids=' + ids.join('|');
+  const ej = await (await fetch(eu, { headers: UA, signal: AbortSignal.timeout(10000) })).json();
+  const out = [];
+  for (const [qid, e] of Object.entries(ej?.entities || {})) {
+    const label = e.labels?.ar?.value || e.labels?.en?.value || qid;
+    const desc = e.descriptions?.ar?.value || e.descriptions?.en?.value || '';
+    const p31 = (e.claims?.P31 || []).map(c => c.mainsnak?.datavalue?.value?.id).filter(Boolean).slice(0, 3);
+    let kinds = [];
+    if (p31.length) {
+      const ku = 'https://www.wikidata.org/w/api.php?action=wbgetentities&format=json&origin=*&props=labels&languages=ar|en&ids=' + p31.join('|');
+      const kj = await (await fetch(ku, { headers: UA, signal: AbortSignal.timeout(8000) })).json().catch(() => ({}));
+      kinds = Object.values(kj?.entities || {}).map(x => x.labels?.ar?.value || x.labels?.en?.value).filter(Boolean);
+    }
+    const link = e.sitelinks?.enwiki?.title;
+    out.push({
+      src: 'wikidata', ext_id: qid, title: label, url: 'https://www.wikidata.org/wiki/' + qid,
+      published: null, reliability: RELIABILITY.wikidata, lang: 'ar',
+      text: [desc, kinds.length ? 'نوعه: ' + kinds.join('، ') : '', link ? 'مقالة ويكيبيديا الإنجليزية: ' + link : ''].filter(Boolean).join('. '),
+    });
+  }
+  return out.filter(d => d.text);
+}
+
+const SOURCE_FN = { openalex: openalexSearch, crossref: crossrefSearch, pubmed: europePmcSearch, nasa: nasaSearch, wikidata: wikidataSearch };
+export const SOURCE_NAMES = ['wikipedia', 'arxiv', 'wikidata', 'openalex', 'crossref', 'pubmed', 'nasa'];
