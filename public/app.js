@@ -58,6 +58,7 @@ function renderList() {
   });
 }
 function bubbleHTML(m) {
+  if (m.task && window.taskHTML) return window.taskHTML(m);
   if (m.img) return `<img src="${m.img}" alt="صورة مولّدة" onerror="this.outerHTML='<div class=&quot;md&quot;>تعذر تحميل الصورة. جرب تولدها تاني.</div>'">`;
   if (m.role === 'user') return esc(m.content);
   let h = `<div class="md">${md(m.content)}</div>`;
@@ -89,6 +90,7 @@ async function send() {
   if (!cur.msgs.length) cur.title = t.slice(0, 32);
   cur.msgs.push({ role: 'user', content: t }); busy = true; setSendBtn(true); abortCtl = new AbortController(); render();
   try {
+    if (!imgOn && !imageData && window.taskDetect && window.taskDetect(t) && await window.taskStart(t)) { busy = false; abortCtl = null; setSendBtn(false); save(); render(); return; }
     if (imgOn) {
       const r = await post('/api/image', { prompt: t });
       let good = '';
