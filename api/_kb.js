@@ -8,7 +8,7 @@ const SB_ANON = process.env.SUPABASE_ANON_KEY || 'sb_publishable_oLJMfrkc2P1Qsz5
 const DIMS = 1024;
 
 // Reliability labels, kept in one place: 1 official/government, 2 peer-reviewed, 3 university/reference, 4 reputable press, 5 unverified.
-export const RELIABILITY = { wikidata: 3, wikipedia: 3, arxiv: 2, openalex: 2, crossref: 2, pubmed: 2, nasa: 1 };
+export const RELIABILITY = { wikidata: 3, wikipedia: 3, wikibooks: 3, arxiv: 2, openalex: 2, crossref: 2, pubmed: 2, doaj: 2, nasa: 1 };
 
 export async function embed(texts) {
   if (!CF_KEY) throw new Error('no-cf-key');
@@ -279,5 +279,42 @@ async function wikidataSearch(q) {
   return out.filter(d => d.text);
 }
 
-const SOURCE_FN = { openalex: openalexSearch, crossref: crossrefSearch, pubmed: europePmcSearch, nasa: nasaSearch, wikidata: wikidataSearch };
-export const SOURCE_NAMES = ['wikipedia', 'arxiv', 'wikidata', 'openalex', 'crossref', 'pubmed', 'nasa'];
+// Open textbooks (Wikibooks, CC BY-SA): search first, then pull the plain-text page body.
+async function wikibooksSearch(q) {
+  const one = async (lang) => {
+    const su = `https://${lang}.wikibooks.org/w/api.php?action=query&list=search&srsearch=${encodeURIComponent(q)}&srlimit=3&format=json`;
+    const sj = await (await fetch(su, { headers: { ...UA, Accept: 'application/json' }, signal: AbortSignal.timeout(10000) })).json();
+    const titles = (sj?.query?.search || []).map(x => x.title).slice(0, 2);
+    if (!titles.length) return [];
+    const eu = `https://${lang}.wikibooks.org/w/api.php?action=query&prop=extracts&explaintext=1&exlimit=2&format=json&titles=${encodeURIComponent(titles.join('|'))}`;
+    const ej = await (await fetch(eu, { headers: { ...UA, Accept: 'application/json' }, signal: AbortSignal.timeout(12000) })).json();
+    return Object.values(ej?.query?.pages || {}).map(p => ({
+      src: 'wikibooks', ext_id: lang + ':' + p.pageid, title: strip(p.title) || 'بدون عنوان',
+      url: 'https://' + lang + '.wikibooks.org/wiki/' + encodeURIComponent(String(p.title || '').replace(/ /g, '_')),
+      published: null, reliability: RELIABILITY.wikibooks, lang,
+      text: strip(p.extract || '').slice(0, 6000),
+    })).filter(d => d.title && d.text && d.text.length > 150);
+  };
+  const [ar, en] = await Promise.all([one('ar').catch(() => []), one('en').catch(() => [])]);
+  return [...ar, ...en];
+}
+
+// DOAJ: open-access journal articles, metadata plus abstracts, no key needed.
+async function doajSearch(q) {
+  const u = 'https://doaj.org/api/search/articles/' + encodeURIComponent(q) + '?pageSize=4';
+  const j = await (await fetch(u, { headers: { ...UA, Accept: 'application/json' }, signal: AbortSignal.timeout(12000) })).json();
+  return (j?.results || []).map(r => {
+    const b = r.bibjson || {};
+    const doi = (b.identifier || []).find(x => String(x.type).toLowerCase() === 'doi')?.id || '';
+    const year = b.year ? String(b.year).slice(0, 4) : '';
+    return {
+      src: 'doaj', ext_id: doi || strip(b.title), title: strip(b.title) || 'بدون عنوان',
+      url: doi ? 'https://doi.org/' + doi : '', published: year ? year + '-01-01' : null,
+      reliability: RELIABILITY.doaj, lang: (b.language || []).some(x => /^ar/i.test(x)) ? 'ar' : 'en',
+      text: strip([b.title, b.abstract, b.journal && b.journal.title].filter(Boolean).join('. ')),
+    };
+  }).filter(d => d.title && d.ext_id && d.text);
+}
+
+const SOURCE_FN = { openalex: openalexSearch, crossref: crossrefSearch, pubmed: europePmcSearch, nasa: nasaSearch, wikidata: wikidataSearch, wikibooks: wikibooksSearch, doaj: doajSearch };
+export const SOURCE_NAMES = ['wikipedia', 'arxiv', 'wikidata', 'openalex', 'crossref', 'pubmed', 'nasa', 'wikibooks', 'doaj'];
