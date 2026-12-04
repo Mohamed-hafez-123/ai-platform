@@ -108,8 +108,9 @@ export async function search(q) {
 const UA = { 'User-Agent': 'ai-platform-school-project/1.0 (student demo)' };
 export async function searchRich(q) {
   const out = [];
+  // Always query both Wikipedias: measured on a real goal, the Arabic index returned unrelated
+  // articles for a query the English index answered well. Arabic results still come first.
   for (const host of ['ar.wikipedia.org', 'en.wikipedia.org']) {
-    if (host.startsWith('en') && out.length >= 2 && !/[a-z]/i.test(q)) break;
     try {
       const u = `https://${host}/w/api.php?action=query&generator=search&gsrlimit=3&prop=extracts|info&inprop=url&exintro=1&explaintext=1&exchars=1000&format=json&origin=*&gsrsearch=` + encodeURIComponent(q);
       const j = await (await fetch(u, { headers: UA, signal: AbortSignal.timeout(8000) })).json();
@@ -117,7 +118,7 @@ export async function searchRich(q) {
       for (const p of pages) if (p.extract) out.push({ title: p.title, extract: p.extract.replace(/\s+/g, ' ').trim(), url: p.fullurl });
     } catch {}
   }
-  return out.slice(0, 5);
+  return out.slice(0, 6);
 }
 
 // ---- Phase 1 additions ----
