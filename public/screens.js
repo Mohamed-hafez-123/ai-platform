@@ -1,0 +1,98 @@
+// Hub (features grid), image-creation screen, library (gallery of generated images) and bottom tabs.
+(function () {
+  const $ = s => document.querySelector(s);
+  const main = $('main');
+  const mk = (html) => { const d = document.createElement('div'); d.innerHTML = html.trim(); return d.firstChild; };
+  const back = '<button type="button" class="icon vback" aria-label="رجوع">›</button>';
+  const hub = mk('<section id="hub" class="view" hidden><div class="vhead">' + back + '<b>منصتي الذكية</b><span></span></div><div class="vbody">' +
+    '<div class="hbanner"><div class="ht">أطلق إمكانياتك مع<br>مساعد الذكاء الاصطناعي الأقوى</div><button type="button" id="hbDisc">✨ اكتشف المزايا</button></div>' +
+    '<div class="fgrid" id="fgrid">' +
+    '<button type="button" data-go="img"><i>🖼</i><b>إنشاء الصور</b><small>بجودة عالية</small></button>' +
+    '<button type="button" data-go="web"><i>🌐</i><b>البحث على الإنترنت</b></button>' +
+    '<button type="button" data-go="file"><i>📁</i><b>تحليل الملفات</b><small>والوثائق</small></button>' +
+    '<button type="button" data-go="code"><i>&lt;/&gt;</i><b>البرمجة</b><small>وتشغيل الأكواد</small></button>' +
+    '<button type="button" data-go="voice"><i>🎙</i><b>المحادثة الصوتية</b><small>والصوت</small></button>' +
+    '<button type="button" data-go="agent"><i>🤖</i><b>AI Agent</b><small>الوكيل الذكي</small></button></div>' +
+    '<div class="facts"><div class="fh">💡 معلومات سريعة</div><div>✅ ذاكرة تحفظها بنفسك وتتزامن مع حسابك</div><div>✅ عدة نماذج ذكاء اصطناعي تعمل بالتناوب</div><div>✅ مفاتيح الخدمة محفوظة على الخادم وليست في الصفحة</div></div>' +
+    '</div></section>');
+  const img = mk('<section id="imgScr" class="view" hidden><div class="vhead">' + back + '<b>إنشاء الصور</b><span class="vic">🖼</span></div><div class="vbody">' +
+    '<div class="pbox"><b>وصف الصورة التي تريد إنشاءها</b><textarea id="ipr" rows="3" placeholder="مثال: منظر طبيعي رائع عند غروب الشمس"></textarea></div>' +
+    '<div class="sty-h">الأسلوب الفني (اختياري)</div><div class="stys" id="stys">' +
+    '<button type="button" data-s="fantasy art, magical, vivid colors"><span style="background:linear-gradient(135deg,#6a3fd0,#e86bd9)">🧙</span>خيالي</button>' +
+    '<button type="button" data-s="artistic oil painting, expressive brush strokes"><span style="background:linear-gradient(135deg,#f6a23a,#c0392b)">🎨</span>فني</button>' +
+    '<button type="button" data-s="cartoon style, bold outlines, colorful"><span style="background:linear-gradient(135deg,#3fd0a0,#2f9bff)">🧸</span>كرتوني</button>' +
+    '<button type="button" data-s="photorealistic, ultra detailed, natural light"><span style="background:linear-gradient(135deg,#4f7bff,#38d6ff)">📷</span>واقعي</button></div>' +
+    '<button type="button" id="igen" class="genbtn">✨ إنشاء الصورة</button><div id="imsg" class="hint"></div>' +
+    '<div id="ires" class="ires" hidden><img id="iout" alt="الصورة المولّدة"><div class="iact"><button type="button" id="isave">⬇ تحميل</button><button type="button" id="ishare">⤴ مشاركة</button><button type="button" id="izoom">⛶</button></div></div>' +
+    '</div></section>');
+  const lib = mk('<section id="libScr" class="view" hidden><div class="vhead">' + back + '<b>المكتبة</b><span></span></div><div class="vbody"><p class="hint">كل الصور التي أنشأتها في المحادثات.</p><div id="gal" class="gal"></div></div></section>');
+  const tabs = mk('<nav id="tabs" hidden><button type="button" data-t="home" class="on"><i>🏠</i>الرئيسية</button><button type="button" data-t="chat"><i>💬</i>المحادثات</button><button type="button" data-t="lib"><i>🗂</i>المكتبة</button><button type="button" data-t="set"><i>⚙</i>الإعدادات</button></nav>');
+  main.append(hub, img, lib, tabs);
+  const zoom = mk('<div id="zoom" class="modal" hidden><img alt=""></div>'); document.body.append(zoom);
+  zoom.onclick = () => zoom.hidden = true;
+
+  const views = { hub, img, lib };
+  let style = '';
+  function view(n) {
+    Object.entries(views).forEach(([k, el]) => el.hidden = k !== n);
+    tabs.hidden = !(n === 'hub' || n === 'lib');
+    tabs.querySelectorAll('button').forEach(b => b.classList.toggle('on', (b.dataset.t === 'home' && n === 'hub') || (b.dataset.t === 'lib' && n === 'lib')));
+    if (n === 'lib') gallery();
+    if (window.side) try { side(false); } catch {}
+  }
+  window.showView = view;
+  document.querySelectorAll('.vback').forEach(b => b.onclick = () => view('chat'));
+  const click = id => { const e = $(id); if (e) e.click(); };
+  hub.querySelectorAll('[data-go]').forEach(b => b.onclick = () => {
+    const g = b.dataset.go;
+    if (g === 'img') return view('img');
+    view('chat');
+    if (g === 'web') { if (!$('#web').classList.contains('on')) click('#web'); $('#q').focus(); }
+    if (g === 'file') click('#file');
+    if (g === 'code') { $('#mChat').click(); $('#q').value = 'اكتب لي كود بايثون يطبع الأرقام من 1 إلى 10 ثم شغّله'; $('#q').focus(); }
+    if (g === 'voice') click('#mic');
+    if (g === 'agent') click('#mAgent');
+  });
+  $('#hbDisc').onclick = () => $('#fgrid').scrollIntoView({ behavior: 'smooth' });
+  tabs.querySelectorAll('button').forEach(b => b.onclick = () => {
+    const t = b.dataset.t;
+    if (t === 'home') view('hub'); else if (t === 'lib') view('lib'); else if (t === 'chat') view('chat'); else { $('#setModal').hidden = false; }
+  });
+  // header button (replaces the old theme toggle slot) opens the features hub
+  const hb = $('#theme2'); if (hb) { hb.textContent = '✦'; hb.setAttribute('aria-label', 'المزايا'); hb.onclick = () => view('hub'); }
+  // drawer: image item opens the image screen; add "الرئيسية" shortcut handled by header
+    const dl = document.createElement('button'); dl.type = 'button'; dl.className = 'dr-item'; dl.innerHTML = '<i>🗂</i><span>المكتبة</span>';
+  dl.onclick = () => view('lib'); const sett = $('#drSet'); if (sett) sett.before(dl);
+
+  // image screen
+  $('#stys').querySelectorAll('button').forEach(b => b.onclick = () => {
+    const on = b.classList.contains('on'); $('#stys').querySelectorAll('button').forEach(x => x.classList.remove('on'));
+    if (!on) { b.classList.add('on'); style = b.dataset.s; } else style = '';
+  });
+  let last = '';
+  $('#igen').onclick = async () => {
+    const p = $('#ipr').value.trim(); if (!p) { $('#imsg').textContent = 'اكتب وصف الصورة أولًا.'; return; }
+    const btn = $('#igen'); btn.disabled = true; btn.textContent = '⏳ جارٍ الإنشاء...'; $('#imsg').textContent = ''; $('#ires').hidden = true;
+    try {
+      const r = await post('/api/image', { prompt: style ? p + ', ' + style : p });
+      let out = '';
+      if (r.data) out = await new Promise(ok => { const im = new Image(); im.onload = () => { const k = Math.min(1, 640 / Math.max(im.width, im.height)); const c = document.createElement('canvas'); c.width = Math.round(im.width * k); c.height = Math.round(im.height * k); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); ok(c.toDataURL('image/jpeg', 0.8)); }; im.onerror = () => ok(''); im.src = r.data; });
+      if (!out) throw new Error(r.error || 'x');
+      last = out; $('#iout').src = out; $('#ires').hidden = false;
+      if (cur) { cur.msgs.push({ role: 'user', content: p }, { role: 'assistant', img: out }); if (cur.title === 'محادثة جديدة') cur.title = p.slice(0, 40); save(); render(); }
+    } catch (e) { $('#imsg').textContent = 'تعذر توليد الصورة دلوقتي. جرب تاني بعد شوية.'; }
+    btn.disabled = false; btn.textContent = '✨ إنشاء الصورة';
+  };
+  $('#isave').onclick = () => { if (!last) return; const a = document.createElement('a'); a.href = last; a.download = 'image-' + Date.now() + '.jpg'; document.body.append(a); a.click(); a.remove(); };
+  $('#ishare').onclick = async () => {
+    if (!last) return;
+    try { const b = await (await fetch(last)).blob(); const f = new File([b], 'image.jpg', { type: 'image/jpeg' }); if (navigator.canShare && navigator.canShare({ files: [f] })) await navigator.share({ files: [f] }); else if (navigator.share) await navigator.share({ title: 'صورة من منصتي الذكية', text: $('#ipr').value }); else $('#imsg').textContent = 'المشاركة غير مدعومة على هذا المتصفح، استخدم تحميل.'; } catch {}
+  };
+  $('#izoom').onclick = () => { if (!last) return; zoom.querySelector('img').src = last; zoom.hidden = false; };
+
+  function gallery() {
+    const g = $('#gal'); g.innerHTML = ''; let n = 0;
+    chats.forEach(c => (c.msgs || []).forEach(m => { if (m.img) { n++; const i = document.createElement('img'); i.src = m.img; i.loading = 'lazy'; i.onclick = () => { zoom.querySelector('img').src = m.img; zoom.hidden = false; }; g.append(i); } }));
+    if (!n) g.innerHTML = '<p class="hint">لا توجد صور بعد. جرّب «إنشاء الصور».</p>';
+  }
+})();

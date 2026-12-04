@@ -38,7 +38,7 @@
   act('#new', () => setActive($('#new')));
   act('#drHist', () => { $('#list').classList.toggle('open'); });
   act('#drAgent', () => { $('#mAgent').click(); close(); });
-  act('#drImg', () => { close(); if (!$('#img').classList.contains('on')) $('#img').click(); $('#q').placeholder = 'صف الصورة التي تريد إنشاءها...'; $('#q').focus(); });
+  act('#drImg', () => { if (window.showView) { showView('img'); return; } close(); if (!$('#img').classList.contains('on')) $('#img').click(); $('#q').placeholder = 'صف الصورة التي تريد إنشاءها...'; $('#q').focus(); });
   act('#drWeb', () => { close(); if (!$('#web').classList.contains('on')) $('#web').click(); $('#q').focus(); });
   act('#drFile', () => { close(); $('#file').click(); });
   act('#drCode', () => { close(); $('#mChat').click(); $('#q').value = 'اكتب لي كود بايثون يطبع الأرقام من 1 إلى 10 ثم شغّله'; $('#q').focus(); });
