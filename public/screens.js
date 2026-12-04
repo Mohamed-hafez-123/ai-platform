@@ -39,6 +39,7 @@
   function view(n) {
     Object.entries(views).forEach(([k, el]) => el.hidden = k !== n);
     tabs.hidden = !(n === 'hub' || n === 'lib');
+    document.body.classList.toggle('tabs-on', !tabs.hidden);
     tabs.querySelectorAll('button').forEach(b => b.classList.toggle('on', (b.dataset.t === 'home' && n === 'hub') || (b.dataset.t === 'lib' && n === 'lib')));
     if (n === 'lib') gallery();
     if (window.side) try { side(false); } catch {}
