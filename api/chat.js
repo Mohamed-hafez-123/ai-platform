@@ -2,7 +2,8 @@ import { ask, search, BUSY_MSG } from './_lib.js';
 export const config = { maxDuration: 60, api: { bodyParser: { sizeLimit: '4mb' } } };
 export default async function handler(req, res) {
   if (req.method !== 'POST') return res.status(405).json({ error: 'POST only' });
-  const { messages = [], useSearch = false, fileText = '', image = '' } = req.body || {};
+  const { messages = [], useSearch = false, fileText = '', image = '', debug = false } = req.body || {};
+  const trace = [];
   let msgs = messages.slice(-20).map(m => ({ role: m.role, content: String(m.content || '') }));
   let sources = [];
   if (useSearch && msgs.length) {
@@ -16,7 +17,7 @@ export default async function handler(req, res) {
     const last = msgs[msgs.length - 1];
     msgs[msgs.length - 1] = { role: 'user', content: [{ type: 'text', text: last.content }, { type: 'image_url', image_url: { url: image } }] };
   }
-  const reply = await ask(msgs, hasImage);
-  if (!reply) return res.json({ reply: hasImage ? 'تحليل الصور مش متاح دلوقتي. جرب بعد دقيقة.' : BUSY_MSG, sources, busy: true });
-  res.json({ reply, sources });
+  const reply = await ask(msgs, hasImage, trace);
+  if (!reply) return res.json({ reply: hasImage ? 'تحليل الصور مش متاح دلوقتي. جرب بعد دقيقة.' : BUSY_MSG, sources, busy: true, ...(debug ? { trace } : {}) });
+  res.json({ reply, sources, ...(debug ? { trace } : {}) });
 }
