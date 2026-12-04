@@ -55,7 +55,7 @@
     if (g === 'file') click('#file');
     if (g === 'code') { $('#mChat').click(); $('#q').value = 'اكتب لي كود بايثون يطبع الأرقام من 1 إلى 10 ثم شغّله'; $('#q').focus(); }
     if (g === 'voice') click('#mic');
-    if (g === 'agent') click('#mAgent');
+    if (g === 'agent' && window.__agentOpen) window.__agentOpen();
   });
   const hbD = $('#hbDisc'); if (hbD) hbD.onclick = () => $('#fgrid').scrollIntoView({ behavior: 'smooth' });
   tabs.querySelectorAll('button').forEach(b => b.onclick = () => {
