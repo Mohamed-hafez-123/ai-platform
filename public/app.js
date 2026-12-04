@@ -83,7 +83,13 @@ async function send() {
   try {
     if (imgOn) {
       const r = await post('/api/image', { prompt: t });
-      cur.msgs.push(r.url ? { role: 'assistant', img: r.url } : { role: 'assistant', content: r.error || 'تعذر توليد الصورة، جرب تاني.' });
+      let good = '';
+      for (const u of (r.urls || (r.url ? [r.url] : []))) {
+        if (abortCtl.signal.aborted) break;
+        good = await new Promise(ok => { const im = new Image(); const tm = setTimeout(() => { im.src = ''; ok(''); }, 45000); im.onload = () => { clearTimeout(tm); ok(u); }; im.onerror = () => { clearTimeout(tm); ok(''); }; im.src = u; });
+        if (good) break;
+      }
+      cur.msgs.push(good ? { role: 'assistant', img: good } : { role: 'assistant', content: r.error || 'تعذر توليد الصورة دلوقتي. جرب تاني بعد شوية.' });
     } else {
       const m = { role: 'assistant', content: '', sources: [] }; let started = false;
       const res = await fetch('/api/chat', { method: 'POST', signal: abortCtl.signal, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ messages: cur.msgs.filter(x => !x.img && x.content).map(({ role, content }) => ({ role, content })), useSearch: webOn, fileText, image: imageData, stream: true }) });
