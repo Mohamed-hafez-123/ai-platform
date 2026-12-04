@@ -59,7 +59,7 @@ async function wikiFull(pageid, lang) {
   } catch { return ''; }
 }
 async function wikiSearch(q, lang = 'ar') {
-  const u = `https://${lang}.wikipedia.org/w/api.php?action=query&generator=search&gsrlimit=3&prop=extracts|info&inprop=url&exintro=1&explaintext=1&format=json&origin=*&gsrsearch=` + encodeURIComponent(q);
+  const u = `https://${lang}.wikipedia.org/w/api.php?action=query&generator=search&gsrlimit=3&prop=extracts|info|langlinks&lllang=en&lllimit=1&inprop=url&exintro=1&explaintext=1&format=json&origin=*&gsrsearch=` + encodeURIComponent(q);
   const j = await (await fetch(u, { headers: UA, signal: AbortSignal.timeout(9000) })).json();
   const pages = Object.values(j?.query?.pages || {}).sort((a, b) => a.index - b.index).filter(p => p.extract);
   if (pages[0]) { const full = await wikiFull(pages[0].pageid, lang); if (full.length > pages[0].extract.length) pages[0].extract = full; }
@@ -76,6 +76,7 @@ async function wikiSearch(q, lang = 'ar') {
     src: 'wikipedia', ext_id: `${lang}:${p.pageid}`, title: p.title, url: p.fullurl,
     // Wikipedia has no publish date; the last revision date is the honest "as of" marker.
     published: p.revdate || null,
+    en: p.langlinks?.[0]?.['*'] || null,
     reliability: RELIABILITY.wikipedia, lang, text: p.extract,
   }));
 }
@@ -132,8 +133,14 @@ export async function kbSearch(q, k = 8) {
 
 // Ingest on demand: Wikipedia (Arabic + English) first, arXiv for science-heavy questions.
 export async function kbIngest(q, src = 'wikipedia') {
-  const docs = src === 'arxiv' ? await arxivSearch(q) : [...await wikiSearch(q, 'ar'), ...await wikiSearch(q, 'en')];
-  const keep = keepRelevant(q, docs);
+  // arXiv is English-only, so an Arabic question is mapped to its English topic through
+  // the Wikipedia interlanguage link instead of sending Arabic into an English index.
+  let enQ = q;
+  if (src === 'arxiv') {
+    try { const ar = await wikiSearch(q, 'ar'); enQ = ar[0]?.en || ar[0]?.title || q; } catch {}
+  }
+  const docs = src === 'arxiv' ? await arxivSearch(enQ) : [...await wikiSearch(q, 'ar'), ...await wikiSearch(q, 'en')];
+  const keep = keepRelevant(src === 'arxiv' ? enQ : q, docs);
   const saved = [];
   for (const d of keep.slice(0, 4)) {
     try { saved.push({ title: d.title, ...(await store(d)) }); } catch (e) { saved.push({ title: d.title, error: String(e.message).slice(0, 60) }); }
