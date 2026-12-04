@@ -1,6 +1,31 @@
 const $ = s => document.querySelector(s);
 const esc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 const SUGGEST = ['اشرحلي الذكاء الاصطناعي ببساطة', 'اكتب كود بايثون لحساب المتوسط', 'لخّص لي ملف PDF بعد ما أرفعه', 'ما هي عاصمة اليابان؟ (مع بحث)'];
+// Stable per-device id: a guest's daily limit should follow the device, not a carrier IP that
+// many people share (CGNAT). Sent as X-Device on every /api/ call.
+const devId = (() => {
+  try {
+    let d = localStorage.devId;
+    if (!d || d.length < 8) { d = 'd' + Math.random().toString(36).slice(2) + Date.now().toString(36); localStorage.devId = d; }
+    return d;
+  } catch { return ''; }
+})();
+window.deviceId = devId;
+if (devId) {
+  const realFetch = window.fetch.bind(window);
+  window.fetch = function (u, o) {
+    try {
+      const url = typeof u === 'string' ? u : (u && u.url) || '';
+      if (url.indexOf('/api/') >= 0) {
+        const h = new Headers((o && o.headers) || undefined);
+        if (!h.has('X-Device')) h.set('X-Device', devId);
+        o = Object.assign({}, o, { headers: h });
+      }
+    } catch {}
+    return realFetch(u, o);
+  };
+}
+
 let chats = JSON.parse(localStorage.chats || '[]');
 let cur = null, imageData = '', fileText = '', fileName = '', webOn = true, imgOn = false, ttsOn = false, busy = false;
 const save = () => { let n = 60; while (n > 0) { try { localStorage.chats = JSON.stringify(chats.slice(0, n)); break; } catch { n = Math.floor(n / 2); } } if (window.syncPush) window.syncPush(); };
