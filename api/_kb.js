@@ -121,7 +121,8 @@ const terms = q => String(q).replace(/[؟?!.,،:؛"'()]/g, ' ').split(/\s+/).fil
 // unless it is the only thing found.
 function keepRelevant(q, docs, titleOnly = false) {
   const ts = terms(q); if (!ts.length || docs.length < 2) return docs;
-  const hit = d => { const hay = norm(d.title) + (titleOnly ? '' : ' ' + norm((d.text || '').slice(0, 400))); return ts.some(t => hay.includes(t)); };
+  // Academic titles must contain every term; encyclopedic results only need one (they are long).
+  const hit = d => { const hay = norm(d.title) + (titleOnly ? '' : ' ' + norm((d.text || '').slice(0, 400))); return titleOnly ? ts.every(t => hay.includes(t)) : ts.some(t => hay.includes(t)); };
   const good = docs.filter(hit);
   return good.length ? good : docs.slice(0, 1);
 }

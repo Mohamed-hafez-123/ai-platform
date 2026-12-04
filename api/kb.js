@@ -35,7 +35,7 @@ export default async function handler(req, res) {
       const q = String(b.q || '').trim().slice(0, 200);
       const src = String(b.src || 'wikipedia');
       if (!q) return res.status(400).json({ error: 'اكتب موضوع الإدخال' });
-      if (src !== 'wikipedia' && src !== 'arxiv') return res.status(400).json({ error: 'مصدر غير مدعوم' });
+      if (!SOURCE_NAMES.includes(src)) return res.status(400).json({ error: 'مصدر غير مدعوم', allowed: SOURCE_NAMES });
       const out = await kbIngest(q, src);
       return res.json({ ok: true, ...out });
     }
