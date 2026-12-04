@@ -1,4 +1,5 @@
 import { ask, askStream, searchBetter, BUSY_MSG, SYSTEM_PROMPT, rateLimit, quota, pickChunks } from './_lib.js';
+import { kbSearch, kbIngest } from './_kb.js';
 export const config = { maxDuration: 60, api: { bodyParser: { sizeLimit: '4mb' } } };
 export default async function handler(req, res) {
   if (req.method !== 'POST') return res.status(405).json({ error: 'POST only' });
@@ -9,10 +10,27 @@ export default async function handler(req, res) {
   let msgs = messages.slice(-20).map(m => ({ role: m.role === 'assistant' ? 'assistant' : 'user', content: String(m.content || '').slice(0, 8000) }));
   let sources = [];
   if (useSearch && msgs.length) {
-    sources = await searchBetter(msgs[msgs.length - 1].content);
-    const ctx = sources.map((s, i) => `[${i + 1}] ${s.title}: ${(s.extract || s.snippet).slice(0, 2500)} (${s.url})`).join('\n');
-    if (!sources.length) msgs = [{ role: 'system', content: 'بحثت في ويكيبيديا ولم أجد مصدرًا مناسبًا لهذا السؤال. ابدأ إجابتك بالجملة: «لم أجد مصدرًا موثوقًا لهذا السؤال.» ثم قدّم فقط معلومات عامة مؤكدة إن وُجدت، ولا تخمّن تفاصيل محلية أو دراسية. إن كان السؤال عن بيانات لحظية (أسعار، أخبار، طقس، نتائج) فاذكر أنك لا تملك بيانات لحظية ولا تخترع أرقامًا. وإلا يمكنك الإجابة من معرفتك العامة مع التنبيه أنها بدون مصدر.' }, ...msgs];
-    else msgs = [{ role: 'system', content: 'استخدم هذه المصادر في الإجابة واستشهد بها كأرقام [n]. لو المصادر لا تحتوي الجواب قل ذلك:\n' + ctx }, ...msgs];
+    const q = msgs[msgs.length - 1].content;
+    let hits = [];
+    try { hits = await kbSearch(q, 6); } catch {}
+    // Nothing useful in the index yet: ingest from the free sources first, then search again.
+    if (hits.length < 3) {
+      const sci = /arxiv|paper|دراس|بحث علمي|فيزياء|كيمياء|أحياء|فضاء|astro|quantum|نسبية|مريخ/i.test(q);
+      try { await kbIngest(q, sci ? 'arxiv' : 'wikipedia'); } catch {}
+      try { hits = await kbSearch(q, 6); } catch {}
+    }
+    // Last resort: the older direct Wikipedia search, so search never silently returns nothing.
+    if (!hits.length) {
+      try { hits = (await searchBetter(q)).map(o => ({ title: o.title, body: o.extract || o.snippet, url: o.url, published: null, reliability: 3, score: 0.3, src: 'wikipedia' })); } catch {}
+    }
+    sources = hits.map(h => ({ title: h.title, url: h.url, published: h.published || null, reliability: h.reliability || 3, snippet: String(h.body || '').slice(0, 240), score: h.score }));
+    const REL = { 1: 'جهة رسمية', 2: 'بحث محكّم', 3: 'مرجع/جامعي', 4: 'صحافة', 5: 'غير موثّق' };
+    if (sources.length) {
+      const ctx = hits.map((h, i) => `[${i + 1}] ${h.title} — ${h.src || 'مصدر'}${h.published ? '، ' + h.published : ''}، موثوقية: ${REL[h.reliability] || 'مرجع'}\n${String(h.body || '').slice(0, 1200)}\n${h.url || ''}`).join('\n\n');
+      msgs = [{ role: 'system', content: 'أجب اعتمادًا على الأدلة التالية فقط. استشهد برقم المصدر [n] بعد كل معلومة، واذكر تاريخ المصدر لو موجود. ميّز بوضوح بين حقيقة ثابتة ونتيجة بحث وفرضية. لو الأدلة ضعيفة أو متعارضة قل ذلك بصراحة بدل التخمين، وممنوع تمامًا اختراع مصادر أو أرقام أو روابط:\n\n' + ctx }, ...msgs];
+    } else {
+      msgs = [{ role: 'system', content: 'بحثت في مصادر المعرفة ولم أجد دليلًا مناسبًا لهذا السؤال. ابدأ إجابتك بالجملة: «لم أجد مصدرًا موثوقًا لهذا السؤال.» ثم قدّم فقط معلومات عامة مؤكدة إن وُجدت، ولا تخمّن تفاصيل محلية أو دراسية أو بيانات لحظية.' }, ...msgs];
+    }
   }
   if (fileText) msgs = [{ role: 'system', content: 'أرفق المستخدم مستندًا. أجب اعتمادًا عليه ولا تخترع ما ليس فيه (قد يكون مقتطفات من مستند طويل مفصولة بـ [...]):\n' + pickChunks(fileText, msgs.length ? msgs[msgs.length - 1].content : '') }, ...msgs];
   const mem = (Array.isArray(memory) ? memory : []).slice(0, 20).map(x => String(x).slice(0, 300)).filter(Boolean);
