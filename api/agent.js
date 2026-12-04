@@ -1,0 +1,113 @@
+import { ask, searchRich } from './_lib.js';
+export const config = { maxDuration: 60, api: { bodyParser: { sizeLimit: '4mb' } } };
+
+// Tool registry. "llm" tools cost one model request. "external" tells the user what leaves the platform.
+const TOOLS = {
+  search: { label: 'بحث على الإنترنت (ويكيبيديا)', llm: false, external: 'نص البحث يُرسل إلى ويكيبيديا' },
+  analyze_file: { label: 'قراءة وتحليل الملف المرفوع', llm: true, external: 'محتوى الملف يُرسل إلى نموذج الذكاء الاصطناعي' },
+  analyze: { label: 'تحليل المعلومات وتلخيصها', llm: true, external: 'النصوص تُرسل إلى نموذج الذكاء الاصطناعي' },
+  write_code: { label: 'كتابة كود وشرحه', llm: true, external: 'الطلب يُرسل إلى نموذج الذكاء الاصطناعي' },
+  report: { label: 'كتابة التقرير النهائي', llm: true, external: 'النصوص تُرسل إلى نموذج الذكاء الاصطناعي' },
+};
+const MAX_STEPS = 5; // including the final report
+const BUDGET_MS = 42000;
+
+const log = o => console.log(JSON.stringify({ agent: true, ...o }));
+const clip = (s, n) => String(s || '').slice(0, n);
+function parseJSON(t) {
+  try { const a = t.indexOf('{'), b = t.lastIndexOf('}'); return JSON.parse(t.slice(a, b + 1)); } catch { return null; }
+}
+function numberedSources(results) {
+  const seen = new Set(), out = [];
+  for (const r of results) if (r.status === 'completed') for (const s of r.sources || []) if (s.url && !seen.has(s.url)) { seen.add(s.url); out.push({ title: s.title, url: s.url }); }
+  return out;
+}
+function context(results, sources) {
+  let c = '';
+  for (const [i, r] of results.entries()) {
+    if (r.status === 'completed') c += `\n### الخطوة ${i + 1}: ${r.title} (${r.tool}) - نُفذت\n${clip(r.output, 2200)}\n`;
+    else c += `\n### الخطوة ${i + 1}: ${r.title} (${r.tool}) - ${r.status === 'skipped' ? 'تم تخطيها' : 'لم تكتمل'}، لا توجد نتيجة\n`;
+  }
+  if (sources.length) c += '\nالمصادر المتاحة:\n' + sources.map((s, i) => `[${i + 1}] ${s.title} - ${s.url}`).join('\n');
+  return clip(c, 9000);
+}
+
+const SYS = 'أنت وكيل ذكاء اصطناعي داخل منصة. اكتب بالعربية الواضحة. اعتمد فقط على الهدف ونتائج الخطوات السابقة والملف المرفق. لا تخترع معلومات أو مصادر أو روابط، ولا تدّعي أنك نفذت شيئًا غير موجود في نتائج الخطوات. إذا كانت معلومة غير متوفرة قل ذلك صراحة.';
+
+async function plan(body) {
+  const { goal = '', hasFile = false, fileName = '' } = body;
+  const allowed = Object.keys(TOOLS).filter(t => t !== 'report' && (t !== 'analyze_file' || hasFile));
+  const sys = `You are the planning module of an AI agent. Output ONLY one JSON object, no markdown.
+Schema: {"summary":"one Arabic sentence: what you understood","steps":[{"title":"Arabic short title","tool":"<tool>","input":"details"}],"unsupported":["Arabic: things the user asked that the tools cannot do"]}
+Available tools: ${allowed.map(t => `${t} (${TOOLS[t].label})`).join('; ')}.
+Rules: at most ${MAX_STEPS - 1} steps (a final report step is added automatically, do not include it). For "search" the input must be a SHORT keyword query (2-5 words) for Wikipedia, in Arabic or English. Use "analyze" after searches to summarize. Use "write_code" only if code is requested. ${hasFile ? `The user attached a file named "${clip(fileName, 60)}": use analyze_file.` : 'No file is attached: never use analyze_file.'}
+The agent CANNOT send emails/messages, publish, edit or delete the user's files, browse arbitrary websites, or run code. If the goal needs those, list them in "unsupported" and plan only what is possible.`;
+  const trace = [];
+  const t0 = Date.now();
+  const text = await ask([{ role: 'system', content: sys }, { role: 'user', content: clip(goal, 1500) }], false, trace, { budgetMs: BUDGET_MS, maxTokens: 900 });
+  const j = text ? parseJSON(text) : null;
+  let steps = [];
+  let fallback = false;
+  if (j && Array.isArray(j.steps)) {
+    steps = j.steps.filter(s => s && allowed.includes(s.tool)).slice(0, MAX_STEPS - 1).map(s => ({ title: clip(s.title, 80) || TOOLS[s.tool].label, tool: s.tool, input: clip(s.input, 200) }));
+  }
+  if (!steps.length) {
+    if (!text) { log({ action: 'plan', ok: false, ms: Date.now() - t0, trace }); return { ok: false, error: 'الخدمة مشغولة دلوقتي. جرب بعد دقيقة.' }; }
+    fallback = true;
+    steps = [];
+    if (hasFile) steps.push({ title: 'قراءة وتحليل الملف', tool: 'analyze_file', input: clip(goal, 200) });
+    steps.push({ title: 'البحث عن معلومات', tool: 'search', input: clip(goal, 60) }, { title: 'تحليل وتلخيص النتائج', tool: 'analyze', input: clip(goal, 200) });
+  }
+  steps.push({ title: 'كتابة التقرير النهائي', tool: 'report', input: '' });
+  const external = [...new Set(steps.map(s => TOOLS[s.tool].external))];
+  const unsupported = Array.isArray(j?.unsupported) ? j.unsupported.map(u => clip(u, 120)).slice(0, 5) : [];
+  log({ action: 'plan', ok: true, steps: steps.map(s => s.tool), fallback, ms: Date.now() - t0, trace });
+  return { ok: true, summary: clip(j?.summary, 200) || (fallback ? 'خطة افتراضية (لم أستطع تحليل رد النموذج بدقة).' : ''), steps, external, unsupported, fallback, llmRequests: 1 + steps.filter(s => TOOLS[s.tool].llm).length };
+}
+
+async function runStep(body) {
+  const { goal = '', step = {}, results = [], fileText = '' } = body;
+  const tool = TOOLS[step.tool] ? step.tool : null;
+  if (!tool) return { ok: false, error: 'أداة غير معروفة' };
+  const t0 = Date.now();
+  const trace = [];
+  const done = (o) => { log({ action: 'step', tool, ok: o.ok, ms: Date.now() - t0, trace }); return o; };
+  const prior = results.slice(0, MAX_STEPS).map(r => ({ title: clip(r.title, 80), tool: clip(r.tool, 20), status: r.status, output: clip(r.output, 2400), sources: Array.isArray(r.sources) ? r.sources.slice(0, 6) : [] }));
+
+  if (tool === 'search') {
+    const q = clip(step.input || goal, 120);
+    let found = await searchRich(q);
+    if (!found.length) { const short = q.split(/\s+/).slice(0, 3).join(' '); if (short && short !== q) found = await searchRich(short); }
+    if (!found.length) return done({ ok: false, error: `لم أجد نتائج على ويكيبيديا للبحث: ${q}` });
+    return done({ ok: true, output: found.map(s => `- ${s.title}: ${s.extract}`).join('\n'), sources: found.map(s => ({ title: s.title, url: s.url })) });
+  }
+
+  const srcs = numberedSources(prior);
+  let user;
+  if (tool === 'analyze_file') {
+    if (!fileText) return done({ ok: false, error: 'لا يوجد ملف مرفق' });
+    user = `الهدف العام: ${clip(goal, 800)}\nالمطلوب في هذه الخطوة: ${clip(step.title, 80)} - ${clip(step.input, 200)}\n\nمحتوى الملف:\n${clip(fileText, 9000)}`;
+  } else if (tool === 'report') {
+    user = `الهدف العام: ${clip(goal, 800)}\n\nاكتب التقرير النهائي بصيغة Markdown (عنوان، ملخص، التفاصيل، خاتمة). استخدم فقط المعلومات الواردة في نتائج الخطوات أدناه، واذكر المصادر بالأرقام مثل [1] عند الاستشهاد، وأضف في النهاية فقرة "ما تم تنفيذه فعليًا" تذكر فيها الخطوات المكتملة والخطوات التي لم تكتمل أو تم تخطيها بصدق. لا تذكر أي خطوة لم تُنفذ.\n\nنتائج الخطوات:\n${context(prior, srcs)}${fileText ? '\n\n(ملاحظة: الملف المرفق متاح فقط في خطوة تحليل الملف.)' : ''}`;
+  } else if (tool === 'write_code') {
+    user = `الهدف العام: ${clip(goal, 800)}\nالمطلوب: ${clip(step.title, 80)} - ${clip(step.input, 300)}\n\nاكتب الكود داخل كتل \`\`\` ثم اشرحه بإيجاز بالعربية. لا تدّعي أنك شغّلت الكود.\n\nسياق:\n${context(prior, srcs)}`;
+  } else {
+    user = `الهدف العام: ${clip(goal, 800)}\nالمطلوب في هذه الخطوة: ${clip(step.title, 80)} - ${clip(step.input, 300)}\n\nنتائج الخطوات السابقة:\n${context(prior, srcs)}`;
+  }
+  const text = await ask([{ role: 'system', content: SYS }, { role: 'user', content: user }], false, trace, { budgetMs: BUDGET_MS, maxTokens: tool === 'report' ? 2200 : 1400 });
+  if (!text) return done({ ok: false, error: 'الخدمة مشغولة دلوقتي. جرب إعادة المحاولة بعد دقيقة.' });
+  return done({ ok: true, output: text, sources: tool === 'report' ? srcs : [] });
+}
+
+export default async function handler(req, res) {
+  if (req.method !== 'POST') return res.status(405).json({ error: 'POST only' });
+  const body = req.body || {};
+  try {
+    if (body.action === 'plan') return res.json(await plan(body));
+    if (body.action === 'step') return res.json(await runStep(body));
+    return res.status(400).json({ ok: false, error: 'bad action' });
+  } catch (e) {
+    log({ action: body.action, ok: false, err: String(e?.message || e).slice(0, 100) });
+    return res.json({ ok: false, error: 'حصل خطأ غير متوقع في الخادم.' });
+  }
+}
