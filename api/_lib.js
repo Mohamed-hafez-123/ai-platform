@@ -1,4 +1,4 @@
-// Providers are tried in order. A provider with no key is skipped.
+// Providers are tried in order. A provider with no key is skipped. (v3)
 const GEMINI_KEY = process.env.GEMINI_API_KEY || '';
 const GEMINI_URL = 'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions';
 const GEMINI_MODELS = (process.env.GEMINI_MODELS || 'gemini-3.8-flash,gemini-3.5-flash-lite').split(',');
