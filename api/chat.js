@@ -18,6 +18,8 @@ export default async function handler(req, res) {
   let msgs = messages.slice(-20).map(m => ({ role: m.role === 'assistant' ? 'assistant' : 'user', content: String(m.content || '').slice(0, 8000) }));
   let sources = [];
   let searched = false;
+  const ownIds = new Set();
+  const trackIngest = r => { try { for (const s of (r && r.saved) || []) if (s && s.doc_id) ownIds.add(s.doc_id); } catch {} };
   const smallTalk = q => { const t = String(q || '').trim(); if (!t || t.length > 40) return false; const words = t.replace(/[!.,؟?،]/g, ' ').split(/\s+/).filter(Boolean); if (!words.length || words.length > 4) return false; const G = new Set(['اهلا','أهلا','اهلين','السلام','عليكم','ورحمة','الله','وبركاته','سلام','هاي','هلا','صباح','مساء','الخير','شكرا','شكرًا','متشكر','تسلم','تمام','ازيك','إزيك','عامل','ايه','يا','استاذ','hi','hello','hey','thanks','thank','you','ok','okay','good','morning','evening','كيفك','كيف','حالك','اخبارك','أخبارك','بخير','الحمد','الحمدلله','عاملة','عاملين','يومك','ماشي','طيب','اكيد','أكيد','بالتوفيق','تصبح','وحشتني']); return words.every(w => G.has(w.toLowerCase())); };
   if (useSearch && msgs.length && !smallTalk(msgs[msgs.length - 1].content)) {
     searched = true;
@@ -28,7 +30,7 @@ export default async function handler(req, res) {
     const recency = /أحدث|احدث|آخر|اخر|جديد|حديث|latest|recent|newest/i.test(q);
     if (hits.length < 3) {
       const sci = /arxiv|paper|دراس|بحث علمي|فيزياء|كيمياء|أحياء|فضاء|astro|quantum|نسبية|مريخ/i.test(q);
-      try { await kbIngest(q, sci ? 'arxiv' : 'wikipedia'); } catch {}
+      try { trackIngest(await kbIngest(q, sci ? 'arxiv' : 'wikipedia')); } catch {}
       try { hits = await kbSearch(q, 6); } catch {}
     }
     // "Latest / newest" questions need fresh papers, not an encyclopedia snapshot.
@@ -36,10 +38,10 @@ export default async function handler(req, res) {
       // Fresh papers live in an English index, so search the English topic name too and merge.
       const en = await englishTopic(q);
       if (en) {
-        try { await kbIngest(en, 'arxiv', { fresh: true }); } catch {}
+        try { trackIngest(await kbIngest(en, 'arxiv', { fresh: true })); } catch {}
         try { hits = [...(await kbSearch(en, 3)), ...hits]; } catch {}
       } else {
-        try { await kbIngest(q, 'arxiv', { fresh: true }); } catch {}
+        try { trackIngest(await kbIngest(q, 'arxiv', { fresh: true })); } catch {}
       }
       try { hits = hits.concat(await kbSearch(q, 4)); } catch {}
     }
@@ -54,6 +56,8 @@ export default async function handler(req, res) {
       if (/[\u0600-\u06ff]/.test(q)) { try { const enq = await englishTopic(q); if (enq) floor.push(enq); } catch {} }
       hits = hits.filter(h => floor.some(f => relevantOnly(f, [h]).length));
     }
+    // Only documents ingested for this question, or genuinely similar hits, may be used as evidence.
+    if (hits.length) hits = hits.filter(h => ownIds.has(h.doc_id) || (Number(h.score) || 0) >= 0.38);
     // Ranking: relevance first, then source reliability and freshness, then drop weak tails so a
     // namesake (a club called المريخ) does not sit beside the planet.
     if (hits.length) {
