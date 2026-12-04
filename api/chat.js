@@ -1,4 +1,4 @@
-import { ask, askStream, search, BUSY_MSG, SYSTEM_PROMPT, rateLimit, pickChunks } from './_lib.js';
+import { ask, askStream, searchBetter, BUSY_MSG, SYSTEM_PROMPT, rateLimit, pickChunks } from './_lib.js';
 export const config = { maxDuration: 60, api: { bodyParser: { sizeLimit: '4mb' } } };
 export default async function handler(req, res) {
   if (req.method !== 'POST') return res.status(405).json({ error: 'POST only' });
@@ -8,8 +8,8 @@ export default async function handler(req, res) {
   let msgs = messages.slice(-20).map(m => ({ role: m.role === 'assistant' ? 'assistant' : 'user', content: String(m.content || '').slice(0, 8000) }));
   let sources = [];
   if (useSearch && msgs.length) {
-    sources = await search(msgs[msgs.length - 1].content);
-    const ctx = sources.map((s, i) => `[${i + 1}] ${s.title}: ${s.snippet} (${s.url})`).join('\n');
+    sources = await searchBetter(msgs[msgs.length - 1].content);
+    const ctx = sources.map((s, i) => `[${i + 1}] ${s.title}: ${(s.extract || s.snippet).slice(0, 2500)} (${s.url})`).join('\n');
     msgs = [{ role: 'system', content: 'استخدم هذه المصادر في الإجابة واستشهد بها كأرقام [n]. لو المصادر لا تحتوي الجواب قل ذلك:\n' + ctx }, ...msgs];
   }
   if (fileText) msgs = [{ role: 'system', content: 'أرفق المستخدم مستندًا. أجب اعتمادًا عليه ولا تخترع ما ليس فيه (قد يكون مقتطفات من مستند طويل مفصولة بـ [...]):\n' + pickChunks(fileText, msgs.length ? msgs[msgs.length - 1].content : '') }, ...msgs];

@@ -145,3 +145,21 @@ export function pickChunks(text, query, limit = 9000) {
   for (const c of scored) { if (keep.size * size >= limit) break; if (c.s > 0 || keep.size < 4) keep.add(c.i); }
   return [...keep].sort((a, b) => a - b).map(i => chunks[i]).join('\n[...]\n').slice(0, limit + 1500);
 }
+
+// Better search for chat: Wikipedia (Arabic + English) intro extracts; the top 2 pages get a longer text. Falls back to the plain title search.
+export async function searchBetter(q) {
+  let rich = [];
+  try { rich = await searchRich(q); } catch {}
+  if (!rich.length) return (await search(q)).map(s => ({ ...s, extract: s.snippet }));
+  const top = rich.slice(0, 2);
+  await Promise.all(top.map(async p => {
+    try {
+      const host = new URL(p.url).host;
+      const u = `https://${host}/w/api.php?action=query&prop=extracts&explaintext=1&exchars=2500&format=json&origin=*&titles=` + encodeURIComponent(p.title);
+      const j = await (await fetch(u, { headers: UA, signal: AbortSignal.timeout(6000) })).json();
+      const pg = Object.values(j.query?.pages || {})[0];
+      if (pg?.extract && pg.extract.length > p.extract.length) p.extract = pg.extract.replace(/\s+/g, ' ').trim();
+    } catch {}
+  }));
+  return rich.map(p => ({ title: p.title, snippet: p.extract.slice(0, 260), extract: p.extract, url: p.url }));
+}
