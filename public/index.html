@@ -7,8 +7,8 @@
 <title>منصتي الذكية</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=20261204z">
-<link rel="stylesheet" href="theme.css?v=20261204z">
+<link rel="stylesheet" href="style.css?v=20261205a">
+<link rel="stylesheet" href="theme.css?v=20261205a">
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png">
 <link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png">
@@ -38,9 +38,6 @@
       <button id="drAbout" class="dr-item" type="button"><i data-ic="info"></i><span>حول التطبيق</span></button>
     </nav>
     <div class="side-bottom"></div>
-  <div id="memModal" class="modal" hidden><div class="modal-box"><div class="modal-head"><b>🧠 الذاكرة</b><button type="button" id="memClose" class="icon">✕</button></div><p class="hint">معلومات تكتبها بنفسك ويستخدمها المساعد في ردوده. تُحفظ على جهازك فقط وتُرسل مع رسائلك لما تكون مفعّلة. تقدر تعدلها أو تمسحها في أي وقت.</p><label class="memrow"><input type="checkbox" id="memOn"> تفعيل الذاكرة</label><div id="memList"></div><div class="memadd"><input id="memNew" maxlength="300" placeholder="مثال: اسمي محمد وأنا طالب"><button type="button" id="memAdd" class="btn-new">إضافة</button></div><button type="button" id="memClear" class="ghost danger">مسح كل الذاكرة</button></div></div><div id="setModal" class="modal" hidden><div class="modal-box"><div class="modal-head"><b>⚙ الإعدادات</b><button type="button" class="icon mclose">✕</button></div><button id="theme" class="ghost" type="button">الوضع: داكن</button><button id="clrChats" class="ghost danger" type="button">مسح كل المحادثات</button><p class="hint">المحادثات والذاكرة تُحفظ على حسابك لو سجلت دخولك، أو على جهازك فقط كضيف.</p></div></div>
-  <div id="helpModal" class="modal" hidden><div class="modal-box"><div class="modal-head"><b>🎧 المساعدة والدعم</b><button type="button" class="icon mclose">✕</button></div><p class="hint">• اكتب سؤالك في الشريط السفلي أو اضغط 🎤 للإملاء.<br>• زر + فيه: الكاميرا، رفع ملف PDF أو Word أو صورة، إنشاء صورة، البحث على الإنترنت، قراءة الردود بصوت عالٍ.<br>• لإنشاء صورة اكتب مثلاً: «ارسم لي غروب الشمس على البحر».<br>• الوكيل الذكي ينفّذ مهمة من عدة خطوات ويرجّع لك تقرير.<br>• سجّل دخولك لتحفظ محادثاتك وتفتحها من أي جهاز.<br>• الذكاء الاصطناعي قد يخطئ، راجع المعلومات المهمة.</p></div></div>
-  <div id="aboutModal" class="modal" hidden><div class="modal-box"><div class="modal-head"><b>ⓘ حول التطبيق</b><button type="button" class="icon mclose">✕</button></div><p class="hint">منصتي الذكية: منصة ذكاء اصطناعي مجانية للمحادثة بالعربية، تحليل الملفات والصور، البحث على الإنترنت، إنشاء الصور، تشغيل الأكواد، والوكيل الذكي. مشروع مدرسي.</p></div></div>
   </aside>
   <div id="scrim"></div>
   <main>
@@ -87,6 +84,11 @@
         </div>
         <div class="hero-title">مرحباً بك! 👋</div>
         <div class="hero-sub">كيف يمكنني مساعدتك اليوم؟</div>
+        <div class="chips homechips" id="homeChips">
+          <button class="chip" type="button" data-q="اشرحلي الذكاء الاصطناعي ببساطة"><span>اشرحلي الذكاء الاصطناعي ببساطة</span></button>
+          <button class="chip" type="button" data-q="اكتب كود بايثون لحساب المتوسط"><span>اكتب كود بايثون لحساب المتوسط</span></button>
+          <button class="chip" type="button" data-q="لخّص لي ملف PDF بعد ما أرفعه"><span>لخّص لي ملف PDF بعد ما أرفعه</span></button>
+        </div>
         <div class="chips" id="chips" hidden></div>
       </div>
       <div id="msgs"></div>
@@ -117,13 +119,17 @@
     <section id="agent" hidden><div class="ag-wrap" id="agMain"></div></section>
   </main>
 </div>
+<div id="memModal" class="modal" hidden><div class="modal-box"><div class="modal-head"><b>🧠 الذاكرة</b><button type="button" id="memClose" class="icon">✕</button></div><p class="hint">معلومات تكتبها بنفسك ويستخدمها المساعد في ردوده. تُحفظ على جهازك فقط وتُرسل مع رسائلك لما تكون مفعّلة. تقدر تعدلها أو تمسحها في أي وقت.</p><label class="memrow"><input type="checkbox" id="memOn"> تفعيل الذاكرة</label><div id="memList"></div><div class="memadd"><input id="memNew" maxlength="300" placeholder="مثال: اسمي محمد وأنا طالب"><button type="button" id="memAdd" class="btn-new">إضافة</button></div><button type="button" id="memClear" class="ghost danger">مسح كل الذاكرة</button></div></div><div id="setModal" class="modal" hidden><div class="modal-box"><div class="modal-head"><b>⚙ الإعدادات</b><button type="button" class="icon mclose">✕</button></div><button id="theme" class="ghost" type="button">الوضع: داكن</button><button id="clrChats" class="ghost danger" type="button">مسح كل المحادثات</button><p class="hint">المحادثات والذاكرة تُحفظ على حسابك لو سجلت دخولك، أو على جهازك فقط كضيف.</p></div></div>
+  <div id="helpModal" class="modal" hidden><div class="modal-box"><div class="modal-head"><b>🎧 المساعدة والدعم</b><button type="button" class="icon mclose">✕</button></div><p class="hint">• اكتب سؤالك في الشريط السفلي أو اضغط 🎤 للإملاء.<br>• زر + فيه: الكاميرا، رفع ملف PDF أو Word أو صورة، إنشاء صورة، البحث على الإنترنت، قراءة الردود بصوت عالٍ.<br>• لإنشاء صورة اكتب مثلاً: «ارسم لي غروب الشمس على البحر».<br>• الوكيل الذكي ينفّذ مهمة من عدة خطوات ويرجّع لك تقرير.<br>• سجّل دخولك لتحفظ محادثاتك وتفتحها من أي جهاز.<br>• الذكاء الاصطناعي قد يخطئ، راجع المعلومات المهمة.</p></div></div>
+  <div id="aboutModal" class="modal" hidden><div class="modal-box"><div class="modal-head"><b>ⓘ حول التطبيق</b><button type="button" class="icon mclose">✕</button></div><p class="hint">منصتي الذكية: منصة ذكاء اصطناعي مجانية للمحادثة بالعربية، تحليل الملفات والصور، البحث على الإنترنت، إنشاء الصور، تشغيل الأكواد، والوكيل الذكي. مشروع مدرسي.</p></div></div>
+  
 <script>
 // Single place the app resolves API calls through. Empty = same origin (the website behaves
 // exactly as before). An app shell can set window.API_BASE before the app scripts load.
 window.API_BASE = window.API_BASE || "";
 window.apiUrl = function (p) { var b = String(window.API_BASE || "").replace(/\/$/, ""); return b ? b + p : p; };
 </script>
-<script src="app.js?v=20261204za"></script>
+<script src="app.js?v=20261205a"></script>
 <script src="agent.js?v=20261204z"></script>
 <script src="chat-task.js?v=20261204z"></script>
 <script src="nav.js?v=20261204z"></script>
