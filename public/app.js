@@ -1,5 +1,5 @@
 const $ = s => document.querySelector(s);
-const esc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+const esc = s => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 const SUGGEST = ['اشرحلي الذكاء الاصطناعي ببساطة', 'اكتب كود بايثون لحساب المتوسط', 'لخّص لي ملف PDF بعد ما أرفعه', 'ما هي عاصمة اليابان؟ (مع بحث)'];
 // Stable per-device id: a guest's daily limit should follow the device, not a carrier IP that
 // many people share (CGNAT). Sent as X-Device on every /api/ call.
@@ -42,6 +42,7 @@ $('#menu').onclick = () => side(true); $('#scrim').onclick = () => side(false);
 
 // markdown
 function md(src) {
+  src = src == null ? '' : String(src);
   const blocks = [];
   src = src.replace(/```(\w*)\n?([\s\S]*?)```/g, (_, lang, code) => { blocks.push({ lang, code: code.replace(/\n$/, '') }); return `\u0000${blocks.length - 1}\u0000`; });
   let h = esc(src);
@@ -83,9 +84,10 @@ function renderList() {
   });
 }
 function bubbleHTML(m) {
-  if (m.task && window.taskHTML) return window.taskHTML(m);
+  if (m.task) { try { if (window.taskHTML) return window.taskHTML(m); } catch (e) {} return `<div class="md">${md(m.content)}</div>`; }
   if (m.img) return `<img src="${m.img}" alt="صورة مولّدة" onerror="this.outerHTML='<div class=&quot;md&quot;>تعذر تحميل الصورة. جرب تولدها تاني.</div>'">`;
   if (m.role === 'user') return esc(m.content);
+  if (m.content == null && !m.img) return '<div class="md">تعذر عرض هذه الرسالة.</div>';
   let h = `<div class="md">${md(m.content)}</div>`;
   if (m.sources?.length) h += '<div class="sources">' + m.sources.map((s, i) => `<a class="src" target="_blank" rel="noopener" href="${s.url}">[${i + 1}] ${esc(s.title)}</a>`).join('') + '</div>';
   return h;
@@ -99,7 +101,10 @@ function render() {
   const box = $('#msgs'); box.innerHTML = '';
   cur.msgs.forEach(m => {
     const r = document.createElement('div'); r.className = 'row ' + m.role;
-    r.innerHTML = `<div class="avatar">✦</div><div class="bubble">${bubbleHTML(m)}${m.role === 'assistant' && m.content ? '<div class="actions"><button type="button" class="cp">نسخ</button></div>' : ''}</div>`;
+    let inner;
+    try { inner = `<div class="avatar">✦</div><div class="bubble">${bubbleHTML(m)}${m.role === 'assistant' && m.content ? '<div class="actions"><button type="button" class="cp">نسخ</button></div>' : ''}</div>`; }
+    catch (e) { inner = '<div class="avatar">✦</div><div class="bubble"><div class="md">تعذر عرض هذه الرسالة.</div></div>'; try { console.warn('render msg', e); } catch {} }
+    r.innerHTML = inner;
     const cp = r.querySelector('.cp'); if (cp) cp.onclick = () => { navigator.clipboard.writeText(m.content); cp.textContent = 'تم'; setTimeout(() => cp.textContent = 'نسخ', 1200); };
     box.append(r);
   });
@@ -140,7 +145,7 @@ async function send() {
         const r = await res.json(); cur.msgs.push({ role: 'assistant', content: r.reply || r.error || 'حصل خطأ، جرب تاني.', sources: r.sources });
       } else {
         const rd = res.body.getReader(), dec = new TextDecoder(); let buf = '', err = '';
-        const paint = () => { if (!started) { started = true; cur.msgs.push(m); } const rows = document.querySelectorAll('#msgs .row.assistant'); const last = rows[rows.length - 1]; if (last && started && last.dataset.live) last.querySelector('.md').innerHTML = md(m.content); else render(); const row = [...document.querySelectorAll('#msgs .row.assistant')].pop(); if (row) row.dataset.live = '1'; const s = $('#scroll'); s.scrollTop = s.scrollHeight; };
+        const paint = () => { if (!started) { started = true; cur.msgs.push(m); } const rows = document.querySelectorAll('#msgs .row.assistant'); const last = rows[rows.length - 1]; const liveBox = last && started && last.dataset.live ? last.querySelector('.md') : null; if (liveBox) liveBox.innerHTML = md(m.content); else render(); const row = [...document.querySelectorAll('#msgs .row.assistant')].pop(); if (row) row.dataset.live = '1'; const s = $('#scroll'); s.scrollTop = s.scrollHeight; };
         while (true) {
           const { done, value } = await rd.read(); if (done) break;
           buf += dec.decode(value, { stream: true }); let i;
@@ -174,12 +179,12 @@ toggle('#web', () => webOn, v => webOn = v); toggle('#img', () => imgOn, v => im
 $('#cam').onchange = () => { const f = $('#cam').files[0]; if (!f) return; const dt = new DataTransfer(); dt.items.add(f); $('#file').files = dt.files; $('#file').dispatchEvent(new Event('change')); $('#cam').value = ''; };
 $('#file').onchange = async e => {
   const f = e.target.files[0]; if (!f) return;
-  if (/^image\//.test(f.type)) { imageData = await shrink(f); fileName = f.name; const c = $('#filechip'); c.hidden = false; c.innerHTML = `ð¼ ${esc(f.name)} <button type="button">â</button>`; c.querySelector('button').onclick = () => { imageData = ''; c.hidden = true; $('#file').value = ''; }; return; }
+  if (/^image\//.test(f.type)) { imageData = await shrink(f); fileName = f.name; const c = $('#filechip'); c.hidden = false; c.innerHTML = `📷 ${esc(f.name)} <button type="button">â</button>`; c.querySelector('button').onclick = () => { imageData = ''; c.hidden = true; $('#file').value = ''; }; return; }
   const b64 = await new Promise(r => { const x = new FileReader(); x.onload = () => r(x.result.split(',')[1]); x.readAsDataURL(f); });
   const r = await post('/api/extract', { name: f.name, data: b64 });
   if (r.error) { alert(r.error); return; }
   fileText = r.text; fileName = f.name;
-  const c = $('#filechip'); c.hidden = false; c.innerHTML = `ð ${esc(f.name)} <button type="button">â</button>`;
+  const c = $('#filechip'); c.hidden = false; c.innerHTML = `📄 ${esc(f.name)} <button type="button">â</button>`;
   c.querySelector('button').onclick = () => { fileText = ''; c.hidden = true; $('#file').value = ''; };
 };
 async function shrink(file) {
