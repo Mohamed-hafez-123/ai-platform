@@ -54,6 +54,10 @@ export default async function handler(req, res) {
     }
   }
   if (req.body?.probe) {
+    // dev-only diagnostics: spends image quota and reports internal model names
+    if (!process.env.PROBE_KEY || String(req.headers['x-probe-key'] || '') !== process.env.PROBE_KEY) {
+      return res.status(403).json({ ok: false, error: 'غير متاح' });
+    }
     const out = [];
     const b64 = String((req.body || {}).image || '').split(',')[1] || '';
     const bytes = b64 ? Array.from(Buffer.from(b64, 'base64')) : null;
