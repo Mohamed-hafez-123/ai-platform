@@ -16,6 +16,8 @@ export default async function handler(req, res) {
   // add/delete were open on the deployed build, so anyone could write or wipe documents. Fail
   // closed when the key is unset.
   if (!isAdmin(req)) return res.status(403).json({ ok: false, error: 'غير مصرح: /api/kb يحتاج مفتاح إدارة.' });
+  // The library runs on the service role; without it the endpoint cannot act safely at all.
+  if (!process.env.SUPABASE_SERVICE_KEY) return res.status(503).json({ ok: false, error: 'الخدمة مش متاحة دلوقتي.' });
   if (!rateLimit(req, res, 60, 600000)) return;
   if (!(await quota(req, res, 'kb'))) return;
   const b = req.body || {};
