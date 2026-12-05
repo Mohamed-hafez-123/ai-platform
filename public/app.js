@@ -215,6 +215,7 @@ function render() {
   $('#welcome').style.display = cur.msgs.length ? 'none' : '';
   try { renderHome(); } catch (e) { try { console.warn('home', e); } catch {} }
   document.body.classList.toggle('is-home', !cur.msgs.length);
+  if (!cur.msgs.length) { var sc0 = document.getElementById('scroll'); if (sc0) sc0.scrollTop = 0; }
   const box = $('#msgs'); box.innerHTML = '';
   cur.msgs.forEach(m => {
     const r = document.createElement('div'); r.className = 'row ' + m.role;
@@ -329,11 +330,12 @@ async function shrink(file) {
   return c.toDataURL('image/jpeg', 0.82);
 }
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+const micBtn = $('#micBtn'); if (micBtn && SR) { micBtn.hidden = false; micBtn.onclick = () => $('#mic').click(); }   // visible only where dictation really exists
 $('#mic').onclick = () => {
   if (!SR) return alert('المتصفح لا يدعم الإدخال الصوتي، جرب Chrome');
-  const r = new SR(); r.lang = 'ar-EG'; $('#mic').classList.add('on');
+  const r = new SR(); r.lang = 'ar-EG'; $('#mic').classList.add('on'); if (micBtn) micBtn.classList.add('on');
   r.onresult = e => { $('#q').value = e.results[0][0].transcript; autosize(); send(); };
-  r.onend = () => $('#mic').classList.remove('on'); r.start();
+  r.onend = () => { $('#mic').classList.remove('on'); if (micBtn) micBtn.classList.remove('on'); }; r.start();
 };
 const chipBox = $('#chips'); if (chipBox) SUGGEST.forEach(s => { const b = document.createElement('button'); b.className = 'chip'; b.type = 'button'; b.textContent = s; b.onclick = () => { if (window.showView) showView('chat'); $('#q').value = s; if (/مع بحث/.test(s)) { webOn = true; $('#web').classList.add('on'); } send(); }; chipBox.append(b); });
 chats.length ? (cur = chats.find(c => String(c.id) === String(localStorage.curId || '')) || chats[0]) : newChat(); render();
@@ -423,14 +425,28 @@ function imgDetect(t) {
   const gEl = $('#greet'); if (gEl) gEl.textContent = nm ? `${hello} يا ${nm}، تحب نعمل إيه النهاردة؟` : `${hello}، تحب نعمل إيه النهاردة؟`;
 })();
 
-// home screen: three real suggestion chips (same behaviour as the hub chips)
-document.querySelectorAll('#homeChips .chip').forEach(b => {
-  b.onclick = () => {
-    const s = b.dataset.q || '';
-    if (!s) return;
-    if (window.showView) showView('chat');
-    const q = $('#q'); if (q) q.value = s;
-    const f = $('#f');
-    if (f && f.requestSubmit) f.requestSubmit(); else if (f) f.dispatchEvent(new Event('submit', { cancelable: true }));
-  };
-});
+// home screen: category tabs + two suggestions each. Every suggestion just sends a normal chat message,
+// so nothing here depends on a feature that does not exist.
+const HOME_TABS = [
+  { k: 'study', t: 'للدراسة', s: ['اشرحلي الذكاء الاصطناعي ببساطة', 'لخّص لي ملف PDF بعد ما أرفعه'] },
+  { k: 'write', t: 'للكتابة', s: ['اكتب لي رسالة رسمية قصيرة لطلب إجازة', 'اكتب فقرة قصيرة عن أهمية القراءة'] },
+  { k: 'code',  t: 'للبرمجة', s: ['اكتب كود بايثون لحساب المتوسط', 'اشرح لي الفرق بين list و tuple في بايثون'] },
+  { k: 'life',  t: 'للحياة',  s: ['اقترح لي جدول يومي للمذاكرة والراحة', 'إيه أخبار الذكاء الاصطناعي النهاردة؟'] }
+];
+function renderHomeTabs(active) {
+  const tabs = $('#homeTabs'), box = $('#homeChips'); if (!tabs || !box) return;
+  const cur = HOME_TABS.find(x => x.k === active) || HOME_TABS[0];
+  tabs.innerHTML = HOME_TABS.map(x => `<button type="button" role="tab" class="htab${x.k === cur.k ? ' on' : ''}" aria-selected="${x.k === cur.k}" data-k="${x.k}">${x.t}</button>`).join('');
+  [...tabs.querySelectorAll('.htab')].forEach(b => { b.onclick = () => renderHomeTabs(b.dataset.k); });
+  box.innerHTML = cur.s.map(s => `<button class="chip" type="button" data-q="${esc(s)}"><span>${esc(s)}</span><i aria-hidden="true">↖</i></button>`).join('');
+  [...box.querySelectorAll('.chip')].forEach(b => {
+    b.onclick = () => {
+      const s = b.dataset.q || ''; if (!s) return;
+      if (window.showView) showView('chat');
+      const q = $('#q'); if (q) q.value = s;
+      const f = $('#f');
+      if (f && f.requestSubmit) f.requestSubmit(); else if (f) f.dispatchEvent(new Event('submit', { cancelable: true }));
+    };
+  });
+}
+renderHomeTabs('study');

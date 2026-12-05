@@ -45,7 +45,25 @@
   const setActive = el => { document.querySelectorAll('.dr-item').forEach(x => x.classList.toggle('on', x === el)); };
   act('#drClose', close);
   act('#new', () => { histOff(); setActive($('#new')); });
-  act('#drHist', () => { const l = $('#list'); if (l) l.classList.add('open'); $('#side').classList.add('hist'); });
+  act('#drHist', () => { const l = $('#list'); if (l) l.classList.add('open'); $('#side').classList.add('hist'); requestAnimationFrame(fitHist); });
+  // history panel: show whole rows only (height = N * row pitch), so no row is cut mid-glyph
+  function fitHist() {
+    const side = $('#side'), l = $('#list');
+    if (!l || !side || !side.classList.contains('hist')) return;
+    l.style.flex = ''; l.style.height = '';
+    const rows = l.querySelectorAll('.item');
+    if (rows.length < 2) return;
+    const avail = l.clientHeight, cs = getComputedStyle(l);
+    const pad = parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom);
+    const pitch = rows[1].offsetTop - rows[0].offsetTop;
+    if (!(pitch > 20)) return;
+    const n = Math.floor((avail - pad) / pitch);
+    if (n >= rows.length) return;            // everything fits: nothing to clip
+    l.style.flex = '0 0 auto';
+    l.style.height = (Math.max(n, 1) * pitch + pad) + 'px';
+  }
+  window.addEventListener('resize', fitHist);
+  { const l0 = $('#list'); if (l0 && window.MutationObserver) new MutationObserver(() => requestAnimationFrame(fitHist)).observe(l0, { childList: true }); }
   act('#drAgent', () => { close(); if (window.__agentOpen) window.__agentOpen(); });
   act('#drImg', () => { if (window.showView) { close(); showView('img'); return; } close(); if (!$('#img').classList.contains('on')) $('#img').click(); $('#q').placeholder = 'صف الصورة التي تريد إنشاءها...'; $('#q').focus(); });
   act('#drWeb', () => { close(); if (!$('#web').classList.contains('on')) $('#web').click(); $('#q').focus(); });

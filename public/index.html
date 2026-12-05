@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css?v=20261205g">
-<link rel="stylesheet" href="theme.css?v=20261205u">
+<link rel="stylesheet" href="theme.css?v=20261205ze">
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="icon" href="/6-favicon.ico" sizes="any">
 <link rel="icon" type="image/png" sizes="32x32" href="/5-favicon-32.png">
@@ -62,26 +62,13 @@
     </header>
     <div id="scroll">
       <div id="welcome">
-        <section id="homeLast" class="hl" hidden>
-          <div class="hl-meta"><span aria-hidden="true">🕐</span><span id="hlWhen"></span></div>
-          <h2 class="hl-title" id="hlTitle"></h2>
-          <p class="hl-sub" id="hlSub"></p>
-          <div class="hl-row"><button class="hl-btn pri" id="hlGo" type="button">متابعة</button><button class="hl-btn" id="hlNew" type="button">محادثة جديدة</button></div>
-        </section>
-        <section id="homeRecent" class="hr" hidden>
-          <div class="hr-head"><b>محادثاتك الأخيرة</b><button class="hr-all" id="hrAll" type="button">الكل ‹</button></div>
-          <div class="hr-panel" id="hrList"></div>
-        </section>
         <div id="homeEmpty">
         
         <img class="logo-img" src="assets/8-logo-mark-256.png" alt="" width="96" height="96">
         <div class="hero-title">مرحباً بك! 👋</div>
         <div class="hero-sub">كيف يمكنني مساعدتك اليوم؟</div>
-        <div class="chips homechips" id="homeChips">
-          <button class="chip" type="button" data-q="اشرحلي الذكاء الاصطناعي ببساطة"><span>اشرحلي الذكاء الاصطناعي ببساطة</span></button>
-          <button class="chip" type="button" data-q="اكتب كود بايثون لحساب المتوسط"><span>اكتب كود بايثون لحساب المتوسط</span></button>
-          <button class="chip" type="button" data-q="لخّص لي ملف PDF بعد ما أرفعه"><span>لخّص لي ملف PDF بعد ما أرفعه</span></button>
-        </div>
+        <div class="htabs" id="homeTabs" role="tablist" aria-label="اقتراحات"></div>
+        <div class="chips homechips" id="homeChips"></div>
         <div class="chips" id="chips" hidden></div></div>
       
       </div>
@@ -104,10 +91,10 @@
             <textarea id="q" rows="1" placeholder="اكتب رسالتك هنا..."></textarea>
             <span class="caret" aria-hidden="true"></span>
           </div>
+          <button type="button" class="micbtn" id="micBtn" aria-label="إدخال صوتي" hidden><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/></svg></button>
           <button class="send" id="send" type="submit" aria-label="إرسال"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M3.4 11.2 19.8 4.1c1-.4 1.9.5 1.5 1.5l-7.1 16.4c-.4 1-1.9 1-2.3 0l-2.3-5.6-5.6-2.3c-1-.4-1-1.9 0-2.3Z" fill="#fff"/></svg></button>
         </div>
       </form>
-      <div class="foot">قد يخطئ الذكاء الاصطناعي. راجع المعلومات المهمة.</div>
       <div class="homebar" aria-hidden="true"></div>
     </div>
     <section id="agent" hidden><div class="ag-wrap" id="agMain"></div></section>
@@ -123,10 +110,10 @@
 window.API_BASE = window.API_BASE || "";
 window.apiUrl = function (p) { var b = String(window.API_BASE || "").replace(/\/$/, ""); return b ? b + p : p; };
 </script>
-<script src="app.js?v=20261205k"></script>
+<script src="app.js?v=20261205n"></script>
 <script src="agent.js?v=20261205j"></script>
 <script src="chat-task.js?v=20261205j"></script>
-<script src="nav.js?v=20261205j"></script>
+<script src="nav.js?v=20261205k"></script>
 <script src="screens.js?v=20261205g"></script>
 <script src="auth.js?v=20261205i"></script>
 <script>if('serviceWorker' in navigator){addEventListener('load',()=>navigator.serviceWorker.register('/sw.js').catch(()=>{}))}</script>
