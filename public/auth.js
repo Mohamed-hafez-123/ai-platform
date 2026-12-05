@@ -21,6 +21,21 @@
   const btn = document.createElement('button');
   btn.id = 'authBtn'; btn.type = 'button'; btn.className = 'ghost'; btn.textContent = '👤 تسجيل الدخول';
   const sbot = document.querySelector('.side-bottom'); if (sbot) sbot.prepend(btn);
+  // Second entry point: a row inside the settings modal, so the account is reachable without
+  // opening the drawer first (measured: the footer button is only visible inside the drawer).
+  let accRow = null;
+  const mountRow = () => {
+    if (accRow && accRow.isConnected) return;
+    const box = document.querySelector('#setModal .modal-box');
+    if (!box) return;
+    accRow = document.createElement('button');
+    accRow.id = 'accRow'; accRow.type = 'button'; accRow.className = 'ghost';
+    accRow.textContent = '👤 تسجيل الدخول';
+    accRow.onclick = () => { const m = document.querySelector('#setModal'); if (m) m.hidden = true; btn.click(); };
+    const first = box.querySelector('#memBtn');
+    if (first && first.parentNode) first.parentNode.insertBefore(accRow, first); else box.appendChild(accRow);
+  };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', mountRow); else mountRow();
   const msg = (t, bad) => { const m = $('#auMsg'); m.textContent = t; m.style.color = bad ? '#ef6c6c' : ''; };
   const arErr = e => {
     const m = String((e && e.message) || e || '');
@@ -39,6 +54,7 @@
       btn.textContent = '👤 ' + nm + ' · تسجيل الخروج';
       if (nm) localStorage.userName = nm;
     } else btn.textContent = '👤 تسجيل الدخول';
+    if (accRow && accRow.isConnected) accRow.textContent = user ? '👤 حسابي: ' + ((user.email || '').split('@')[0]) : '👤 تسجيل الدخول';
     if (window.renderGreeting) try { window.renderGreeting(); } catch {}
   }
   btn.onclick = async () => {
