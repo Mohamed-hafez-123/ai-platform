@@ -616,3 +616,12 @@ body.has-chats #welcome{margin-top:10px}
 [data-theme=light] #side.hist #list .item .it-ico{color:#7b6fae}
 [data-theme=light] #side.hist #list .item.on{background:linear-gradient(90deg,rgba(120,90,255,.16),rgba(120,90,255,.07));box-shadow:inset 0 1px 0 rgba(255,255,255,.9)}
 [data-theme=light] #side.hist #list .item:active{background:rgba(120,90,255,.10)}
+
+/* history: footer row contrast + clean bottom edge */
+#side.hist #drHist{opacity:1;color:var(--text);font-weight:600}
+#side.hist #drHist i,#side.hist #drHist .dr-chev{opacity:1;color:#a99bff}
+[data-theme=light] #side.hist #drHist{color:#2a2447}
+[data-theme=light] #side.hist #drHist i,[data-theme=light] #side.hist #drHist .dr-chev{color:#6a54e6}
+#side.hist #list{padding-bottom:10px;overflow-y:auto;overscroll-behavior:contain;scroll-padding-bottom:10px;-webkit-mask-image:linear-gradient(#000 calc(100% - 14px),transparent);mask-image:linear-gradient(#000 calc(100% - 14px),transparent)}
+#side.hist #list .item:last-child{margin-bottom:6px}
+#drHist{margin-top:8px}
