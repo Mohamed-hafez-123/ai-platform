@@ -100,7 +100,7 @@
       // drop the plan and answer the same question as a normal chat message
       cur.msgs.splice(cur.msgs.indexOf(m), 1);
       const lastUser = [...cur.msgs].reverse().find(x => x.role === 'user');
-      if (lastUser) { cur.msgs.splice(cur.msgs.lastIndexOf(lastUser), 1); $('#q').value = k.goal; render(); send(); }
+      if (lastUser) { cur.msgs.splice(cur.msgs.lastIndexOf(lastUser), 1); $('#q').value = k.goal; render(); send({ noTask: true }); }
     }
   });
   // a task that was waiting or running when the page closed cannot continue silently
