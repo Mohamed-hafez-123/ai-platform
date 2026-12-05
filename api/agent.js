@@ -100,37 +100,48 @@ async function runStep(body) {
   const prior = results.slice(0, MAX_STEPS).map(r => ({ title: clip(r.title, 80), tool: clip(r.tool, 20), status: r.status, output: clip(r.output, 2400), sources: Array.isArray(r.sources) ? r.sources.slice(0, 6) : [] }));
 
   if (tool === 'search') {
-    const raw = clip(step.input || goal, 160);
+    const raw = clip(step.input || goal, 200);
     const STOP = /^(عن|في|من|على|و|أو|او|ثم|مع|إلى|الى|هو|هي|ما|ماذا|كيف|لماذا|أحدث|احدث|أفضل|افضل|معلومات|مميزات|عيوب|ومميزاتها|وعيوبها|مميزاتها|عيوبها|ابحث|بحث|تقرير|ملخص|لخص|اكتب|شرح|اشرح|حول|خلال|كوكب|the|of|and|about|pros|cons|advantages|disadvantages|what|how|why)$/i;
-    const words = raw.split(/\s+/).map(w => w.replace(/[^\p{L}\p{N}-]/gu, '')).filter(Boolean);
-    const core = words.filter(w => !STOP.test(w)).slice(0, 4).join(' ');
-    // Latin words in the request (names, missions, years) make a far better English query than a
-    // long Arabic sentence does on any Wikipedia.
+    const clean = w => w.replace(/[^\p{L}\p{N}-]/gu, '');
+    const words = (raw + ' ' + goal).split(/\s+/).map(clean).filter(w => w.length >= 3 && !STOP.test(w));
+    // A full Arabic sentence retrieves junk on Wikipedia. Ask the model for a few short,
+    // entity-focused queries instead, and fall back to keyword queries if it is unavailable.
+    let gen = [];
+    try {
+      const q = await ask([
+        { role: 'system', content: 'أنت مساعد بحث. حوّل الهدف إلى استعلامات بحث قصيرة وفعّالة على ويكيبيديا. أعد 3 استعلامات فقط، كل استعلام في سطر، بدون ترقيم وبدون شرح. استخدم اللغة الأنسب للمصادر: الإنجليزية للمواضيع العلمية والتقنية، والعربية للمواضيع المحلية.' },
+        { role: 'user', content: 'الهدف: ' + clip(goal, 400) + '\nالمطلوب في هذه الخطوة: ' + raw }
+      ], false, trace, { budgetMs: BUDGET_MS, maxTokens: 160 });
+      gen = String(q || '').split('\n').map(l => l.replace(/^[\s\-*\d.)#]+/, '').trim()).filter(l => l.length >= 3 && l.length <= 80).slice(0, 3);
+    } catch (e) {}
     const latin = (raw.match(/[A-Za-z][A-Za-z0-9-]{2,}/g) || []).slice(0, 5).join(' ');
     const queries = [];
-    for (const cand of [latin, core, words.slice(0, 2).join(' '), raw]) if (cand && !queries.includes(cand)) queries.push(cand);
+    for (const cand of [...gen, latin, words.slice(0, 4).join(' '), words.slice(0, 2).join(' ')]) if (cand && !queries.includes(cand)) queries.push(cand);
     const pool = [];
     for (const cand of queries) {
       if (pool.length >= 8) break;
       const found = await searchRich(cand);
       for (const f of found) if (!pool.some(r => r.url === f.url)) pool.push(f);
     }
-    if (!pool.length) return done({ ok: false, error: `لم أجد نتائج على ويكيبيديا للبحث: ${raw}` });
-    // A shared word is not relevance: score each page against the request's own keywords and keep
-    // the ones that actually match, so the report is not built on unrelated articles.
-    const kws = [...new Set([...goal.split(/\s+/), ...raw.split(/\s+/)].map(w => w.replace(/[^\p{L}\p{N}]/gu, '')).filter(w => w.length >= 3 && !STOP.test(w)))].slice(0, 12);
-    const scored = pool.map(r => {
+    // Drop generic date/portal pages ("العلم في 2015") that Wikipedia returns for any year word.
+    const JUNK = /^(العلم في|\d{4}|\d{4} في|.* في العلوم$)/;
+    const usable = pool.filter(r => !JUNK.test(r.title.trim()));
+    if (!usable.length) return done({ ok: false, error: 'لم أجد نتائج مناسبة على ويكيبيديا للبحث: ' + raw });
+    // A shared word is not relevance: score each page against the request and query keywords,
+    // and give title matches extra weight, so the report is not built on unrelated articles.
+    const kw = [...new Set([...queries.join(' ').split(/\s+/).map(clean), ...words])].filter(w => w.length >= 3 && !STOP.test(w)).slice(0, 16);
+    const scored = usable.map(r => {
       const hay = (r.title + ' ' + r.extract).toLowerCase();
-      const s = kws.reduce((a, k) => a + (hay.includes(k.toLowerCase()) ? 1 : 0), 0);
+      const title = r.title.toLowerCase();
+      let s = kw.reduce((a, k) => a + (hay.includes(k.toLowerCase()) ? 1 : 0), 0);
+      if (kw.some(k => title.includes(k.toLowerCase()))) s += 1;
       return { ...r, s };
     }).sort((a, b) => b.s - a.s);
     const strong = scored.filter(r => r.s >= 2);
-    // Prefer pages matching at least two of the request's keywords; with fewer than three of
-    // those, top up with single matches so the report still has enough material.
-    const use = (strong.length >= 3 ? strong.slice(0, 4) : [...strong, ...scored.filter(r => r.s === 1)].slice(0, 4));
-    const good = strong;
-    log({ action: 'search', queries, pool: pool.length, matched: good.length, top: use.map(r => r.s) });
-    return done({ ok: true, output: use.map(s => `- ${s.title}: ${s.extract}`).join('\n'), sources: use.map(s => ({ title: s.title, url: s.url })) });
+    const use = (strong.length >= 2 ? strong.slice(0, 4) : [...strong, ...scored.filter(r => r.s === 1)].slice(0, 4));
+    log({ action: 'search', queries, gen, pool: pool.length, matched: strong.length, top: use.map(r => r.s) });
+    if (!use.length) return done({ ok: false, error: 'النتائج التي وجدتها غير مرتبطة بالموضوع، فلم أستخدمها. جرّب صياغة أدق للهدف.' });
+    return done({ ok: true, output: use.map(s => '- ' + s.title + ': ' + s.extract).join('\n'), sources: use.map(s => ({ title: s.title, url: s.url })) });
   }
 
   const srcs = numberedSources(prior);
