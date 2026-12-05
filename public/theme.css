@@ -170,7 +170,7 @@ main{position:relative}
 }
 
 /* ===== design pass 2026-12-05: radii, sizes, touch targets, focus, contrast ===== */
-:root{--glass2:rgba(190,180,255,.18)}
+:root{--glass2:rgba(190,180,255,.18);--glass:rgba(170,158,255,.19)}
 /* header balance: 20 top / 20 bottom */
 header{padding:max(20px,calc(env(safe-area-inset-top) + 8px)) 14px 20px}
 /* one radius scale: 12 buttons, 16 cards, 999 pills/circles */
@@ -194,7 +194,7 @@ header{padding:max(20px,calc(env(safe-area-inset-top) + 8px)) 14px 20px}
   aside{transform:translateX(100%);visibility:hidden;transition:transform .25s,visibility .25s}
   aside.open{transform:none;visibility:visible}
 }
-.dr-menu{padding:8px 14px 50px;min-height:0}
+.dr-menu{padding:8px 14px 66px;min-height:0}
 /* report headings: h1 capped so it does not wrap to 3 lines */
 .md h1{font-size:var(--fs-xl);line-height:1.5;margin:16px 0 8px}
 .md h2{font-size:var(--fs-lg);line-height:1.5;margin:14px 0 6px}
@@ -221,3 +221,6 @@ header{padding:max(20px,calc(env(safe-area-inset-top) + 8px)) 14px 20px}
 [data-theme=dark] .fgrid button{border-color:rgba(255,255,255,.10)}
 /* drawer items: exactly 44px so all 12 fit at 390x844 and nothing overlaps the account button */
 .dr-item{min-height:44px;padding:0 14px;gap:10px}
+
+/* the first heading of a report is the title, whatever level the model chose */
+.md > :first-child{font-size:22px;line-height:1.5;font-weight:700}
