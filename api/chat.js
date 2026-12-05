@@ -1,5 +1,6 @@
 // deploy retry marker
-import { ask, askStream, searchBetter, BUSY_MSG, SYSTEM_PROMPT, rateLimit, quota, pickChunks, cors } from './_lib.js';
+import { ask, askStream, searchBetter, searchRich, BUSY_MSG, SYSTEM_PROMPT, rateLimit, quota, pickChunks, cors } from './_lib.js';
+import { searchPages } from './search.js';
 import { kbSearch, kbIngest, englishTopic } from './_kb.js';
 
 // The relevance check lives in this file so the API never depends on an export that might not be
@@ -45,9 +46,13 @@ export default async function handler(req, res) {
       }
       try { hits = hits.concat(await kbSearch(q, 4)); } catch {}
     }
-    // Last resort: the older direct Wikipedia search, so search never silently returns nothing.
+    // Last resort: the same entity queries and country-aware scoring the agent uses, so a plain
+    // sentence ("تقرير عن الطاقة الشمسية في مصر") still finds real Wikipedia pages.
     if (!hits.length) {
-      try { hits = relevantOnly(q, (await searchBetter(q)).map(o => ({ title: o.title, text: o.extract || o.snippet, body: o.extract || o.snippet, url: o.url, published: null, reliability: 3, score: 0.3, src: 'wikipedia' }))); } catch {}
+      try {
+        const pages = await searchPages({ goal: q, raw: q, searchRich });
+        hits = pages.map(o => ({ title: o.title, text: o.extract, body: o.extract, url: o.url, published: null, reliability: 3, score: 0.5, src: 'wikipedia' }));
+      } catch {}
     }
     // Relevance floor: every item must share a real term with the question (or with its English
     // topic name). Anything else is dropped instead of being handed to the model as evidence.
