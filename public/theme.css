@@ -170,7 +170,7 @@ main{position:relative}
 }
 
 /* ===== design pass 2026-12-05: radii, sizes, touch targets, focus, contrast ===== */
-:root{--glass2:rgba(190,180,255,.13)}
+:root{--glass2:rgba(190,180,255,.18)}
 /* header balance: 20 top / 20 bottom */
 header{padding:max(20px,calc(env(safe-area-inset-top) + 8px)) 14px 20px}
 /* one radius scale: 12 buttons, 16 cards, 999 pills/circles */
@@ -215,3 +215,7 @@ header{padding:max(20px,calc(env(safe-area-inset-top) + 8px)) 14px 20px}
 @media(prefers-reduced-motion:reduce){
   *,*::before,*::after{animation-duration:.001ms!important;animation-iteration-count:1!important;transition-duration:.001ms!important;scroll-behavior:auto!important}
 }
+
+/* dark cards must read as cards on #04050A (>=1.25:1) */
+[data-theme=dark] .ag-card,[data-theme=dark] .facts,[data-theme=dark] .fgrid button,[data-theme=dark] .modal-box,[data-theme=dark] .hbanner,[data-theme=dark] .plusmenu{background:#211F32}
+[data-theme=dark] .fgrid button{border-color:rgba(255,255,255,.10)}
