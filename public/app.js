@@ -282,3 +282,15 @@ function imgDetect(t) {
   const nm = (() => { try { for (const x of JSON.parse(localStorage.mem || '[]')) { const m = String(x).match(/اسمي\s+([\u0600-\u06ffA-Za-z]+)/); if (m) return m[1]; } } catch {} return localStorage.userName || ''; })();
   const gEl = $('#greet'); if (gEl) gEl.textContent = nm ? `${hello} يا ${nm}، تحب نعمل إيه النهاردة؟` : `${hello}، تحب نعمل إيه النهاردة؟`;
 })();
+
+// home screen: three real suggestion chips (same behaviour as the hub chips)
+document.querySelectorAll('#homeChips .chip').forEach(b => {
+  b.onclick = () => {
+    const s = b.dataset.q || '';
+    if (!s) return;
+    if (window.showView) showView('chat');
+    const q = $('#q'); if (q) q.value = s;
+    const f = $('#f');
+    if (f && f.requestSubmit) f.requestSubmit(); else if (f) f.dispatchEvent(new Event('submit', { cancelable: true }));
+  };
+});
