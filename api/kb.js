@@ -5,6 +5,9 @@ import { RELIABILITY, SOURCE_NAMES, embed, chunk, store, rpc, kbSearch, kbIngest
 
 export const config = { maxDuration: 60, api: { bodyParser: { sizeLimit: '2mb' } } };
 
+// add/delete change what every answer can cite: admin-only, fails closed when the key is unset.
+const isAdmin = req => { const want = process.env.KB_ADMIN_KEY || ''; return !!want && String(req.headers['x-kb-key'] || '') === want; };
+
 export default async function handler(req, res) {
   if (!cors(req, res)) return;
   if (req.method !== 'POST') return res.status(405).json({ error: 'POST only' });
@@ -18,6 +21,7 @@ export default async function handler(req, res) {
       return res.json({ ok: true, dims: v[0].length, model: '@cf/baai/bge-m3' });
     }
     if (action === 'add') {
+      if (!isAdmin(req)) return res.status(403).json({ ok: false, error: 'غير مصرح: إضافة مستندات للمكتبة تحتاج مفتاح إدارة.' });
       const src = String(b.src || '').slice(0, 20), ext = String(b.ext_id || '').slice(0, 120);
       const title = String(b.title || '').slice(0, 300);
       if (!src || !ext || !title) return res.status(400).json({ error: 'src, ext_id, title مطلوبة' });
@@ -49,6 +53,7 @@ export default async function handler(req, res) {
       return res.json({ ok: r.ok, docs: r.v || [] });
     }
     if (action === 'delete') {
+      if (!isAdmin(req)) return res.status(403).json({ ok: false, error: 'غير مصرح: حذف مستندات المكتبة يحتاج مفتاح إدارة.' });
       const ids = (Array.isArray(b.ids) ? b.ids : []).map(Number).filter(n => n > 0).slice(0, 200);
       if (!ids.length) return res.status(400).json({ error: 'محتاج ids' });
       const r = await rpc('kb_del', { p_ids: ids });
