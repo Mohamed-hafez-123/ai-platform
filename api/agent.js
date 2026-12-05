@@ -1,4 +1,5 @@
 import { ask, askTools, searchRich, rateLimit, quota, pickChunks, cors } from './_lib.js';
+import { runSearch } from './search.js';
 export const config = { maxDuration: 60, api: { bodyParser: { sizeLimit: '4mb' } } };
 
 // Tool registry. "llm" tools cost one model request. "external" tells the user what leaves the platform.
@@ -114,34 +115,8 @@ async function runStep(body) {
       ], false, trace, { budgetMs: BUDGET_MS, maxTokens: 160 });
       gen = String(q || '').split('\n').map(l => l.replace(/^[\s\-*\d.)#]+/, '').trim()).filter(l => l.length >= 3 && l.length <= 80).slice(0, 3);
     } catch (e) {}
-    const latin = (raw.match(/[A-Za-z][A-Za-z0-9-]{2,}/g) || []).slice(0, 5).join(' ');
-    const queries = [];
-    for (const cand of [...gen, latin, words.slice(0, 4).join(' '), words.slice(0, 2).join(' ')]) if (cand && !queries.includes(cand)) queries.push(cand);
-    const pool = [];
-    for (const cand of queries) {
-      if (pool.length >= 8) break;
-      const found = await searchRich(cand);
-      for (const f of found) if (!pool.some(r => r.url === f.url)) pool.push(f);
-    }
-    // Drop generic date/portal pages ("العلم في 2015") that Wikipedia returns for any year word.
-    const JUNK = /^(العلم في|\d{4}|\d{4} في|.* في العلوم$)/;
-    const usable = pool.filter(r => !JUNK.test(r.title.trim()));
-    if (!usable.length) return done({ ok: false, error: 'لم أجد نتائج مناسبة على ويكيبيديا للبحث: ' + raw });
-    // A shared word is not relevance: score each page against the request and query keywords,
-    // and give title matches extra weight, so the report is not built on unrelated articles.
-    const kw = [...new Set([...queries.join(' ').split(/\s+/).map(clean), ...words])].filter(w => w.length >= 3 && !STOP.test(w)).slice(0, 16);
-    const scored = usable.map(r => {
-      const hay = (r.title + ' ' + r.extract).toLowerCase();
-      const title = r.title.toLowerCase();
-      let s = kw.reduce((a, k) => a + (hay.includes(k.toLowerCase()) ? 1 : 0), 0);
-      if (kw.some(k => title.includes(k.toLowerCase()))) s += 1;
-      return { ...r, s };
-    }).sort((a, b) => b.s - a.s);
-    const strong = scored.filter(r => r.s >= 2);
-    const use = (strong.length >= 2 ? strong.slice(0, 4) : [...strong, ...scored.filter(r => r.s === 1)].slice(0, 4));
-    log({ action: 'search', queries, gen, pool: pool.length, matched: strong.length, top: use.map(r => r.s) });
-    if (!use.length) return done({ ok: false, error: 'النتائج التي وجدتها غير مرتبطة بالموضوع، فلم أستخدمها. جرّب صياغة أدق للهدف.' });
-    return done({ ok: true, output: use.map(s => '- ' + s.title + ': ' + s.extract).join('\n'), sources: use.map(s => ({ title: s.title, url: s.url })) });
+    const r = await runSearch({ goal, raw, gen, searchRich, clip, log });
+    return done(r);
   }
 
   const srcs = numberedSources(prior);
