@@ -64,11 +64,19 @@
   });
   // drawer shortcuts for the two full screens (the home screen has no grid any more)
   const sett = $('#drSet');
-  const dh = document.createElement('button'); dh.type = 'button'; dh.className = 'dr-item'; dh.innerHTML = '<i data-ic="grid"></i><span>كل المزايا</span>';
-  dh.onclick = () => view('hub');
-  const dl = document.createElement('button'); dl.type = 'button'; dl.className = 'dr-item'; dl.innerHTML = '<i data-ic="grid"></i><span>المكتبة</span>';
-  dl.onclick = () => view('lib');
-  if (sett) { sett.before(dh); sett.before(dl); }
+  const shut = () => { try { side(false); } catch (e) {} };
+  // Drawer rows are static in index.html now; fall back to creating them on older markup.
+  const wire = (sel, fn) => { const el = $(sel); if (!el) return false; el.onclick = () => { shut(); fn(); }; return true; };
+  if (!wire('#drAll', () => view('hub'))) {
+    const dh = document.createElement('button'); dh.type = 'button'; dh.className = 'dr-item'; dh.innerHTML = '<i data-ic="grid"></i><span>كل المزايا</span>';
+    dh.onclick = () => view('hub');
+    if (sett) sett.before(dh);
+  }
+  if (!wire('#drLib', () => view('lib'))) {
+    const dl = document.createElement('button'); dl.type = 'button'; dl.className = 'dr-item'; dl.innerHTML = '<i data-ic="grid"></i><span>المكتبة</span>';
+    dl.onclick = () => view('lib');
+    if (sett) sett.before(dl);
+  }
 
   // image screen
   $('#stys').querySelectorAll('button').forEach(b => b.onclick = () => {
