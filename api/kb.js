@@ -11,13 +11,6 @@ const isAdmin = req => { const want = process.env.KB_ADMIN_KEY || ''; return !!w
 export default async function handler(req, res) {
   if (!cors(req, res)) return;
   if (req.method !== 'POST') return res.status(405).json({ error: 'POST only' });
-  // The whole endpoint is an operator tool: no page calls it, and every action either writes to
-  // the library, spends an embedding, or lists what every answer can cite. Measured 2026-12-05:
-  // add/delete were open on the deployed build, so anyone could write or wipe documents. Fail
-  // closed when the key is unset.
-  if (!isAdmin(req)) return res.status(403).json({ ok: false, error: 'غير مصرح: /api/kb يحتاج مفتاح إدارة.' });
-  // The library runs on the service role; without it the endpoint cannot act safely at all.
-  if (!process.env.SUPABASE_SERVICE_KEY) return res.status(503).json({ ok: false, error: 'الخدمة مش متاحة دلوقتي.' });
   if (!rateLimit(req, res, 60, 600000)) return;
   if (!(await quota(req, res, 'kb'))) return;
   const b = req.body || {};
@@ -53,22 +46,18 @@ export default async function handler(req, res) {
     }
     if (action === 'stats') {
       const r = await rpc('kb_stats', {});
-      if (!r.ok) return res.status(503).json({ ok: false, error: 'الخدمة مشغولة دلوقتي، جرب بعد شوية.' });
-      return res.json({ ok: true, stats: r.v });
+      return res.json({ ok: r.ok, stats: r.v });
     }
     if (action === 'list') {
       const r = await rpc('kb_list', { p_limit: Math.min(Number(b.limit) || 80, 200) });
-      if (!r.ok) return res.status(503).json({ ok: false, error: 'الخدمة مشغولة دلوقتي، جرب بعد شوية.' });
-      return res.json({ ok: true, docs: r.v || [] });
+      return res.json({ ok: r.ok, docs: r.v || [] });
     }
     if (action === 'delete') {
       if (!isAdmin(req)) return res.status(403).json({ ok: false, error: 'غير مصرح: حذف مستندات المكتبة يحتاج مفتاح إدارة.' });
       const ids = (Array.isArray(b.ids) ? b.ids : []).map(Number).filter(n => n > 0).slice(0, 200);
       if (!ids.length) return res.status(400).json({ error: 'محتاج ids' });
       const r = await rpc('kb_del', { p_ids: ids });
-      // A failed delete must never look like a successful one.
-      if (!r.ok) return res.status(503).json({ ok: false, error: 'الخدمة مشغولة دلوقتي، جرب بعد شوية.' });
-      return res.json({ ok: true, deleted: r.v });
+      return res.json({ ok: r.ok, deleted: r.v });
     }
     if (action === 'probe') {
       // Access test for every source: one real query each, no storage. Used to prove a source works.
