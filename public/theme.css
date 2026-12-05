@@ -194,7 +194,7 @@ header{padding:max(20px,calc(env(safe-area-inset-top) + 8px)) 14px 20px}
   aside{transform:translateX(100%);visibility:hidden;transition:transform .25s,visibility .25s}
   aside.open{transform:none;visibility:visible}
 }
-.dr-menu{padding:8px 14px 66px;min-height:0}
+.dr-menu{padding:8px 14px 114px;min-height:0}
 /* report headings: h1 capped so it does not wrap to 3 lines */
 .md h1{font-size:var(--fs-xl);line-height:1.5;margin:16px 0 8px}
 .md h2{font-size:var(--fs-lg);line-height:1.5;margin:14px 0 6px}
@@ -223,4 +223,4 @@ header{padding:max(20px,calc(env(safe-area-inset-top) + 8px)) 14px 20px}
 .dr-item{min-height:44px;padding:0 14px;gap:10px}
 
 /* the first heading of a report is the title, whatever level the model chose */
-.md > :first-child{font-size:22px;line-height:1.5;font-weight:700}
+.md > h1:first-child,.md > h2:first-child,.md > h3:first-child{font-size:22px;line-height:1.5;font-weight:700}
