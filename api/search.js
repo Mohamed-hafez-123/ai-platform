@@ -1,0 +1,92 @@
+// Retrieval for the agent's search step.
+// Measured problem: a full Arabic sentence retrieves junk from Wikipedia (the solar/wind goal
+// returned "مقياس الإشعاع السماوي" and "عنفة رياح"), and a page about another country ranked
+// first for an Egypt question. So: build short entity queries (country-qualified when the goal
+// names a place), then score every page against the topic keywords, the named place, and
+// other countries, and treat a place name alone as not relevant.
+
+const STOP = /^(عن|في|من|على|و|أو|او|ثم|مع|إلى|الى|هو|هي|ما|ماذا|كيف|لماذا|أحدث|احدث|أفضل|افضل|معلومات|مميزات|عيوب|مزايا|وعيوب|بين|نقاط|ومميزاتها|وعيوبها|مميزاتها|عيوبها|ابحث|بحث|تقرير|ملخص|لخص|اكتب|شرح|اشرح|حول|خلال|كوكب|the|of|and|about|pros|cons|advantages|disadvantages|what|how|why)$/i;
+const JUNK = /^(العلم في|\d{4}|\d{4} في|.* في العلوم$)/;
+const PLACES = {
+  'مصر': ['مصر', 'egypt'], 'السعودية': ['السعودية', 'saudi'], 'الإمارات': ['الإمارات', 'uae', 'emirates'],
+  'المغرب': ['المغرب', 'morocco'], 'الجزائر': ['الجزائر', 'algeria'], 'تونس': ['تونس', 'tunisia'],
+  'الأردن': ['الأردن', 'jordan'], 'العراق': ['العراق', 'iraq'], 'الكويت': ['الكويت', 'kuwait'],
+  'قطر': ['قطر', 'qatar'], 'لبنان': ['لبنان', 'lebanon'], 'ليبيا': ['ليبيا', 'libya'],
+  'السودان': ['السودان', 'sudan'], 'اليمن': ['اليمن', 'yemen'], 'فلسطين': ['فلسطين', 'palestine'],
+  'سوريا': ['سوريا', 'syria'], 'البحرين': ['البحرين', 'bahrain'], 'عمان': ['عُمان', 'oman'],
+  'تركيا': ['تركيا', 'turkey'], 'أمريكا': ['أمريكا', 'united states', 'usa'], 'بريطانيا': ['بريطانيا', 'britain'],
+  'فرنسا': ['فرنسا', 'france'], 'ألمانيا': ['ألمانيا', 'germany'], 'اليابان': ['اليابان', 'japan'], 'الصين': ['الصين', 'china'],
+};
+const clean = w => w.replace(/[^\p{L}\p{N}-]/gu, '');
+// Arabic attaches "and" to the next word: "وطاقة الرياح" must search as "طاقة الرياح".
+const deWaw = w => (w.length > 4 && w[0] === 'و' && /[\u0621-\u064A]/.test(w[1] || '')) ? w.slice(1) : w;
+
+export function topicWords(goal, raw) {
+  return (raw + ' ' + goal).split(/\s+/).map(w => deWaw(clean(w))).filter(w => w.length >= 3 && !STOP.test(w));
+}
+
+export function placesIn(goal) {
+  return Object.keys(PLACES).filter(p => goal.includes(p));
+}
+
+// Short queries only: entity pairs first, each one qualified with the place the goal names.
+export function buildQueries(words, places, gen, latin) {
+  const pairs = [];
+  for (let i = 0; i < Math.min(words.length - 1, 4); i++) pairs.push(words[i] + ' ' + words[i + 1]);
+  const det = [];
+  for (const p of places) for (const pr of pairs.slice(0, 3)) det.push(pr + ' في ' + p);
+  det.push(...pairs.slice(0, 2));
+  for (const p of places) for (const w of words.slice(0, 2)) det.push(w + ' في ' + p);
+  det.push(words.slice(0, 3).join(' '));
+  const out = [];
+  for (const cand of [...gen, latin, ...det, words.slice(0, 4).join(' '), words.slice(0, 2).join(' ')]) {
+    const c = String(cand || '').trim();
+    if (c && !out.includes(c)) out.push(c);
+  }
+  return out;
+}
+
+export function scorePages(usable, queries, words, places) {
+  const kw = [...new Set([...queries.join(' ').split(/\s+/).map(clean), ...words])].filter(w => w.length >= 3 && !STOP.test(w)).slice(0, 16);
+  const mine = places.flatMap(p => PLACES[p].map(a => a.toLowerCase()));
+  const others = places.length ? Object.keys(PLACES).filter(p => !places.includes(p)).flatMap(p => PLACES[p].map(a => a.toLowerCase())) : [];
+  const topic = kw.filter(k => !mine.includes(k.toLowerCase()));
+  return usable.map(r => {
+    const hay = (r.title + ' ' + r.extract).toLowerCase();
+    const title = r.title.toLowerCase();
+    const th = topic.reduce((a, k) => a + (hay.includes(k.toLowerCase()) ? 1 : 0), 0);
+    let s = th;
+    if (topic.some(k => title.includes(k.toLowerCase()))) s += 1;
+    if (mine.length && mine.some(a => hay.includes(a))) s += 2;
+    if (others.some(a => hay.includes(a))) s -= 3;
+    if (th === 0) s -= 10; // the place name on its own is not relevance
+    return { ...r, s };
+  }).sort((a, b) => b.s - a.s);
+}
+
+export function pickTop(scored) {
+  const strong = scored.filter(r => r.s >= 2);
+  return (strong.length >= 2 ? strong.slice(0, 4) : [...strong, ...scored.filter(r => r.s === 1)].slice(0, 4));
+}
+
+export async function runSearch({ goal, raw, gen = [], ask, searchRich, clip, log }) {
+  const words = topicWords(goal, raw);
+  const places = placesIn(goal);
+  const latin = (raw.match(/[A-Za-z][A-Za-z0-9-]{2,}/g) || []).slice(0, 5).join(' ');
+  const queries = buildQueries(words, places, gen, latin);
+  const pool = [];
+  for (const cand of queries) {
+    if (pool.length >= 8) break;
+    const found = await searchRich(cand);
+    for (const f of found) if (!pool.some(r => r.url === f.url)) pool.push(f);
+  }
+  const usable = pool.filter(r => !JUNK.test(r.title.trim()));
+  if (!usable.length) return { ok: false, error: 'لم أجد نتائج مناسبة على ويكيبيديا للبحث: ' + raw };
+  const scored = scorePages(usable, queries, words, places);
+  const use = pickTop(scored);
+  if (log) log({ action: 'search', queries, gen, places, pool: pool.length, matched: scored.filter(r => r.s >= 2).length, top: use.map(r => r.s) });
+  if (!use.length) return { ok: false, error: 'النتائج التي وجدتها غير مرتبطة بالموضوع، فلم أستخدمها. جرّب صياغة أدق للهدف.' };
+  const out = { ok: true, output: use.map(s => '- ' + s.title + ': ' + s.extract).join('\n'), sources: use.map(s => ({ title: s.title, url: s.url })) };
+  if (process.env.SEARCH_DEBUG) Object.assign(out, { titles: use.map(s => s.title), queries, places });
+  return out;
+}
