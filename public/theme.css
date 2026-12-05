@@ -537,3 +537,44 @@ aside{
   -webkit-backdrop-filter:blur(22px) saturate(160%);backdrop-filter:blur(22px) saturate(160%);
 }
 [data-theme=light] #tabs{background:linear-gradient(180deg,rgba(255,255,255,.92),rgba(248,246,255,.96));border-top-color:rgba(120,90,255,.14);box-shadow:inset 0 1px 0 rgba(255,255,255,.95)}
+
+/* ===== home: last-conversation card + recent list (approved glass values) ===== */
+body.has-chats #welcome{margin-top:10px}
+#homeEmpty[hidden],#homeLast[hidden],#homeRecent[hidden]{display:none}
+.hl{
+  width:100%;position:relative;overflow:hidden;border-radius:20px;padding:12px 16px 14px;text-align:start;
+  background:
+    radial-gradient(125% 95% at 90% -12%,rgba(178,148,255,.20),rgba(178,148,255,0) 58%),
+    linear-gradient(150deg,rgba(255,255,255,.11) 0%,rgba(255,255,255,.05) 45%,rgba(255,255,255,.02) 100%);
+  -webkit-backdrop-filter:blur(26px) saturate(180%);backdrop-filter:blur(26px) saturate(180%);
+  border:1px solid rgba(255,255,255,.20);
+  box-shadow:0 22px 48px -20px rgba(0,0,0,.9),inset 0 1px 0 rgba(255,255,255,.40),inset 0 -1px 0 rgba(255,255,255,.07);
+}
+.hl::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;background:linear-gradient(125deg,rgba(255,255,255,.15) 0%,rgba(255,255,255,.03) 18%,rgba(255,255,255,0) 34%)}
+.hl-meta{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--mute);position:relative;z-index:1}
+.hl-title{font-size:19px;font-weight:700;margin:7px 0 5px;position:relative;z-index:1;line-height:1.45}
+.hl-sub{font-size:14px;color:var(--mute);margin:0 0 13px;position:relative;z-index:1;line-height:1.65}
+.hl-row{display:flex;gap:10px;position:relative;z-index:1}
+.hl-btn{height:38px;padding:0 21px;border-radius:13px;font-size:13.5px;font-weight:600;background:rgba(255,255,255,.075);border:1px solid rgba(255,255,255,.24);color:#eae7f6;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);box-shadow:inset 0 1px 0 rgba(255,255,255,.20);cursor:pointer}
+.hl-btn.pri{border:0;background:linear-gradient(150deg,#9c70f1,#7f4fe0);color:#fff;font-weight:700;box-shadow:0 8px 18px -8px rgba(124,77,224,.9)}
+.hr{width:100%;margin-top:18px;text-align:start}
+.hr-head{display:flex;align-items:center;justify-content:space-between;padding:0 4px 8px;font-size:13.5px;color:var(--mute)}
+.hr-head b{font-weight:600;color:var(--text)}
+.hr-all{background:none;border:0;color:var(--mute);font-size:13px;padding:4px 2px;cursor:pointer}
+.hr-panel{background:linear-gradient(150deg,rgba(255,255,255,.065),rgba(255,255,255,.028));-webkit-backdrop-filter:blur(20px) saturate(155%);backdrop-filter:blur(20px) saturate(155%);border:1px solid rgba(255,255,255,.10);border-radius:20px;padding:3px 12px;box-shadow:0 16px 34px -20px rgba(0,0,0,.9),inset 0 1px 0 rgba(255,255,255,.18)}
+.hr-row{display:flex;align-items:center;gap:10px;width:100%;background:none;border:0;padding:13px 2px;color:var(--text);font-size:15px;text-align:start;cursor:pointer}
+.hr-row+.hr-row{border-top:1px solid rgba(255,255,255,.09)}
+.hr-t{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hr-w{color:var(--mute);font-size:12.5px;flex:none}
+.hr-ico{width:20px;text-align:center;opacity:.8;flex:none}
+[data-theme=light] .hl{
+  background:
+    radial-gradient(125% 95% at 90% -12%,rgba(140,100,255,.10),rgba(140,100,255,0) 58%),
+    linear-gradient(150deg,rgba(255,255,255,.97) 0%,rgba(255,255,255,.86) 45%,rgba(255,255,255,.76) 100%);
+  border-color:rgba(120,90,255,.20);
+  box-shadow:0 14px 30px -20px rgba(60,40,140,.45),inset 0 1px 0 rgba(255,255,255,.95),inset 0 -1px 0 rgba(120,90,255,.06);
+}
+[data-theme=light] .hl-btn{background:rgba(120,90,255,.07);border-color:rgba(120,90,255,.22);color:#241a55;box-shadow:inset 0 1px 0 rgba(255,255,255,.9)}
+[data-theme=light] .hl-btn.pri{background:linear-gradient(150deg,#9c70f1,#7f4fe0);color:#fff;border:0}
+[data-theme=light] .hr-panel{background:linear-gradient(150deg,rgba(255,255,255,.96),rgba(255,255,255,.80));border-color:rgba(120,90,255,.14);box-shadow:0 12px 26px -20px rgba(60,40,140,.35),inset 0 1px 0 rgba(255,255,255,.95)}
+[data-theme=light] .hr-row+.hr-row{border-top-color:rgba(120,90,255,.12)}

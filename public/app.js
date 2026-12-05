@@ -175,11 +175,45 @@ function bubbleHTML(m) {
   else if (m.searched) h += '<p class="hint">بحثت على الإنترنت وملقيتش مصادر مناسبة للرد ده.</p>';
   return h;
 }
+// ---- home: last-conversation card + recent list, from the real stored chats ----
+const whenLabel = ts => { try { const d = new Date(ts), n = new Date(); const same = d.toDateString() === n.toDateString(); const y = new Date(n.getTime() - 86400000); const isY = d.toDateString() === y.toDateString(); const t = d.toLocaleTimeString('ar-EG', { hour: 'numeric', minute: '2-digit' }); return same ? 'النهاردة ' + t : isY ? 'أمس ' + t : d.toLocaleDateString('ar-EG', { day: 'numeric', month: 'short' }); } catch { return ''; } };
+const chatAt = c => Number(c && (c.at || c.id)) || 0;
+const oneLine = c => {
+  const ms = (c && c.msgs) || [];
+  const m = [...ms].reverse().find(x => x && x.content && x.role === 'assistant') || [...ms].reverse().find(x => x && x.content);
+  if (!m) return '';
+  const t = String(m.content).replace(/```[\s\S]*?```/g, ' كود ').replace(/[#*_>`]/g, '').replace(/\s+/g, ' ').trim();
+  return t.length > 90 ? t.slice(0, 90) + '…' : t;
+};
+function openChat(c) { if (!c) return; try { if (window.showView) window.showView('chat'); } catch (e) {} window.__picked = 1; cur = c; save(); render(); }
+function renderHome() {
+  const box = $('#homeLast'), rec = $('#homeRecent'), empty = $('#homeEmpty');
+  if (!box || !rec) return;
+  const list = (chats || []).filter(c => c && (c.msgs || []).length).sort((a, b) => chatAt(b) - chatAt(a));
+  const has = list.length > 0;
+  document.body.classList.toggle('has-chats', has);
+  if (empty) empty.hidden = has;
+  box.hidden = !has; rec.hidden = !has;
+  if (!has) return;
+  const last = list[0];
+  $('#hlWhen').textContent = 'آخر محادثة · ' + whenLabel(chatAt(last));
+  $('#hlTitle').textContent = last.title || 'محادثة';
+  $('#hlSub').textContent = oneLine(last) || 'افتح المحادثة ونكمل من حيث وقفنا.';
+  $('#hlGo').onclick = () => openChat(last);
+  $('#hlNew').onclick = () => { try { if (window.showView) window.showView('chat'); } catch (e) {} newChat(); };
+  const rest = list.slice(1, 5);
+  rec.hidden = rest.length === 0;
+  const box2 = $('#hrList'); if (!box2) return;
+  box2.innerHTML = rest.map((c, i) => `<button class="hr-row" type="button" data-i="${i}"><span class="hr-ico" aria-hidden="true">💬</span><span class="hr-t">${esc(c.title || 'محادثة')}</span><span class="hr-w">${esc(whenLabel(chatAt(c)))}</span></button>`).join('');
+  [...box2.querySelectorAll('.hr-row')].forEach(b => { b.onclick = () => openChat(rest[+b.dataset.i]); });
+  const all = $('#hrAll'); if (all) all.onclick = () => { const m = $('#menu'); if (m) m.click(); };
+}
 function render() {
   if (cur) { try { localStorage.curId = String(cur.id); } catch {} }
   renderList();
   const tEl = $('#title'); if (tEl) tEl.textContent = cur.title;
   $('#welcome').style.display = cur.msgs.length ? 'none' : '';
+  try { renderHome(); } catch (e) { try { console.warn('home', e); } catch {} }
   document.body.classList.toggle('is-home', !cur.msgs.length);
   const box = $('#msgs'); box.innerHTML = '';
   cur.msgs.forEach(m => {
@@ -216,6 +250,7 @@ async function send(opts) {
   if (t.length > 8000) { t = t.slice(0, 8000); alert('الرسالة طويلة (أكثر من 8000 حرف)، فهبعت أول 8000 حرف. لو عندك نص أطول، ارفعه كملف من زر + وهقراه كله.'); }
   $('#q').value = ''; autosize();
   if (!cur.msgs.length) cur.title = t.slice(0, 32);
+  cur.at = Date.now();
   cur.msgs.push({ role: 'user', content: t }); busy = true; sendAt = Date.now(); setSendBtn(true); abortCtl = new AbortController(); render();
   const useImg = imgOn || (!imageData && imgDetect(t));
   try {
