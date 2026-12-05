@@ -37,12 +37,27 @@ export function chunk(text, size = 900) {
   return parts.slice(0, 40);
 }
 
-export const rpc = (fn, body, headers = {}) => fetch(SB_URL + '/rest/v1/rpc/' + fn, {
+// The library functions (kb_add / kb_del / kb_stats) were callable by anyone with the public anon
+// key (measured 2026-12-05: kb_del answered 200), so they get revoked from anon/authenticated and
+// only the service role may call them. Try the service key first and keep the old call as a
+// fallback, so the revoke cannot break library ingestion or search mid-flight.
+const SERVICE = process.env.SUPABASE_SERVICE_KEY || '';
+const svcHeaders = SERVICE
+  ? { apikey: SERVICE, ...(/^sb_secret_/.test(SERVICE) ? {} : { Authorization: 'Bearer ' + SERVICE }) }
+  : null;
+const post = (fn, body, h, extra = {}) => fetch(SB_URL + '/rest/v1/rpc/' + fn, {
   method: 'POST',
-  headers: { 'Content-Type': 'application/json', apikey: SB_ANON, Authorization: 'Bearer ' + SB_ANON, ...headers },
+  headers: { 'Content-Type': 'application/json', ...h, ...extra },
   body: JSON.stringify(body),
   signal: AbortSignal.timeout(15000),
 }).then(async r => ({ ok: r.ok, v: await r.json().catch(() => null), s: r.status }));
+export const rpc = async (fn, body, headers = {}) => {
+  if (svcHeaders) {
+    const r = await post(fn, body, svcHeaders).catch(() => ({ ok: false }));
+    if (r.ok) return r;
+  }
+  return post(fn, body, { apikey: SB_ANON, Authorization: 'Bearer ' + SB_ANON }, headers);
+};
 
 // ---- Free sources. Every one of these is keyless and open; none of their text is stored beyond
 // short excerpts used for retrieval, and every result keeps its source URL and date. ----

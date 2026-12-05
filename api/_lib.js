@@ -174,6 +174,27 @@ function quotaBlock(res, msg, left) {
   res.status(429).json({ ok: false, busy: true, quota: true, error: msg, reply: msg });
   return false;
 }
+// The counters are SECURITY DEFINER functions and were callable by anyone holding the public anon
+// key (measured 2026-12-05), so a stranger could burn the whole daily budget. They must be revoked
+// from anon/authenticated, and then only the service role can call them. This code therefore uses
+// the service key when it is configured and falls back to the old path when it is not, so the
+// revoke can never break counting mid-flight.
+const SERVICE = process.env.SUPABASE_SERVICE_KEY || '';
+const svcHeaders = SERVICE
+  // New Supabase secret keys (sb_secret_...) are not JWTs: apikey header only.
+  ? { 'Content-Type': 'application/json', apikey: SERVICE, ...(/^sb_secret_/.test(SERVICE) ? {} : { Authorization: 'Bearer ' + SERVICE }) }
+  : null;
+// Read the subject out of the caller's token without verifying it. Supabase verifies the token
+// itself on the signed-in path; here the id only decides which counter is charged, and an
+// unverified token already gets the signed-in limit today, so this adds no new trust.
+const tokenSub = token => {
+  try {
+    const part = String(token).split('.')[1] || '';
+    const b = Buffer.from(part.replace(/-/g, '+').replace(/_/g, '/'), 'base64').toString('utf8');
+    return String(JSON.parse(b).sub || '');
+  } catch { return ''; }
+};
+
 export async function quota(req, res, kind = 'chat') {
   try {
     const raw = String(req.headers.authorization || '');
@@ -187,9 +208,17 @@ export async function quota(req, res, kind = 'chat') {
     const headers = { 'Content-Type': 'application/json', apikey: SB_ANON, Authorization: 'Bearer ' + (signed ? token : SB_ANON) };
     const rpc = (fn, body) => fetch(SB_URL + '/rest/v1/rpc/' + fn, { method: 'POST', headers, body: JSON.stringify(body), signal: AbortSignal.timeout(4000) })
       .then(async r => ({ ok: r.ok, v: await r.json().catch(() => null) })).catch(() => ({ ok: false, v: null }));
+    const rpcSvc = (fn, body) => svcHeaders
+      ? fetch(SB_URL + '/rest/v1/rpc/' + fn, { method: 'POST', headers: svcHeaders, body: JSON.stringify(body), signal: AbortSignal.timeout(4000) })
+        .then(async r => ({ ok: r.ok, v: await r.json().catch(() => null) })).catch(() => ({ ok: false, v: null }))
+      : Promise.resolve({ ok: false, v: null });
     // Per-account first: a request over the caller's own limit must never consume the shared pool,
     // otherwise one person can starve everyone else.
-    const mine = await rpc('bump_usage', { p_key: key });
+    // Service role first (works after the revoke); the old call is the fallback until the
+    // bump_usage_svc function exists, so nothing breaks if this ships before the SQL.
+    const svcKey = signed ? 'u:' + (tokenSub(token) || '') : key;
+    let mine = svcKey && svcKey !== 'u:' ? await rpcSvc('bump_usage_svc', { p_key: svcKey }) : { ok: false, v: null };
+    if (!mine.ok || typeof mine.v !== 'number') mine = await rpc('bump_usage', { p_key: key });
     if (!mine.ok || typeof mine.v !== 'number') return true; // fail open
     const n = mine.v;
     res.setHeader('X-Usage-Limit', String(limit));
@@ -200,11 +229,13 @@ export async function quota(req, res, kind = 'chat') {
       : `خلص حدك اليومي كضيف (${limit} ${noun}). اعمل حساب مجاني وحدك هيكون أعلى، أو جرب تاني الساعة ${resetText()} بتوقيت القاهرة.`, 0);
     // Guest abuse backstop: same counter table, keyed by IP, generous ceiling.
     if (!signed) {
-      const back = await rpc('bump_usage', { p_key: 'ipb:' + ip });
+      let back = await rpcSvc('bump_usage_svc', { p_key: 'ipb:' + ip });
+      if (!back.ok) back = await rpc('bump_usage', { p_key: 'ipb:' + ip });
       if (typeof back.v === 'number' && back.v > DAILY.guestIp) return quotaBlock(res, `عدد كبير من الرسائل طالع من نفس الشبكة النهاردة. جرب تاني الساعة ${resetText()} بتوقيت القاهرة، أو اعمل حساب مجاني وكمّل.`, 0);
     }
     // Global breaker: last resort only, and only after the caller passed their own limit.
-    const glob = await rpc('bump_global', {});
+    let glob = await rpcSvc('bump_global', {});
+    if (!glob.ok) glob = await rpc('bump_global', {});
     const g = typeof glob.v === 'number' ? glob.v : 0;
     if (g > DAILY.global) return quotaBlock(res, `الخدمة وصلت لحدها اليومي المجاني كله (حماية للمنصة من الاستهلاك الزايد). بيرجع يشتغل الساعة ${resetText()} بتوقيت القاهرة.`, 0);
     return true;
