@@ -89,7 +89,8 @@ function bubbleHTML(m) {
   if (m.role === 'user') return esc(m.content);
   if (m.content == null && !m.img) return '<div class="md">تعذر عرض هذه الرسالة.</div>';
   let h = `<div class="md">${md(m.content)}</div>`;
-  if (m.sources?.length) h += '<div class="sources">' + m.sources.map((s, i) => `<a class="src" target="_blank" rel="noopener" href="${s.url}">[${i + 1}] ${esc(s.title)}</a>`).join('') + '</div>';
+  if (m.sources?.length) h += `<p class="hint">المصادر (${m.sources.length})</p><div class="sources">` + m.sources.map((s, i) => `<a class="src" target="_blank" rel="noopener" href="${s.url}">[${i + 1}] ${esc(s.title)}</a>`).join('') + '</div>';
+  else if (m.searched) h += '<p class="hint">بحثت على الإنترنت وملقيتش مصادر مناسبة للرد ده.</p>';
   return h;
 }
 function render() {
@@ -109,7 +110,7 @@ function render() {
     box.append(r);
   });
   box.querySelectorAll('.codeblock .copy').forEach(b => b.onclick = () => { navigator.clipboard.writeText(b.closest('.codeblock').querySelector('code').textContent); b.textContent = 'تم النسخ'; setTimeout(() => b.textContent = 'نسخ', 1200); });
-  if (busy && cur.msgs[cur.msgs.length - 1]?.role !== 'assistant') { const r = document.createElement('div'); r.className = 'row assistant'; r.innerHTML = '<div class="avatar">â¦</div><div class="bubble"><div class="typing"><i></i><i></i><i></i></div></div>'; box.append(r); }
+  if (busy && cur.msgs[cur.msgs.length - 1]?.role !== 'assistant') { const r = document.createElement('div'); r.className = 'row assistant'; r.innerHTML = `<div class="avatar">✦</div><div class="bubble"><div class="typing"><i></i><i></i><i></i></div>${webOn ? '<p class="hint">🔎 ببحث على الإنترنت…</p>' : ''}</div>`; box.append(r); }
   const s = $('#scroll'); s.scrollTop = s.scrollHeight;
 }
 const post = async (u, b) => (await fetch(window.apiUrl ? window.apiUrl(u) : u, { method: 'POST', headers: { 'Content-Type': 'application/json', ...(window.authHdr ? await window.authHdr() : {}) }, body: JSON.stringify(b) })).json();
@@ -138,11 +139,12 @@ async function send() {
         if (good) break;
       }
       cur.msgs.push(good ? { role: 'assistant', img: good } : { role: 'assistant', content: r.error || 'تعذر توليد الصورة دلوقتي. جرب تاني بعد شوية.' });
+      imgOn = false; if ($('#img')) $('#img').classList.remove('on'); // back to normal chat after one image
     } else {
       const m = { role: 'assistant', content: '', sources: [] }; let started = false;
       const res = await fetch(window.apiUrl ? window.apiUrl('/api/chat') : '/api/chat', { method: 'POST', signal: abortCtl.signal, headers: { 'Content-Type': 'application/json', ...(window.authHdr ? await window.authHdr() : {}) }, body: JSON.stringify({ messages: cur.msgs.filter(x => !x.img && x.content).map(({ role, content }) => ({ role, content })), useSearch: webOn, fileText, image: imageData, stream: true, memory: memEnabled() ? memGet() : [] }) });
       if (/^application\/json/.test(res.headers.get('content-type') || '')) {
-        const r = await res.json(); cur.msgs.push({ role: 'assistant', content: r.reply || r.error || 'حصل خطأ، جرب تاني.', sources: r.sources });
+        const r = await res.json(); cur.msgs.push({ role: 'assistant', content: r.reply || r.error || 'حصل خطأ، جرب تاني.', sources: r.sources, searched: !!webOn });
       } else {
         const rd = res.body.getReader(), dec = new TextDecoder(); let buf = '', err = '';
         const paint = () => { if (!started) { started = true; cur.msgs.push(m); } const rows = document.querySelectorAll('#msgs .row.assistant'); const last = rows[rows.length - 1]; const liveBox = last && started && last.dataset.live ? last.querySelector('.md') : null; if (liveBox) liveBox.innerHTML = md(m.content); else render(); const row = [...document.querySelectorAll('#msgs .row.assistant')].pop(); if (row) row.dataset.live = '1'; const s = $('#scroll'); s.scrollTop = s.scrollHeight; };
@@ -155,6 +157,7 @@ async function send() {
             if (o.t === 'd') { m.content += o.v; paint(); } else if (o.t === 'end') m.sources = o.sources || []; else if (o.t === 'err') err = o.v;
           }
         }
+        m.searched = !!webOn;
         if (!m.content) { m.content = err || 'حصل خطأ، جرب تاني.'; if (!started) cur.msgs.push(m); }
         else if (!started) cur.msgs.push(m);
         if (ttsOn && m.content) { const u = new SpeechSynthesisUtterance(m.content.replace(/[`*#]/g, '')); u.lang = 'ar-EG'; speechSynthesis.speak(u); }
