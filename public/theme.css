@@ -50,10 +50,8 @@ aside{background:linear-gradient(180deg,#121020,#08070c);width:300px;border:0;pa
 
 /* ---------- home hero (logo is the cropped mockup mark) ---------- */
 #welcome{padding:0 16px;margin-top:11.6vh;text-align:center;display:flex;flex-direction:column;align-items:center}
-.logo-img{width:min(338px,90vw);height:auto;display:block;user-select:none;-webkit-user-drag:none}
-.logo-svg{display:none}
-[data-theme=light] .logo-img{display:none}
-[data-theme=light] .logo-svg{display:block;width:min(300px,84vw);filter:drop-shadow(0 0 26px rgba(124,58,237,.25))}
+.logo-img{width:96px;height:96px;display:block;user-select:none;-webkit-user-drag:none}
+.dr-logo img{width:64px;height:64px;display:block}
 .hero-title{font-size:28px;font-weight:700;color:#FDFDFF;margin:20px 0 12px;line-height:1.25;letter-spacing:0}
 [data-theme=light] .hero-title{color:#141322}
 .hero-sub{color:var(--mute);font-size:22px;margin:0;font-weight:400}
