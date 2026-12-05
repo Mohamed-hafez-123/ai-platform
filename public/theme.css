@@ -224,3 +224,10 @@ header{padding:max(20px,calc(env(safe-area-inset-top) + 8px)) 14px 20px}
 
 /* the first heading of a report is the title, whatever level the model chose */
 .md > h1:first-child,.md > h2:first-child,.md > h3:first-child{font-size:22px;line-height:1.5;font-weight:700}
+
+/* drawer: 8 rows in 3 groups, thin separators instead of headings */
+.dr-menu{padding:8px 14px 8px;min-height:0}
+.dr-sep{height:1px;background:var(--line);margin:10px 4px;flex:none}
+.dr-menu .dr-item{min-height:44px}
+.dr-menu #new{background:linear-gradient(90deg,#2f2560,#241d47);box-shadow:inset 0 0 0 1px #4b3c95}
+[data-theme=light] .dr-menu #new{background:#ece7ff;box-shadow:inset 0 0 0 1px #cfc2ff}
