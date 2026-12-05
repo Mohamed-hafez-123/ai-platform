@@ -118,7 +118,11 @@ function renderList() {
   const l = $('#list'); l.innerHTML = '';
   chats.filter(c => c.msgs && c.msgs.length).forEach(c => {
     const d = document.createElement('div'); d.className = 'item' + (c === cur ? ' on' : '');
-    d.innerHTML = `<span class="t">${esc(c.title)}</span><button class="del" title="حذف">🗑</button>`;
+    const t0 = String(c.title || '').trim();
+    const dflt = !t0 || /^محادثة( جديدة|\s*\d+)?$/.test(t0);
+    const first = (c.msgs || []).find(m => m.role === 'user' && m.content);
+    const label = (!dflt && t0) || (first && String(first.content).replace(/\s+/g, ' ').trim().slice(0, 40)) || t0 || 'محادثة جديدة';
+    d.innerHTML = `<span class="t">${esc(label)}</span><button class="del" title="حذف">🗑</button>`;
     d.onclick = () => { window.__picked = 1; cur = c; save(); render(); side(false); const L = $('#list'); if (L) L.classList.remove('open'); };
     d.querySelector('.del').onclick = e => { e.stopPropagation(); chats = chats.filter(x => x !== c); if (cur === c) cur = chats[0] || null; if (!cur) newChat(); else { save(); render(); } };
     l.append(d);
@@ -130,7 +134,7 @@ function bubbleHTML(m) {
   if (m.role === 'user') return esc(m.content);
   if (m.content == null && !m.img) return '<div class="md">تعذر عرض هذه الرسالة.</div>';
   let h = `<div class="md">${md(m.content)}</div>`;
-  if (m.sources?.length) h += `<p class="hint">المصادر (${m.sources.length})</p><div class="sources">` + m.sources.map((s, i) => `<a class="src" target="_blank" rel="noopener" href="${s.url}">[${i + 1}] ${esc(s.title)}</a>`).join('') + '</div>';
+  if (m.sources?.length) h += `<p class="hint">المصادر (${m.sources.length})</p><div class="sources">` + m.sources.map((s, i) => `<a class="src" target="_blank" rel="noopener" href="${esc(s.url)}">[${i + 1}] ${esc(s.title)}</a>`).join('') + '</div>';
   else if (m.searched) h += '<p class="hint">بحثت على الإنترنت وملقيتش مصادر مناسبة للرد ده.</p>';
   return h;
 }
@@ -223,12 +227,12 @@ toggle('#web', () => webOn, v => webOn = v); toggle('#img', () => imgOn, v => im
 $('#cam').onchange = () => { const f = $('#cam').files[0]; if (!f) return; const dt = new DataTransfer(); dt.items.add(f); $('#file').files = dt.files; $('#file').dispatchEvent(new Event('change')); $('#cam').value = ''; };
 $('#file').onchange = async e => {
   const f = e.target.files[0]; if (!f) return;
-  if (/^image\//.test(f.type)) { imageData = await shrink(f); fileName = f.name; const c = $('#filechip'); c.hidden = false; c.innerHTML = `📷 ${esc(f.name)} <button type="button">â</button>`; c.querySelector('button').onclick = () => { imageData = ''; c.hidden = true; $('#file').value = ''; }; return; }
+  if (/^image\//.test(f.type)) { imageData = await shrink(f); fileName = f.name; const c = $('#filechip'); c.hidden = false; c.innerHTML = `📷 ${esc(f.name)} <button type="button">✕</button>`; c.querySelector('button').onclick = () => { imageData = ''; c.hidden = true; $('#file').value = ''; }; return; }
   const b64 = await new Promise(r => { const x = new FileReader(); x.onload = () => r(x.result.split(',')[1]); x.readAsDataURL(f); });
   const r = await post('/api/extract', { name: f.name, data: b64 });
   if (r.error) { alert(r.error); return; }
   fileText = r.text; fileName = f.name;
-  const c = $('#filechip'); c.hidden = false; c.innerHTML = `📄 ${esc(f.name)} <button type="button">â</button>`;
+  const c = $('#filechip'); c.hidden = false; c.innerHTML = `📄 ${esc(f.name)} <button type="button">✕</button>`;
   c.querySelector('button').onclick = () => { fileText = ''; c.hidden = true; $('#file').value = ''; };
 };
 async function shrink(file) {
