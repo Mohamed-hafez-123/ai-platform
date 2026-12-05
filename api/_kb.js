@@ -29,7 +29,7 @@ export function chunk(text, size = 900) {
   if (!clean) return [];
   const parts = [];
   let buf = '';
-  for (const sent of clean.split(/(?<=[.!?Øã])\s+/)) {
+  for (const sent of clean.split(/(?<=[.!?؟。])\s+/)) {
     if ((buf + ' ' + sent).length > size && buf) { parts.push(buf.trim()); buf = sent; }
     else buf += ' ' + sent;
   }
@@ -115,9 +115,9 @@ export async function store(doc) {
 }
 
 
-const norm = w => String(w).replace(/[\u064b-\u0652]/g, '').replace(/[Ø£Ø¥Ø¢]/g, 'Ø§').replace(/Ø©/g, 'Ù').replace(/Ù/g, 'Ù').replace(/^(ÙØ§Ù|Ø¨Ø§Ù|ÙØ§Ù|ÙØ§Ù|ÙÙ|Ø§Ù|Ù)(?=.{3,})/, '').toLowerCase();
-const terms = q => String(q).replace(/[Ø?!.,Ø:Ø"'()]/g, ' ').split(/\s+/).filter(w => w.length >= 3).map(norm);
-// Drop results that share no word with the question: "Ø§ÙÙØ±ÙØ®" must not pull a football club
+const norm = w => String(w).replace(/[\u064b-\u0652]/g, '').replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي').replace(/^(وال|بال|كال|فال|لل|ال|و)(?=.{3,})/, '').toLowerCase();
+const terms = q => String(q).replace(/[؟?!.,،:؛"'()]/g, ' ').split(/\s+/).filter(w => w.length >= 3).map(norm);
+// Drop results that share no word with the question: "المريخ" must not pull a football club
 // unless it is the only thing found.
 export function keepRelevant(q, docs, titleOnly = false) {
   const ts = terms(q); if (!ts.length) return docs;
@@ -191,12 +191,12 @@ async function openalexSearch(q) {
     let text = '';
     const inv = w.abstract_inverted_index;
     if (inv) { const arr = []; for (const [word, pos] of Object.entries(inv)) for (const i of pos) arr[i] = word; text = arr.filter(Boolean).join(' '); }
-    const authors = (w.authorships || []).slice(0, 3).map(a => a.author?.display_name).filter(Boolean).join('Ø ');
+    const authors = (w.authorships || []).slice(0, 3).map(a => a.author?.display_name).filter(Boolean).join('، ');
     return {
-      src: 'openalex', ext_id: (w.id || '').split('/').pop() || String(w.title), title: strip(w.title) || 'Ø¨Ø¯ÙÙ Ø¹ÙÙØ§Ù',
+      src: 'openalex', ext_id: (w.id || '').split('/').pop() || String(w.title), title: strip(w.title) || 'بدون عنوان',
       url: w.doi ? 'https://doi.org/' + String(w.doi).replace(/^https?:\/\/doi.org\//, '') : (w.id || ''),
       published: w.publication_date || null, reliability: RELIABILITY.openalex, lang: 'en',
-      text: (text ? text + ' ' : '') + (authors ? 'Ø§ÙÙØ¤ÙÙÙÙ: ' + authors : ''),
+      text: (text ? text + ' ' : '') + (authors ? 'المؤلفون: ' + authors : ''),
     };
   }).filter(d => d.title && d.text);
 }
@@ -207,12 +207,12 @@ async function crossrefSearch(q) {
   return (j?.message?.items || []).map(w => {
     const dp = w.issued?.['date-parts']?.[0] || [];
     const date = dp[0] ? [dp[0], String(dp[1] || 1).padStart(2, '0'), String(dp[2] || 1).padStart(2, '0')].join('-') : null;
-    const authors = (w.author || []).slice(0, 3).map(a => [a.given, a.family].filter(Boolean).join(' ')).join('Ø ');
+    const authors = (w.author || []).slice(0, 3).map(a => [a.given, a.family].filter(Boolean).join(' ')).join('، ');
     const abs = strip(w.abstract || '');
     return {
-      src: 'crossref', ext_id: w.DOI || strip(w.title?.[0]) || '', title: strip((w.title || [])[0]) || 'Ø¨Ø¯ÙÙ Ø¹ÙÙØ§Ù',
+      src: 'crossref', ext_id: w.DOI || strip(w.title?.[0]) || '', title: strip((w.title || [])[0]) || 'بدون عنوان',
       url: w.DOI ? 'https://doi.org/' + w.DOI : '', published: date, reliability: RELIABILITY.crossref, lang: 'en',
-      text: (abs ? abs + ' ' : '') + (authors ? 'Ø§ÙÙØ¤ÙÙÙÙ: ' + authors : ''),
+      text: (abs ? abs + ' ' : '') + (authors ? 'المؤلفون: ' + authors : ''),
     };
   }).filter(d => d.title && d.ext_id && d.text);
 }
@@ -221,7 +221,7 @@ async function europePmcSearch(q) {
   const u = 'https://www.ebi.ac.uk/europepmc/webservices/rest/search?format=json&pageSize=4&resultType=core&query=' + encodeURIComponent(q);
   const j = await (await fetch(u, { headers: UA, signal: AbortSignal.timeout(12000) })).json();
   return (j?.resultList?.result || []).map(r => ({
-    src: 'pubmed', ext_id: r.pmid || r.id || r.doi || '', title: strip(r.title) || 'Ø¨Ø¯ÙÙ Ø¹ÙÙØ§Ù',
+    src: 'pubmed', ext_id: r.pmid || r.id || r.doi || '', title: strip(r.title) || 'بدون عنوان',
     url: r.pmid ? 'https://pubmed.ncbi.nlm.nih.gov/' + r.pmid + '/' : (r.doi ? 'https://doi.org/' + r.doi : ''),
     published: (r.firstPublicationDate || '').slice(0, 10) || null, reliability: RELIABILITY.pubmed, lang: 'en',
     text: strip(r.abstractText || r.title || ''),
@@ -234,7 +234,7 @@ async function nasaSearch(q) {
   return ((j?.collection?.items) || []).slice(0, 4).map(it => {
     const d = it.data?.[0] || {};
     return {
-      src: 'nasa', ext_id: d.nasa_id || d.title, title: strip(d.title) || 'Ø¨Ø¯ÙÙ Ø¹ÙÙØ§Ù',
+      src: 'nasa', ext_id: d.nasa_id || d.title, title: strip(d.title) || 'بدون عنوان',
       url: d.nasa_id ? 'https://images.nasa.gov/details/' + d.nasa_id : '', published: (d.date_created || '').slice(0, 10) || null,
       reliability: RELIABILITY.nasa, lang: 'en', text: strip([d.title, d.description].filter(Boolean).join('. ')),
     };
@@ -273,7 +273,7 @@ async function wikidataSearch(q) {
     out.push({
       src: 'wikidata', ext_id: qid, title: label, url: 'https://www.wikidata.org/wiki/' + qid,
       published: null, reliability: RELIABILITY.wikidata, lang: 'ar',
-      text: [desc, kinds.length ? 'ÙÙØ¹Ù: ' + kinds.join('Ø ') : '', link ? 'ÙÙØ§ÙØ© ÙÙÙÙØ¨ÙØ¯ÙØ§ Ø§ÙØ¥ÙØ¬ÙÙØ²ÙØ©: ' + link : ''].filter(Boolean).join('. '),
+      text: [desc, kinds.length ? 'نوعه: ' + kinds.join('، ') : '', link ? 'مقالة ويكيبيديا الإنجليزية: ' + link : ''].filter(Boolean).join('. '),
     });
   }
   return out.filter(d => d.text);
@@ -289,7 +289,7 @@ async function wikibooksSearch(q) {
     const eu = `https://${lang}.wikibooks.org/w/api.php?action=query&prop=extracts&explaintext=1&exlimit=2&format=json&titles=${encodeURIComponent(titles.join('|'))}`;
     const ej = await (await fetch(eu, { headers: { ...UA, Accept: 'application/json' }, signal: AbortSignal.timeout(12000) })).json();
     return Object.values(ej?.query?.pages || {}).map(p => ({
-      src: 'wikibooks', ext_id: lang + ':' + p.pageid, title: strip(p.title) || 'Ø¨Ø¯ÙÙ Ø¹ÙÙØ§Ù',
+      src: 'wikibooks', ext_id: lang + ':' + p.pageid, title: strip(p.title) || 'بدون عنوان',
       url: 'https://' + lang + '.wikibooks.org/wiki/' + encodeURIComponent(String(p.title || '').replace(/ /g, '_')),
       published: null, reliability: RELIABILITY.wikibooks, lang,
       text: strip(p.extract || '').slice(0, 6000),
@@ -308,7 +308,7 @@ async function doajSearch(q) {
     const doi = (b.identifier || []).find(x => String(x.type).toLowerCase() === 'doi')?.id || '';
     const year = b.year ? String(b.year).slice(0, 4) : '';
     return {
-      src: 'doaj', ext_id: doi || strip(b.title), title: strip(b.title) || 'Ø¨Ø¯ÙÙ Ø¹ÙÙØ§Ù',
+      src: 'doaj', ext_id: doi || strip(b.title), title: strip(b.title) || 'بدون عنوان',
       url: doi ? 'https://doi.org/' + doi : '', published: year ? year + '-01-01' : null,
       reliability: RELIABILITY.doaj, lang: (b.language || []).some(x => /^ar/i.test(x)) ? 'ar' : 'en',
       text: strip([b.title, b.abstract, b.journal && b.journal.title].filter(Boolean).join('. ')),
