@@ -11,6 +11,11 @@ const isAdmin = req => { const want = process.env.KB_ADMIN_KEY || ''; return !!w
 export default async function handler(req, res) {
   if (!cors(req, res)) return;
   if (req.method !== 'POST') return res.status(405).json({ error: 'POST only' });
+  // The whole endpoint is an operator tool: no page calls it, and every action either writes to
+  // the library, spends an embedding, or lists what every answer can cite. Measured 2026-12-05:
+  // add/delete were open on the deployed build, so anyone could write or wipe documents. Fail
+  // closed when the key is unset.
+  if (!isAdmin(req)) return res.status(403).json({ ok: false, error: 'غير مصرح: /api/kb يحتاج مفتاح إدارة.' });
   if (!rateLimit(req, res, 60, 600000)) return;
   if (!(await quota(req, res, 'kb'))) return;
   const b = req.body || {};
