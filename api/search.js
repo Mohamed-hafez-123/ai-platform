@@ -69,7 +69,8 @@ export function pickTop(scored) {
   return (strong.length >= 2 ? strong.slice(0, 4) : [...strong, ...scored.filter(r => r.s === 1)].slice(0, 4));
 }
 
-export async function runSearch({ goal, raw, gen = [], ask, searchRich, clip, log }) {
+// The top pages for a goal, with their extracts: shared by the agent step and the chat fallback.
+export async function searchPages({ goal, raw, gen = [], searchRich }) {
   const words = topicWords(goal, raw);
   const places = placesIn(goal);
   const latin = (raw.match(/[A-Za-z][A-Za-z0-9-]{2,}/g) || []).slice(0, 5).join(' ');
@@ -81,10 +82,14 @@ export async function runSearch({ goal, raw, gen = [], ask, searchRich, clip, lo
     for (const f of found) if (!pool.some(r => r.url === f.url)) pool.push(f);
   }
   const usable = pool.filter(r => !JUNK.test(r.title.trim()));
-  if (!usable.length) return { ok: false, error: 'لم أجد نتائج مناسبة على ويكيبيديا للبحث: ' + raw };
   const scored = scorePages(usable, queries, words, places);
-  const use = pickTop(scored);
-  if (log) log({ action: 'search', queries, gen, places, pool: pool.length, matched: scored.filter(r => r.s >= 2).length, top: use.map(r => r.s) });
+  return { pages: pickTop(scored), queries, places, pool: pool.length, matched: scored.filter(r => r.s >= 2).length };
+}
+
+export async function runSearch({ goal, raw, gen = [], searchRich, clip, log }) {
+  const { pages: use, queries, places, pool, matched } = await searchPages({ goal, raw, gen, searchRich });
+  if (!pool) return { ok: false, error: 'لم أجد نتائج مناسبة على ويكيبيديا للبحث: ' + raw };
+  if (log) log({ action: 'search', queries, gen, places, pool, matched, top: use.map(r => r.s) });
   if (!use.length) return { ok: false, error: 'النتائج التي وجدتها غير مرتبطة بالموضوع، فلم أستخدمها. جرّب صياغة أدق للهدف.' };
   const out = { ok: true, output: use.map(s => '- ' + s.title + ': ' + s.extract).join('\n'), sources: use.map(s => ({ title: s.title, url: s.url })) };
   if (process.env.SEARCH_DEBUG) Object.assign(out, { titles: use.map(s => s.title), queries, places });
