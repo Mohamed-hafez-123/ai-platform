@@ -170,8 +170,10 @@ function resetText() {
   } catch { return '2:00 صباحًا'; }
 }
 // Generic, no internals: a missing service key is an operator problem, not a user-facing one.
+// The owner's rule: if the counter cannot be checked, the request does not go through. An
+// un-counted request is a hole; a refused one is only an inconvenience.
 function svcMissing(res) {
-  res.status(503).json({ ok: false, busy: true, error: 'الخدمة مش متاحة دلوقتي. جرب تاني بعد شوية.', reply: 'الخدمة مش متاحة دلوقتي. جرب تاني بعد شوية.' });
+  try { res.status(503).json({ ok: false, busy: true, error: 'الخدمة مشغولة دلوقتي، جرب بعد شوية.', reply: 'الخدمة مشغولة دلوقتي، جرب بعد شوية.' }); } catch {}
   return false;
 }
 function quotaBlock(res, msg, left) {
@@ -216,7 +218,7 @@ export async function quota(req, res, kind = 'chat') {
     // Supabase error still fails open so an outage never takes chat down.
     if (!signed && !svcHeaders) return svcMissing(res);
     let mine = signed ? await rpc('bump_usage', { p_key: key }) : await rpcSvc('bump_usage_svc', { p_key: key });
-    if (!mine.ok || typeof mine.v !== 'number') return true; // fail open (transient)
+    if (!mine.ok || typeof mine.v !== 'number') return svcMissing(res); // fail CLOSED: no un-counted request
     const n = mine.v;
     res.setHeader('X-Usage-Limit', String(limit));
     res.setHeader('X-Usage-Left', String(Math.max(0, limit - n)));
@@ -233,10 +235,11 @@ export async function quota(req, res, kind = 'chat') {
     // The shared breaker is server-only: no anon fallback, same rule as the rest.
     if (!svcHeaders) return svcMissing(res);
     const glob = await rpcSvc('bump_global', {});
+    if (!glob.ok) return svcMissing(res); // fail CLOSED on the shared breaker too
     const g = typeof glob.v === 'number' ? glob.v : 0;
     if (g > DAILY.global) return quotaBlock(res, `الخدمة وصلت لحدها اليومي المجاني كله (حماية للمنصة من الاستهلاك الزايد). بيرجع يشتغل الساعة ${resetText()} بتوقيت القاهرة.`, 0);
     return true;
-  } catch { return true; }
+  } catch { return svcMissing(res); }
 }
 
 // ---- CORS for the Android app shell ----
