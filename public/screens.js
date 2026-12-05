@@ -91,6 +91,11 @@
       const r = await post('/api/image', { prompt: style ? p + ', ' + style : p });
       let out = '';
       if (r.data) out = await new Promise(ok => { const im = new Image(); im.onload = () => { const k = Math.min(1, 640 / Math.max(im.width, im.height)); const c = document.createElement('canvas'); c.width = Math.round(im.width * k); c.height = Math.round(im.height * k); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); ok(c.toDataURL('image/jpeg', 0.8)); }; im.onerror = () => ok(''); im.src = r.data; });
+      // Server fell back to browser-loaded URLs (free image quota used up): try each until one really loads.
+      if (!out) for (const u of (r.urls || (r.url ? [r.url] : []))) {
+        out = await new Promise(ok => { const im = new Image(); const tm = setTimeout(() => { im.src = ''; ok(''); }, 45000); im.onload = () => { clearTimeout(tm); ok(u); }; im.onerror = () => { clearTimeout(tm); ok(''); }; im.src = u; });
+        if (out) break;
+      }
       if (!out) throw new Error(r.error || 'x');
       last = out; $('#iout').src = out; $('#ires').hidden = false;
       if (cur) { cur.msgs.push({ role: 'user', content: p }, { role: 'assistant', img: out }); if (cur.title === 'محادثة جديدة') cur.title = p.slice(0, 40); save(); render(); }
