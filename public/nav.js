@@ -39,12 +39,13 @@
     });
   }
 
-  const close = () => { if (window.side) side(false); };
+  const histOff = () => { const s = $('#side'), l = $('#list'); if (s) s.classList.remove('hist'); if (l) l.classList.remove('open'); };
+  const close = () => { histOff(); if (window.side) side(false); };
   const act = (id, fn) => { const e = $(id); if (e) e.addEventListener('click', fn); };
   const setActive = el => { document.querySelectorAll('.dr-item').forEach(x => x.classList.toggle('on', x === el)); };
   act('#drClose', close);
-  act('#new', () => setActive($('#new')));
-  act('#drHist', () => { $('#list').classList.toggle('open'); });
+  act('#new', () => { histOff(); setActive($('#new')); });
+  act('#drHist', () => { const o = $('#list').classList.toggle('open'); $('#side').classList.toggle('hist', o); });
   act('#drAgent', () => { close(); if (window.__agentOpen) window.__agentOpen(); });
   act('#drImg', () => { if (window.showView) { showView('img'); return; } close(); if (!$('#img').classList.contains('on')) $('#img').click(); $('#q').placeholder = 'صف الصورة التي تريد إنشاءها...'; $('#q').focus(); });
   act('#drWeb', () => { close(); if (!$('#web').classList.contains('on')) $('#web').click(); $('#q').focus(); });
