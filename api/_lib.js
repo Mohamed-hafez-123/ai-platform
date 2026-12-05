@@ -184,17 +184,6 @@ const svcHeaders = SERVICE
   // New Supabase secret keys (sb_secret_...) are not JWTs: apikey header only.
   ? { 'Content-Type': 'application/json', apikey: SERVICE, ...(/^sb_secret_/.test(SERVICE) ? {} : { Authorization: 'Bearer ' + SERVICE }) }
   : null;
-// Read the subject out of the caller's token without verifying it. Supabase verifies the token
-// itself on the signed-in path; here the id only decides which counter is charged, and an
-// unverified token already gets the signed-in limit today, so this adds no new trust.
-const tokenSub = token => {
-  try {
-    const part = String(token).split('.')[1] || '';
-    const b = Buffer.from(part.replace(/-/g, '+').replace(/_/g, '/'), 'base64').toString('utf8');
-    return String(JSON.parse(b).sub || '');
-  } catch { return ''; }
-};
-
 export async function quota(req, res, kind = 'chat') {
   try {
     const raw = String(req.headers.authorization || '');
@@ -216,8 +205,11 @@ export async function quota(req, res, kind = 'chat') {
     // otherwise one person can starve everyone else.
     // Service role first (works after the revoke); the old call is the fallback until the
     // bump_usage_svc function exists, so nothing breaks if this ships before the SQL.
-    const svcKey = signed ? 'u:' + (tokenSub(token) || '') : key;
-    let mine = svcKey && svcKey !== 'u:' ? await rpcSvc('bump_usage_svc', { p_key: svcKey }) : { ok: false, v: null };
+    // Signed-in users keep going through Supabase with their own token, so the counter key is the
+    // uid Supabase verifies (auth.uid()). Only guests need the service role, and their key is
+    // built from the device id or IP here. That keeps an unverified token from charging someone
+    // else's counter.
+    let mine = signed ? { ok: false, v: null } : await rpcSvc('bump_usage_svc', { p_key: key });
     if (!mine.ok || typeof mine.v !== 'number') mine = await rpc('bump_usage', { p_key: key });
     if (!mine.ok || typeof mine.v !== 'number') return true; // fail open
     const n = mine.v;
