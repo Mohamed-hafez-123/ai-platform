@@ -10,9 +10,11 @@ const SERVICE = process.env.SUPABASE_SERVICE_KEY || '';
 
 export default async function handler(req, res) {
   if (!cors(req, res)) return;
-  if (req.method !== 'POST') return res.status(405).json({ error: 'POST only' });
+  if (req.method !== 'POST' && req.method !== 'GET') return res.status(405).json({ error: 'POST only' });
   if (!rateLimit(req, res, 5, 600000)) return;
-  if (!SERVICE) return res.status(503).json({ ok: false, error: 'حذف الحساب مش مفعّل على السيرفر دلوقتي (مفتاح الخدمة مش مضبوط).' });
+  // Capability probe: a client can ask whether in-app deletion is possible before showing a button.
+  if (req.method === 'GET') return res.status(200).json({ ok: true, available: !!SERVICE });
+  if (!SERVICE) return res.status(501).json({ ok: false, code: 'not_configured', available: false, error: 'الحذف من جوه التطبيق مش متاح دلوقتي. ابعت طلب حذف من البريد المسجل في صفحة الخصوصية (mohamed.hafez.2018@gmail.com) وبيتم حذف الحساب وكل بياناته.' });
 
   const token = String(req.headers.authorization || '').replace(/^Bearer\s+/i, '').trim();
   if (!token) return res.status(401).json({ ok: false, error: 'لازم تسجل دخول الأول.' });
