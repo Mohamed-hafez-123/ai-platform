@@ -95,3 +95,10 @@ export async function runSearch({ goal, raw, gen = [], searchRich, clip, log }) 
   if (process.env.SEARCH_DEBUG) Object.assign(out, { titles: use.map(s => s.title), queries, places });
   return out;
 }
+
+// This file is a library (imported by api/chat.js), but anything under api/ is also served as a
+// function. Without a default export Vercel answers every request with FUNCTION_INVOCATION_FAILED
+// (500). Measured 2026-12-05: every /api/search request returned 500. Answer 404 instead.
+export default function handler(req, res) {
+  res.status(404).json({ ok: false, error: 'not an endpoint' });
+}
