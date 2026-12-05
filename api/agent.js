@@ -31,6 +31,16 @@ const clip = (s, n) => String(s || '').slice(0, n);
 function parseJSON(t) {
   try { const a = t.indexOf('{'), b = t.lastIndexOf('}'); return JSON.parse(t.slice(a, b + 1)); } catch { return null; }
 }
+// Citations must point at sources that actually exist. A model that writes "[1, 3, 4]" when one
+// source came back is claiming evidence it does not have, so every number is checked here and
+// dropped when it has no matching source.
+export function keepCitations(text, max) {
+  return String(text == null ? '' : text).replace(/\[(\d+(?:\s*[,،]\s*\d+)*)\]/g, (m, inner) => {
+    const keep = inner.split(/\s*[,،]\s*/).map(Number).filter(n => n >= 1 && n <= max);
+    return keep.length ? '[' + keep.join(', ') + ']' : '';
+  });
+}
+
 function numberedSources(results) {
   const seen = new Set(), out = [];
   for (const r of results) if (r.status === 'completed') for (const s of r.sources || []) if (s.url && !seen.has(s.url)) { seen.add(s.url); out.push({ title: s.title, url: s.url }); }
@@ -133,7 +143,9 @@ async function runStep(body) {
   }
   const text = await ask([{ role: 'system', content: SYS }, { role: 'user', content: user }], false, trace, { budgetMs: BUDGET_MS, maxTokens: tool === 'report' ? 2200 : 1400 });
   if (!text) return done({ ok: false, error: 'الخدمة مشغولة دلوقتي. جرب إعادة المحاولة بعد دقيقة.' });
-  return done({ ok: true, output: text, sources: tool === 'report' ? srcs : [] });
+  // A report must not cite a source number that does not exist: keep only citations with a real source.
+  const out = tool === 'report' ? keepCitations(text, srcs.length) : text;
+  return done({ ok: true, output: out, sources: tool === 'report' ? srcs : [] });
 }
 
 export default async function handler(req, res) {
