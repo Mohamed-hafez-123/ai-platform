@@ -313,7 +313,9 @@ toggle('#web', () => webOn, v => webOn = v); toggle('#img', () => imgOn, v => im
 $('#cam').onchange = () => { const f = $('#cam').files[0]; if (!f) return; const dt = new DataTransfer(); dt.items.add(f); $('#file').files = dt.files; $('#file').dispatchEvent(new Event('change')); $('#cam').value = ''; };
 $('#file').onchange = async e => {
   const f = e.target.files[0]; if (!f) return;
-  if (/^image\//.test(f.type)) { imageData = await shrink(f); fileName = f.name; const c = $('#filechip'); const fs = f.size >= 1048576 ? (f.size / 1048576).toFixed(1) + ' \u0645\u064a\u062c\u0627' : Math.max(1, Math.round(f.size / 1024)) + ' \u0643.\u0628'; c.hidden = false; c.innerHTML = `📷 ${esc(f.name)} <span class="fz">${fs}</span> <button type="button">✕</button>`; c.querySelector('button').onclick = () => { imageData = ''; c.hidden = true; $('#file').value = ''; }; return; }
+  // Some Android pickers (gallery / My Files) hand over a photo with an empty or generic MIME type: go by the extension too.
+  const looksImg = /^image\//.test(f.type) || /\.(jpe?g|png|webp|gif|bmp|heic|heif|avif)$/i.test(f.name || '');
+  if (looksImg) { try { imageData = await shrink(f); } catch (err) { alert('تعذر قراءة الصورة دي (غالبًا صيغة HEIC أو تالفة). جرب صورة JPG أو PNG، أو خد لقطة شاشة للصورة.'); e.target.value = ''; return; } fileName = f.name; const c = $('#filechip'); const fs = f.size >= 1048576 ? (f.size / 1048576).toFixed(1) + ' \u0645\u064a\u062c\u0627' : Math.max(1, Math.round(f.size / 1024)) + ' \u0643.\u0628'; c.hidden = false; c.innerHTML = `📷 ${esc(f.name)} <span class="fz">${fs}</span> <button type="button">✕</button>`; c.querySelector('button').onclick = () => { imageData = ''; c.hidden = true; $('#file').value = ''; }; return; }
   if (f.size > 2.8 * 1024 * 1024) { alert('الملف كبير (' + (f.size / 1048576).toFixed(1) + ' ميجا). الحد الأقصى حوالي 2.8 ميجا. جرب ملف أصغر أو قسّمه.'); e.target.value = ''; return; }
   const b64 = await new Promise(r => { const x = new FileReader(); x.onload = () => r(x.result.split(',')[1]); x.readAsDataURL(f); });
     let r; try { r = await post('/api/extract', { name: f.name, data: b64 }); } catch { r = { error: 'تعذر رفع الملف. اتأكد من النت وجرب تاني.' }; }
@@ -324,7 +326,9 @@ fileText = r.text; fileName = f.name;
   c.querySelector('button').onclick = () => { fileText = ''; c.hidden = true; $('#file').value = ''; };
 };
 async function shrink(file) {
-  const img = new Image(); img.src = URL.createObjectURL(file); await img.decode();
+  let img;
+  try { img = new Image(); img.src = URL.createObjectURL(file); await img.decode(); }
+  catch (e0) { if (!window.createImageBitmap) throw e0; img = await createImageBitmap(file); }
   const k = Math.min(1, 1024 / Math.max(img.width, img.height)); const c = document.createElement('canvas');
   c.width = Math.round(img.width * k); c.height = Math.round(img.height * k); c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
   return c.toDataURL('image/jpeg', 0.82);
