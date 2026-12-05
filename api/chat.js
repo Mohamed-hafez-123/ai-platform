@@ -72,12 +72,8 @@ export default async function handler(req, res) {
       hits = hits.filter(h => rank(h) >= top * 0.8).slice(0, 8);
     }
     // One entry per document for display (chunks of the same article collapse), full evidence in the prompt.
-    // A source needs BOTH a title and a link: a hit with only one of them used to reach the
-    // client and crash its renderer (undefined title -> esc(undefined)). Filtering here also keeps
-    // the citation numbers in the prompt aligned with the sources list shown to the user.
-    hits = hits.filter(h => h.title && h.url);
     const seen = new Set();
-    sources = hits.filter(h => { const k = h.url; if (seen.has(k)) return false; seen.add(k); return true; })
+    sources = hits.filter(h => { const k = h.url || h.title; if (seen.has(k)) return false; seen.add(k); return true; })
       .map(h => ({ title: h.title, url: h.url, published: h.published || null, reliability: h.reliability || 3, snippet: String(h.body || '').slice(0, 240), score: h.score }));
     const REL = { 1: 'جهة رسمية', 2: 'بحث محكّم', 3: 'مرجع/جامعي', 4: 'صحافة', 5: 'غير موثّق' };
     if (sources.length) {
@@ -115,6 +111,10 @@ export default async function handler(req, res) {
   if (!reply) return res.json({ reply: hasImage ? 'تحليل الصور مش متاح دلوقتي. جرب بعد دقيقة.' : BUSY_MSG, sources: sources.map(({ extract, ...r }) => r), busy: true, ...(debug ? { trace } : {}) });
   // Guard against invented citation numbers: a [7] with six sources is a wrong reference, so drop it.
   const maxCite = sources.length;
-  const safe = String(reply).replace(/\[(\d+)\]/g, (m, n) => (Number(n) >= 1 && Number(n) <= maxCite ? m : ''));
+  // Handles grouped citations like [1, 3, 4] too: a single-number regex let those through unchecked.
+  const safe = String(reply).replace(/\[(\d+(?:\s*[,،]\s*\d+)*)\]/g, (m, inner) => {
+    const keep = inner.split(/\s*[,،]\s*/).map(Number).filter(n => n >= 1 && n <= maxCite);
+    return keep.length ? '[' + keep.join(', ') + ']' : '';
+  });
   res.json({ reply: safe, sources: sources.map(({ extract, ...r }) => r), ...(debug ? { trace } : {}) });
 }
