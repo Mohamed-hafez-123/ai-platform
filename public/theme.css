@@ -238,3 +238,14 @@ header{padding:max(20px,calc(env(safe-area-inset-top) + 8px)) 14px 20px}
 .md .math-block::-webkit-scrollbar{height:6px}
 .md .math-block::-webkit-scrollbar-thumb{background:var(--line);border-radius:6px}
 .md .math-raw{direction:ltr;unicode-bidi:isolate;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:.92em}
+
+/* history mode: the chat list gets the whole drawer, with a visible way back */
+#side.hist .dr-head{padding:10px 14px 4px}
+#side.hist .dr-head .dr-logo,#side.hist .dr-head .brand,#side.hist .dr-head .dr-sub{display:none}
+#side.hist .dr-head::after{content:"المحادثات السابقة";display:block;font-size:15px;color:var(--mute);line-height:44px;padding-inline-start:52px;text-align:start}
+#side.hist .dr-menu{padding-bottom:8px}
+#side.hist .dr-menu .dr-item:not(#new):not(#drHist){display:none}
+#side.hist .dr-menu .dr-sep{display:none}
+#side.hist .side-bottom{display:none}
+#side.hist #list{display:flex;flex:1 1 auto;min-height:0;max-height:none;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:4px 6px 8px}
+#side.hist #drHist{color:#c4b5fd;font-weight:600}
