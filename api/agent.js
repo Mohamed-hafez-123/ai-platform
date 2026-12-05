@@ -4,7 +4,7 @@ export const config = { maxDuration: 60, api: { bodyParser: { sizeLimit: '4mb' }
 
 // Tool registry. "llm" tools cost one model request. "external" tells the user what leaves the platform.
 const TOOLS = {
-  search: { label: 'بحث على الإنترنت (ويكيبيديا)', llm: false, external: 'نص البحث يُرسل إلى ويكيبيديا' },
+  search: { label: 'بحث على الإنترنت (ويكيبيديا)', llm: true, external: 'نص البحث يُرسل إلى ويكيبيديا' },
   analyze_file: { label: 'قراءة وتحليل الملف المرفوع', llm: true, external: 'محتوى الملف يُرسل إلى نموذج الذكاء الاصطناعي' },
   analyze: { label: 'تحليل المعلومات وتلخيصها', llm: true, external: 'النصوص تُرسل إلى نموذج الذكاء الاصطناعي' },
   write_code: { label: 'كتابة كود وشرحه', llm: true, external: 'الطلب يُرسل إلى نموذج الذكاء الاصطناعي' },

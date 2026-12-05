@@ -8,8 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css?v=20261205g">
-<link rel="stylesheet" href="theme.css?v=20261205h">
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" crossorigin="anonymous">
+<link rel="stylesheet" href="theme.css?v=20261205r">
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="icon" href="/6-favicon.ico" sizes="any">
 <link rel="icon" type="image/png" sizes="32x32" href="/5-favicon-32.png">
@@ -19,36 +18,46 @@
 <meta name="apple-mobile-web-app-title" content="منصتي">
 </head>
 <body>
+<div class="amb" aria-hidden="true"><i class="glow g1"></i><i class="glow g2"></i><i class="glow g3"></i><i class="glow g4"></i><i class="dots"></i></div>
 <div id="app">
   <aside id="side">
-    <div class="dr-head"><button type="button" id="drClose" class="dr-x" aria-label="إغلاق">✕</button>
-      <div class="dr-logo"><img src="assets/7-logo-mark-96.png" alt="" width="64" height="64"></div>
-      <div class="brand">منصتي الذكية</div><div class="dr-sub">مساعدك الذكي المتطور</div></div>
+    <div class="dr-head">
+      <button type="button" id="drClose" class="dr-x" aria-label="إغلاق">✕</button>
+      <div class="dr-logo"><img src="assets/7-logo-mark-96.png" alt="" width="30" height="30"></div>
+      <div class="dr-id"><div class="brand">منصتي الذكية</div><div class="dr-sub">مساعدك الذكي</div></div>
+    </div>
     <nav class="dr-menu">
-      <button id="new" class="dr-item on" type="button"><i data-ic="chat"></i><span>محادثة جديدة</span></button>
-      <button id="drHist" class="dr-item" type="button"><i data-ic="clock"></i><span>المحادثات السابقة</span></button>
-      <div id="list" class="chat-list"></div>
-      <button id="drLib" class="dr-item" type="button"><i data-ic="grid"></i><span>المكتبة</span></button>
-      <div class="dr-sep"></div>
+      <button id="new" class="dr-primary" type="button"><i data-ic="chat"></i><span>محادثة جديدة</span></button>
+      <label class="dr-search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input id="drSearch" type="search" placeholder="ابحث في محادثاتك" aria-label="ابحث في محادثاتك"></label>
+      <div class="dr-sec"><span>محادثاتك</span><b id="drCount" hidden></b></div>
+      <div id="list" class="chat-list open"></div>
+      <button id="drHist" class="dr-item dr-more" type="button"><i data-ic="clock"></i><span>كل المحادثات</span><b class="dr-chev" aria-hidden="true">›</b></button>
+      <div class="dr-sec">المحتوى</div>
+      <button id="drLib" class="dr-item" type="button"><i data-ic="grid"></i><span>المكتبة</span><b class="dr-badge" id="drLibCount" hidden></b></button>
+      <button id="drImg" class="dr-item" type="button"><i data-ic="image"></i><span>إنشاء صورة</span></button>
+      <button id="drFile" class="dr-item" type="button"><i data-ic="file"></i><span>تحليل ملف</span></button>
+      <div class="dr-sec">أدوات</div>
       <button id="drAgent" class="dr-item" type="button"><i data-ic="agent"></i><span>الوكيل الذكي</span></button>
-      <button id="drAll" class="dr-item" type="button"><i data-ic="grid"></i><span>كل المزايا</span></button>
-      <div class="dr-sep"></div>
-      <button id="drSet" class="dr-item" type="button"><i data-ic="gear"></i><span>الإعدادات</span></button>
-      <button id="drHelp" class="dr-item" type="button"><i data-ic="help"></i><span>المساعدة والدعم</span></button>
-      <button id="drAbout" class="dr-item" type="button"><i data-ic="info"></i><span>حول التطبيق</span></button>
+      <button id="drAll" class="dr-item" type="button"><i data-ic="home"></i><span>كل المزايا</span></button>
     </nav>
-    <div class="side-bottom"></div>
+    <div class="side-bottom">
+      <div class="dr-tools">
+        <button id="drSet" class="dr-ico" type="button" aria-label="الإعدادات" title="الإعدادات"><i data-ic="gear"></i></button>
+        <button id="drHelp" class="dr-ico" type="button" aria-label="المساعدة والدعم" title="المساعدة والدعم"><i data-ic="help"></i></button>
+        <button id="drAbout" class="dr-ico" type="button" aria-label="حول التطبيق" title="حول التطبيق"><i data-ic="info"></i></button>
+      </div>
+    </div>
   </aside>
   <div id="scrim"></div>
   <main>
     <header>
+      <button id="menu" class="hbtn bare" type="button" aria-label="القائمة">
+        <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><g stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M3 7h18M3 12h18M3 17h18"/></g></svg>
+      </button>
+      <div class="hbrand"><b><svg class="hstar" viewBox="0 0 24 24" width="19" height="19" aria-hidden="true"><defs><linearGradient id="hsp" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#b07bff"/><stop offset="1" stop-color="#7a3ffd"/></linearGradient></defs><path d="M12 1.4l2.8 7.8 7.8 2.8-7.8 2.8L12 22.6 9.2 14.8 1.4 12l7.8-2.8z" fill="url(#hsp)"/></svg><span>منصتي الذكية</span></b><small>مساعدك الذكي المتطور</small></div>
       <button id="theme2" class="hbtn moon" type="button" aria-label="تبديل الوضع الليلي">
         <svg class="cres" viewBox="0 0 24 24" width="21" height="21" aria-hidden="true"><path d="M20.2 14.6A8.7 8.7 0 0 1 9.4 3.8 8.7 8.7 0 1 0 20.2 14.6Z" fill="currentColor"/></svg>
         <svg class="mstar" viewBox="0 0 10 10" width="8" height="8" aria-hidden="true"><path d="M5 0l1.3 3.7L10 5 6.3 6.3 5 10 3.7 6.3 0 5l3.7-1.3z" fill="currentColor"/></svg>
-      </button>
-      <div class="hbrand"><b><svg class="hstar" viewBox="0 0 24 24" width="19" height="19" aria-hidden="true"><defs><linearGradient id="hsp" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#b07bff"/><stop offset="1" stop-color="#7a3ffd"/></linearGradient></defs><path d="M12 1.4l2.8 7.8 7.8 2.8-7.8 2.8L12 22.6 9.2 14.8 1.4 12l7.8-2.8z" fill="url(#hsp)"/></svg><span>منصتي الذكية</span></b><small>مساعدك الذكي المتطور</small></div>
-      <button id="menu" class="hbtn bare" type="button" aria-label="القائمة">
-        <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><g stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M3 7h18M3 12h18M3 17h18"/></g></svg>
       </button>
     </header>
     <div id="scroll">
@@ -101,13 +110,12 @@
 window.API_BASE = window.API_BASE || "";
 window.apiUrl = function (p) { var b = String(window.API_BASE || "").replace(/\/$/, ""); return b ? b + p : p; };
 </script>
-<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js" crossorigin="anonymous" onload="window.__katexReady&&window.__katexReady()"></script>
-<script src="app.js?v=20261205h"></script>
-<script src="agent.js?v=20261205g"></script>
-<script src="chat-task.js?v=20261205g"></script>
-<script src="nav.js?v=20261205g"></script>
+<script src="app.js?v=20261205i"></script>
+<script src="agent.js?v=20261205j"></script>
+<script src="chat-task.js?v=20261205j"></script>
+<script src="nav.js?v=20261205j"></script>
 <script src="screens.js?v=20261205g"></script>
-<script src="auth.js?v=20261205g"></script>
+<script src="auth.js?v=20261205i"></script>
 <script>if('serviceWorker' in navigator){addEventListener('load',()=>navigator.serviceWorker.register('/sw.js').catch(()=>{}))}</script>
 </body>
 </html>

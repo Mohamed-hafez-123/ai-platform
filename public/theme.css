@@ -249,3 +249,291 @@ header{padding:max(20px,calc(env(safe-area-inset-top) + 8px)) 14px 20px}
 #side.hist .side-bottom{display:none}
 #side.hist #list{display:flex;flex:1 1 auto;min-height:0;max-height:none;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:4px 6px 8px}
 #side.hist #drHist{color:#c4b5fd;font-weight:600}
+
+/* ---- design pass: focus state, message bubbles, drawer rhythm ---- */
+/* 1. The composer had `outline:none` with nothing in its place: keyboard and mouse users got no
+   visible focus. This gives the whole input surface a clear ring instead of the bare textarea. */
+.composer:focus-within{box-shadow:0 0 0 1px rgba(118,67,255,.5),0 4px 14px rgba(0,0,0,.22);border-radius:22px}
+#q:focus-visible{outline:none}
+/* 2. Speaker clarity: the reply sits on its own surface, the user keeps the accent bubble.
+   Corner radii are asymmetric so each side points at its author. */
+.row.assistant .bubble{background:var(--panel2);border:1px solid var(--line);border-radius:18px 18px 18px 6px;padding:12px 14px}
+.row.user .bubble{border-radius:18px 18px 6px 18px}
+.row .bubble{line-height:1.72}
+/* 3. Drawer rhythm: one spacing scale, even separation, stronger active item. */
+.dr-menu .dr-item{min-height:46px;border-radius:14px}
+.dr-menu .dr-item+.dr-item{margin-top:2px}
+.dr-item.on{box-shadow:inset 0 0 0 1px #6b5bd6,0 6px 18px rgba(118,67,255,.22)}
+.dr-sep{margin:8px 6px}
+/* 4. Secondary text: a touch more contrast on both themes without changing the palette. */
+:root{--mute:#9A97AA}
+[data-theme=light]{--mute:#5F5D74}
+
+/* attachment chip: the size sits next to the name so the user knows what is attached */
+.filechip .fz{color:var(--mute);font-size:12px;margin-inline-start:6px;font-variant-numeric:tabular-nums}
+/* a failed reply is not a dead end: the retry action is visible and coloured */
+.actions .rt{color:var(--accent2);font-weight:600}
+
+/* Touch screens have no hover: the delete button sat at opacity 0, an invisible tap target on the
+   chat list. Show it, quietly. */
+@media (hover: none), (max-width: 640px) {
+  .item .del { opacity: .5; }
+  .item .del:active { opacity: 1; }
+}
+
+/* ================= drawer redesign (approved mockup, 2026-12-05) ================= */
+/* Compact header: logo + name on one line instead of a tall centred block. */
+aside{width:308px}
+.dr-head{display:flex;align-items:center;gap:10px;text-align:start;padding:12px 12px 10px}
+.dr-head .dr-logo{filter:none;flex:0 0 34px}
+.dr-head .dr-logo img{width:34px;height:34px}
+.dr-logo img{border-radius:9px}
+.dr-id{flex:1;min-width:0;text-align:start}
+.dr-head .brand{justify-content:flex-start;font-size:14.5px;margin:0;line-height:1.3}
+.dr-head .dr-sub{font-size:11px;line-height:1.3;color:var(--mute)}
+.dr-x{position:static;inset-inline-start:auto;width:32px;height:32px;border-radius:10px;font-size:18px;color:var(--mute);display:grid;place-items:center;order:0}
+.dr-menu{padding:4px 12px 6px;gap:1px}
+.dr-menu .dr-item{min-height:40px}
+
+/* primary action */
+.dr-menu #new,.dr-primary{display:flex;align-items:center;justify-content:center;gap:8px;min-height:42px;border-radius:13px;background:#8B5CF6;color:#fff;font-size:14.5px;font-weight:500;box-shadow:none;border:0}
+.dr-menu #new i{width:18px;height:18px;opacity:1}
+[data-theme=light] .dr-menu #new{background:#7C4DFF;color:#fff;box-shadow:none}
+.dr-menu #new span{flex:0 0 auto}
+
+/* search */
+.dr-search{display:flex;align-items:center;gap:8px;height:38px;border-radius:11px;background:var(--panel2);border:1px solid var(--line);padding:0 10px;margin:10px 0 2px}
+.dr-search svg{width:15px;height:15px;flex:0 0 15px;fill:none;stroke:var(--mute);stroke-width:1.7;stroke-linecap:round}
+.dr-search input{flex:1;min-width:0;background:none;border:0;outline:0;color:var(--text);font:inherit;font-size:13px;text-align:start}
+.dr-search input::-webkit-search-cancel-button{filter:invert(.6)}
+
+/* section labels */
+.dr-sec{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:11px;color:var(--mute);letter-spacing:.3px;margin:11px 6px 4px}
+.dr-sec b{font-size:10.5px;font-weight:500;color:#b9a6ff;background:rgba(139,92,246,.16);border-radius:7px;padding:1px 6px}
+.dr-sec b[hidden]{display:none}
+
+/* chat rows */
+.dr-menu .chat-list{display:flex;flex:0 0 auto;max-height:114px;min-height:0;overflow-y:auto;padding:0;gap:1px}
+.dr-menu .chat-list .item{min-height:36px;padding:6px 10px;border-radius:10px;font-size:13.5px;gap:4px}
+.dr-menu .chat-list .item.on{background:rgba(139,92,246,.16);color:var(--text);box-shadow:none}
+.dr-menu .chat-list .item .del{font-size:13px}
+
+/* rows */
+.dr-item .dr-chev{flex:0 0 auto;color:var(--mute);font-size:15px;line-height:1}
+.dr-item .dr-badge{flex:0 0 auto;font-size:10.5px;font-weight:500;color:#b9a6ff;background:rgba(139,92,246,.16);border-radius:7px;padding:1px 6px}
+.dr-item .dr-badge[hidden]{display:none}
+.dr-menu .dr-item span{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+/* history mode keeps working with the new parts */
+#side.hist .dr-search,#side.hist .dr-sec{display:none}
+#side.hist .dr-menu .dr-item:not(#new):not(#drHist){display:none}
+
+/* footer: account button from auth.js + three icon actions (settings / help / about) */
+.side-bottom{padding:8px 12px calc(10px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:8px}
+.dr-tools{display:flex;gap:6px;justify-content:flex-end}
+.dr-ico{width:38px;height:36px;flex:0 0 38px;display:grid;place-items:center;border:1px solid var(--line);border-radius:11px;background:none;color:var(--mute)}
+.dr-ico:active{background:var(--panel2);color:var(--text)}
+.dr-ico i{display:grid;place-items:center}
+.dr-ico svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.side-bottom #authBtn{margin:0}
+/* delete on a chat row stays reachable but quiet */
+.dr-menu .chat-list .item .del{opacity:.35;font-size:12px;padding:0 2px}
+.dr-menu .chat-list .item.on .del{opacity:.6}
+
+/* short phones (360x640): keep the whole drawer usable without hunting */
+.dr-menu .chat-list{max-height:78px}
+.dr-menu .dr-item{min-height:38px}
+.dr-sec{margin:8px 6px 3px}
+@media (max-height:700px){
+  .dr-head .dr-sub{display:none}
+  .dr-head{padding:10px 12px 8px}
+  .dr-menu #new,.dr-primary{min-height:38px}
+  .dr-search{height:34px;margin:8px 0 2px}
+  .dr-menu .chat-list{max-height:74px}
+  .dr-menu .dr-item{min-height:36px}
+}
+
+/* spacing only: the footer and its three icon buttons must never be clipped on a short phone */
+.side-bottom{padding:6px 12px calc(14px + env(safe-area-inset-bottom));gap:6px}
+.dr-ico{height:32px}
+.dr-menu{padding:4px 12px 4px}
+@media (max-height:700px){
+  .dr-head{padding:10px 12px 8px}
+  .dr-menu #new,.dr-primary{min-height:38px}
+  .dr-search{height:34px;margin:8px 0 2px}
+  .dr-menu .dr-item{min-height:38px}
+  .dr-sec{margin:9px 6px 3px}
+}
+@media (max-height:700px){
+  .dr-menu .chat-list{max-height:70px}
+  .dr-menu .dr-item{min-height:36px}
+  .dr-sec{margin:6px 6px 2px}
+  .dr-search{margin:6px 0 2px}
+  .dr-menu #new,.dr-primary{min-height:36px}
+}
+
+/* ===== approved glass pass (2026-12-05) — values taken from the approved render ===== */
+/* ambient layer: the glass has nothing to blur without it. Fixed behind main (main gets z-index 1). */
+.amb{position:fixed;inset:0;overflow:hidden;pointer-events:none;z-index:0}
+.amb .glow{position:absolute;border-radius:50%}
+.amb .g1{width:330px;height:330px;right:-90px;top:-120px;background:radial-gradient(circle,rgba(150,100,255,.42),rgba(150,100,255,0) 68%)}
+.amb .g2{width:300px;height:300px;left:-120px;top:120px;background:radial-gradient(circle,rgba(58,110,255,.30),rgba(58,110,255,0) 70%)}
+.amb .g3{width:380px;height:300px;right:-40px;bottom:-90px;background:radial-gradient(circle,rgba(140,90,250,.34),rgba(140,90,250,0) 70%)}
+.amb .g4{width:240px;height:240px;left:40px;top:330px;background:radial-gradient(circle,rgba(90,160,255,.14),rgba(90,160,255,0) 70%)}
+.amb .dots{position:absolute;inset:-20px;background-image:radial-gradient(circle,rgba(255,255,255,.085) 1px,transparent 1px);background-size:16px 16px;opacity:.55}
+[data-theme=light] .amb{opacity:.45}
+main{position:relative;z-index:1}
+
+/* top-bar tiles (moon + hamburger). 44px stays: it is the existing touch target in this app. */
+.hbtn{
+  background:linear-gradient(150deg,rgba(255,255,255,.11),rgba(255,255,255,.05));
+  -webkit-backdrop-filter:blur(14px) saturate(160%);backdrop-filter:blur(14px) saturate(160%);
+  border:1px solid rgba(255,255,255,.18);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.30),0 6px 16px -10px rgba(0,0,0,.9);
+  color:#eceaf2;
+}
+[data-theme=light] .hbtn{
+  background:linear-gradient(150deg,rgba(255,255,255,.96),rgba(255,255,255,.72));
+  border-color:rgba(120,90,255,.20);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.95),0 6px 16px -10px rgba(60,40,140,.35);
+  color:#2A2740;
+}
+
+/* suggestion chips: the hero recipe, shrunk to chip size */
+.homechips .chip{
+  position:relative;overflow:hidden;
+  background:
+    radial-gradient(125% 95% at 90% -12%,rgba(178,148,255,.20),rgba(178,148,255,0) 58%),
+    linear-gradient(150deg,rgba(255,255,255,.11) 0%,rgba(255,255,255,.05) 45%,rgba(255,255,255,.02) 100%);
+  -webkit-backdrop-filter:blur(26px) saturate(180%);backdrop-filter:blur(26px) saturate(180%);
+  border:1px solid rgba(255,255,255,.20);
+  box-shadow:0 22px 48px -20px rgba(0,0,0,.9),inset 0 1px 0 rgba(255,255,255,.40),inset 0 -1px 0 rgba(255,255,255,.07);
+  color:var(--text);
+}
+.homechips .chip::after{
+  content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;
+  background:linear-gradient(125deg,rgba(255,255,255,.15) 0%,rgba(255,255,255,.03) 18%,rgba(255,255,255,0) 34%);
+}
+[data-theme=light] .homechips .chip{
+  background:
+    radial-gradient(125% 95% at 90% -12%,rgba(140,100,255,.10),rgba(140,100,255,0) 58%),
+    linear-gradient(150deg,rgba(255,255,255,.97) 0%,rgba(255,255,255,.86) 45%,rgba(255,255,255,.76) 100%);
+  border-color:rgba(120,90,255,.20);
+  box-shadow:0 14px 30px -20px rgba(60,40,140,.45),inset 0 1px 0 rgba(255,255,255,.95),inset 0 -1px 0 rgba(120,90,255,.06);
+}
+
+/* composer bar */
+.bar{
+  background:linear-gradient(150deg,rgba(255,255,255,.13),rgba(255,255,255,.05));
+  -webkit-backdrop-filter:blur(26px) saturate(175%);backdrop-filter:blur(26px) saturate(175%);
+  border:1px solid rgba(255,255,255,.20);
+  box-shadow:0 18px 40px -18px rgba(0,0,0,.95),inset 0 1px 0 rgba(255,255,255,.38);
+}
+[data-theme=light] .bar{
+  background:linear-gradient(150deg,rgba(255,255,255,.97),rgba(255,255,255,.80));
+  border-color:rgba(120,90,255,.22);
+  box-shadow:0 16px 34px -20px rgba(60,40,140,.40),inset 0 1px 0 rgba(255,255,255,.98);
+}
+/* translucent plus; the open (rotated, purple) state keeps its solid look */
+#plus:not(.open){background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.22);color:#d9d6e6}
+[data-theme=light] #plus:not(.open){background:rgba(255,255,255,.78);border-color:rgba(120,90,255,.22);color:#1A1730}
+/* the composer reads as one glass pill, so its inner input area stays transparent */
+.cin{background:transparent}
+
+/* ===== same glass language across the app (2026-12-05) — layout untouched ===== */
+/* drawer panel */
+aside{
+  background:linear-gradient(180deg,rgba(22,19,36,.66),rgba(8,7,12,.78));
+  -webkit-backdrop-filter:blur(30px) saturate(170%);backdrop-filter:blur(30px) saturate(170%);
+  border-inline-end:1px solid rgba(255,255,255,.14);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.18),0 24px 60px -20px rgba(0,0,0,.9);
+}
+[data-theme=light] aside{
+  background:linear-gradient(180deg,rgba(255,255,255,.90),rgba(248,246,255,.94));
+  border-inline-end:1px solid rgba(120,90,255,.16);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.95),0 24px 60px -24px rgba(60,40,140,.35);
+}
+.dr-search{
+  background:linear-gradient(150deg,rgba(255,255,255,.10),rgba(255,255,255,.04));
+  border:1px solid rgba(255,255,255,.16);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.22);
+  -webkit-backdrop-filter:blur(14px) saturate(150%);backdrop-filter:blur(14px) saturate(150%);
+}
+[data-theme=light] .dr-search{background:rgba(255,255,255,.75);border-color:rgba(120,90,255,.18);box-shadow:inset 0 1px 0 rgba(255,255,255,.9)}
+.dr-item:active{background:rgba(255,255,255,.08)}
+.dr-item.on{
+  background:linear-gradient(150deg,rgba(150,110,255,.30),rgba(120,80,240,.16));
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.28),inset 0 0 0 1px rgba(190,160,255,.42),0 10px 24px -14px rgba(118,67,255,.7);
+  color:#fff;
+}
+[data-theme=light] .dr-item.on{
+  background:linear-gradient(150deg,rgba(120,90,255,.16),rgba(120,90,255,.08));
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.9),inset 0 0 0 1px rgba(120,90,255,.30);
+  color:#241a55;
+}
+.side-bottom{
+  background:linear-gradient(180deg,rgba(255,255,255,0),rgba(255,255,255,.05));
+  border-top:1px solid rgba(255,255,255,.09);
+}
+[data-theme=light] .side-bottom{background:linear-gradient(180deg,rgba(255,255,255,0),rgba(120,90,255,.05));border-top-color:rgba(120,90,255,.12)}
+.dr-ico{
+  background:linear-gradient(150deg,rgba(255,255,255,.10),rgba(255,255,255,.045));
+  border:1px solid rgba(255,255,255,.16);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.24);
+  -webkit-backdrop-filter:blur(12px) saturate(150%);backdrop-filter:blur(12px) saturate(150%);
+}
+[data-theme=light] .dr-ico{background:rgba(255,255,255,.85);border-color:rgba(120,90,255,.18);box-shadow:inset 0 1px 0 rgba(255,255,255,.95)}
+
+/* chat: the assistant bubble becomes the glass surface, the user bubble keeps its accent */
+.row.assistant .bubble{
+  background:linear-gradient(150deg,rgba(255,255,255,.10),rgba(255,255,255,.04));
+  border:1px solid rgba(255,255,255,.16);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.22),0 12px 30px -18px rgba(0,0,0,.9);
+  -webkit-backdrop-filter:blur(18px) saturate(160%);backdrop-filter:blur(18px) saturate(160%);
+}
+[data-theme=light] .row.assistant .bubble{
+  background:linear-gradient(150deg,rgba(255,255,255,.96),rgba(255,255,255,.80));
+  border-color:rgba(120,90,255,.16);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.98),0 10px 24px -18px rgba(60,40,140,.35);
+}
+.modes,.src,.filechip{
+  background:linear-gradient(150deg,rgba(255,255,255,.09),rgba(255,255,255,.035));
+  border:1px solid rgba(255,255,255,.15);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.20);
+  -webkit-backdrop-filter:blur(14px) saturate(150%);backdrop-filter:blur(14px) saturate(150%);
+}
+[data-theme=light] .modes,[data-theme=light] .src,[data-theme=light] .filechip{background:rgba(255,255,255,.82);border-color:rgba(120,90,255,.16);box-shadow:inset 0 1px 0 rgba(255,255,255,.95)}
+
+/* secondary screens: let the ambient show through, panels become glass */
+.view{
+  background:
+    radial-gradient(120% 46% at 50% -10%,rgba(150,100,255,.22),rgba(150,100,255,0) 62%),
+    radial-gradient(80% 40% at 92% 4%,rgba(58,110,255,.16),rgba(58,110,255,0) 70%),
+    linear-gradient(180deg,rgba(9,8,14,.92),rgba(5,5,9,.96));
+  -webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px);
+}
+[data-theme=light] .view{
+  background:
+    radial-gradient(120% 46% at 50% -10%,rgba(140,100,255,.14),rgba(140,100,255,0) 62%),
+    linear-gradient(180deg,rgba(250,249,255,.95),rgba(245,243,253,.98));
+}
+[data-theme=dark] .fgrid button,.fgrid button,.facts{
+  background:linear-gradient(150deg,rgba(255,255,255,.10),rgba(255,255,255,.04));
+  border:1px solid rgba(255,255,255,.15);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.22),0 12px 28px -20px rgba(0,0,0,.9);
+  -webkit-backdrop-filter:blur(16px) saturate(155%);backdrop-filter:blur(16px) saturate(155%);
+}
+[data-theme=light] .fgrid button,[data-theme=light] .facts{
+  background:linear-gradient(150deg,rgba(255,255,255,.97),rgba(255,255,255,.84));
+  border-color:rgba(120,90,255,.16);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.98),0 10px 24px -20px rgba(60,40,140,.30);
+}
+
+/* bottom tabs pick up the same glass */
+#tabs{
+  background:linear-gradient(180deg,rgba(20,18,32,.72),rgba(8,7,12,.86));
+  border-top:1px solid rgba(255,255,255,.12);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.16);
+  -webkit-backdrop-filter:blur(22px) saturate(160%);backdrop-filter:blur(22px) saturate(160%);
+}
+[data-theme=light] #tabs{background:linear-gradient(180deg,rgba(255,255,255,.92),rgba(248,246,255,.96));border-top-color:rgba(120,90,255,.14);box-shadow:inset 0 1px 0 rgba(255,255,255,.95)}

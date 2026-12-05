@@ -5,20 +5,23 @@
   const LIM = { maxMs: 4 * 60 * 1000, maxLlm: 8 };
   const ST = { pending: 'قيد الانتظار', running: 'جارٍ التنفيذ', completed: 'مكتملة', failed: 'فشلت', skipped: 'تم تخطيها' };
   const TL = { search: 'بحث على الإنترنت', analyze_file: 'تحليل الملف', analyze: 'تحليل وتلخيص', write_code: 'كتابة كود', report: 'تقرير' };
-  const LLM = ['analyze_file', 'analyze', 'write_code', 'report'];
+  const LLM = ['search', 'analyze_file', 'analyze', 'write_code', 'report'];
   const files = {}; const ctls = {}; const running = {};
   const E = s => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
   const A = async (b, signal) => (await fetch(window.apiUrl ? window.apiUrl('/api/agent') : '/api/agent', { method: 'POST', headers: { 'Content-Type': 'application/json', ...(window.authHdr ? await window.authHdr() : {}) }, body: JSON.stringify(b), signal })).json();
 
   // cheap rule, no model call: a search/analysis verb together with a report/summary/comparison noun, or a file plus a summarise verb
   window.taskDetect = t => {
-    if (t.length < 15) return false;
+    // An explicit "وكيل:" always means the agent, even for a short request.
     if (/^(وكيل|agent)\s*[:：]/i.test(t)) return true;
+    if (t.length < 15) return false;
     const a = /(ابحث|دور على|اجمع|جمّع|حلل|حلّل|قارن|search|research|analy[sz]e|compare)/i.test(t);
     const b = /(تقرير|ملخص|مقارنة|جدول|خطة|report|summary)/i.test(t) && /(اكتب|لخص|لخّص|اعمل|جهز|جهّز|اعد|أعد|write|make|prepare)/i.test(t);
     if (a && b) return true;
     if (/تقرير\s+(عن|حول|شامل)/.test(t)) return true;
-    if (typeof fileText === 'string' && fileText && /(لخص|لخّص|حلل|حلّل|استخرج|تقرير)/.test(t)) return true;
+    // A file plus "summarise" is a normal question, not a multi-step task. Live test: uploading a
+    // txt and writing "لخصلي الملف ده" produced an approval plan card instead of a summary.
+    if (typeof fileText === 'string' && fileText && /(تقرير|مقارنة|خطة)/.test(t) && /(اكتب|اعمل|جهز|جهّز|قارن|حلل|حلّل)/.test(t)) return true;
     return false;
   };
 
@@ -41,13 +44,20 @@
     const k = m.task, ph = k.phase; const mi = cur.msgs.indexOf(m);
     let h = `<div class="ag-card tk" data-mi="${mi}"><h3>🤖 ${ph === 'done' ? 'اكتملت المهمة' : ph === 'approve' ? 'خطة تنفيذ' : ph === 'cancelled' ? 'تم إلغاء المهمة' : ph === 'stopped' ? 'المهمة متوقفة' : 'جارٍ التنفيذ'}</h3>`;
     if (k.plan.summary && ph === 'approve') h += `<div class="ag-note" style="margin:0 0 6px">${E(k.plan.summary)}</div>`;
+    if (ph === 'approve') {
+      const un = (k.plan.unsupported || []).filter(u => !/التقرير النهائي/.test(String(u)));
+      if (un.length) h += `<div class="ag-warn"><b>حاجات مش متاحة للوكيل (مش ضمن الخطة):</b><br>${un.map(E).join('<br>')}</div>`;
+    }
     h += stepsHTML(k);
     if (ph === 'approve') {
-      if (k.plan.unsupported.length) h += `<div class="ag-warn"><b>غير مدعوم حاليًا (لن يُنفذ):</b><br>${k.plan.unsupported.map(E).join('<br>')}</div>`;
       h += `<div class="ag-warn"><b>طلب موافقة:</b> التنفيذ سيرسل بيانات إلى خدمات خارجية:<br>${k.plan.external.map(x => '• ' + E(x)).join('<br>')}<br>كل مهمة تستهلك عدة طلبات من الحد اليومي.</div><div class="ag-row"><button class="ag-btn pri" data-ta="start">موافقة وبدء التنفيذ</button><button class="ag-btn" data-ta="direct">إجابة مباشرة بدل الخطة</button><button class="ag-btn dng" data-ta="cancel">إلغاء</button></div>`;
     } else if (ph === 'running') {
       h += `<div class="ag-row"><button class="ag-btn dng" data-ta="stop">⏹ إيقاف</button></div>`;
-    } else if (ph === 'stopped') {
+    } else if (ph === 'done' || ph === 'stopped') {
+      const bad = k.steps.map((s, i) => s.status === 'failed' ? `• الخطوة ${i + 1}: ${E(s.title)} — ${E(s.error || 'فشلت')}` : '').filter(Boolean);
+      if (bad.length && !running[k.id]) h += `<div class="ag-warn"><b>خطوات لم تكتمل:</b><br>${bad.join('<br>')}</div>`;
+    }
+    if (ph === 'stopped') {
       h += `${k.error ? `<div class="ag-warn">${E(k.error)}</div>` : ''}${!running[k.id] && !k.steps.some(s => s.status === 'failed') && (files[k.id] || !k.hasFile) ? '<div class="ag-row"><button class="ag-btn pri" data-ta="resume">متابعة</button></div>' : ''}`;
     }
     h += '</div>';
@@ -77,7 +87,7 @@
         if (isL) k.llm++;
         const r = await A({ action: 'step', goal: k.goal, step: { title: s.title, tool: s.tool, input: s.input }, results, fileText: files[k.id] || '' }, ctls[k.id].signal);
         if (r.ok) { s.status = 'completed'; s.output = r.output; s.sources = r.sources || []; if (s.tool === 'report') { k.report = r.output; k.sources = r.sources || []; } }
-        else { s.status = 'failed'; s.error = r.error || 'فشلت الخطوة'; k.stopFlag = true; }
+        else { s.status = 'failed'; s.error = r.error || 'فشلت الخطوة'; }
       } catch (e) { if (e.name === 'AbortError') s.status = 'pending'; else { s.status = 'failed'; s.error = 'تعذر الاتصال بالخادم.'; } k.stopFlag = true; }
       render();
     }

@@ -3,7 +3,8 @@
   const LIMITS = { steps: 5, maxMs: 4 * 60 * 1000, maxLlm: 8 };
   const STATUS = { pending: 'قيد الانتظار', running: 'جارٍ التنفيذ', completed: 'مكتملة', failed: 'فشلت', skipped: 'تم تخطيها' };
   const TOOL_LABEL = { search: 'بحث على الإنترنت', analyze_file: 'تحليل الملف', analyze: 'تحليل وتلخيص', write_code: 'كتابة كود', report: 'تقرير' };
-  const LLM_TOOLS = ['analyze_file', 'analyze', 'write_code', 'report'];
+  // search costs one model request too (it asks the model for short queries), so the counter must see it.
+  const LLM_TOOLS = ['search', 'analyze_file', 'analyze', 'write_code', 'report'];
   let hist = JSON.parse(localStorage.agentTasks || '[]');
   let S = fresh();
   let ctl = null, stopFlag = false, running = false;
@@ -11,7 +12,10 @@
   function fresh() { return { phase: 'input', goal: '', fileName: '', fileText: '', plan: null, steps: [], error: '', usedMs: 0, llm: 0, report: '', sources: [], id: 0 }; }
   const saveHist = () => { try { localStorage.agentTasks = JSON.stringify(hist.slice(0, 15)); } catch {} };
   const root = () => document.getElementById('agMain');
-  const A = (u, b, signal) => fetch(u, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(b), signal }).then(r => r.json());
+  // Send the signed-in user's token: without it the server bills every agent call as a guest
+  // (10/day) and tells a signed-in user to create an account he already has.
+  // window.apiUrl so the Android app shell (which sets window.API_BASE) reaches the server too.
+  const A = async (u, b, signal) => fetch(window.apiUrl ? window.apiUrl(u) : u, { method: 'POST', headers: { 'Content-Type': 'application/json', ...(window.authHdr ? await window.authHdr() : {}) }, body: JSON.stringify(b), signal }).then(r => r.json());
 
   // ---- mode switch ----
   function setMode(agent) {
@@ -60,15 +64,18 @@
       h += histHTML();
     } else if (p === 'approve') {
       const pl = S.plan;
-      h += `<div class="ag-card"><h3>خطة التنفيذ</h3>${pl.summary ? `<div class="ag-note" style="margin:0 0 6px">${E(pl.summary)}</div>` : ''}${stepsHTML(false)}
-      ${pl.fallback ? '<div class="ag-warn">هذه خطة افتراضية لأن النموذج لم يرجّع خطة مفهومة.</div>' : ''}
-      ${pl.unsupported?.length ? `<div class="ag-warn"><b>غير مدعوم حاليًا (لن يُنفذ):</b><br>${pl.unsupported.map(E).join('<br>')}</div>` : ''}
+      const un = (pl.unsupported || []).filter(u => !/التقرير النهائي/.test(String(u)));
+      h += `<div class="ag-card"><h3>خطة التنفيذ</h3>${pl.summary ? `<div class="ag-note" style="margin:0 0 6px">${E(pl.summary)}</div>` : ''}
+      ${un.length ? `<div class="ag-warn"><b>حاجات مش متاحة للوكيل (مش ضمن الخطة):</b><br>${un.map(E).join('<br>')}</div>` : ''}
+      ${pl.fallback ? '<div class="ag-warn">هذه خطة افتراضية لأن النموذج لم يرجّع خطة مفهومة.</div>' : ''}${stepsHTML(false)}
+      <div class="ag-note" style="margin:4px 0 0">كل خطوة فوق ليها أداة فعلية، والتقرير النهائي بيتكتب بأداة التقرير.</div>
       <div class="ag-warn"><b>طلب موافقة:</b> التنفيذ سيرسل بيانات إلى خدمات خارجية:<br>${pl.external.map(x => '• ' + E(x)).join('<br>')}<br>الوكيل لا يرسل بريدًا ولا ينشر ولا يعدّل أو يحذف ملفاتك. ملف التقرير لا يُحمَّل إلا لما تضغط تحميل. يستهلك حتى ${pl.llmRequests} طلبات للنموذج.</div>
       <div class="ag-row"><button class="ag-btn pri" data-a="start">موافقة وبدء التنفيذ</button><button class="ag-btn" data-a="back">تعديل الهدف</button><button class="ag-btn dng" data-a="cancel">إلغاء</button></div></div>`;
     } else {
       const done = p === 'done';
       h += `<div class="ag-card"><h3>${done ? 'اكتملت المهمة' : p === 'stopped' ? 'المهمة متوقفة' : 'جارٍ التنفيذ'}${p === 'running' ? ` · الخطوة ${Math.min(S.steps.filter(s => s.status === 'completed').length + 1, S.steps.length)} من ${S.steps.length}` : ''}</h3><div class="ag-note" style="margin:0 0 6px">الهدف: ${E(S.goal)}</div>${!running && (p === 'done' || p === 'stopped') ? `<div class="ag-note" style="margin:0 0 8px">${p === 'done' ? 'تم في' : 'توقفت بعد'} ${Math.max(1, Math.round(S.usedMs / 1000))} ثانية · ${S.llm} طلب للنموذج${p === 'stopped' && S.steps.some(s => s.status === 'failed') ? ' · خطوة فشلت، تقدر تعيدها أو تتخطاها' : ''}</div>` : ''}${stepsHTML(true)}
       ${S.error ? `<div class="ag-warn">${E(S.error)}</div>` : ''}
+      ${!running && S.steps.some(s => s.status === 'failed') ? `<div class="ag-warn"><b>خطوات لم تكتمل:</b><br>${S.steps.map((s, i) => s.status === 'failed' ? `• الخطوة ${i + 1}: ${E(s.title)} — ${E(s.error || 'فشلت')}` : '').filter(Boolean).join('<br>')}<br>${done ? 'التقرير اتعمل من اللي اتوفر، والخطوات دي مذكورة فيه كغير مكتملة.' : 'المهمة توقفت قبل التقرير.'}</div>` : ''}
       <div class="ag-row">${running ? '<button class="ag-btn dng" data-a="stop">⏹ إيقاف</button>' : ''}${p === 'stopped' && !running && !S.steps.some(s => s.status === 'failed') ? '<button class="ag-btn pri" data-a="resume">متابعة</button>' : ''}${!running ? '<button class="ag-btn" data-a="new">مهمة جديدة</button>' : ''}</div></div>`;
       if (done && S.report) {
         h += `<div class="ag-card"><h3>النتيجة النهائية</h3><div class="md">${md(S.report)}</div>${S.sources.length ? '<div class="sources">' + S.sources.map((s, i) => `<a class="src" target="_blank" rel="noopener" href="${AT(s.url)}">[${i + 1}] ${E(s.title)}</a>`).join('') + '</div>' : '<div class="ag-note">لم تُستخدم مصادر إنترنت في هذه المهمة.</div>'}
@@ -119,7 +126,9 @@
         if (isLlm) S.llm++;
         const r = await A('/api/agent', { action: 'step', goal: S.goal, step: { title: s.title, tool: s.tool, input: s.input }, results, fileText: S.fileText }, ctl.signal);
         if (r.ok) { s.status = 'completed'; s.output = r.output; s.sources = r.sources || []; if (s.tool === 'report') { S.report = r.output; S.sources = r.sources || []; } }
-        else { s.status = 'failed'; s.error = r.error || 'فشلت الخطوة'; stopFlag = true; }
+        // The server answered with a step error (a tool found nothing, a source was down).
+        // The step is shown as failed, and the task still continues to the report from what it has.
+        else { s.status = 'failed'; s.error = r.error || 'فشلت الخطوة'; }
       } catch (e) {
         if (stepTimedOut) { s.status = 'failed'; s.error = 'الخطوة خدت أكتر من 45 ثانية. جرب تعيدها، ولو بتتكرر اختصر الهدف أو قسّمه لخطوات أقل.'; stopFlag = true; }
         else if (e.name === 'AbortError') { s.status = 'pending'; stopFlag = true; }
@@ -130,7 +139,7 @@
     S.usedMs = base + Date.now() - t0;
     running = false; ctl = null;
     const last = S.steps[S.steps.length - 1];
-    S.phase = (last.status === 'completed' || last.status === 'skipped') && !S.steps.some(s => s.status === 'failed') ? 'done' : 'stopped';
+    S.phase = (last.status === 'completed' || last.status === 'skipped') ? 'done' : 'stopped';
     record(); render();
   }
   function record() {
@@ -166,9 +175,18 @@
     if (e.target.id !== 'agFile') return;
     const f = e.target.files[0]; if (!f) return;
     S.goal = document.getElementById('agGoal')?.value ?? S.goal;
+    if (f.size > 2.8 * 1024 * 1024) { S.error = 'الملف كبير. الحد الأقصى حوالي 2.8 ميجا.'; e.target.value = ''; render(); return; }
     const b64 = await new Promise(r => { const x = new FileReader(); x.onload = () => r(x.result.split(',')[1]); x.readAsDataURL(f); });
-    try { const r = await A('/api/extract', { name: f.name, data: b64 }); if (r.error) { S.error = r.error; } else { S.fileText = r.text; S.fileName = f.name; S.error = ''; } }
-    catch { S.error = 'تعذر رفع الملف.'; }
+    try {
+      const r = await A('/api/extract', { name: f.name, data: b64 });
+      // A failed or empty extract used to leave the previous file attached, so the plan ran on
+      // the wrong document. Clear the attachment whenever the new one did not produce text.
+      if (r.error) { S.error = r.error; S.fileText = ''; S.fileName = ''; }
+      else if (r.empty || !String(r.text || '').trim()) { S.error = r.warning || 'مفيش نص يتقرى في الملف ده.'; S.fileText = ''; S.fileName = ''; }
+      else { S.fileText = r.text; S.fileName = f.name; S.error = ''; }
+    }
+    catch { S.error = 'تعذر رفع الملف.'; S.fileText = ''; S.fileName = ''; }
+    try { e.target.value = ''; } catch {}
     render();
   });
   window.addEventListener('beforeunload', e => { if (running) { e.preventDefault(); e.returnValue = ''; } });

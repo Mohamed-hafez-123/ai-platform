@@ -28,7 +28,17 @@ if (devId) {
 
 let chats = JSON.parse(localStorage.chats || '[]');
 let cur = null, imageData = '', fileText = '', fileName = '', webOn = true, imgOn = false, ttsOn = false, busy = false;
-const save = () => { let n = 60; while (n > 0) { try { localStorage.chats = JSON.stringify(chats.slice(0, n)); break; } catch { n = Math.floor(n / 2); } } if (window.syncPush) window.syncPush(); };
+// Storage can fill up (generated images are data URLs). Dropping whole chats to fit threw away
+// conversations; drop the images in older chats first and keep every chat's text.
+const save = () => {
+  const noOldImgs = k => chats.slice(0, k).map((c, i) => i < 5 ? c : ({ ...c, msgs: (c.msgs || []).map(m => (m && m.img) ? { ...m, img: '' } : m) }));
+  let n = 150;
+  while (n > 0) {
+    try { localStorage.chats = JSON.stringify(chats.slice(0, n)); break; }
+    catch { try { localStorage.chats = JSON.stringify(noOldImgs(n)); break; } catch { n = Math.floor(n / 2); } }
+  }
+  if (window.syncPush) window.syncPush();
+};
 
 // theme
 const applyTheme = t => { document.documentElement.dataset.theme = t; localStorage.theme = t; $('#theme').textContent = 'الوضع: ' + (t === 'dark' ? 'داكن' : 'فاتح'); };
@@ -41,11 +51,26 @@ const side = (open) => { $('#side').classList.toggle('open', open); $('#scrim').
 $('#menu').onclick = () => side(true); $('#scrim').onclick = () => side(false);
 
 
-// ---- math (KaTeX) ----
+// ---- math (KaTeX), loaded on demand: ~292 KB the app no longer pays for on every visit ----
+const KATEX_CSS = 'https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css';
+const KATEX_JS = 'https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js';
+let katexState = 0; // 0 = not started, 1 = loading, 2 = ready, -1 = failed
+function loadKatex(){
+  if (katexState) return;
+  katexState = 1;
+  try {
+    const c = document.createElement('link'); c.rel = 'stylesheet'; c.href = KATEX_CSS; c.crossOrigin = 'anonymous'; document.head.append(c);
+    const s = document.createElement('script'); s.src = KATEX_JS; s.crossOrigin = 'anonymous'; s.defer = true;
+    s.onload = () => { katexState = 2; try { window.__katexReady && window.__katexReady(); } catch (e) {} };
+    s.onerror = () => { katexState = -1; };
+    document.head.append(s);
+  } catch (e) { katexState = -1; }
+}
 function katexOk(){ return !!(window.katex && window.katex.renderToString); }
 function mathHtml(tex, display){
   let html = '';
   if (katexOk()) { try { html = window.katex.renderToString(tex, { displayMode: display, throwOnError: false, strict: false, output: 'html', trust: false }); } catch (e) { html = ''; } }
+  if (!html && !katexOk()) { loadKatex(); }
   if (!html) return `<span class="math-raw" dir="ltr">${esc((display ? '$$' : '$') + tex + (display ? '$$' : '$'))}</span>`;
   return `<span class="${display ? 'math-block' : 'math-inline'}" dir="ltr">${html}</span>`;
 }
@@ -78,7 +103,9 @@ function extractMath(src, store){
   }
   return out;
 }
-window.__katexReady = () => { try { render(); } catch (e) {} };
+// Re-render once KaTeX lands, but never while a reply is still streaming: render() rebuilds the
+// transcript from saved messages, which would blank the bubble that is being written into.
+window.__katexReady = () => { try { if ($('#send').classList.contains('stop')) return; render(); } catch (e) {} };
 
 // markdown
 function md(src) {
@@ -89,6 +116,10 @@ function md(src) {
   let h = esc(src);
   h = h.replace(/`([^`\n]+)`/g, '<code>$1</code>').replace(/\*\*([^*\n]+)\*\*/g, '<b>$1</b>')
     .replace(/\[([^\]]+)\]\((https?:[^)\s]+)\)/g, '<a target="_blank" rel="noopener" href="$2">$1</a>');
+  // Bare URLs in a reply were plain text: the model cites links and the user could not tap them.
+  // Only text outside an existing anchor is linkified, and code/math are already placeholders here.
+  const linkify = str => str.split(/(<a [^>]*>[\s\S]*?<\/a>)/g).map((seg, i) => i % 2 ? seg : seg.replace(/(^|[\s(])(https?:\/\/[^\s<>"')\]]+)/g, (m, pre, url) => pre + `<a target="_blank" rel="noopener" href="${url}">${url}</a>`)).join('');
+  h = linkify(h);
   const out = []; let list = null;
   const close = () => { if (list) { out.push(`</${list}>`); list = null; } };
   const L = h.split('\n');
@@ -113,7 +144,7 @@ function md(src) {
   }).replace(/<p><\/p>/g, '').replace(/<p>(<div class="codeblock">)/g, '$1').replace(/(<\/div>)<\/p>/g, '$1');
 }
 
-function newChat() { window.__picked = 1; cur = { id: Date.now(), title: 'محادثة جديدة', msgs: [] }; chats.unshift(cur); save(); render(); side(false); const L = $('#list'); if (L) L.classList.remove('open'); }
+function newChat() { window.__picked = 1; const emp = chats.find(c => c && !(c.msgs && c.msgs.length)); if (emp) { chats = [emp, ...chats.filter(c => c !== emp)]; cur = emp; save(); render(); side(false); const L0 = $('#list'); if (L0) L0.classList.remove('open'); return; } cur = { id: Date.now(), title: 'محادثة جديدة', msgs: [] }; chats.unshift(cur); save(); render(); side(false); const L = $('#list'); if (L) L.classList.remove('open'); }
 function renderList() {
   const l = $('#list'); l.innerHTML = '';
   chats.filter(c => c.msgs && c.msgs.length).forEach(c => {
@@ -124,7 +155,13 @@ function renderList() {
     const label = (!dflt && t0) || (first && String(first.content).replace(/\s+/g, ' ').trim().slice(0, 40)) || t0 || 'محادثة جديدة';
     d.innerHTML = `<span class="t">${esc(label)}</span><button class="del" title="حذف">🗑</button>`;
     d.onclick = () => { window.__picked = 1; cur = c; save(); render(); side(false); const L = $('#list'); if (L) L.classList.remove('open'); };
-    d.querySelector('.del').onclick = e => { e.stopPropagation(); chats = chats.filter(x => x !== c); if (cur === c) cur = chats[0] || null; if (!cur) newChat(); else { save(); render(); } };
+    // The delete button is invisible until hover, so on a phone it was an unmarked tap target that
+    // removed a chat instantly with no way back. Ask first.
+    d.querySelector('.del').onclick = e => {
+      e.stopPropagation();
+      if (!confirm('تحذف المحادثة «' + label.slice(0, 40) + '»؟ مش هينفع ترجعها.')) return;
+      chats = chats.filter(x => x !== c); if (cur === c) cur = chats[0] || null; if (!cur) newChat(); else { save(); render(); }
+    };
     l.append(d);
   });
 }
@@ -148,10 +185,18 @@ function render() {
   cur.msgs.forEach(m => {
     const r = document.createElement('div'); r.className = 'row ' + m.role;
     let inner;
-    try { inner = `<div class="avatar">✦</div><div class="bubble">${bubbleHTML(m)}${m.role === 'assistant' && m.content ? '<div class="actions"><button type="button" class="cp">نسخ</button></div>' : ''}</div>`; }
+    try { inner = `<div class="avatar">✦</div><div class="bubble">${bubbleHTML(m)}${m.role === 'assistant' && m.content ? '<div class="actions"><button type="button" class="cp">نسخ</button>' + (m.failed ? '<button type="button" class="rt">↻ حاول تاني</button>' : '') + '</div>' : ''}</div>`; }
     catch (e) { inner = '<div class="avatar">✦</div><div class="bubble"><div class="md">تعذر عرض هذه الرسالة.</div></div>'; try { console.warn('render msg', e); } catch {} }
     r.innerHTML = inner;
     const cp = r.querySelector('.cp'); if (cp) cp.onclick = () => { navigator.clipboard.writeText(m.content); cp.textContent = 'تم'; setTimeout(() => cp.textContent = 'نسخ', 1200); };
+    const rt = r.querySelector('.rt'); if (rt) rt.onclick = () => {
+      if (busy) return;
+      const lastUser = [...cur.msgs].reverse().find(x => x && x.role === 'user' && x.content);
+      if (!lastUser) { render(); return; }
+      cur.msgs = cur.msgs.filter(x => x !== m);
+      const i = cur.msgs.lastIndexOf(lastUser); if (i >= 0) cur.msgs.splice(i, 1);
+      $('#q').value = lastUser.content; autosize(); save(); render(); send();
+    };
     box.append(r);
   });
   box.querySelectorAll('.codeblock .copy').forEach(b => b.onclick = () => { navigator.clipboard.writeText(b.closest('.codeblock').querySelector('code').textContent); b.textContent = 'تم النسخ'; setTimeout(() => b.textContent = 'نسخ', 1200); });
@@ -161,14 +206,17 @@ function render() {
 const post = async (u, b) => (await fetch(window.apiUrl ? window.apiUrl(u) : u, { method: 'POST', headers: { 'Content-Type': 'application/json', ...(window.authHdr ? await window.authHdr() : {}) }, body: JSON.stringify(b) })).json();
 
 let abortCtl = null;
+let sendAt = 0;
 const SEND_PLANE = '<svg viewBox="0 0 24 24" width="21" height="21" aria-hidden="true"><path d="M3.4 11.2 19.8 4.1c1-.4 1.9.5 1.5 1.5l-7.1 16.4c-.4 1-1.9 1-2.3 0l-2.3-5.6-5.6-2.3c-1-.4-1-1.9 0-2.3Z" fill="#fff"/></svg>';
 const SEND_STOP = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><rect x="5" y="5" width="14" height="14" rx="3" fill="#fff"/></svg>';
 const setSendBtn = on => { const b = $('#send'); b.innerHTML = on ? SEND_STOP : SEND_PLANE; b.setAttribute('aria-label', on ? 'إيقاف' : 'إرسال'); b.classList.toggle('stop', on); };
 async function send(opts) {
-  const t = $('#q').value.trim(); if (!t || busy) return;
+  let t = $('#q').value.trim(); if (!t || busy) return;
+  // The server keeps the first 8000 characters of a message; say so instead of cutting it silently.
+  if (t.length > 8000) { t = t.slice(0, 8000); alert('الرسالة طويلة (أكثر من 8000 حرف)، فهبعت أول 8000 حرف. لو عندك نص أطول، ارفعه كملف من زر + وهقراه كله.'); }
   $('#q').value = ''; autosize();
   if (!cur.msgs.length) cur.title = t.slice(0, 32);
-  cur.msgs.push({ role: 'user', content: t }); busy = true; setSendBtn(true); abortCtl = new AbortController(); render();
+  cur.msgs.push({ role: 'user', content: t }); busy = true; sendAt = Date.now(); setSendBtn(true); abortCtl = new AbortController(); render();
   const useImg = imgOn || (!imageData && imgDetect(t));
   try {
     if (!useImg && !imageData && !(opts && opts.noTask) && window.taskDetect && window.taskDetect(t) && await window.taskStart(t)) { busy = false; abortCtl = null; setSendBtn(false); save(); render(); return; }
@@ -187,7 +235,7 @@ async function send(opts) {
       imgOn = false; if ($('#img')) $('#img').classList.remove('on'); // back to normal chat after one image
     } else {
       const m = { role: 'assistant', content: '', sources: [] }; let started = false;
-      const res = await fetch(window.apiUrl ? window.apiUrl('/api/chat') : '/api/chat', { method: 'POST', signal: abortCtl.signal, headers: { 'Content-Type': 'application/json', ...(window.authHdr ? await window.authHdr() : {}) }, body: JSON.stringify({ messages: cur.msgs.filter(x => !x.img && x.content).map(({ role, content }) => ({ role, content })), useSearch: webOn, fileText, image: imageData, stream: true, memory: memEnabled() ? memGet() : [] }) });
+      const res = await fetch(window.apiUrl ? window.apiUrl('/api/chat') : '/api/chat', { method: 'POST', signal: abortCtl.signal, headers: { 'Content-Type': 'application/json', ...(window.authHdr ? await window.authHdr() : {}) }, body: JSON.stringify({ messages: cur.msgs.filter(x => !x.img && x.content && !x.failed && !/^⏹ تم الإيقاف\.?$/.test(String(x.content).trim())).map(({ role, content }) => ({ role, content })), useSearch: webOn, fileText, image: imageData, stream: true, memory: memEnabled() ? memGet() : [] }) });
       if (/^application\/json/.test(res.headers.get('content-type') || '')) {
         const r = await res.json(); cur.msgs.push({ role: 'assistant', content: r.reply || r.error || 'حصل خطأ، جرب تاني.', sources: r.sources, searched: !!webOn });
       } else {
@@ -203,7 +251,7 @@ async function send(opts) {
           }
         }
         m.searched = !!webOn;
-        if (!m.content) { m.content = err || 'حصل خطأ، جرب تاني.'; if (!started) cur.msgs.push(m); }
+        if (!m.content) { m.content = err || 'حصل خطأ، جرب تاني.'; m.failed = true; if (!started) cur.msgs.push(m); }
         else if (!started) cur.msgs.push(m);
         if (ttsOn && m.content) { const u = new SpeechSynthesisUtterance(m.content.replace(/[`*#]/g, '')); u.lang = 'ar-EG'; speechSynthesis.speak(u); }
       }
@@ -211,14 +259,16 @@ async function send(opts) {
   } catch (e) {
     const last = cur.msgs[cur.msgs.length - 1];
     if (e.name === 'AbortError') { if (!(last && last.role === 'assistant')) cur.msgs.push({ role: 'assistant', content: '⏹ تم الإيقاف.' }); else if (last.content) last.content += '\n\n⏹ تم الإيقاف.'; }
-    else cur.msgs.push({ role: 'assistant', content: 'تعذر الاتصال بالخادم، جرب تاني.' });
+    else cur.msgs.push({ role: 'assistant', content: 'تعذر الاتصال بالخادم، جرب تاني.', failed: true });
   }
   busy = false; abortCtl = null; setSendBtn(false); save(); render();
 }
 const autosize = () => { const q = $('#q'); q.style.height = 'auto'; q.style.height = Math.min(q.scrollHeight, 180) + 'px'; };
 $('#q').oninput = autosize;
 $('#q').onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); if (!busy) send(); } };
-$('#f').onsubmit = e => { e.preventDefault(); if (busy) { abortCtl && abortCtl.abort(); return; } send(); };
+// A double tap on send used to abort the message it had just sent (the button becomes stop at
+// once). Ignore stop taps for the first moment of a request; a real stop still works after that.
+$('#f').onsubmit = e => { e.preventDefault(); if (busy) { if (Date.now() - sendAt > 900) abortCtl && abortCtl.abort(); return; } send(); };
 $('#new').onclick = newChat;
 const toggle = (id, get, set) => { $(id).onclick = () => { set(!get()); $(id).classList.toggle('on', get()); }; };
 if (webOn && $('#web')) $('#web').classList.add('on');
@@ -227,12 +277,14 @@ toggle('#web', () => webOn, v => webOn = v); toggle('#img', () => imgOn, v => im
 $('#cam').onchange = () => { const f = $('#cam').files[0]; if (!f) return; const dt = new DataTransfer(); dt.items.add(f); $('#file').files = dt.files; $('#file').dispatchEvent(new Event('change')); $('#cam').value = ''; };
 $('#file').onchange = async e => {
   const f = e.target.files[0]; if (!f) return;
-  if (/^image\//.test(f.type)) { imageData = await shrink(f); fileName = f.name; const c = $('#filechip'); c.hidden = false; c.innerHTML = `📷 ${esc(f.name)} <button type="button">✕</button>`; c.querySelector('button').onclick = () => { imageData = ''; c.hidden = true; $('#file').value = ''; }; return; }
+  if (/^image\//.test(f.type)) { imageData = await shrink(f); fileName = f.name; const c = $('#filechip'); const fs = f.size >= 1048576 ? (f.size / 1048576).toFixed(1) + ' \u0645\u064a\u062c\u0627' : Math.max(1, Math.round(f.size / 1024)) + ' \u0643.\u0628'; c.hidden = false; c.innerHTML = `📷 ${esc(f.name)} <span class="fz">${fs}</span> <button type="button">✕</button>`; c.querySelector('button').onclick = () => { imageData = ''; c.hidden = true; $('#file').value = ''; }; return; }
+  if (f.size > 2.8 * 1024 * 1024) { alert('الملف كبير (' + (f.size / 1048576).toFixed(1) + ' ميجا). الحد الأقصى حوالي 2.8 ميجا. جرب ملف أصغر أو قسّمه.'); e.target.value = ''; return; }
   const b64 = await new Promise(r => { const x = new FileReader(); x.onload = () => r(x.result.split(',')[1]); x.readAsDataURL(f); });
-  const r = await post('/api/extract', { name: f.name, data: b64 });
-  if (r.error) { alert(r.error); return; }
-  fileText = r.text; fileName = f.name;
-  const c = $('#filechip'); c.hidden = false; c.innerHTML = `📄 ${esc(f.name)} <button type="button">✕</button>`;
+    let r; try { r = await post('/api/extract', { name: f.name, data: b64 }); } catch { r = { error: 'تعذر رفع الملف. اتأكد من النت وجرب تاني.' }; }
+  if (r.error) { alert(r.error); e.target.value = ''; return; }
+  if (r.empty || !String(r.text || '').trim()) { alert(r.warning || 'مفيش نص يتقرى في الملف ده.'); e.target.value = ''; return; }
+fileText = r.text; fileName = f.name;
+  const c = $('#filechip'); const fs = f.size >= 1048576 ? (f.size / 1048576).toFixed(1) + ' \u0645\u064a\u062c\u0627' : Math.max(1, Math.round(f.size / 1024)) + ' \u0643.\u0628'; c.hidden = false; c.innerHTML = `📄 ${esc(f.name)} <span class="fz">${fs}</span> <button type="button">✕</button>`;
   c.querySelector('button').onclick = () => { fileText = ''; c.hidden = true; $('#file').value = ''; };
 };
 async function shrink(file) {

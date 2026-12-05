@@ -45,9 +45,9 @@
   const setActive = el => { document.querySelectorAll('.dr-item').forEach(x => x.classList.toggle('on', x === el)); };
   act('#drClose', close);
   act('#new', () => { histOff(); setActive($('#new')); });
-  act('#drHist', () => { const o = $('#list').classList.toggle('open'); $('#side').classList.toggle('hist', o); });
+  act('#drHist', () => { const l = $('#list'); if (l) l.classList.add('open'); $('#side').classList.add('hist'); });
   act('#drAgent', () => { close(); if (window.__agentOpen) window.__agentOpen(); });
-  act('#drImg', () => { if (window.showView) { showView('img'); return; } close(); if (!$('#img').classList.contains('on')) $('#img').click(); $('#q').placeholder = 'صف الصورة التي تريد إنشاءها...'; $('#q').focus(); });
+  act('#drImg', () => { if (window.showView) { close(); showView('img'); return; } close(); if (!$('#img').classList.contains('on')) $('#img').click(); $('#q').placeholder = 'صف الصورة التي تريد إنشاءها...'; $('#q').focus(); });
   act('#drWeb', () => { close(); if (!$('#web').classList.contains('on')) $('#web').click(); $('#q').focus(); });
   act('#drFile', () => { close(); $('#file').click(); });
   act('#drCode', () => { close(); try { if (window.showView) window.showView('chat'); } catch (e) {} const q = $('#q'); if (q) { q.value = 'اكتب لي كود بايثون يطبع الأرقام من 1 إلى 10 ثم شغّله'; q.focus(); } });
@@ -59,9 +59,44 @@
   act('#clrChats', () => { if (confirm('مسح كل المحادثات؟')) { chats = []; newChat(); $('#setModal').hidden = true; } });
   // placeholder reset when image mode is turned off
   act('#img', () => setTimeout(() => { $('#q').placeholder = $('#img').classList.contains('on') ? 'صف الصورة التي تريد إنشاءها...' : 'اسأل أي حاجة...'; }, 50));
+  // ---- drawer: real counts and a real search over the saved conversations ----
+  (() => {
+    const list = $('#list'), count = $('#drCount'), libCount = $('#drLibCount'), box = $('#drSearch');
+    const norm = t => String(t || '').replace(/[\u064B-\u0652\u0670]/g, '').replace(/[أإآ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه').toLowerCase();
+    const refresh = () => {
+      if (!list) return;
+      const rows = [...list.children];
+      if (count) { count.textContent = String(rows.length); count.hidden = !rows.length; }
+      const q = norm(box && box.value).trim();
+      rows.forEach(r => {
+        const t = norm((r.querySelector('.t') || r).textContent);
+        r.style.display = !q || t.includes(q) ? '' : 'none';
+      });
+    };
+    const lib = () => {
+      if (!libCount) return;
+      let n = 0;
+      try { (chats || []).forEach(c => (c.msgs || []).forEach(m => { if (m.img) n++; })); } catch (e) {}
+      libCount.textContent = String(n); libCount.hidden = !n;
+    };
+    if (list) { new MutationObserver(() => { refresh(); lib(); }).observe(list, { childList: true, subtree: true, characterData: true }); refresh(); lib(); }
+    if (box) box.addEventListener('input', refresh);
+  })();
   $('#menu').onclick = () => side(true);
   // always open on the robot home (a fresh empty chat); old chats stay in the drawer
   if (chats[0] && chats[0].msgs && chats[0].msgs.length) newChat(); else if (chats[0]) { cur = chats[0]; render(); }
   // memory moved into the settings modal: close settings first so only one sheet is open
   act('#memBtn', () => { const s = $('#setModal'); if (s) s.hidden = true; });
+})();
+
+// Only one modal/sheet visible at a time: opening one hides the others.
+(() => {
+  const mo = new MutationObserver(list => {
+    for (const m of list) {
+      const t = m.target;
+      if (!t.classList || !t.classList.contains('modal') || t.hidden) continue;
+      document.querySelectorAll('.modal').forEach(o => { if (o !== t && !o.hidden) o.hidden = true; });
+    }
+  });
+  mo.observe(document.body, { subtree: true, attributes: true, attributeFilter: ['hidden'] });
 })();

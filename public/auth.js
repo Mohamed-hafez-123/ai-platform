@@ -96,7 +96,7 @@
   async function push() {
     if (!user || pulling) return;
     try {
-      const chatsJ = JSON.parse(JSON.stringify(chats.slice(0, 60), strip));
+      const chatsJ = JSON.parse(JSON.stringify(chats.slice(0, 150), strip));
       let mem = []; try { mem = JSON.parse(localStorage.mem || '[]'); } catch {}
       const { error } = await sb.from('user_data').upsert({ user_id: user.id, chats: chatsJ, memory: mem, updated_at: new Date().toISOString() });
       if (error) console.warn('sync push', error.message);
@@ -108,10 +108,25 @@
     try {
       const { data, error } = await sb.from('user_data').select('chats,memory').eq('user_id', user.id).maybeSingle();
       if (error) { console.warn('sync pull', error.message); return; }
-      const local = chats.filter(c => c.msgs && c.msgs.length);
+      // Keep empty chats in the merge: dropping them made a brand-new chat (or the one being
+      // started) disappear and the view jump to another conversation.
+      const local = chats.filter(c => c && Array.isArray(c.msgs));
       let rc = (data && data.chats) || [], rm = (data && data.memory) || [];
-      const ids = new Set(rc.map(c => c.id));
-      const merged = rc.concat(local.filter(c => !ids.has(c.id))).sort((a, b) => b.id - a.id).slice(0, 60);
+      // Merge per chat instead of letting the server copy win blindly: a device that was offline
+      // can hold a longer version of the same chat, and the old merge threw it away.
+      const byId = new Map();
+      for (const c of rc) byId.set(String(c.id), c);
+      for (const c of local) {
+        const k = String(c.id);
+        const prev = byId.get(k);
+        if (!prev) { byId.set(k, c); continue; }
+        const pn = (prev.msgs || []).length, ln = (c.msgs || []).length;
+        // Images are stripped before upload (a data URL would blow the row size), so on equal
+        // length the local copy can be the only one that still has them.
+        const imgs = x => (x.msgs || []).filter(m => m && m.img).length;
+        if (ln > pn || (ln === pn && imgs(c) > imgs(prev))) byId.set(k, c);
+      }
+      const merged = [...byId.values()].sort((a, b) => b.id - a.id).slice(0, 150);
       let lm = []; try { lm = JSON.parse(localStorage.mem || '[]'); } catch {}
       const mm = rm.concat(lm.filter(x => !rm.includes(x))).slice(0, 20);
       chats = merged; localStorage.mem = JSON.stringify(mm);
