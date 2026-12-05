@@ -100,14 +100,37 @@ async function runStep(body) {
   const prior = results.slice(0, MAX_STEPS).map(r => ({ title: clip(r.title, 80), tool: clip(r.tool, 20), status: r.status, output: clip(r.output, 2400), sources: Array.isArray(r.sources) ? r.sources.slice(0, 6) : [] }));
 
   if (tool === 'search') {
-    const q = clip(step.input || goal, 120);
-    const STOP = /^(عن|في|من|على|و|معلومات|مميزات|عيوب|ومميزاتها|وعيوبها|مميزاتها|عيوبها|ابحث|بحث|تقرير|ملخص|لخص|اكتب|شرح|اشرح|حول|مع|إلى|الى|ثم|the|of|and|about|pros|cons|advantages|disadvantages)$/i;
-    const core = q.split(/\s+/).filter(w => !STOP.test(w)).slice(0, 4).join(' ');
-    let found = [];
-    for (const cand of [core, q]) { if (cand && !found.length) found = await searchRich(cand); }
-    if (!found.length) { const short = q.split(/\s+/).slice(0, 2).join(' '); if (short) found = await searchRich(short); }
-    if (!found.length) return done({ ok: false, error: `لم أجد نتائج على ويكيبيديا للبحث: ${q}` });
-    return done({ ok: true, output: found.map(s => `- ${s.title}: ${s.extract}`).join('\n'), sources: found.map(s => ({ title: s.title, url: s.url })) });
+    const raw = clip(step.input || goal, 160);
+    const STOP = /^(عن|في|من|على|و|أو|او|ثم|مع|إلى|الى|هو|هي|ما|ماذا|كيف|لماذا|أحدث|احدث|أفضل|افضل|معلومات|مميزات|عيوب|ومميزاتها|وعيوبها|مميزاتها|عيوبها|ابحث|بحث|تقرير|ملخص|لخص|اكتب|شرح|اشرح|حول|خلال|كوكب|the|of|and|about|pros|cons|advantages|disadvantages|what|how|why)$/i;
+    const words = raw.split(/\s+/).map(w => w.replace(/[^\p{L}\p{N}-]/gu, '')).filter(Boolean);
+    const core = words.filter(w => !STOP.test(w)).slice(0, 4).join(' ');
+    // Latin words in the request (names, missions, years) make a far better English query than a
+    // long Arabic sentence does on any Wikipedia.
+    const latin = (raw.match(/[A-Za-z][A-Za-z0-9-]{2,}/g) || []).slice(0, 5).join(' ');
+    const queries = [];
+    for (const cand of [latin, core, words.slice(0, 2).join(' '), raw]) if (cand && !queries.includes(cand)) queries.push(cand);
+    const pool = [];
+    for (const cand of queries) {
+      if (pool.length >= 8) break;
+      const found = await searchRich(cand);
+      for (const f of found) if (!pool.some(r => r.url === f.url)) pool.push(f);
+    }
+    if (!pool.length) return done({ ok: false, error: `لم أجد نتائج على ويكيبيديا للبحث: ${raw}` });
+    // A shared word is not relevance: score each page against the request's own keywords and keep
+    // the ones that actually match, so the report is not built on unrelated articles.
+    const kws = [...new Set([...goal.split(/\s+/), ...raw.split(/\s+/)].map(w => w.replace(/[^\p{L}\p{N}]/gu, '')).filter(w => w.length >= 3 && !STOP.test(w)))].slice(0, 12);
+    const scored = pool.map(r => {
+      const hay = (r.title + ' ' + r.extract).toLowerCase();
+      const s = kws.reduce((a, k) => a + (hay.includes(k.toLowerCase()) ? 1 : 0), 0);
+      return { ...r, s };
+    }).sort((a, b) => b.s - a.s);
+    const strong = scored.filter(r => r.s >= 2);
+    // Prefer pages matching at least two of the request's keywords; with fewer than three of
+    // those, top up with single matches so the report still has enough material.
+    const use = (strong.length >= 3 ? strong.slice(0, 4) : [...strong, ...scored.filter(r => r.s === 1)].slice(0, 4));
+    const good = strong;
+    log({ action: 'search', queries, pool: pool.length, matched: good.length, top: use.map(r => r.s) });
+    return done({ ok: true, output: use.map(s => `- ${s.title}: ${s.extract}`).join('\n'), sources: use.map(s => ({ title: s.title, url: s.url })) });
   }
 
   const srcs = numberedSources(prior);
