@@ -153,7 +153,7 @@ const num = (v, d) => { const n = Number(v); return Number.isFinite(n) && n > 0 
 const DAILY = {
   user: num(process.env.LIMIT_USER, num(process.env.LIMIT_CHAT, 40)),
   guest: num(process.env.LIMIT_GUEST, 10),
-  global: num(process.env.LIMIT_GLOBAL, 300),
+  global: num(process.env.LIMIT_GLOBAL, 600),
   kb: num(process.env.LIMIT_KB, 200),
   // Abuse backstop for guests: a forged device id must not be enough to dodge the limit, so every
   // guest request also counts against its IP with a much higher ceiling.
