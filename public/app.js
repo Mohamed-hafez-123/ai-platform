@@ -40,11 +40,52 @@ $('#theme').onclick = flip; $('#theme2').onclick = flip;
 const side = (open) => { $('#side').classList.toggle('open', open); $('#scrim').classList.toggle('show', open); };
 $('#menu').onclick = () => side(true); $('#scrim').onclick = () => side(false);
 
+
+// ---- math (KaTeX) ----
+function katexOk(){ return !!(window.katex && window.katex.renderToString); }
+function mathHtml(tex, display){
+  let html = '';
+  if (katexOk()) { try { html = window.katex.renderToString(tex, { displayMode: display, throwOnError: false, strict: false, output: 'html', trust: false }); } catch (e) { html = ''; } }
+  if (!html) return `<span class="math-raw" dir="ltr">${esc((display ? '$$' : '$') + tex + (display ? '$$' : '$'))}</span>`;
+  return `<span class="${display ? 'math-block' : 'math-inline'}" dir="ltr">${html}</span>`;
+}
+// Pull closed math segments out before escaping. An unclosed delimiter (streaming) stays plain text.
+function extractMath(src, store){
+  const keep = (tex, display) => { store.push({ tex, display }); return `\u0001${store.length - 1}\u0001`; };
+  let out = '', i = 0; const n = src.length;
+  while (i < n) {
+    const c = src[i];
+    if (c === '\\' && (src[i + 1] === '[' || src[i + 1] === '(')) {
+      const close = src[i + 1] === '[' ? '\\]' : '\\)';
+      const j = src.indexOf(close, i + 2);
+      if (j > -1) { const t = src.slice(i + 2, j).trim(); if (t) { out += keep(t, src[i + 1] === '['); i = j + 2; continue; } }
+    }
+    if (c === '$' && src[i + 1] === '$') {
+      const j = src.indexOf('$$', i + 2);
+      if (j > -1) { const t = src.slice(i + 2, j).trim(); if (t) { out += keep(t, true); i = j + 2; continue; } }
+    }
+    if (c === '$' && src[i + 1] !== undefined && !/\s/.test(src[i + 1]) && src[i - 1] !== '\\') {
+      let j = i + 1;
+      while (j < n && src[j] !== '$' && src[j] !== '\n') j++;
+      if (j < n && src[j] === '$') {
+        const tex = src.slice(i + 1, j), next = src[j + 1] || '';
+        if (tex && !/\s$/.test(tex) && !/^\d+([.,]\d+)?$/.test(tex) && /[\\^_{}=+\-<>]|[A-Za-z]/.test(tex) && !/[0-9]/.test(next)) {
+          out += keep(tex.trim(), false); i = j + 1; continue;
+        }
+      }
+    }
+    out += c; i++;
+  }
+  return out;
+}
+window.__katexReady = () => { try { render(); } catch (e) {} };
+
 // markdown
 function md(src) {
   src = src == null ? '' : String(src);
-  const blocks = [];
+  const blocks = [], maths = [];
   src = src.replace(/```(\w*)\n?([\s\S]*?)```/g, (_, lang, code) => { blocks.push({ lang, code: code.replace(/\n$/, '') }); return `\u0000${blocks.length - 1}\u0000`; });
+  src = extractMath(src, maths);
   let h = esc(src);
   h = h.replace(/`([^`\n]+)`/g, '<code>$1</code>').replace(/\*\*([^*\n]+)\*\*/g, '<b>$1</b>')
     .replace(/\[([^\]]+)\]\((https?:[^)\s]+)\)/g, '<a target="_blank" rel="noopener" href="$2">$1</a>');
@@ -67,7 +108,7 @@ function md(src) {
     else { close(); out.push(`<p>${line}</p>`); }
   }
   close();
-  return out.join('').replace(/\u0000(\d+)\u0000/g, (_, i) => {
+  return out.join('').replace(/\u0001(\d+)\u0001/g, (_, i) => mathHtml(maths[i].tex, maths[i].display)).replace(/\u0000(\d+)\u0000/g, (_, i) => {
     const b = blocks[i]; return `</p><div class="codeblock"><div class="bar"><span>${esc(b.lang || 'code')}</span><span>${/^(js|javascript)$/i.test(b.lang) ? '<button class="run" type="button">▶ تشغيل</button> ' : ''}<button class="copy" type="button">نسخ</button></span></div><pre><code>${hl(b.code, b.lang)}</code></pre>${/^(js|javascript)$/i.test(b.lang) ? '<div class="runout" hidden></div>' : ''}</div><p>`;
   }).replace(/<p><\/p>/g, '').replace(/<p>(<div class="codeblock">)/g, '$1').replace(/(<\/div>)<\/p>/g, '$1');
 }
