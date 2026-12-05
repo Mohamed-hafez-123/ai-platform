@@ -14,7 +14,7 @@ export default async function handler(req, res) {
   if (!rateLimit(req, res, 5, 600000)) return;
   // Capability probe: a client can ask whether in-app deletion is possible before showing a button.
   if (req.method === 'GET') return res.status(200).json({ ok: true, available: !!SERVICE });
-  if (!SERVICE) return res.status(501).json({ ok: false, code: 'not_configured', available: false, error: 'الحذف من جوه التطبيق مش متاح دلوقتي. ابعت طلب حذف من البريد المسجل في صفحة الخصوصية (mohamed.hafez.2018@gmail.com) وبيتم حذف الحساب وكل بياناته.' });
+  if (!SERVICE) return res.status(501).json({ ok: false, code: 'not_configured', available: false, error: 'الحذف من جوه التطبيق مش متاح دلوقتي. ابعت طلب الحذف لصاحب المشروع من نفس القناة اللي وصلك منها رابط التطبيق وبيتم حذف الحساب وكل بياناته.' });
 
   const token = String(req.headers.authorization || '').replace(/^Bearer\s+/i, '').trim();
   if (!token) return res.status(401).json({ ok: false, error: 'لازم تسجل دخول الأول.' });
