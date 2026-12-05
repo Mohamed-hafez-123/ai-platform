@@ -51,12 +51,12 @@ const post = (fn, body, h, extra = {}) => fetch(SB_URL + '/rest/v1/rpc/' + fn, {
   body: JSON.stringify(body),
   signal: AbortSignal.timeout(15000),
 }).then(async r => ({ ok: r.ok, v: await r.json().catch(() => null), s: r.status }));
+// Service role only: no anon fallback. Once the library functions are revoked from anon, a silent
+// fallback would either fail every call or quietly run unguarded. A missing service key is an
+// operator misconfiguration and is reported as such (noSvc), not worked around.
 export const rpc = async (fn, body, headers = {}) => {
-  if (svcHeaders) {
-    const r = await post(fn, body, svcHeaders).catch(() => ({ ok: false }));
-    if (r.ok) return r;
-  }
-  return post(fn, body, { apikey: SB_ANON, Authorization: 'Bearer ' + SB_ANON }, headers);
+  if (!svcHeaders) return { ok: false, v: null, s: 503, noSvc: true };
+  return post(fn, body, svcHeaders, headers);
 };
 
 // ---- Free sources. Every one of these is keyless and open; none of their text is stored beyond

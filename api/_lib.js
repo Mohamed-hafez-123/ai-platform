@@ -169,6 +169,11 @@ function resetText() {
     return t || '2:00 صباحًا';
   } catch { return '2:00 صباحًا'; }
 }
+// Generic, no internals: a missing service key is an operator problem, not a user-facing one.
+function svcMissing(res) {
+  res.status(503).json({ ok: false, busy: true, error: 'الخدمة مش متاحة دلوقتي. جرب تاني بعد شوية.', reply: 'الخدمة مش متاحة دلوقتي. جرب تاني بعد شوية.' });
+  return false;
+}
 function quotaBlock(res, msg, left) {
   if (left !== undefined) res.setHeader('X-Usage-Left', String(left));
   res.status(429).json({ ok: false, busy: true, quota: true, error: msg, reply: msg });
@@ -203,15 +208,15 @@ export async function quota(req, res, kind = 'chat') {
       : Promise.resolve({ ok: false, v: null });
     // Per-account first: a request over the caller's own limit must never consume the shared pool,
     // otherwise one person can starve everyone else.
-    // Service role first (works after the revoke); the old call is the fallback until the
-    // bump_usage_svc function exists, so nothing breaks if this ships before the SQL.
-    // Signed-in users keep going through Supabase with their own token, so the counter key is the
-    // uid Supabase verifies (auth.uid()). Only guests need the service role, and their key is
-    // built from the device id or IP here. That keeps an unverified token from charging someone
-    // else's counter.
-    let mine = signed ? { ok: false, v: null } : await rpcSvc('bump_usage_svc', { p_key: key });
-    if (!mine.ok || typeof mine.v !== 'number') mine = await rpc('bump_usage', { p_key: key });
-    if (!mine.ok || typeof mine.v !== 'number') return true; // fail open
+    // Signed-in users go through Supabase with their own token, so the counter key is the uid
+    // Supabase verifies (auth.uid()); an unverified token cannot charge someone else's counter.
+    // Guests go through the service role only. There is deliberately NO anon fallback: once the
+    // functions are revoked from anon, a silent fallback would either fail every guest or quietly
+    // stop counting. A missing service key is a misconfiguration and fails closed; a transient
+    // Supabase error still fails open so an outage never takes chat down.
+    if (!signed && !svcHeaders) return svcMissing(res);
+    let mine = signed ? await rpc('bump_usage', { p_key: key }) : await rpcSvc('bump_usage_svc', { p_key: key });
+    if (!mine.ok || typeof mine.v !== 'number') return true; // fail open (transient)
     const n = mine.v;
     res.setHeader('X-Usage-Limit', String(limit));
     res.setHeader('X-Usage-Left', String(Math.max(0, limit - n)));
@@ -221,13 +226,13 @@ export async function quota(req, res, kind = 'chat') {
       : `خلص حدك اليومي كضيف (${limit} ${noun}). اعمل حساب مجاني وحدك هيكون أعلى، أو جرب تاني الساعة ${resetText()} بتوقيت القاهرة.`, 0);
     // Guest abuse backstop: same counter table, keyed by IP, generous ceiling.
     if (!signed) {
-      let back = await rpcSvc('bump_usage_svc', { p_key: 'ipb:' + ip });
-      if (!back.ok) back = await rpc('bump_usage', { p_key: 'ipb:' + ip });
+      const back = await rpcSvc('bump_usage_svc', { p_key: 'ipb:' + ip });
       if (typeof back.v === 'number' && back.v > DAILY.guestIp) return quotaBlock(res, `عدد كبير من الرسائل طالع من نفس الشبكة النهاردة. جرب تاني الساعة ${resetText()} بتوقيت القاهرة، أو اعمل حساب مجاني وكمّل.`, 0);
     }
     // Global breaker: last resort only, and only after the caller passed their own limit.
-    let glob = await rpcSvc('bump_global', {});
-    if (!glob.ok) glob = await rpc('bump_global', {});
+    // The shared breaker is server-only: no anon fallback, same rule as the rest.
+    if (!svcHeaders) return svcMissing(res);
+    const glob = await rpcSvc('bump_global', {});
     const g = typeof glob.v === 'number' ? glob.v : 0;
     if (g > DAILY.global) return quotaBlock(res, `الخدمة وصلت لحدها اليومي المجاني كله (حماية للمنصة من الاستهلاك الزايد). بيرجع يشتغل الساعة ${resetText()} بتوقيت القاهرة.`, 0);
     return true;
