@@ -119,14 +119,14 @@ let abortCtl = null;
 const SEND_PLANE = '<svg viewBox="0 0 24 24" width="21" height="21" aria-hidden="true"><path d="M3.4 11.2 19.8 4.1c1-.4 1.9.5 1.5 1.5l-7.1 16.4c-.4 1-1.9 1-2.3 0l-2.3-5.6-5.6-2.3c-1-.4-1-1.9 0-2.3Z" fill="#fff"/></svg>';
 const SEND_STOP = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><rect x="5" y="5" width="14" height="14" rx="3" fill="#fff"/></svg>';
 const setSendBtn = on => { const b = $('#send'); b.innerHTML = on ? SEND_STOP : SEND_PLANE; b.setAttribute('aria-label', on ? 'إيقاف' : 'إرسال'); b.classList.toggle('stop', on); };
-async function send() {
+async function send(opts) {
   const t = $('#q').value.trim(); if (!t || busy) return;
   $('#q').value = ''; autosize();
   if (!cur.msgs.length) cur.title = t.slice(0, 32);
   cur.msgs.push({ role: 'user', content: t }); busy = true; setSendBtn(true); abortCtl = new AbortController(); render();
   const useImg = imgOn || (!imageData && imgDetect(t));
   try {
-    if (!useImg && !imageData && window.taskDetect && window.taskDetect(t) && await window.taskStart(t)) { busy = false; abortCtl = null; setSendBtn(false); save(); render(); return; }
+    if (!useImg && !imageData && !(opts && opts.noTask) && window.taskDetect && window.taskDetect(t) && await window.taskStart(t)) { busy = false; abortCtl = null; setSendBtn(false); save(); render(); return; }
     if (useImg) {
       const r = await post('/api/image', { prompt: t });
       let good = '';
