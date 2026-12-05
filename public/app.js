@@ -153,7 +153,7 @@ function renderList() {
     const dflt = !t0 || /^محادثة( جديدة|\s*\d+)?$/.test(t0);
     const first = (c.msgs || []).find(m => m.role === 'user' && m.content);
     const label = (!dflt && t0) || (first && String(first.content).replace(/\s+/g, ' ').trim().slice(0, 40)) || t0 || 'محادثة جديدة';
-    d.innerHTML = `<span class="t">${esc(label)}</span><button class="del" title="حذف">🗑</button>`;
+    d.innerHTML = `<span class="it-ico" aria-hidden="true"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.4 8.4 0 0 1-9 8.4 9 9 0 0 1-3.9-.9L3 21l1.9-4.6A8.4 8.4 0 0 1 12 3.1a8.4 8.4 0 0 1 9 8.4Z"/></svg></span><span class="t">${esc(label)}</span><span class="w">${esc(whenLabel(chatAt(c)))}</span><button class="del" title="حذف">🗑</button>`;
     d.onclick = () => { window.__picked = 1; cur = c; save(); render(); side(false); const L = $('#list'); if (L) L.classList.remove('open'); };
     // The delete button is invisible until hover, so on a phone it was an unmarked tap target that
     // removed a chat instantly with no way back. Ask first.
