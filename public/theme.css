@@ -194,7 +194,7 @@ header{padding:max(20px,calc(env(safe-area-inset-top) + 8px)) 14px 20px}
   aside{transform:translateX(100%);visibility:hidden;transition:transform .25s,visibility .25s}
   aside.open{transform:none;visibility:visible}
 }
-.dr-menu{padding:10px 14px 66px;min-height:0}
+.dr-menu{padding:8px 14px 50px;min-height:0}
 /* report headings: h1 capped so it does not wrap to 3 lines */
 .md h1{font-size:var(--fs-xl);line-height:1.5;margin:16px 0 8px}
 .md h2{font-size:var(--fs-lg);line-height:1.5;margin:14px 0 6px}
@@ -219,3 +219,5 @@ header{padding:max(20px,calc(env(safe-area-inset-top) + 8px)) 14px 20px}
 /* dark cards must read as cards on #04050A (>=1.25:1) */
 [data-theme=dark] .ag-card,[data-theme=dark] .facts,[data-theme=dark] .fgrid button,[data-theme=dark] .modal-box,[data-theme=dark] .hbanner,[data-theme=dark] .plusmenu{background:#211F32}
 [data-theme=dark] .fgrid button{border-color:rgba(255,255,255,.10)}
+/* drawer items: exactly 44px so all 12 fit at 390x844 and nothing overlaps the account button */
+.dr-item{min-height:44px;padding:0 14px;gap:10px}
