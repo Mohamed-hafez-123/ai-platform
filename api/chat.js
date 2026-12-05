@@ -50,7 +50,7 @@ export default async function handler(req, res) {
     // sentence ("تقرير عن الطاقة الشمسية في مصر") still finds real Wikipedia pages.
     if (!hits.length) {
       try {
-        const pages = await searchPages({ goal: q, raw: q, searchRich });
+        const pages = (await searchPages({ goal: q, raw: q, searchRich })).pages || [];
         hits = pages.map(o => ({ title: o.title, text: o.extract, body: o.extract, url: o.url, published: null, reliability: 3, score: 0.5, src: 'wikipedia' }));
       } catch {}
     }
@@ -67,7 +67,7 @@ export default async function handler(req, res) {
     // question Wikipedia answers well. Retry with the entity-query retrieval AFTER the filters.
     if (!hits.length) {
       try {
-        const pages = await searchPages({ goal: q, raw: q, searchRich });
+        const pages = (await searchPages({ goal: q, raw: q, searchRich })).pages || [];
         hits = pages.map(o => ({ title: o.title, text: o.extract, body: o.extract, url: o.url, published: null, reliability: 3, score: 0.5, src: 'wikipedia' }));
         hits = hits.filter(h => relevantOnly(q, [h]).length || relevantOnly(h.title, [h]).length);
       } catch (e) { try { trace.push('fallback-fail:' + String(e.message || e).slice(0, 60)); } catch {} }
