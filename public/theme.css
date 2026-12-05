@@ -229,3 +229,12 @@ header{padding:max(20px,calc(env(safe-area-inset-top) + 8px)) 14px 20px}
 .dr-menu .dr-item{min-height:44px}
 .dr-menu #new{background:linear-gradient(90deg,#2f2560,#241d47);box-shadow:inset 0 0 0 1px #4b3c95}
 [data-theme=light] .dr-menu #new{background:#ece7ff;box-shadow:inset 0 0 0 1px #cfc2ff}
+
+/* ---------- math (KaTeX) ---------- */
+.md .math-inline{display:inline-block;direction:ltr;unicode-bidi:isolate;max-width:100%;overflow-x:auto;overflow-y:hidden;vertical-align:middle;padding:0 2px}
+.md .math-block{display:block;direction:ltr;unicode-bidi:isolate;max-width:100%;overflow-x:auto;overflow-y:hidden;margin:10px 0;padding:2px 0}
+.md .math-block .katex-display{margin:0;text-align:center}
+.md .math-block .katex,.md .math-inline .katex{direction:ltr;unicode-bidi:isolate}
+.md .math-block::-webkit-scrollbar{height:6px}
+.md .math-block::-webkit-scrollbar-thumb{background:var(--line);border-radius:6px}
+.md .math-raw{direction:ltr;unicode-bidi:isolate;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:.92em}
