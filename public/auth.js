@@ -57,8 +57,22 @@
     if (accRow && accRow.isConnected) accRow.textContent = user ? '👤 حسابي: ' + ((user.email || '').split('@')[0]) : '👤 تسجيل الدخول';
     if (window.renderGreeting) try { window.renderGreeting(); } catch {}
   }
+  // Two-step logout: confirm() is blocked or auto-dismissed in some browsers and in automation,
+  // which left a signed-in user with no way out. The first tap arms it, the second signs out.
+  let armedAt = 0;
   btn.onclick = async () => {
-    if (user) { if (confirm('تسجيل الخروج؟ محادثاتك محفوظة في حسابك.')) { await sb.auth.signOut(); } return; }
+    if (user) {
+      if (Date.now() - armedAt > 5000) {
+        armedAt = Date.now(); btn.textContent = '👤 تأكيد الخروج؟';
+        setTimeout(() => { if (Date.now() - armedAt >= 4900) { armedAt = 0; ui(); } }, 5100);
+        return;
+      }
+      armedAt = 0; btn.disabled = true; btn.textContent = '👤 بيسجّل الخروج…';
+      try { await sb.auth.signOut(); } catch (e) {}
+      user = null; try { localStorage.removeItem('userName'); } catch {}
+      btn.disabled = false; ui(); msg('');
+      return;
+    }
     msg(''); modal.hidden = false; if (window.side) try { side(false); } catch {}
   };
   $('#auClose').onclick = () => modal.hidden = true;
