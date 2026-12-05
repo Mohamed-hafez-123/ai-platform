@@ -41,6 +41,11 @@ export default async function handler(req, res) {
   if (!cors(req, res)) return;
   if (req.method !== 'POST') return res.status(405).json({ error: 'POST only' });
   if (!rateLimit(req, res, 15, 600000)) return;
+  // Reject an unauthorised probe before quota(): otherwise an exhausted daily quota answers 429
+  // and hides whether the guard works, and a stranger still learns the endpoint accepts probes.
+  if (req.body?.probe && (!process.env.PROBE_KEY || String(req.headers['x-probe-key'] || '') !== process.env.PROBE_KEY)) {
+    return res.status(403).json({ ok: false, error: 'غير متاح' });
+  }
   if (!(await quota(req, res, 'image'))) return;
   const prompt = String((req.body || {}).prompt || '').trim().slice(0, 400);
   if (!prompt) return res.status(400).json({ error: 'اكتب وصف الصورة' });
