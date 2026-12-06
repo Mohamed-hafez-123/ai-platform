@@ -102,7 +102,45 @@
       playBtn.textContent = state.paused ? '▶' : state.playing ? '⏸' : '▶';
       if (n) { seekFill.style.width = Math.round(((i + 1) / n) * 100) + '%'; timeEl.textContent = (i + 1) + ' / ' + n; }
     }
+    // ---------- server voice (fallback) ----------
+    // Many Android phones have no Arabic voice installed, and Chrome then refuses to speak at all.
+    // The same sentence is fetched as an MP3 from our own /api/tts and played here instead, with the
+    // same player, highlight and speed controls, so «استمع» works on those phones too.
+    const srv = { on: false, audio: null, cache: new Map(), seq: 0 };
+    const ttsUrl = t => (window.apiUrl ? window.apiUrl('/api/tts') : '/api/tts') +
+      '?lang=' + encodeURIComponent(/[\u0600-\u06ff]/.test(t) ? 'ar' : 'en') + '&t=' + encodeURIComponent(String(t).slice(0, 200));
+    function srvStop() { srv.seq++; try { if (srv.audio) { srv.audio.pause(); srv.audio.removeAttribute('src'); } } catch {} }
+    async function srvPlay(i) {
+      const s = state.sentences[i]; if (!s) return stop();
+      const seq = ++srv.seq;
+      state.i = i; state.playing = true; state.paused = false;
+      highlight(state.root, s.start, s.end); updateUI();
+      if (window.__speakState) window.__speakState('playing');
+      try {
+        let url = srv.cache.get(s.text);
+        if (!url) {
+          const r = await fetch(ttsUrl(s.text));
+          if (!r.ok) throw new Error('tts ' + r.status);
+          url = URL.createObjectURL(await r.blob());
+          srv.cache.set(s.text, url);
+        }
+        if (seq !== srv.seq) return;
+        const a = srv.audio || (srv.audio = new Audio());
+        a.src = url; a.playbackRate = Math.min(2, Math.max(0.75, Number(prefs().ttsRate || 1) || 1));
+        a.onended = () => { if (seq === srv.seq && state.playing) { if (state.i + 1 < state.sentences.length) srvPlay(state.i + 1); else stop(); } };
+        a.onerror = () => { if (seq === srv.seq) { if (window.__speakState) window.__speakState('error', 'تعذر تشغيل الصوت. جرب تاني.'); stop(); } };
+        await a.play();
+        const nx = state.sentences[i + 1];
+        if (nx && !srv.cache.has(nx.text)) fetch(ttsUrl(nx.text)).then(r => r.ok ? r.blob() : null).then(b => { if (b) srv.cache.set(nx.text, URL.createObjectURL(b)); }).catch(() => {});
+      } catch (e) {
+        if (seq !== srv.seq) return;
+        if (window.__speakState) window.__speakState('error', 'تعذر تشغيل الصوت دلوقتي. جرب تاني.');
+        stop();
+      }
+    }
+
     function speakFrom(i, force) {
+      if (srv.on) return srvPlay(i);
       if (!SYN) return;
       if (!force && state.playing && !state.paused && i === state.i) return;
       SYN.cancel();
@@ -139,15 +177,32 @@
       state.u = u; state.started = false;
       // Chrome on Android drops the utterance when speak() runs in the same tick as cancel().
       setTimeout(() => { if (state.i === i && state.playing && !state.paused) { try { SYN.speak(u); } catch {} } }, 60);
+      // If the device engine never starts (no Arabic voice, or the call was blocked), switch the
+      // whole answer to the server voice instead of leaving the button spinning forever.
+      setTimeout(() => {
+        if (state.i !== i || state.started || !state.playing || state.paused || srv.on) return;
+        srv.on = true;
+        try { SYN.cancel(); } catch {}
+        srvPlay(i);
+      }, 1300);
       if (window.__voiceOnSpeakEnd) window.__voiceOnSpeakEnd();
     }
     function togglePause() {
+      if (srv.on) {
+        try {
+          if (state.paused) { srv.audio && srv.audio.play(); state.paused = false; }
+          else { srv.audio && srv.audio.pause(); state.paused = true; }
+        } catch {}
+        updateUI();
+        return;
+      }
       if (!SYN) return;
       if (state.paused) { SYN.resume(); state.paused = false; }
       else { SYN.pause(); state.paused = true; }
       updateUI();
     }
     function stop() {
+      srvStop();
       try { SYN && SYN.cancel(); } catch {}
       state.playing = false; state.paused = false; state.i = -1; state.sentences = []; state.root = null;
       clearHighlight();
@@ -161,6 +216,11 @@
       const sents = splitSentences(text);
       if (!sents.length) return false;
       buildPlayer();
+      // A device with voices but none in Arabic can never read this answer natively: go straight to
+      // the server voice. An empty voice list means the engine has not loaded yet, so the native
+      // path is tried first and the watchdog above switches if it stays silent.
+      const arabicText = /[\u0600-\u06ff]/.test(String(text || ''));
+      srv.on = arabicText && voices.length > 0 && !voiceFor('ar-EG');
       state.sentences = sents; state.root = root || null;
       if (player) player.classList.add('show');
       if (window.__speakState) window.__speakState('playing');
@@ -172,6 +232,7 @@
       isPlaying: () => state.playing,
       isSpeaking: () => state.playing && !state.paused,
       hasArabicVoice,
+      usingServer: () => srv.on,
       refreshVoices: loadVoices,
     };
 
