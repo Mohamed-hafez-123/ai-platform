@@ -70,11 +70,32 @@
 
     // ---------- speaking ----------
     const state = { sentences: [], i: -1, root: null, playing: false, paused: false, u: null };
+    // Chrome on Android returns an empty voice list until the engine has loaded, and the list can
+    // arrive after the user's first tap. Keep our own copy, refresh it on voiceschanged, and ask
+    // again for a moment before giving up.
+    let voices = [];
+    function loadVoices() { try { voices = (SYN && SYN.getVoices()) || []; } catch { voices = []; } return voices; }
+    loadVoices();
+    if (SYN) { try { SYN.addEventListener('voiceschanged', loadVoices); } catch {} }
     function voiceFor(lang) {
       if (!SYN) return null;
-      const vs = SYN.getVoices() || [];
-      return vs.find(v => v.lang && v.lang.toLowerCase().startsWith('ar')) || vs.find(v => /arab/i.test(v.name || '')) || null;
+      if (!voices.length) loadVoices();
+      const want = String(lang || '').toLowerCase().slice(0, 2);
+      const match = v => v.lang && v.lang.toLowerCase().startsWith(want);
+      if (want === 'ar') {
+        return voices.find(v => /^ar[-_]eg/i.test(v.lang || '')) || voices.find(match) || voices.find(v => /arab/i.test(v.name || '')) || null;
+      }
+      return voices.find(match) || null;
     }
+    // Resolves with the best voice for a language, waiting briefly for the engine on first use.
+    function voiceWhenReady(lang, tries) {
+      return new Promise(resolve => {
+        const v = voiceFor(lang);
+        if (v || !tries) return resolve(v);
+        setTimeout(() => resolve(voiceWhenReady(lang, tries - 1)), 120);
+      });
+    }
+    const hasArabicVoice = () => !!voiceFor('ar-EG');
     function updateUI() {
       if (!player) return;
       const n = state.sentences.length || 0, i = state.i;
@@ -90,10 +111,12 @@
       const s = state.sentences[i]; if (!s) return stop();
       highlight(state.root, s.start, s.end);
       updateUI();
+      const arabic = /[\u0600-\u06ff]/.test(s.text);
       const u = new SpeechSynthesisUtterance(s.text);
-      u.lang = /[\u0600-\u06ff]/.test(s.text) ? 'ar-EG' : 'en-US';
+      u.lang = arabic ? 'ar-EG' : 'en-US';
       const v = voiceFor(u.lang); if (v) u.voice = v;
       u.rate = Number(prefs().ttsRate || 1) || 1;
+      u.onstart = () => { if (state.i === i) { state.started = true; updateUI(); if (window.__speakState) window.__speakState('playing'); } };
       u.onend = () => {
         if (state.i !== i) return;
         if (state.i + 1 < state.sentences.length) speakFrom(state.i + 1, true);
@@ -104,11 +127,18 @@
       u.onerror = ev => {
         if (state.i !== i) return;
         state.playing = false; state.paused = false;
-        if (player) { player.classList.add('show'); timeEl.textContent = 'تعذر تشغيل الصوت على الجهاز ده'; playBtn.textContent = '▶'; }
+        const why = String((ev && ev.error) || '');
+        const noVoice = /language|voice|synthesis-failed|not-allowed/i.test(why) || (arabic && !voiceFor('ar-EG'));
+        const msg = noVoice
+          ? 'مفيش صوت عربي متسطب على الجهاز. سطّب صوت عربي من إعدادات الجهاز (الإعدادات > إدارة عامة > اللغة > تحويل النص لكلام) وجرب تاني.'
+          : 'تعذر تشغيل الصوت على الجهاز ده';
+        if (player) { player.classList.add('show'); timeEl.textContent = msg; playBtn.textContent = '▶'; }
+        if (window.__speakState) window.__speakState('error', msg);
         clearHighlight();
       };
-      state.u = u;
-      SYN.speak(u);
+      state.u = u; state.started = false;
+      // Chrome on Android drops the utterance when speak() runs in the same tick as cancel().
+      setTimeout(() => { if (state.i === i && state.playing && !state.paused) { try { SYN.speak(u); } catch {} } }, 60);
       if (window.__voiceOnSpeakEnd) window.__voiceOnSpeakEnd();
     }
     function togglePause() {
@@ -123,15 +153,27 @@
       clearHighlight();
       if (player) { player.classList.remove('show'); updateUI(); }
       if (window.__voiceAfterStop) window.__voiceAfterStop();
+      if (window.__speakState) window.__speakState('stopped');
     }
     function speak(text, root) {
-      if (!SYN) { return; }
+      if (!SYN) { if (window.__speakState) window.__speakState('unsupported', 'المتصفح ده مش بيدعم القراءة الصوتية. جرّب Chrome.'); return false; }
+      loadVoices();
+      const sents = splitSentences(text);
+      if (!sents.length) return false;
       buildPlayer();
-      state.sentences = splitSentences(text); state.root = root || null;
-      player.classList.add('show');
+      state.sentences = sents; state.root = root || null;
+      if (player) player.classList.add('show');
+      if (window.__speakState) window.__speakState('playing');
       speakFrom(0, true);
+      return true;
     }
-    window.Speak = { speak, stop, togglePause, isPlaying: () => state.playing };
+    window.Speak = {
+      speak, stop, togglePause,
+      isPlaying: () => state.playing,
+      isSpeaking: () => state.playing && !state.paused,
+      hasArabicVoice,
+      refreshVoices: loadVoices,
+    };
 
     // ---------- hands-free voice conversation ----------
     let vmode = false, rec = null, stat = null;

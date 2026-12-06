@@ -107,6 +107,39 @@
       return b;
     }
 
+
+    // ---- listen button: real state, second tap stops ------------------------------------
+    // A tap used to call speak() and nothing visible happened, so a device with no Arabic voice
+    // looked like a dead button. Now the button shows playing/paused, a second tap stops, and a
+    // missing voice says so in words instead of failing silently.
+    let speakingBtn = null;
+    function resetListen(btn) { if (btn) { btn.textContent = '🔊 استمع'; btn.dataset.on = ''; } if (speakingBtn === btn) speakingBtn = null; }
+    function listenBtn(ans, i) {
+      const b = btn('🔊 استمع', 'اقرأ الإجابة بصوت');
+      b.onclick = () => {
+        if (!window.Speak) { toast('القراءة الصوتية مش مدعومة في المتصفح ده. جرّب Chrome.'); return; }
+        if (b.dataset.on === '1') { window.Speak.stop(); resetListen(b); return; }
+        if (speakingBtn && speakingBtn !== b) resetListen(speakingBtn);
+        speakingBtn = b; b.dataset.on = '1'; b.textContent = '⏳ بجهّز الصوت…';
+        window.__speakState = (kind, msg) => {
+          if (kind === 'playing') { b.textContent = '⏸ إيقاف'; }
+          else { resetListen(b); if (msg) toast(msg); }
+        };
+        const row = document.querySelector('#msgs .row[data-i="' + i + '"]');
+        const started = window.Speak.speak(ans, row);
+        if (!started) { resetListen(b); toast('مفيش إجابة تتقري هنا.'); return; }
+        // The engine can stay silent without ever firing an event: if nothing started in 1.6s,
+        // say what is wrong instead of leaving the button spinning.
+        setTimeout(() => {
+          if (b.dataset.on === '1' && !window.Speak.isPlaying()) {
+            resetListen(b);
+            toast(window.Speak.hasArabicVoice ? (window.Speak.hasArabicVoice() ? 'الصوت بدأ… لو مش سامع، ارفع صوت الوسائط.' : 'مفيش صوت عربي متسطب على الجهاز. سطّب صوت عربي من إعدادات الجهاز وجرب تاني.') : 'مفيش صوت عربي متسطب على الجهاز.');
+          }
+        }, 1600);
+      };
+      return b;
+    }
+
     function buildBar(m, i, cur) {
       const bar = el('div', 'actions feat');
       const isAssistant = m.role === 'assistant';
@@ -121,7 +154,7 @@
       const q = questionFor(cur, i), ans = String(m.content || '');
       bar.append(
         btn('نسخ', 'انسخ الإجابة', async b => { b.textContent = (await copy(ans)) ? 'تم النسخ' : 'تعذر'; setTimeout(() => b.textContent = 'نسخ', 1200); }),
-        btn('🔊 استمع', 'اقرأ الإجابة بصوت', () => { if (window.Speak) window.Speak.speak(ans, document.querySelector('#msgs .row[data-i="' + i + '"]')); else toast('الصوت مش متاح على المتصفح ده'); }),
+        listenBtn(ans, i),
         btn('↻ إعادة', 'إجابة مختلفة على نفس السؤال', () => runReply('regen', { index: i, question: q, answer: ans })),
         btn('👍', 'إجابة مفيدة', () => like(m, true)),
         btn('👎', 'مش مفيدة', () => dislike(m, i, cur)),
