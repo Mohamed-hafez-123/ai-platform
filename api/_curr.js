@@ -12,13 +12,14 @@ const norm = s => String(s || '')
 // "امتحان" on its own is a life sentence ("جبت الدرجة النهائية في امتحان الفيزيا"), not a
 // curriculum question: it only counts with a real curriculum anchor next to it.
 const CURRICULUM_HINT = /(منهج|مناهج|كتاب المدرسه|كتاب المدرسة|درس|دروس|وحده|وحدة|وحدات|الترم|ترم|الصف (الاول|الثاني|الثالث|التاني|التالت)|ثانيه ثانوي|تانيه ثانوي|بكالوريا|مراجعه|مراجعة|مقرر)/i;
-const EXAM_HINT = /(امتحان|امتحانات|درجات|درجة)/i;
-const CURRICULUM_ANCHOR = /(منهج|فين|كام|محتوى|مقرر|درس|وحده|وحدة|كتاب|جدول|مواصفات)/i;
+// An exam word alone is not an anchor: "الامتحان كان صعب ومش عارف هجيب كام" is a chat message,
+// and "كام" there means "how much", not "how many lessons". The curriculum noun must be present.
+const CURRICULUM_ANCHOR = /(منهج|درس|دروس|وحده|وحدة|وحدات|مقرر|كتاب|محتوى|فهرس|جدول|مواصفات)/i;
 const ASK_WHAT = /(الدرس ده|الوحده دي|فين|كام درس|عدد الدروس|ابدا منين|ابدأ منين|محتوى|مكونات|فهرس)/i;
 
 export const isCurriculumQuestion = text => {
   const t = String(text || '');
-  return CURRICULUM_HINT.test(t) || (EXAM_HINT.test(t) && CURRICULUM_ANCHOR.test(t));
+  return CURRICULUM_HINT.test(t) || CURRICULUM_ANCHOR.test(t);
 };
 
 const SUBJECTS = ['اللغة العربية', 'اللغة الأجنبية الأولى', 'التاريخ المصري', 'البرمجة والذكاء الاصطناعي', 'الكيمياء', 'الثقافة المالية', 'التربية الرياضية'];
