@@ -1,0 +1,111 @@
+// Egyptian secondary curriculum layer: answers curriculum questions from the official structure
+// dataset, and refuses to pretend. Structure only — no textbook text is stored here, so a question
+// about the inside of a lesson must say so plainly instead of inventing "من الكتاب".
+import { CURRICULUM } from './_currdata.js';
+
+const norm = s => String(s || '')
+  .replace(/[\u064b-\u0652]/g, '')
+  .replace(/[أإآ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه')
+  .replace(/^(وال|بال|كال|فال|لل|ال|و)(?=.{3,})/, '')
+  .toLowerCase();
+
+const CURRICULUM_HINT = /(منهج|مناهج|الكتاب|كتاب المدرسه|كتاب المدرسة|درس|دروس|وحده|وحدة|وحدات|الترم|ترم|الصف|ثانيه ثانوي|تانيه ثانوي|بكالوريا|مراجعه|مراجعة|امتحان|مقرر|محتوى المنهج)/i;
+const ASK_WHAT = /(الدرس ده|الوحده دي|فين|كام درس|عدد الدروس|ابدا منين|ابدأ منين|محتوى|مكونات|فهرس)/i;
+
+export const isCurriculumQuestion = text => CURRICULUM_HINT.test(String(text || ''));
+
+const SUBJECTS = ['اللغة العربية', 'اللغة الأجنبية الأولى', 'التاريخ المصري', 'البرمجة والذكاء الاصطناعي', 'الكيمياء', 'الثقافة المالية', 'التربية الرياضية'];
+const SUBJECT_ALIASES = [
+  [/(عربي|عربيه|لغه عربيه|نحو|ادب|بلاغه)/i, 'اللغة العربية'],
+  [/(انجليزي|انجليزيه|english|لغه اجنبيه|لغة اجنبية)/i, 'اللغة الأجنبية الأولى'],
+  [/(تاريخ)/i, 'التاريخ المصري'],
+  [/(برمجه|برمجة|ذكاء اصطناعي|حاسب|ict|programming)/i, 'البرمجة والذكاء الاصطناعي'],
+  [/(كيمياء|كيميا)/i, 'الكيمياء'],
+  [/(ثقافه ماليه|ثقافة مالية)/i, 'الثقافة المالية'],
+];
+const GRADES = [
+  [/(اولي ثانوي|اولى ثانوي|الصف الاول الثانوي|الاول الثانوي)/i, 'G1'],
+  [/(تانيه ثانوي|ثانيه ثانوي|ثانية ثانوي|الصف الثاني الثانوي|التاني الثانوي)/i, 'G2'],
+  [/(تالته ثانوي|ثالثه ثانوي|الصف الثالث الثانوي|التالت الثانوي)/i, 'G3'],
+];
+
+const records = (CURRICULUM.records || []);
+const books = (CURRICULUM.books || []);
+
+function subjectOf(t) {
+  for (const [re, name] of SUBJECT_ALIASES) if (re.test(t)) return name;
+  return '';
+}
+function gradeOf(t) {
+  for (const [re, g] of GRADES) if (re.test(t)) return g;
+  return '';
+}
+// Match a lesson or unit by the words the student actually types, including his own wording.
+function matchRecords(t, subject, grade) {
+  const words = norm(t).split(/[^\p{L}\p{N}]+/u).filter(w => w.length >= 3);
+  if (!words.length) return [];
+  return records
+    .filter(r => (!subject || r.subject === subject) && (!grade || r.grade === grade))
+    .map(r => {
+      const hay = norm([r.lesson, r.unit, r.subject, r.lesson_type].filter(Boolean).join(' '));
+      let score = 0;
+      for (const w of words) if (hay.includes(w)) score += w.length >= 5 ? 2 : 1;
+      return { r, score };
+    })
+    .filter(x => x.score >= 2)
+    .sort((a, b) => b.score - a.score)
+    .slice(0, 6)
+    .map(x => x.r);
+}
+
+const termLabel = r => r.term_basis === 'inferred_from_part_number' ? ('الجزء ' + (r.term === 1 ? 'الأول' : 'الثاني')) : ('الترم ' + r.term);
+
+export function curriculumContext(text) {
+  const t = String(text || '');
+  if (!isCurriculumQuestion(t)) return null;
+  const subject = subjectOf(t);
+  const grade = gradeOf(t);
+  const hits = matchRecords(t, subject, grade);
+  const asksMeta = ASK_WHAT.test(t);
+
+  // Missing context: ask instead of guessing. The structure is per grade, subject, term and unit,
+  // so an answer without them would be a guess dressed up as the curriculum.
+  if (!subject && !hits.length) {
+    return {
+      ask: 'تحب أساعدك في أنهي مادة بالظبط؟ عندك في الصف الثاني الثانوي (بكالوريا، مسار الهندسة وعلوم الحاسب): اللغة العربية، اللغة الأجنبية الأولى، التاريخ المصري، والبرمجة والذكاء الاصطناعي (أو الكيمياء). قولي المادة والوحدة أو اسم الدرس وأنا أقولك مكانه في المنهج.',
+    };
+  }
+
+  const lines = [];
+  if (hits.length) {
+    lines.push('الدروس اللي طلعت من فهرس المنهج الرسمي:');
+    for (const r of hits) {
+      lines.push(`- ${r.grade_ar || r.grade} · ${r.subject} · ${termLabel(r)} · الوحدة ${r.unit_no}: ${r.unit} · الدرس ${r.lesson_no}: ${r.lesson}` +
+        (r.confidence && r.confidence !== 'official_structure' ? ' (غير مؤكد)' : ''));
+    }
+  } else if (subject) {
+    const rs = records.filter(r => r.subject === subject && (!grade || r.grade === grade));
+    const units = [...new Map(rs.map(r => [r.unit_no, r])).values()];
+    lines.push(`فهرس ${subject}${grade ? ' للصف ' + (rs[0]?.grade_ar || grade) : ''}:`);
+    for (const u of units) {
+      const lessons = rs.filter(r => r.unit_no === u.unit_no).map(r => r.lesson).filter(Boolean);
+      lines.push(`- الوحدة ${u.unit_no}: ${u.unit}${lessons.length ? ' — ' + lessons.join(' / ') : ''}`);
+    }
+  }
+
+  const bookFor = hits[0] ? books.find(b => b.subject === hits[0].subject && (b.term === hits[0].term || b.part === hits[0].term)) : null;
+  const rules = [
+    'أنت بتساعد طالب مصري في الثانوي. البيانات اللي تحت هي فهرس المنهج الرسمي (عناوين وحدات ودروس فقط)، مش نص الكتاب.',
+    'لو السؤال عن شرح جوه الدرس أو تدريب أو سؤال امتحان: قول إن نص الكتاب مش محمّل عندك لسه، واطلب منه يرفع صورته أو ملفه وأنا أشرح منه. ممنوع تمامًا تقول إن الكلام «من الكتاب» أو تنسب شرح للكتاب وأنت مش شايفه.',
+    'ممنوع تنقل نصًا من كتب الوزارة (حقوق محفوظة). اشرح بأسلوبك.',
+    'لو الترم مكتوب «الجزء الأول/الثاني» قول كده، ومتأكدش إنه ترم أول أو تاني.',
+    'فرّق بين النظامين: البكالوريا مش الثانوي العام. متعرضش مواد الثانوي العام على طالب بكالوريا.',
+    'لو السؤال ناقص مادة أو صف، اسأل بدل ما تخمن.',
+  ];
+  return {
+    system: rules.join('\n') + '\n\n' + lines.join('\n') + (bookFor ? `\n\nالكتاب الرسمي للجزء ده: ${bookFor.url}` : ''),
+    ask: lines.length ? '' : '',
+    hits: hits.length,
+    subject, grade,
+  };
+}

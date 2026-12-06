@@ -3,6 +3,7 @@ import { ask, askStream, searchBetter, searchRich, BUSY_MSG, SYSTEM_PROMPT, rate
 import { searchPages } from './_search.js';
 import { stylePrompt } from './_style.js';
 import { needsSearch, cleanAnswer, EMPTY_ANSWER, topicTerms, topicKey } from './_intent.js';
+import { curriculumContext } from './_curr.js';
 import { kbSearch, kbIngest, englishTopic, newsSearch } from './_kb.js';
 
 // The relevance check lives in this file so the API never depends on an export that might not be
@@ -123,6 +124,19 @@ export default async function handler(req, res) {
       msgs = [{ role: 'system', content: `الأرقام المسموح بها للاستشهاد هي من [1] إلى [${sources.length}] فقط، وأي رقم خارجها ممنوع. استخدم الأدلة التالية لو كانت فعلًا بتجاوب على السؤال. لو الأدلة مش متعلقة بالسؤال أو ناقصة، تجاهلها تمامًا وأجب من معرفتك العامة بشكل طبيعي، وممنوع أي جملة عن الأدلة أو المصادر أو البحث. استشهد برقم المصدر [n] بعد كل معلومة، واذكر تاريخ المصدر لو موجود. ميّز بوضوح بين حقيقة ثابتة ونتيجة بحث وفرضية. لو الأدلة ضعيفة أو متعارضة قل ذلك بصراحة بدل التخمين، وممنوع تمامًا اختراع مصادر أو أرقام أو روابط. ابدأ بالإجابة نفسها مباشرة: ممنوع أي جملة افتتاحية عن الأدلة أو المصادر أو البحث. الأدلة المسموح بها هي المذكورة في هذه الرسالة فقط: لا تنقل معلومات ولا أرقام استشهاد من رسائل سابقة في المحادثة، ولو كان السؤال عن موضوع مختلف فتجاهل أي مادة قديمة تمامًا:\n\n${ctx}` }, ...msgs];
     }
   }
+  // Curriculum questions are answered from the official structure index, with the book-text caveat.
+  const curr = curriculumContext(lastQ);
+  if (curr && curr.ask && !fileText) {
+    // Missing grade/subject/lesson: ask for it instead of guessing a curriculum.
+    if (stream) {
+      res.setHeader('Content-Type', 'application/x-ndjson; charset=utf-8'); res.setHeader('Cache-Control', 'no-cache, no-transform');
+      res.write(JSON.stringify({ t: 'd', v: curr.ask }) + '\n');
+      res.write(JSON.stringify({ t: 'end', sources: [] }) + '\n');
+      return res.end();
+    }
+    return res.json({ reply: curr.ask, sources: [], curriculum: { needContext: true } });
+  }
+  if (curr && curr.system) msgs = [{ role: 'system', content: curr.system }, ...msgs];
   if (fileText) msgs = [{ role: 'system', content: 'أرفق المستخدم مستندًا. أجب اعتمادًا عليه ولا تخترع ما ليس فيه (قد يكون مقتطفات من مستند طويل مفصولة بـ [...]):\n' + pickChunks(fileText, msgs.length ? msgs[msgs.length - 1].content : '') }, ...msgs];
   const mem = (Array.isArray(memory) ? memory : []).slice(0, 20).map(x => String(x).slice(0, 300)).filter(Boolean);
   if (mem.length) msgs = [{ role: 'system', content: 'معلومات كتبها المستخدم بنفسه عن نفسه وعن تفضيلاته (يمكنه حذفها في أي وقت). استخدمها عند الصلة فقط ولا تذكرها بدون داعٍ:\n- ' + mem.join('\n- ') }, ...msgs];
