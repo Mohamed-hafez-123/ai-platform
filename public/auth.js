@@ -3,7 +3,7 @@
 (function () {
   const SB_URL = 'https://giulbepopzghtzvqaudt.supabase.co';
   const SB_KEY = 'sb_publishable_oLJMfrkc2P1Qsz5JC9KSJg_yCDpyAlr';
-  const GOOGLE_ON = false;
+  const GOOGLE_ON = true;   // Google provider is enabled in Supabase (client: mansaty web)
   const $ = s => document.querySelector(s);
   let sb = null, user = null, timer = null, pulling = false;
 
@@ -129,7 +129,14 @@
     if (data.session) modal.hidden = true; else msg('تم إنشاء الحساب. افتح رسالة التأكيد على بريدك ثم ادخل.');
   };
   $('#auGh').onclick = () => sb.auth.signInWithOAuth({ provider: 'github', options: { redirectTo: location.origin + '/' } });
-  if (GOOGLE_ON) $('#auGg').onclick = () => sb.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: location.origin + '/' } });
+  if (GOOGLE_ON) $('#auGg').onclick = async () => {
+    // A disabled provider or a blocked popup used to leave the button looking dead: say what happened.
+    msg('جارٍ التحويل إلى Google...');
+    try {
+      const { error } = await sb.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: location.origin + '/' } });
+      if (error) msg('تعذر فتح تسجيل الدخول بجوجل: ' + (error.message || 'جرب تاني.'), 1);
+    } catch (e) { msg('تعذر فتح تسجيل الدخول بجوجل. جرب تاني.', 1); }
+  };
 
   const strip = (k, v) => (typeof v === 'string' && v.startsWith('data:') && v.length > 4000) ? '' : v;
   async function push() {
