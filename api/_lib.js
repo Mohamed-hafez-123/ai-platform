@@ -223,9 +223,16 @@ export async function quota(req, res, kind = 'chat') {
     const devOk = /^[A-Za-z0-9_-]{8,64}$/.test(dev);
     const key = signed ? '' : (devOk ? 'dev:' + dev : 'ip:' + ip);
     const limit = signed ? (kind === 'kb' ? DAILY.kb : DAILY.user) : DAILY.guest;
-    const headers = { 'Content-Type': 'application/json', apikey: SB_ANON, Authorization: 'Bearer ' + (signed ? token : SB_ANON) };
-    const rpc = (fn, body) => fetch(SB_URL + '/rest/v1/rpc/' + fn, { method: 'POST', headers, body: JSON.stringify(body), signal: AbortSignal.timeout(4000) })
+    // The guest counters and the shared breaker are closed to the public key on purpose (anon can
+    // no longer call bump_usage/bump_global). The server counts them with the service key instead;
+    // a signed-in user's own counter still runs under their own token.
+    const SVC = String(process.env.SUPABASE_SERVICE_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY || '').trim();
+    const svcHeaders = SVC ? { 'Content-Type': 'application/json', apikey: SVC, Authorization: 'Bearer ' + SVC } : null;
+    const userHeaders = { 'Content-Type': 'application/json', apikey: SB_ANON, Authorization: 'Bearer ' + (signed ? token : SB_ANON) };
+    const headers = signed ? userHeaders : (svcHeaders || userHeaders);
+    const call = (hdrs, fn, body) => fetch(SB_URL + '/rest/v1/rpc/' + fn, { method: 'POST', headers: hdrs, body: JSON.stringify(body), signal: AbortSignal.timeout(4000) })
       .then(async r => ({ ok: r.ok, v: await r.json().catch(() => null) })).catch(() => ({ ok: false, v: null }));
+    const rpc = (fn, body) => call(headers, fn, body);
     // Per-account first: a request over the caller's own limit must never consume the shared pool,
     // otherwise one person can starve everyone else.
     const mine = await rpc('bump_usage', { p_key: key });
@@ -243,7 +250,7 @@ export async function quota(req, res, kind = 'chat') {
       if (typeof back.v === 'number' && back.v > DAILY.guestIp) return quotaBlock(res, `عدد كبير من الرسائل طالع من نفس الشبكة النهاردة. جرب تاني الساعة ${resetText()} بتوقيت القاهرة، أو اعمل حساب مجاني وكمّل.`, 0);
     }
     // Global breaker: last resort only, and only after the caller passed their own limit.
-    const glob = await rpc('bump_global', {});
+    const glob = await call(svcHeaders || headers, 'bump_global', {});
     const g = typeof glob.v === 'number' ? glob.v : 0;
     if (g > DAILY.global) return quotaBlock(res, `الخدمة وصلت لحدها اليومي المجاني كله (حماية للمنصة من الاستهلاك الزايد). بيرجع يشتغل الساعة ${resetText()} بتوقيت القاهرة.`, 0);
     return true;
