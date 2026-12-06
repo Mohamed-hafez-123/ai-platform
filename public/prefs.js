@@ -100,10 +100,11 @@
         b.onclick = () => { const q = read(); window.prefsSet('mode', q.mode === k ? '' : k); mountModes(); };
         bar.append(b);
       };
-      // Nothing is added to the screen by default: a chip appears only while a mode is on, so the
-      // home screen and the composer keep the exact layout they had before.
-      if (p.mode === 'learn') mk('learn', '🎓 وضع التعلم', true);
-      if (p.mode === 'focus') mk('focus', '⚡ وضع التركيز', true);
+      // The modes used to show a chip only while they were already on, so the way to turn them on
+      // was buried in settings and the reviewer could not find them. Both chips now sit above the
+      // composer in the same pill style, dimmed when off and filled when the mode is running.
+      mk('learn', '🎓 وضع التعلم', p.mode === 'learn');
+      mk('focus', '⚡ وضع التركيز', p.mode === 'focus');
       const name = (PERSONAS.find(x => x[0] === (p.persona || '')) || PERSONAS[0])[1];
       if (p.persona) { const b = document.createElement('button'); b.type = 'button'; b.textContent = '🎭 ' + name; b.className = 'on'; b.title = 'تغيير الشخصية من الإعدادات'; b.onclick = () => { const m = document.querySelector('#setModal'); if (m) { m.hidden = false; mountSettings(); } }; bar.append(b); }
       bar.style.display = bar.children.length ? '' : 'none';

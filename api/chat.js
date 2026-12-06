@@ -158,7 +158,8 @@ export default async function handler(req, res) {
     const last = msgs[msgs.length - 1];
     if (last && last.role === 'user' && typeof last.content === 'string') {
       const block = curr.pages.map(p => `- ${p.subject} · ${p.part === 'part1' ? 'الجزء الأول' : 'الجزء الثاني'} · صفحة ${p.page}: ${p.text}`).join('\n');
-      last.content = 'دي مقتطفات حقيقية من صفحات كتاب الوزارة الرسمي (نص موجود عندك، مش طلب صورة):\n' + block + '\n\nسؤالي: ' + last.content;
+      last.content = 'دي مقتطفات حقيقية من صفحات كتاب الوزارة الرسمي (نص موجود عندك، مش طلب صورة):\n' + block +
+        '\n\nلازم تفصل في الإجابة: قسم «من الكتاب (صفحة X)» فيه اللي الصفحة قالته فعلًا وبس، وبعده قسم «شرح إضافي (مش من الكتاب)» لأي زيادة من عندك مع تنبيه إنها مش من الكتاب. لو المقتطف مش كفاية، قول ده صريح.\n\nسؤالي: ' + last.content;
       try { if (debug) trace.push('pages-in-question:' + curr.pages.length); } catch {}
     }
   }
