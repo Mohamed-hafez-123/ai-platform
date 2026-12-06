@@ -66,8 +66,9 @@ export default async function handler(req, res) {
     // The old answer is the only thing to work on. Putting the question first made the model
     // answer the question again, and when the question was an image prompt it asked the user for
     // picture details instead of rewriting the text it was handed.
-    user = 'النص المطلوب إعادة صياغته:\n<<<\n' + answer + '\n>>>\n' +
-      (question ? '\n(ده السؤال اللي النص ده رد عليه، للفهم بس: ' + question + ')' : '');
+    // The question is deliberately not sent: even labelled "for context only", a question like
+    // «عايز صورة قطة» made the model answer it and forget the text it was asked to rewrite.
+    user = 'النص المطلوب إعادة صياغته:\n<<<\n' + answer + '\n>>>';
   }
 
   const msgs = [{ role: 'system', content: parts.join('\n\n') }, { role: 'user', content: user }];
