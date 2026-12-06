@@ -75,3 +75,27 @@
 .item .more{border:0;background:none;color:var(--mute);opacity:.5;font-size:15px;padding:0 4px;line-height:1}
 .item .more:active{opacity:1}
 .item.on .more{opacity:.7}
+
+/* ---- "المزيد" bottom sheet: one organised panel instead of a long row of buttons ---- */
+.sheet-wrap{position:fixed;inset:0;z-index:60;display:flex;align-items:flex-end;justify-content:center}
+.sheet-backdrop{position:absolute;inset:0;background:rgba(4,5,10,.62);opacity:0;transition:opacity .18s ease}
+.sheet{position:relative;width:100%;max-width:560px;background:var(--panel);border:1px solid var(--line);border-bottom:0;
+  border-radius:22px 22px 0 0;padding:10px 14px calc(14px + env(safe-area-inset-bottom));transform:translateY(102%);
+  transition:transform .2s ease;max-height:86vh;overflow:auto;-webkit-overflow-scrolling:touch}
+.sheet-wrap.on .sheet-backdrop{opacity:1}
+.sheet-wrap.on .sheet{transform:translateY(0)}
+.sheet-grip{width:44px;height:4px;border-radius:var(--r-pill);background:var(--line);margin:2px auto 10px}
+.sheet-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;font-weight:600;color:var(--text)}
+.sheet-x{border:0;background:var(--panel2);color:var(--mute);width:32px;height:32px;border-radius:var(--r-pill);font-size:14px}
+.sheet-group{margin-top:12px}
+.sheet-title{color:var(--mute);font-size:13px;margin:0 4px 8px}
+.sheet-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px}
+.sheet-btn{display:flex;align-items:center;gap:8px;min-height:48px;padding:10px 12px;border-radius:var(--r-lg);
+  background:var(--panel2);border:1px solid var(--line);color:var(--text);font:inherit;font-size:14px;text-align:right}
+.sheet-btn:active{background:var(--accent);border-color:var(--accent);color:#fff}
+.sheet-btn .si{font-size:16px;line-height:1}
+.sheet-btn .sl{flex:1}
+.sheet-close{display:block;width:100%;margin-top:14px;min-height:46px;border-radius:var(--r-lg);border:1px solid var(--line);
+  background:var(--panel2);color:var(--mute);font:inherit;font-size:14px}
+html.sheet-open body{overflow:hidden}
+@media (max-width:360px){ .sheet-grid{grid-template-columns:1fr 1fr} .sheet-btn{font-size:13px;padding:8px 10px} }

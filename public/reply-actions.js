@@ -127,22 +127,81 @@
         btn('👎', 'مش مفيدة', () => dislike(m, i, cur)),
         btn('⋯ المزيد', 'أدوات أكتر على الإجابة', () => more.hidden = !more.hidden),
       );
-      const more = el('div', 'actions more'); more.hidden = true;
-      const add = (label, title, mode) => more.append(btn(label, title, () => runReply(mode, { index: i, question: q, answer: ans })));
-      add('بسّط', 'بسّط الشرح', 'simplify');
-      add('فصّل', 'اشرح بتفصيل أكتر', 'detail');
-      add('مثال', 'ادّي مثال', 'example');
-      add('اختصر', 'اختصر الإجابة', 'shorten');
-      add('خطوات', 'اشرح خطوة بخطوة', 'steps');
-      add('أسهل', 'اشرح بطريقة أسهل', 'easier');
-      add('كمّل', 'كمّل من حيث وقفت', 'continue');
-      more.append(btn('💡 اقتراحات', 'اقتراحات أسئلة متابعة', () => runReply('suggest', { index: i, question: q, answer: ans })));
-      more.append(btn('🔗 مشاركة', 'شارك الإجابة', () => share(ans)));
-      more.append(btn('📄 ملف', 'نزّل الإجابة كملف', () => download(ans, cur)));
-      more.append(btn('🧠 ذاكرة', 'استخرج معلومات تستحق الحفظ', () => runReply('memory', { index: i, question: q, answer: ans })));
-      more.append(btn('✅ مهام', 'حوّل الإجابة لمهام', () => runReply('tasks', { index: i, question: q, answer: ans })));
+      // "المزيد" opens one organised sheet instead of stacking a long row of buttons under the
+      // answer. Groups match the agreed layout; every tool that used to live in the row is still here.
+      bar.querySelector('button:last-child').onclick = () => openSheet(i, cur, q, ans);
+      const more = el('div', 'actions more'); more.hidden = true; more.style.display = 'none';
       const wrap = el('div'); wrap.append(bar, more);
       return wrap;
+    }
+
+
+    // ---- the "more" sheet ---------------------------------------------------------------
+    // One bottom sheet, grouped tools, same wording the user asked for. Built on demand and removed
+    // on close; the backdrop, the grip, the close button and Esc all close it.
+    let sheetEl = null, sheetCtx = null;
+    function closeSheet() {
+      if (!sheetEl) return;
+      const node = sheetEl;
+      node.classList.remove('on');
+      setTimeout(() => { if (node.parentNode) node.parentNode.removeChild(node); }, 180);
+      sheetEl = null; sheetCtx = null;
+      document.removeEventListener('keydown', sheetEsc);
+      document.documentElement.classList.remove('sheet-open');
+    }
+    function sheetEsc(e) { if (e.key === 'Escape') closeSheet(); }
+    function openSheet(i, cur, q, ans) {
+      if (sheetEl && sheetCtx === i) { closeSheet(); return; }
+      closeSheet();
+      sheetCtx = i;
+      const run = mode => { closeSheet(); runReply(mode, { index: i, question: q, answer: ans }); };
+      const root = el('div', 'sheet-wrap');
+      root.innerHTML = '<div class="sheet-backdrop"></div><div class="sheet" role="dialog" aria-modal="true" aria-label="أدوات الإجابة"><div class="sheet-grip"></div>'
+        + '<div class="sheet-head"><span>أدوات الإجابة</span><button type="button" class="sheet-x" aria-label="إغلاق">✕</button></div><div class="sheet-body"></div>'
+        + '<button type="button" class="sheet-close">⌃ إغلاق القائمة</button></div>';
+      const body = root.querySelector('.sheet-body');
+      const group = (title, items) => {
+        const g = el('div', 'sheet-group');
+        g.append(el('div', 'sheet-title', title));
+        const grid = el('div', 'sheet-grid');
+        for (const [icon, label, fn] of items) {
+          const b = el('button', 'sheet-btn'); b.type = 'button';
+          b.innerHTML = '<span class="si">' + icon + '</span><span class="sl">' + label + '</span>';
+          b.onclick = fn; grid.append(b);
+        }
+        g.append(grid); body.append(g);
+      };
+      group('✨ أدوات الإجابة', [
+        ['🔁', 'إعادة الصياغة', () => run('rephrase')],
+        ['🅰️', 'الترجمة', () => run('translate')],
+        ['📋', 'التلخيص', () => run('shorten')],
+      ]);
+      group('🎓 أدوات التعلم', [
+        ['📖', 'شرح بالتفصيل', () => run('detail')],
+        ['💡', 'أمثلة', () => run('example')],
+        ['📊', 'خطوة بخطوة', () => run('steps')],
+      ]);
+      group('💬 أدوات المحادثة', [
+        ['🔗', 'مشاركة', () => { closeSheet(); share(ans); }],
+        ['📄', 'حفظ', () => { closeSheet(); download(ans, cur); }],
+        ['✅', 'تحويل إلى مهمة', () => run('tasks')],
+      ]);
+      group('➕ أدوات إضافية', [
+        ['🪄', 'بسّط', () => run('simplify')],
+        ['🌱', 'أسهل', () => run('easier')],
+        ['➡️', 'كمّل', () => run('continue')],
+        ['💭', 'اقتراحات', () => run('suggest')],
+        ['🧠', 'ذاكرة', () => run('memory')],
+      ]);
+      root.querySelector('.sheet-backdrop').onclick = closeSheet;
+      root.querySelector('.sheet-x').onclick = closeSheet;
+      root.querySelector('.sheet-close').onclick = closeSheet;
+      root.querySelector('.sheet-grip').onclick = closeSheet;
+      document.body.append(root);
+      document.documentElement.classList.add('sheet-open');
+      requestAnimationFrame(() => root.classList.add('on'));
+      document.addEventListener('keydown', sheetEsc);
+      sheetEl = root;
     }
 
     function like(m, on) { m.liked = on; m.disliked = on ? false : m.disliked; if (on) pushFeedback({ like: true }); app().save(); app().render(); }

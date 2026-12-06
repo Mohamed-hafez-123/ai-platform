@@ -16,5 +16,8 @@ export default async function handler(req, res) {
     else if (/\.(txt|md|csv)$/i.test(name)) text = buf.toString('utf8');
     else return res.status(400).json({ error: 'نوع الملف غير مدعوم (PDF, DOCX, TXT)' });
   } catch { return res.status(400).json({ error: 'تعذر قراءة الملف' }); }
-  res.json({ text: text.slice(0, 60000) });
+  // Tell the client when a document was cut, so the card can say the file is long instead of
+  // pretending the whole thing was read.
+  const full = text.length;
+  res.json({ text: text.slice(0, 60000), chars: full, truncated: full > 60000 });
 }

@@ -378,6 +378,10 @@ window.App = {
   chats: () => chats, setChats: v => { chats = v; }, cur: () => cur, setCur: c => { cur = c; },
   save, render, send, post, md, esc, memGet, memSet, memEnabled, newChat, openChat,
   whenLabel, chatAt, bubbleHTML, autosize, side, setBusy: v => { busy = v; }, isBusy: () => busy,
+  // File attachment state, so the richer file card can live in its own file.
+  getFile: () => ({ text: fileText, image: imageData, name: fileName }),
+  setFile: o => { if ('text' in o) fileText = o.text; if ('image' in o) imageData = o.image; if ('name' in o) fileName = o.name; },
+  shrink,
 };
 
 // ---- syntax highlighting (no libraries) ----
