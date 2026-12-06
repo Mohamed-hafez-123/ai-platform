@@ -134,3 +134,6 @@ html{--kb:0px}
 #imsg .retrybtn{min-height:40px;padding:0 16px;border:1px solid rgba(255,255,255,.18);background:var(--panel2);
   color:var(--text);border-radius:var(--r-pill);font:inherit;font-size:13px;font-weight:600;white-space:nowrap;cursor:pointer}
 #imsg .retrybtn:active{transform:scale(.98)}
+
+/* Drawer: a search with no matches says so instead of showing an empty list. */
+#list .dr-empty{padding:10px 12px;font-size:var(--fs-sm);opacity:.7;line-height:1.6}

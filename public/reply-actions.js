@@ -162,7 +162,7 @@
       if (m.follow || m.tasks || m.mem || m.pending) return bar; // these render their own card
       const q = questionFor(cur, i), ans = String(m.content || '');
       bar.append(
-        btn('نسخ', 'انسخ الإجابة', async b => { b.textContent = (await copy(ans)) ? 'تم النسخ' : 'تعذر'; setTimeout(() => b.textContent = 'نسخ', 1200); }),
+        btn('نسخ', 'انسخ الإجابة', async b => { const ok = await copy(ans); b.textContent = ok ? '✓ تم النسخ' : 'تعذر النسخ'; toast(ok ? 'اتنسخ' : 'مقدرتش أنسخ، حدد النص بإيدك'); setTimeout(() => b.textContent = 'نسخ', 1400); }),
         listenBtn(ans, i),
         btn('↻ إعادة', 'إجابة مختلفة على نفس السؤال', () => runReply('regen', { index: i, question: q, answer: ans })),
         btn('👍', 'إجابة مفيدة', () => like(m, true)),

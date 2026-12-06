@@ -424,7 +424,11 @@ $('#f').onsubmit = e => { e.preventDefault(); if (busy) { if (Date.now() - sendA
 $('#new').onclick = newChat;
 const toggle = (id, get, set) => { $(id).onclick = () => { set(!get()); $(id).classList.toggle('on', get()); }; };
 if (webOn && $('#web')) $('#web').classList.add('on');
-toggle('#web', () => webOn, v => webOn = v); toggle('#img', () => imgOn, v => imgOn = v); toggle('#tts', () => ttsOn, v => { ttsOn = v; if (!v) speechSynthesis.cancel(); });
+toggle('#web', () => webOn, v => webOn = v); toggle('#img', () => imgOn, v => imgOn = v);
+// The read-aloud switch was lost on every reload because it only lived in memory.
+try { ttsOn = (window.prefsGet ? !!window.prefsGet().ttsAuto : false); } catch {}
+if (ttsOn && $('#tts')) $('#tts').classList.add('on');
+toggle('#tts', () => ttsOn, v => { ttsOn = v; try { window.prefsSet && window.prefsSet('ttsAuto', v); } catch {} if (!v) speechSynthesis.cancel(); });
 
 $('#cam').onchange = () => { const f = $('#cam').files[0]; if (!f) return; const dt = new DataTransfer(); dt.items.add(f); $('#file').files = dt.files; $('#file').dispatchEvent(new Event('change')); $('#cam').value = ''; };
 $('#file').onchange = async e => {

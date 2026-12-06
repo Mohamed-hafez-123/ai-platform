@@ -88,6 +88,13 @@
         list.append(section(pinned.length ? 'باقي المحادثات' : 'محادثاتك'));
         addAll(rest);
       }
+      if (!all.length) {
+        // A blank list looked like the chats had been deleted.
+        list.append(section(needle ? 'لا توجد نتائج' : 'محادثاتك'));
+        const e = el('div', 'dr-empty', needle ? 'مفيش محادثة بالاسم ده. جرّب كلمة تانية.' : 'لسه مفيش محادثات. ابدأ محادثة جديدة.');
+        list.append(e);
+        return;
+      }
       if (arch.length) {
         const b = el('button', 'dr-item dr-more', 'الأرشيف (' + arch.length + ')');
         b.type = 'button'; b.onclick = () => { list.querySelectorAll('.arch').forEach(n => n.hidden = !n.hidden); };
