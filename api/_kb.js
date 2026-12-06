@@ -8,7 +8,7 @@ const SB_ANON = process.env.SUPABASE_ANON_KEY || 'sb_publishable_oLJMfrkc2P1Qsz5
 const DIMS = 1024;
 
 // Reliability labels, kept in one place: 1 official/government, 2 peer-reviewed, 3 university/reference, 4 reputable press, 5 unverified.
-export const RELIABILITY = { wikidata: 3, wikipedia: 3, wikibooks: 3, arxiv: 2, openalex: 2, crossref: 2, pubmed: 2, doaj: 2, nasa: 1 };
+export const RELIABILITY = { wikidata: 3, wikipedia: 3, wikibooks: 3, arxiv: 2, openalex: 2, crossref: 2, pubmed: 2, doaj: 2, nasa: 1, rss: 4 };
 
 export async function embed(texts) {
   if (!CF_KEY) throw new Error('no-cf-key');
@@ -101,6 +101,69 @@ async function arxivSearch(q, fresh = false) {
   return out;
 }
 
+// ---- News: four public RSS feeds, no keys, no scraping. Cached for ten minutes so a burst of
+// questions does not hammer the publishers, and a feed that is down is simply skipped. ----
+const FEEDS = [
+  { u: 'https://feeds.bbci.co.uk/arabic/rss.xml', lang: 'ar', name: 'BBC عربي' },
+  { u: 'https://rss.dw.com/rdf/rss-ar-all', lang: 'ar', name: 'DW عربية' },
+  { u: 'https://feeds.bbci.co.uk/news/world/rss.xml', lang: 'en', name: 'BBC News' },
+  { u: 'https://www.theguardian.com/world/rss', lang: 'en', name: 'The Guardian' },
+];
+const FEED_TTL = 600000;
+const FEED_CACHE = new Map();
+const plain = s => String(s || '')
+  .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1')
+  .replace(/<[^>]+>/g, ' ')
+  .replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'")
+  .replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/\s+/g, ' ').trim();
+
+async function feedItems(f) {
+  const c = FEED_CACHE.get(f.u);
+  if (c && Date.now() - c.at < FEED_TTL) return c.items;
+  try {
+    const xml = await (await fetch(f.u, { headers: UA, signal: AbortSignal.timeout(9000) })).text();
+    const items = [];
+    for (const b of xml.split(/<item[\s>]|<entry[\s>]/).slice(1)) {
+      const g = t => plain((b.match(new RegExp('<' + t + '[^>]*>([\\s\\S]*?)</' + t + '>')) || [])[1] || '');
+      const title = g('title');
+      let url = g('link');
+      if (!/^https?:/.test(url)) { const m = b.match(/<link[^>]*href="([^"]+)"/); url = m ? m[1] : ''; }
+      const desc = g('description') || g('summary') || g('content:encoded');
+      const raw = g('pubDate') || g('published') || g('updated') || g('dc:date');
+      const dt = raw ? new Date(raw) : null;
+      if (!title || !/^https?:/.test(url)) continue;
+      items.push({
+        src: 'rss', ext_id: f.u + '|' + url, title, url,
+        published: dt && !isNaN(dt) ? dt.toISOString().slice(0, 10) : null,
+        reliability: RELIABILITY.rss, lang: f.lang, feed: f.name,
+        text: (title + '. ' + desc).slice(0, 1200),
+      });
+    }
+    FEED_CACHE.set(f.u, { at: Date.now(), items });
+    return items;
+  } catch { FEED_CACHE.set(f.u, { at: Date.now(), items: [] }); return []; }
+}
+
+// Headlines about the question, newest first. A dead feed contributes nothing and nothing else
+// notices: the caller still gets whatever the other feeds returned.
+export async function newsSearch(q, enQ = '') {
+  const all = (await Promise.all(FEEDS.map(feedItems))).flat();
+  if (!all.length) return [];
+  // A headline counts as news about the question only when its TITLE carries at least two of the
+  // question's terms: a story that merely mentions "intelligence" is not an AI story.
+  const want = [q, enQ].filter(Boolean);
+  const GEN = new Set(['اخبار', 'انباء', 'اخر', 'جديد', 'حديث', 'news', 'latest', 'newest', 'recent', 'today', 'headlines']);
+  const score = d => Math.max(0, ...want.map(w => {
+    const ts = terms(w).filter(t => !GEN.has(t)); if (!ts.length) return 0;
+    const hay = norm(d.title);
+    const hits = ts.filter(t => hay.includes(t)).length;
+    return hits >= Math.min(2, ts.length) ? hits : 0;
+  }));
+  const pick = all.map(d => ({ d, s: score(d) })).filter(x => x.s > 0).sort((a, b) => b.s - a.s).map(x => x.d);
+  pick.sort((a, b) => String(b.published || '').localeCompare(String(a.published || '')));
+  return pick.slice(0, 6);
+}
+
 export async function store(doc) {
   const parts = chunk(doc.text);
   if (!parts.length) return { skipped: true };
@@ -152,6 +215,7 @@ export async function kbIngest(q, src = 'wikipedia', opts = {}) {
   }
   let docs;
   if (src === 'arxiv') docs = await arxivSearch(enQ, !!opts.fresh);
+  else if (src === 'news') docs = await newsSearch(q, enQ);
   else if (SOURCE_FN[src]) docs = await SOURCE_FN[src](enQ);
   else docs = [...await wikiSearch(q, 'ar'), ...await wikiSearch(q, 'en')];
   const keep = keepRelevant(src === 'arxiv' ? enQ : q, docs, src === 'arxiv');

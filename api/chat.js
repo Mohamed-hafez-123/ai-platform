@@ -40,8 +40,11 @@ export default async function handler(req, res) {
       try { trackIngest(await kbIngest(q, sci ? 'arxiv' : 'wikipedia')); } catch {}
       try { hits = await kbSearch(q, 6); } catch {}
     }
-    // "Latest / newest" questions need fresh papers, not an encyclopedia snapshot.
+    // "Latest / newest" questions need today's headlines, not an encyclopedia snapshot. The RSS
+    // feeds are keyless and cached for ten minutes; a dead feed just contributes nothing.
     if (recency) {
+      try { trackIngest(await kbIngest(q, 'news')); } catch {}
+      try { hits = [...(await kbSearch(q, 4)), ...hits]; } catch {}
       // Fresh papers live in an English index, so search the English topic name too and merge.
       const en = await englishTopic(q);
       if (en) {
