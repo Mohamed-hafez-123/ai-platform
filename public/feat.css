@@ -102,3 +102,8 @@
   border-radius:var(--r-pill);border:1px dashed var(--line);background:none;color:var(--mute);font:inherit;font-size:12px}
 .sheet-grid.extra{margin-top:6px}
 html.sheet-open body{overflow:hidden}
+
+/* Daily-limit line above the composer: quiet, not a chat bubble. */
+.usage-note{margin:0 8px 6px;padding:6px 10px;border-radius:var(--r-pill);background:var(--panel2);border:1px solid var(--line);
+  color:var(--mute);font-size:12px;line-height:1.4}
+.usage-note.stop{border-color:rgba(248,113,113,.5);color:#f8a4a4}

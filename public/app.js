@@ -263,6 +263,28 @@ let sendLock = false;
 const SEND_PLANE = '<svg viewBox="0 0 24 24" width="21" height="21" aria-hidden="true"><path d="M3.4 11.2 19.8 4.1c1-.4 1.9.5 1.5 1.5l-7.1 16.4c-.4 1-1.9 1-2.3 0l-2.3-5.6-5.6-2.3c-1-.4-1-1.9 0-2.3Z" fill="#fff"/></svg>';
 const SEND_STOP = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><rect x="5" y="5" width="14" height="14" rx="3" fill="#fff"/></svg>';
 const setSendBtn = on => { const b = $('#send'); b.innerHTML = on ? SEND_STOP : SEND_PLANE; b.setAttribute('aria-label', on ? 'إيقاف' : 'إرسال'); b.classList.toggle('stop', on); };
+
+// ---- usage note ---------------------------------------------------------------------
+// The daily limit is not a chat message: it is a small line above the composer, fed by the real
+// server counter (X-Usage-Left / X-Usage-Limit), and it only appears when it matters.
+function usageNote(left, limit, blockedMsg) {
+  try {
+    let el = document.getElementById('usageNote');
+    if (!el) {
+      el = document.createElement('div'); el.id = 'usageNote'; el.className = 'usage-note'; el.hidden = true;
+      const chip = document.getElementById('filechip');
+      if (chip && chip.parentNode) chip.parentNode.insertBefore(el, chip.nextSibling);
+      else { const f = document.getElementById('f'); if (f && f.parentNode) f.parentNode.insertBefore(el, f); }
+    }
+    if (blockedMsg) { el.hidden = false; el.classList.add('stop'); el.textContent = blockedMsg; return; }
+    if (!Number.isFinite(left) || !Number.isFinite(limit) || limit <= 0) { el.hidden = true; return; }
+    if (left <= 3) {
+      el.hidden = false; el.classList.toggle('stop', left <= 0);
+      el.textContent = left > 0 ? ('فاضل لك ' + left + ' من ' + limit + ' طلب النهاردة') : ('خلص حدك النهاردة (' + limit + ' طلب). بيتجدد 2 صباحًا بتوقيت القاهرة.');
+    } else el.hidden = true;
+  } catch {}
+}
+
 async function send(opts) {
   let t = $('#q').value.trim();
   // An image or a document on its own is a valid message: "sometimes it doesn't send" was partly
@@ -309,9 +331,23 @@ async function send(opts) {
       userMsg.state = 'sent';
       if (att) { if (imageData === att.data) { imageData = ''; fileName = ''; const fc = $('#filechip'); if (fc) fc.hidden = true; } }
       if (doc) { if (fileText === doc.text) { fileText = ''; const fc = $('#filechip'); if (fc) fc.hidden = true; } }
+      // Real counter, straight from the server, on every reply.
+      const leftH = Number(res.headers.get('X-Usage-Left')), limH = Number(res.headers.get('X-Usage-Limit'));
+      if (Number.isFinite(leftH) && Number.isFinite(limH)) { try { localStorage.usage = JSON.stringify({ left: leftH, limit: limH, at: Date.now() }); } catch {} usageNote(leftH, limH); }
+      if (res.status === 429) {
+        // A blocked request is not an answer: keep it out of the conversation and say it once, quietly.
+        const r = await res.json().catch(() => ({}));
+        userMsg.state = 'failed';
+        if (att) { imageData = att.data; fileName = att.name; }
+        usageNote(leftH, limH, r.error || r.reply || 'خلص حدك اليومي. جرب تاني بكرة.');
+        if (cur.req === reqId) cur.req = '';
+        busy = false; abortCtl = null; setSendBtn(false); save(); render();
+        return;
+      }
       if (/^application\/json/.test(res.headers.get('content-type') || '')) {
         const r = await res.json();
-        if (cur.req === reqId) { const at = cur.msgs.indexOf(userMsg); cur.msgs.splice(at + 1, 0, { id: uid(), role: 'assistant', content: r.reply || r.error || 'حصل خطأ، جرب تاني.', sources: r.sources, searched: !!webOn, ts: Date.now(), answers: userMsg.id }); }
+        const answered = () => cur.msgs.some(x => x && x.answers === userMsg.id);
+        if (cur.req === reqId && !answered()) { const at = cur.msgs.indexOf(userMsg); cur.msgs.splice(at + 1, 0, { id: uid(), role: 'assistant', content: r.reply || r.error || 'حصل خطأ، جرب تاني.', sources: r.sources, searched: !!webOn, ts: Date.now(), answers: userMsg.id }); }
       } else {
         const rd = res.body.getReader(), dec = new TextDecoder(); let buf = '', err = '';
         // A reply for an older request must never touch this conversation any more.
@@ -335,15 +371,16 @@ async function send(opts) {
         }
         m.searched = !!webOn;
         if (stale()) { /* the conversation moved on; drop this reply */ }
-        else if (!m.content) { m.content = err || 'حصل خطأ، جرب تاني.'; m.failed = true; userMsg.state = 'failed'; if (!started) { const at = cur.msgs.indexOf(userMsg); cur.msgs.splice(at + 1, 0, m); } }
-        else if (!started) { const at = cur.msgs.indexOf(userMsg); cur.msgs.splice(at + 1, 0, m); }
+        const already = cur.msgs.some(x => x && x.answers === userMsg.id);
+        if (!m.content) { m.content = err || 'حصل خطأ، جرب تاني.'; m.failed = true; userMsg.state = 'failed'; if (!started && !already) { const at = cur.msgs.indexOf(userMsg); cur.msgs.splice(at + 1, 0, m); } }
+        else if (!started && !already) { const at = cur.msgs.indexOf(userMsg); cur.msgs.splice(at + 1, 0, m); }
         if (ttsOn && m.content) { const u = new SpeechSynthesisUtterance(m.content.replace(/[`*#]/g, '')); u.lang = 'ar-EG'; speechSynthesis.speak(u); }
       }
     }
   } catch (e) {
     const at = cur.msgs.indexOf(userMsg);
     if (e.name === 'AbortError') { userMsg.state = 'sent'; const nx = cur.msgs[at + 1]; if (nx && nx.role === 'assistant' && !nx.content) cur.msgs.splice(at + 1, 1); else if (!nx || nx.role !== 'assistant') cur.msgs.splice(at + 1, 0, { id: uid(), role: 'assistant', content: '⏹ تم الإيقاف.', ts: Date.now(), answers: userMsg.id }); }
-    else { userMsg.state = 'failed'; cur.msgs.splice(at + 1, 0, { id: uid(), role: 'assistant', content: 'تعذر الاتصال بالخادم، جرب تاني.', failed: true, ts: Date.now(), answers: userMsg.id }); }
+    else { userMsg.state = 'failed'; if (!cur.msgs.some(x => x && x.answers === userMsg.id)) cur.msgs.splice(at + 1, 0, { id: uid(), role: 'assistant', content: 'تعذر الاتصال بالخادم، جرب تاني.', failed: true, ts: Date.now(), answers: userMsg.id }); }
   }
   if (cur.req === reqId) cur.req = '';   // this request is over; nothing else may paint into the chat
   busy = false; abortCtl = null; setSendBtn(false); save(); render();
