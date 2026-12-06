@@ -151,7 +151,13 @@ function md(src) {
   }).replace(/<p><\/p>/g, '').replace(/<p>(<div class="codeblock">)/g, '$1').replace(/(<\/div>)<\/p>/g, '$1');
 }
 
-function newChat() { window.__picked = 1; const emp = chats.find(c => c && !(c.msgs && c.msgs.length)); if (emp) { chats = [emp, ...chats.filter(c => c !== emp)]; cur = emp; save(); render(); side(false); const L0 = $('#list'); if (L0) L0.classList.remove('open'); return; } cur = { id: Date.now(), title: 'محادثة جديدة', msgs: [] }; chats.unshift(cur); save(); render(); side(false); const L = $('#list'); if (L) L.classList.remove('open'); }
+function newChat() {
+  window.__picked = 1;
+  // Reuse the empty chat if there is one, and drop the extra empty ones so the drawer does not grow
+  // a new blank row on every reload.
+  const firstEmpty = chats.findIndex(c => c && !(c.msgs || []).length);
+  if (firstEmpty > -1) chats = chats.filter((c, k) => k === firstEmpty || !(c && !(c.msgs || []).length));
+  const emp = chats.find(c => c && !(c.msgs && c.msgs.length)); if (emp) { chats = [emp, ...chats.filter(c => c !== emp)]; cur = emp; save(); render(); side(false); const L0 = $('#list'); if (L0) L0.classList.remove('open'); return; } cur = { id: Date.now(), title: 'محادثة جديدة', msgs: [] }; chats.unshift(cur); save(); render(); side(false); const L = $('#list'); if (L) L.classList.remove('open'); }
 function renderList() {
   const l = $('#list'); l.innerHTML = '';
   chats.filter(c => c.msgs && c.msgs.length).forEach(c => {
@@ -175,7 +181,15 @@ function renderList() {
 function bubbleHTML(m) {
   if (m.task) { try { if (window.taskHTML) return window.taskHTML(m); } catch (e) {} return `<div class="md">${md(m.content)}</div>`; }
   if (m.img) return `<img src="${m.img}" alt="صورة مولّدة" onerror="this.outerHTML='<div class=&quot;md&quot;>تعذر تحميل الصورة. جرب تولدها تاني.</div>'">`;
-  if (m.role === 'user') return esc(m.content);
+  if (m.role === 'user') {
+    // The photo the user attached was stored on the message but never drawn, so their bubble looked
+    // text-only even though the upload worked and the model read it.
+    let h = '';
+    const a = m.att || m.doc;
+    if (a && a.data && /^data:image\//.test(a.data)) h += `<img class="attimg" src="${a.data}" alt="${esc(a.name || 'صورة مرفقة')}">`;
+    else if (a && a.name) h += `<div class="hint">📎 ${esc(a.name)}</div>`;
+    return h + esc(m.content || '');
+  }
   if (m.content == null && !m.img) return '<div class="md">تعذر عرض هذه الرسالة.</div>';
   let h = `<div class="md">${md(m.content)}</div>`;
   if (m.sources?.length) h += `<p class="hint">المصادر (${m.sources.length})</p><div class="sources">` + m.sources.map((s, i) => `<a class="src" target="_blank" rel="noopener" href="${esc(s.url)}">[${i + 1}] ${esc(s.title)}</a>`).join('') + '</div>';

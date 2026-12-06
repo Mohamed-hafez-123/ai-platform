@@ -100,5 +100,21 @@ export default async function handler(req, res) {
   }
   console.log(JSON.stringify({ action: 'image', cf: false, trace }));
   const seed = Date.now(); const base = 'https://image.pollinations.ai/prompt/' + encodeURIComponent(en) + '?width=768&height=768&nologo=true&seed=' + seed;
-  res.json({ urls: [base, base + '&model=turbo', base + '&model=flux'], url: base, provider: 'pollinations', ...(req.body?.debug ? { trace } : {}) });
+  // Pollinations answers a refused or rate-limited request with HTTP 200 and a picture that has the
+  // English error text drawn on it, so the browser saw a "successful" image. Fetch it here and keep
+  // the bytes only when the response really is an image; otherwise say so in Arabic.
+  const cands = [base, base + '&model=turbo', base + '&model=flux'];
+  for (const u of cands) {
+    const t0 = Date.now();
+    try {
+      const r = await fetch(u, { signal: AbortSignal.timeout(20000) });
+      const ct = (r.headers.get('content-type') || '').split(';')[0].trim();
+      const buf = Buffer.from(await r.arrayBuffer());
+      trace.push('poll:' + r.status + ':' + ct + ':' + buf.length + ':' + (Date.now() - t0) + 'ms');
+      const isImage = ct.startsWith('image/') && buf.length > 2500;
+      if (r.ok && isImage) return res.json({ data: 'data:' + ct + ';base64,' + buf.toString('base64'), provider: 'pollinations', prompt: en, ...(req.body?.debug ? { trace } : {}) });
+    } catch (e) { trace.push('poll:err:' + e.name); }
+  }
+  console.log(JSON.stringify({ action: 'image', cf: false, pollinations: 'no-image', trace }));
+  return res.status(503).json({ ok: false, error: 'مولّد الصور مش متاح دلوقتي (الحصة المجانية خلصت أو الخدمة رفضت). جرّب تاني بعد دقيقة.', retry: true, ...(req.body?.debug ? { trace } : {}) });
 }

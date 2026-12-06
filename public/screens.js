@@ -99,7 +99,16 @@
       if (!out) throw new Error(r.error || 'x');
       last = out; $('#iout').src = out; $('#ires').hidden = false;
       if (cur) { cur.msgs.push({ role: 'user', content: p }, { role: 'assistant', img: out }); if (cur.title === 'محادثة جديدة') cur.title = p.slice(0, 40); save(); render(); }
-    } catch (e) { $('#imsg').textContent = 'تعذر توليد الصورة دلوقتي. جرب تاني بعد شوية.'; }
+    } catch (e) {
+      // A refused or rate-limited request is an error, not a picture: say it in Arabic and offer a
+      // retry right there instead of leaving the user with nothing.
+      const msg = (e && e.message && /[\u0600-\u06ff]/.test(e.message)) ? e.message : 'تعذر توليد الصورة دلوقتي. جرّب تاني بعد دقيقة.';
+      $('#imsg').innerHTML = '';
+      const t = document.createElement('span'); t.textContent = msg;
+      const r2 = document.createElement('button'); r2.type = 'button'; r2.className = 'ibtn'; r2.textContent = '↻ جرب تاني';
+      r2.onclick = () => { $('#imsg').textContent = ''; $('#igen').click(); };
+      $('#imsg').append(t, r2);
+    }
     btn.disabled = false; btn.textContent = '✨ إنشاء الصورة';
   };
   $('#isave').onclick = () => { if (!last) return; const a = document.createElement('a'); a.href = last; a.download = 'image-' + Date.now() + '.jpg'; document.body.append(a); a.click(); a.remove(); };

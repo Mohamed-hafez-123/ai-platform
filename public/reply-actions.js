@@ -24,6 +24,7 @@
     }
     async function copy(text) {
       try { await navigator.clipboard.writeText(text); return true; } catch {
+        try { const ta = el('textarea'); ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0'; document.body.append(ta); ta.focus(); ta.select(); const ok = document.execCommand('copy'); ta.remove(); if (ok) return true; } catch {}
         try { const ta = el('textarea'); ta.value = text; document.body.append(ta); ta.select(); document.execCommand('copy'); ta.remove(); return true; } catch { return false; }
       }
     }
@@ -116,6 +117,14 @@
     function resetListen(btn) { if (btn) { btn.textContent = '🔊 استمع'; btn.dataset.on = ''; } if (speakingBtn === btn) speakingBtn = null; }
     function listenBtn(ans, i) {
       const b = btn('🔊 استمع', 'اقرأ الإجابة بصوت');
+      // A reply that is only an image has no text: the button must say so instead of calling the
+      // engine with an empty string (which looked like a dead button).
+      if (!String(ans || '').replace(/[\s*#`_>]/g, '').length) {
+        b.disabled = true; b.classList.add('off'); b.title = 'مفيش نص في الرد ده يتقري';
+        b.textContent = '🔊 استمع';
+        b.onclick = () => toast('الرد ده مفيهوش نص يتقري.');
+        return b;
+      }
       b.onclick = () => {
         if (!window.Speak) { toast('القراءة الصوتية مش مدعومة في المتصفح ده. جرّب Chrome.'); return; }
         if (b.dataset.on === '1') { window.Speak.stop(); resetListen(b); return; }
@@ -301,8 +310,12 @@
     }
 
     async function share(text) {
-      if (navigator.share) { try { await navigator.share({ text }); return; } catch {} }
-      toast((await copy(text)) ? 'اتنسخ، الصقه في أي مكان' : 'تعذر النسخ');
+      const body = String(text || '').trim();
+      if (!body) { toast('مفيش نص أشاركه في الرد ده.'); return; }
+      if (navigator.share) { try { await navigator.share({ text: body }); toast('اتفتح شيت المشاركة'); return; } catch (e) { if (e && e.name === 'AbortError') return; } }
+      // No Web Share (desktop Chrome, older Android WebView): copy and say so, always with a toast.
+      const ok = await copy(body);
+      toast(ok ? 'اتنسخ، الصقه في أي مكان' : 'مقدرتش أنسخ. حدد النص وانسخه بإيدك.');
     }
     function download(text, cur) {
       const name = String((cur && cur.title) || 'إجابة').replace(/[\\/:*?"<>|]/g, '').slice(0, 40) || 'إجابة';
@@ -372,7 +385,7 @@
           const m = cur.msgs[i];
           const bubble = row.querySelector('.bubble');
           if (!m || !bubble || row.querySelector('.feat')) return;
-          const old = bubble.querySelector('.actions'); if (old) old.style.display = 'none';
+          const old = bubble.querySelector('.actions'); if (old) old.remove();
           const bar = buildBar(m, i, cur);
           if (bar) bubble.append(bar);
           if (m.role === 'assistant') { try { bubble.append(cards(m, i, cur)); } catch {} }

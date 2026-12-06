@@ -101,8 +101,10 @@
     if (box) box.addEventListener('input', refresh);
   })();
   $('#menu').onclick = () => side(true);
-  // always open on the robot home (a fresh empty chat); old chats stay in the drawer
-  if (chats[0] && chats[0].msgs && chats[0].msgs.length) newChat(); else if (chats[0]) { cur = chats[0]; render(); }
+  // Open on the home screen with an empty chat in view, but do not create a new stored chat on every
+  // load: the drawer filled up with empty "محادثة جديدة" rows after each reload. The empty chat is
+  // created only when the user actually sends something.
+  if (chats[0]) { cur = chats[0]; render(); }
   // memory moved into the settings modal: close settings first so only one sheet is open
   act('#memBtn', () => { const s = $('#setModal'); if (s) s.hidden = true; });
 })();
