@@ -2,6 +2,7 @@
 // dataset, and refuses to pretend. Structure only — no textbook text is stored here, so a question
 // about the inside of a lesson must say so plainly instead of inventing "من الكتاب".
 import { CURRICULUM } from './_currdata.js';
+import { searchBookPages } from './_booktext.js';
 
 const norm = s => String(s || '')
   .replace(/[\u064b-\u0652]/g, '')
@@ -101,10 +102,19 @@ export function curriculumContext(text) {
     }
   }
 
+  // Page text, where the book's PDF gave us a real text layer (today: Programming & AI). The Arabic
+  // and History PDFs lose their glyph map in extraction, so for them the structure index is all we
+  // have and the answer must say the book text is not loaded.
+  const pages = searchBookPages(t, { subject: subject || (hits[0] && hits[0].subject) || '', limit: 3 });
+  if (pages.length) {
+    lines.push('', 'مقتطفات من صفحات الكتاب الرسمي (استخدمها للشرح، واذكر الصفحة، وممنوع تنقل أكتر من جملة أو جملتين بحرفهم):');
+    for (const pg of pages) lines.push(`- ${pg.subject} · ${pg.part === 'part1' ? 'الجزء الأول' : 'الجزء الثاني'} · صفحة ${pg.page}: ${pg.text}`);
+  }
+
   const bookFor = hits[0] ? books.find(b => b.subject === hits[0].subject && (b.term === hits[0].term || b.part === hits[0].term)) : null;
   const rules = [
     'أنت بتساعد طالب مصري في الثانوي. البيانات اللي تحت هي فهرس المنهج الرسمي (عناوين وحدات ودروس فقط)، مش نص الكتاب.',
-    'لو السؤال عن شرح جوه الدرس أو تدريب أو سؤال امتحان: قول إن نص الكتاب مش محمّل عندك لسه، واطلب منه يرفع صورته أو ملفه وأنا أشرح منه. ممنوع تمامًا تقول إن الكلام «من الكتاب» أو تنسب شرح للكتاب وأنت مش شايفه.',
+    'لو السؤال عن شرح جوه الدرس أو تدريب أو سؤال امتحان: لو فيه مقتطفات صفحات تحت، اشرح منها واذكر الصفحة، ولو مفيش، قول إن نص الكتاب مش محمّل عندك لسه واطلب منه يرفع صورة أو ملف الصفحة. ممنوع تمامًا تقول إن الكلام «من الكتاب» أو تنسب شرح للكتاب وأنت مش شايفه.',
     'ممنوع تنقل نصًا من كتب الوزارة (حقوق محفوظة). اشرح بأسلوبك.',
     'لو الترم مكتوب «الجزء الأول/الثاني» قول كده، ومتأكدش إنه ترم أول أو تاني.',
     'فرّق بين النظامين: البكالوريا مش الثانوي العام. متعرضش مواد الثانوي العام على طالب بكالوريا.',
