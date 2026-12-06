@@ -41,8 +41,12 @@ const GRADES = [
 const records = (CURRICULUM.records || []);
 const books = (CURRICULUM.books || []);
 
+const SUBJECT_ALIASES_N = SUBJECT_ALIASES.map(([re, name]) => [new RegExp(re.source.replace(/ثقافه ماليه|ثقافة مالية/g, 'ثقاف\\S* ?مالي\\S*'), re.flags), name]);
 function subjectOf(t) {
-  for (const [re, name] of SUBJECT_ALIASES) if (re.test(t)) return name;
+  // «الثقافة المالية» carries a leading ال, so the plain alias never matched and the question fell
+  // back to an unfiltered search that found no pages. Normalizing the text fixes the whole family.
+  const n = norm(t);
+  for (const [re, name] of SUBJECT_ALIASES) if (re.test(t) || re.test(n)) return name;
   return '';
 }
 function gradeOf(t) {
