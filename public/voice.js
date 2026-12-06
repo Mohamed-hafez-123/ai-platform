@@ -106,12 +106,26 @@
     // Many Android phones have no Arabic voice installed, and Chrome then refuses to speak at all.
     // The same sentence is fetched as an MP3 from our own /api/tts and played here instead, with the
     // same player, highlight and speed controls, so «استمع» works on those phones too.
-    const srv = { on: false, audio: null, cache: new Map(), seq: 0 };
+    const srv = { on: false, audio: null, cache: new Map(), seq: 0, unlocked: false };
+    // A silent 44-byte WAV: playing it inside the tap itself unlocks the audio element on Android
+    // Chrome, so the real MP3 (fetched a moment later, after an await) is still allowed to play.
+    const SILENT = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAgD4AAAB9AAACABAAZGF0YQAAAAA=';
+    function srvUnlock() {
+      if (srv.unlocked) return;
+      srv.unlocked = true;
+      try {
+        const a = srv.audio || (srv.audio = new Audio());
+        a.src = SILENT; a.muted = true;
+        const p = a.play(); if (p && p.catch) p.catch(() => {});
+        setTimeout(() => { try { a.pause(); a.muted = false; } catch {} }, 40);
+      } catch {}
+    }
     const ttsUrl = t => (window.apiUrl ? window.apiUrl('/api/tts') : '/api/tts') +
       '?lang=' + encodeURIComponent(/[\u0600-\u06ff]/.test(t) ? 'ar' : 'en') + '&t=' + encodeURIComponent(String(t).slice(0, 200));
     function srvStop() { srv.seq++; try { if (srv.audio) { srv.audio.pause(); srv.audio.removeAttribute('src'); } } catch {} }
     async function srvPlay(i) {
       const s = state.sentences[i]; if (!s) return stop();
+      srvUnlock();
       const seq = ++srv.seq;
       state.i = i; state.playing = true; state.paused = false;
       highlight(state.root, s.start, s.end); updateUI();
@@ -211,16 +225,17 @@
       if (window.__speakState) window.__speakState('stopped');
     }
     function speak(text, root) {
-      if (!SYN) { if (window.__speakState) window.__speakState('unsupported', 'المتصفح ده مش بيدعم القراءة الصوتية. جرّب Chrome.'); return false; }
       loadVoices();
       const sents = splitSentences(text);
       if (!sents.length) return false;
       buildPlayer();
       // A device with voices but none in Arabic can never read this answer natively: go straight to
       // the server voice. An empty voice list means the engine has not loaded yet, so the native
-      // path is tried first and the watchdog above switches if it stays silent.
+      // path is tried first and the watchdog above switches if it stays silent. A browser with no
+      // speech engine at all goes straight to the server too: it does not need one.
       const arabicText = /[\u0600-\u06ff]/.test(String(text || ''));
-      srv.on = arabicText && voices.length > 0 && !voiceFor('ar-EG');
+      srv.on = !SYN || (arabicText && voices.length > 0 && !voiceFor('ar-EG'));
+      if (srv.on) srvUnlock();
       state.sentences = sents; state.root = root || null;
       if (player) player.classList.add('show');
       if (window.__speakState) window.__speakState('playing');
