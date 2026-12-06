@@ -112,7 +112,7 @@ html.sheet-open body{overflow:hidden}
    Every control is at least 44px on its shortest side, gaps are even, and nothing overlaps at
    320-360px. The bubble shape, colours and RTL order stay exactly as they are. */
 .actions{gap:4px}
-.actions.feat{flex-wrap:nowrap;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none;padding:2px 0}
+.actions.feat{flex-wrap:wrap;overflow:visible;padding:2px 0;max-width:100%}
 .actions.feat::-webkit-scrollbar{display:none}
 .actions button{min-height:44px;padding:0 10px;display:inline-flex;align-items:center;justify-content:center;
   gap:4px;border-radius:var(--r-pill);line-height:1;white-space:nowrap;word-break:keep-all;flex:0 0 auto}
@@ -151,3 +151,12 @@ html{--kb:0px}
   .follow button{max-width:100%;white-space:normal;text-align:start}
   .follow{margin-inline:0}
 }
+
+/* Image viewer: the bar sits under the picture and every control is a real button. */
+#zoom .zoombox{display:flex;flex-direction:column;align-items:center;gap:10px;max-width:94vw;max-height:92vh}
+#zoom .zoombox img{max-width:94vw;max-height:74vh;border-radius:14px;object-fit:contain}
+#zoom .zoom-bar{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+#zoom .zoom-bar button{min-height:44px;padding:0 14px}
+/* Drawer rows: the title is a button, so an archived chat opens with a click, Enter or Space. */
+.item button.t{background:none;border:0;margin:0;padding:0;color:inherit;font:inherit;text-align:start;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer;min-height:34px;display:flex;align-items:center}
+.item:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:12px}

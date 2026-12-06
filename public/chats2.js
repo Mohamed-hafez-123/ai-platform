@@ -47,9 +47,14 @@
       const first = (c.msgs || []).find(m => m.role === 'user' && m.content);
       const label = (!dflt && t0) || (first && String(first.content).replace(/\s+/g, ' ').trim().slice(0, 40)) || t0 || 'محادثة جديدة';
       d.innerHTML = '<span class="it-ico" aria-hidden="true"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.4 8.4 0 0 1-9 8.4 9 9 0 0 1-3.9-.9L3 21l1.9-4.6A8.4 8.4 0 0 1 12 3.1a8.4 8.4 0 0 1 9 8.4Z"/></svg></span>' +
-        '<span class="t">' + (c.pin ? '📌 ' : '') + A().esc(label) + '</span><span class="w">' + A().esc(A().whenLabel(A().chatAt(c))) + '</span>' +
+        '<button type="button" class="t" title="' + A().esc(label) + '">' + (c.pin ? '📌 ' : '') + A().esc(label) + '</button><span class="w">' + A().esc(A().whenLabel(A().chatAt(c))) + '</span>' +
         '<button class="more" title="خيارات" aria-label="خيارات">⋯</button><button class="del" title="حذف">🗑</button>';
       d.onclick = e => { if (e.target.closest('button')) return; A().openChat(c); };
+      // The title itself is a button now: an archived chat used to be plain text, so the only way in
+      // was to restore it first. The row also takes keyboard focus and opens with Enter or Space.
+      d.querySelector('.t').onclick = e => { e.stopPropagation(); A().openChat(c); };
+      d.tabIndex = 0; d.setAttribute('role', 'group'); d.setAttribute('aria-label', label);
+      d.onkeydown = e => { if (e.target !== d) return; if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); A().openChat(c); } };
       d.querySelector('.del').onclick = e => {
         e.stopPropagation();
         if (!confirm('تحذف المحادثة «' + label.slice(0, 40) + '»؟ مش هينفع ترجعها.')) return;

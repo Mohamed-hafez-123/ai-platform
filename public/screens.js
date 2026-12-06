@@ -31,8 +31,33 @@
   // suggestion chips live in the hub now (the home screen is clean like the mockup)
   if (window.fillIcons) fillIcons();
   const chipBox = $('#chips'); if (chipBox) { chipBox.hidden = false; chipBox.classList.add('hubchips'); hub.querySelector('.vbody').append(chipBox); }
-  const zoom = mk('<div id="zoom" class="modal" hidden><img alt=""></div>'); document.body.append(zoom);
-  zoom.onclick = () => zoom.hidden = true;
+  // The viewer used to show the picture and nothing else: no way to take it out of the app.
+  const zoom = mk('<div id="zoom" class="modal" hidden><div class="zoombox"><img alt="صورة مولّدة">' +
+    '<div class="zoom-bar"><button type="button" id="zdl">⬇ تحميل</button><button type="button" id="zsh">⤴ مشاركة</button>' +
+    '<button type="button" id="zdel" class="danger">🗑 حذف</button><button type="button" id="zx" class="icon" aria-label="إغلاق">✕</button></div></div></div>');
+  document.body.append(zoom);
+  let zref = null;
+  const dlImage = src => { const a = document.createElement('a'); a.href = src; a.download = 'image-' + Date.now() + '.jpg'; document.body.append(a); a.click(); a.remove(); };
+  function openZoom(src, msg, chat) { if (!src) return; zref = { src, msg: msg || null, chat: chat || null }; zoom.querySelector('img').src = src; zoom.hidden = false; }
+  window.openZoom = openZoom;
+  zoom.onclick = e => { if (!e.target.closest('.zoombox') || e.target.id === 'zx') zoom.hidden = true; };
+  zoom.querySelector('#zdl').onclick = () => { if (zref) dlImage(zref.src); };
+  zoom.querySelector('#zsh').onclick = async () => {
+    if (!zref) return;
+    try {
+      const b = await (await fetch(zref.src)).blob();
+      const f = new File([b], 'image.jpg', { type: 'image/jpeg' });
+      if (navigator.canShare && navigator.canShare({ files: [f] })) await navigator.share({ files: [f] });
+      else if (navigator.share) await navigator.share({ title: 'صورة من منصتي الذكية', text: 'صورة من منصتي الذكية' });
+      else dlImage(zref.src);
+    } catch (e) { if (!(e && e.name === 'AbortError')) dlImage(zref.src); }
+  };
+  zoom.querySelector('#zdel').onclick = () => {
+    if (!zref || !zref.chat || !zref.msg) { toast('مش لاقي الصورة دي في المحادثات.'); return; }
+    if (!confirm('تحذف الصورة دي من المكتبة؟')) return;
+    const i = zref.chat.msgs.indexOf(zref.msg); if (i >= 0) zref.chat.msgs.splice(i, 1);
+    save(); render(); zoom.hidden = true; zref = null; gallery();
+  };
 
   const views = { hub, img, lib };
   let style = '';
@@ -78,6 +103,13 @@
     if (sett) sett.before(dl);
   }
 
+  // The memory screen was only reachable from settings; the drawer gets the same entry.
+  if (!wire('#drMem', () => { if (window.memRender) window.memRender(); const m = $('#memModal'); if (m) m.hidden = false; })) {
+    const dm = document.createElement('button'); dm.type = 'button'; dm.className = 'dr-item'; dm.id = 'drMem'; dm.innerHTML = '<i data-ic="book"></i><span>الذاكرة</span>';
+    dm.onclick = () => { shut(); if (window.memRender) window.memRender(); const m = $('#memModal'); if (m) m.hidden = false; };
+    if (sett) sett.before(dm);
+  }
+
   // image screen
   $('#stys').querySelectorAll('button').forEach(b => b.onclick = () => {
     const on = b.classList.contains('on'); $('#stys').querySelectorAll('button').forEach(x => x.classList.remove('on'));
@@ -89,6 +121,7 @@
     const btn = $('#igen'); btn.disabled = true; btn.textContent = '⏳ جارٍ الإنشاء...'; $('#imsg').textContent = ''; $('#ires').hidden = true;
     try {
       const r = await post('/api/image', { prompt: style ? p + ', ' + style : p });
+      if (window.__setUsage) window.__setUsage(r.__left, r.__limit);
       let out = '';
       if (r.data) out = await new Promise(ok => { const im = new Image(); im.onload = () => { const k = Math.min(1, 640 / Math.max(im.width, im.height)); const c = document.createElement('canvas'); c.width = Math.round(im.width * k); c.height = Math.round(im.height * k); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); ok(c.toDataURL('image/jpeg', 0.8)); }; im.onerror = () => ok(''); im.src = r.data; });
       // Server fell back to browser-loaded URLs (free image quota used up): try each until one really loads.
@@ -118,7 +151,7 @@
     if (!last) return;
     try { const b = await (await fetch(last)).blob(); const f = new File([b], 'image.jpg', { type: 'image/jpeg' }); if (navigator.canShare && navigator.canShare({ files: [f] })) await navigator.share({ files: [f] }); else if (navigator.share) await navigator.share({ title: 'صورة من منصتي الذكية', text: $('#ipr').value }); else $('#imsg').textContent = 'المشاركة غير مدعومة على هذا المتصفح، استخدم تحميل.'; } catch {}
   };
-  $('#izoom').onclick = () => { if (!last) return; zoom.querySelector('img').src = last; zoom.hidden = false; };
+  $('#izoom').onclick = () => { if (last) openZoom(last, null, null); };
 
   function gallery() {
     const g = $('#gal'); g.innerHTML = ''; let n = 0;
@@ -130,7 +163,7 @@
       // A stored entry that cannot decode (an old provider error saved as an image) is dropped from
       // the library instead of being shown as a broken picture.
       i.onerror = () => { i.remove(); };
-      i.onclick = () => { zoom.querySelector('img').src = m.img; zoom.hidden = false; };
+      i.onclick = () => openZoom(m.img, m, c);
       g.append(i);
     }));
     if (!n) g.innerHTML = '<p class="hint">لا توجد صور بعد. جرّب «إنشاء الصور».</p>';

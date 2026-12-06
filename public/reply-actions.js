@@ -162,15 +162,24 @@
       }
       if (m.follow || m.tasks || m.mem || m.pending) return bar; // these render their own card
       const q = questionFor(cur, i);
-      // An image-only answer has no text: rewrite buttons must work on the last real answer, not on
-      // the image prompt, which is why «بسّط» used to reply to the prompt instead of the reply.
-      let ans = String(m.content || '');
+      // own = this reply's own text, empty on an image reply. The rewrite buttons work on the last
+      // real answer (ans), but «استمع» and «نسخ» must never borrow it: tapping listen on an image
+      // used to play an unrelated earlier answer instead of saying there is nothing to read.
+      const own = String(m.content || '');
+      let ans = own;
       if (!ans.trim()) {
         for (let k = i - 1; k >= 0; k--) { const p = cur.msgs[k]; if (p && p.role === 'assistant' && p.content && String(p.content).trim()) { ans = String(p.content); break; } }
       }
+      if (m.img) bar.append(
+        btn('⬇ تحميل', 'نزّل الصورة على جهازك', () => saveImage(m.img)),
+        btn('⛶ تكبير', 'اعرض الصورة كبيرة', () => { if (window.openZoom) window.openZoom(m.img, m, cur); else window.open(m.img, '_blank'); }),
+      );
       bar.append(
-        btn('نسخ', 'انسخ الإجابة', async b => { const ok = await copy(ans); b.textContent = ok ? '✓ تم النسخ' : 'تعذر النسخ'; toast(ok ? 'اتنسخ' : 'مقدرتش أنسخ، حدد النص بإيدك'); setTimeout(() => b.textContent = 'نسخ', 1400); }),
-        listenBtn(ans, i),
+        btn('نسخ', 'انسخ الإجابة', async b => {
+          if (!own.trim()) { toast('الرد ده صورة، استخدم ⬇ تحميل'); return; }
+          const ok = await copy(own); b.textContent = ok ? '✓ تم النسخ' : 'تعذر النسخ'; toast(ok ? 'اتنسخ' : 'مقدرتش أنسخ، حدد النص بإيدك'); setTimeout(() => b.textContent = 'نسخ', 1400);
+        }),
+        listenBtn(own, i),
         btn('↻ إعادة', 'إجابة مختلفة على نفس السؤال', () => runReply('regen', { index: i, question: q, answer: ans })),
         btn('👍', 'إجابة مفيدة', () => like(m, true)),
         btn('👎', 'مش مفيدة', () => dislike(m, i, cur)),
@@ -267,7 +276,7 @@
         ['easier', 'أسهل', () => run('easier')],
         ['cont', 'كمّل', () => run('continue')],
         ['suggest', 'اقتراحات', () => run('suggest')],
-        ['memory', 'ذاكرة', () => run('memory')],
+        ['memory', 'ذاكرة', () => { closeSheet(); if (window.memRender) window.memRender(); const mm = document.getElementById('memModal'); if (mm) mm.hidden = false; }],
       ]) {
         const b = el('button', 'sheet-btn'); b.type = 'button';
         b.innerHTML = '<span class="sl">' + label + '</span>' + ic(icon);
@@ -330,6 +339,12 @@
       const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name + '.md';
       document.body.append(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 2000);
       toast('الملف اتنزل');
+    }
+    function saveImage(src) {
+      if (!src) return;
+      const a = document.createElement('a'); a.href = src; a.download = 'image-' + Date.now() + '.jpg';
+      document.body.append(a); a.click(); setTimeout(() => a.remove(), 500);
+      toast('الصورة اتنزلت');
     }
     function saveMemory(text) {
       const t = String(text || '').trim().slice(0, 300); if (!t) return;

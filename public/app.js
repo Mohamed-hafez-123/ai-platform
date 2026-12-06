@@ -263,7 +263,14 @@ function render() {
   const s = $('#scroll'); s.scrollTop = s.scrollHeight;
   try { window.afterRender && window.afterRender(); } catch (e) {}
 }
-const post = async (u, b) => (await fetch(window.apiUrl ? window.apiUrl(u) : u, { method: 'POST', headers: { 'Content-Type': 'application/json', ...(window.authHdr ? await window.authHdr() : {}) }, body: JSON.stringify(b) })).json();
+// The daily counter lives in the response headers. The image call used to throw them away, so the
+// number under the composer only moved at the next text message and looked wrong in between.
+const post = async (u, b) => {
+  const r = await fetch(window.apiUrl ? window.apiUrl(u) : u, { method: 'POST', headers: { 'Content-Type': 'application/json', ...(window.authHdr ? await window.authHdr() : {}) }, body: JSON.stringify(b) });
+  const j = await r.json().catch(() => ({}));
+  try { j.__left = Number(r.headers.get('X-Usage-Left')); j.__limit = Number(r.headers.get('X-Usage-Limit')); } catch {}
+  return j;
+};
 
 let abortCtl = null;
 let sendAt = 0;
@@ -298,6 +305,12 @@ function usageNote(left, limit, blockedMsg) {
     } else el.hidden = true;
   } catch {}
 }
+// One place that records the real server counter, so every request (text or image) paints it.
+window.__setUsage = (left, limit) => {
+  if (!Number.isFinite(left) || !Number.isFinite(limit) || limit <= 0) return;
+  try { localStorage.usage = JSON.stringify({ left, limit, at: Date.now() }); } catch {}
+  usageNote(left, limit);
+};
 
 async function send(opts) {
   let t = $('#q').value.trim();
@@ -324,6 +337,7 @@ async function send(opts) {
     if (!useImg && !imageData && !(opts && opts.noTask) && window.taskDetect && window.taskDetect(t) && await window.taskStart(t)) { busy = false; abortCtl = null; setSendBtn(false); save(); render(); return; }
     if (useImg) {
       const r = await post('/api/image', { prompt: t });
+      if (window.__setUsage) window.__setUsage(r.__left, r.__limit);
       let good = '';
       if (r.data) {
         good = await new Promise(ok => { const im = new Image(); im.onload = () => { const k = Math.min(1, 640 / Math.max(im.width, im.height)); const c = document.createElement('canvas'); c.width = Math.round(im.width * k); c.height = Math.round(im.height * k); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); ok(c.toDataURL('image/jpeg', 0.78)); }; im.onerror = () => ok(''); im.src = r.data; });
@@ -484,6 +498,7 @@ function memRender() {
   });
 }
 $('#memBtn').onclick = () => { memRender(); $('#memModal').hidden = false; side(false); };
+window.memRender = memRender;   // the answer sheet and the drawer open the same memory screen
 $('#memClose').onclick = () => $('#memModal').hidden = true;
 $('#memModal').onclick = e => { if (e.target.id === 'memModal') $('#memModal').hidden = true; };
 $('#memOn').onchange = e => { localStorage.memOn = e.target.checked ? '1' : '0'; };
