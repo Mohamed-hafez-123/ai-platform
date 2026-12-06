@@ -137,3 +137,7 @@ html{--kb:0px}
 
 /* Drawer: a search with no matches says so instead of showing an empty list. */
 #list .dr-empty{padding:10px 12px;font-size:var(--fs-sm);opacity:.7;line-height:1.6}
+
+/* Settings sheet: the last line used to sit under the composer edge, so the note was cut off. */
+.modal-box{padding-bottom:calc(18px + env(safe-area-inset-bottom,0px));overscroll-behavior:contain}
+.modal-box .hint:last-child{margin-bottom:2px}

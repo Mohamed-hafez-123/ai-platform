@@ -380,14 +380,16 @@
         document.body.classList.add('feat-on');
         const a = app(); if (!a) return;
         const cur = a.cur(); if (!cur) return;
-        document.querySelectorAll('#msgs .row').forEach(row => {
+        // Leftovers from earlier renders: the pre-feature bar and empty bars that show as blank space.
+      document.querySelectorAll('#msgs .row .actions').forEach(a => { if (!a.classList.contains('feat') || !a.querySelector('button')) a.remove(); });
+      document.querySelectorAll('#msgs .row').forEach(row => {
           const i = Number(row.dataset.i);
           const m = cur.msgs[i];
           const bubble = row.querySelector('.bubble');
           if (!m || !bubble || row.querySelector('.feat')) return;
           const old = bubble.querySelector('.actions'); if (old) old.remove();
           const bar = buildBar(m, i, cur);
-          if (bar) bubble.append(bar);
+          if (bar && bar.querySelector('button')) bubble.append(bar);
           if (m.role === 'assistant') { try { bubble.append(cards(m, i, cur)); } catch {} }
           if (m.liked || m.disliked) {
             const b = bubble.querySelectorAll('.feat > .actions button');
