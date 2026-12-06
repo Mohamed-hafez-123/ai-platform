@@ -84,7 +84,9 @@
     const refresh = () => {
       if (!list) return;
       const rows = [...list.children];
-      if (count) { count.textContent = String(rows.length); count.hidden = !rows.length; }
+      // Count conversations, not section headings: the badge said 5 while the list showed 3.
+      const chatsShown = rows.filter(r => r.classList && r.classList.contains('dr-item') && !r.classList.contains('dr-more')).length;
+      if (count) { count.textContent = String(chatsShown); count.hidden = !chatsShown; }
       const q = norm(box && box.value).trim();
       rows.forEach(r => {
         const t = norm((r.querySelector('.t') || r).textContent);

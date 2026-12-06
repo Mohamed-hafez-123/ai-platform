@@ -160,7 +160,7 @@
     }
 
     // ---------- model-backed: summary / recap / temporary ----------
-    async function streamInto(c, payload, at) {
+    async function streamInto(c, payload, at, failMsg) {
       const a = A();
       const msg = { role: 'assistant', content: '', summary: true, pending: true };
       c.msgs.splice(at, 0, msg); a.setCur(c); a.render();
@@ -169,7 +169,7 @@
         const rd = res.body.getReader(), dec = new TextDecoder(); let buf = '';
         const paint = () => { const row = document.querySelector('#msgs .row[data-i="' + at + '"] .md'); if (row) row.innerHTML = a.md(msg.content); };
         while (true) { const { done, value } = await rd.read(); if (done) break; buf += dec.decode(value, { stream: true }); let i; while ((i = buf.indexOf('\n')) >= 0) { const line = buf.slice(0, i); buf = buf.slice(i + 1); if (!line.trim()) continue; let o; try { o = JSON.parse(line); } catch { continue; } if (o.t === 'd') { msg.content += o.v; paint(); } } }
-        if (!msg.content) msg.content = 'تعذر توليد الملخص دلوقتي، جرب تاني.';
+        if (!msg.content) msg.content = failMsg || 'تعذر تنفيذ الطلب دلوقتي، جرب تاني.';
       } catch { msg.content = msg.content || 'تعذر الاتصال، جرب تاني.'; }
       msg.pending = false; a.save(); a.render();
     }
@@ -177,13 +177,13 @@
     function summarize(c) {
       document.getElementById('chatMenu').remove();
       A().openChat(c);
-      streamInto(c, { mode: 'summarize', history: history(c), question: '', answer: '' }, 0);
+      streamInto(c, { mode: 'summarize', history: history(c), question: '', answer: '' }, 0, 'تعذر توليد ملخص المحادثة دلوقتي، جرب تاني من «خيارات».');
       toast('بعمل ملخص…');
     }
     function recap(c) {
       document.getElementById('chatMenu').remove();
       A().openChat(c);
-      streamInto(c, { mode: 'recap', history: history(c), question: '', answer: '' }, c.msgs.length);
+      streamInto(c, { mode: 'recap', history: history(c), question: '', answer: '' }, c.msgs.length, 'تعذر استكمال المحادثة من آخر نقطة، جرب تاني من «خيارات».');
       toast('بسترجع السياق…');
     }
     function tempChat() {

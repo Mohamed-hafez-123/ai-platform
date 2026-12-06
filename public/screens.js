@@ -122,7 +122,17 @@
 
   function gallery() {
     const g = $('#gal'); g.innerHTML = ''; let n = 0;
-    chats.forEach(c => (c.msgs || []).forEach(m => { if (m.img) { n++; const i = document.createElement('img'); i.src = m.img; i.loading = 'lazy'; i.onclick = () => { zoom.querySelector('img').src = m.img; zoom.hidden = false; }; g.append(i); } }));
+    chats.forEach(c => (c.msgs || []).forEach(m => {
+      if (!m.img) return;
+      n++;
+      const i = document.createElement('img'); i.src = m.img; i.loading = 'lazy';
+      i.alt = 'صورة مولّدة';
+      // A stored entry that cannot decode (an old provider error saved as an image) is dropped from
+      // the library instead of being shown as a broken picture.
+      i.onerror = () => { i.remove(); };
+      i.onclick = () => { zoom.querySelector('img').src = m.img; zoom.hidden = false; };
+      g.append(i);
+    }));
     if (!n) g.innerHTML = '<p class="hint">لا توجد صور بعد. جرّب «إنشاء الصور».</p>';
   }
 })();

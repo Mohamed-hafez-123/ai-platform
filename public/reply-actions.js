@@ -120,9 +120,10 @@
       // A reply that is only an image has no text: the button must say so instead of calling the
       // engine with an empty string (which looked like a dead button).
       if (!String(ans || '').replace(/[\s*#`_>]/g, '').length) {
-        b.disabled = true; b.classList.add('off'); b.title = 'مفيش نص في الرد ده يتقري';
-        b.textContent = '🔊 استمع';
-        b.onclick = () => toast('الرد ده مفيهوش نص يتقري.');
+        // Kept enabled on purpose: a disabled button swallows the tap and looks dead, which is
+        // exactly what the user reported. Tapping it now explains why there is nothing to read.
+        b.title = 'مفيش نص في الرد ده يتقري';
+        b.onclick = () => toast('الرد ده صورة بس، مفيهوش نص يتقري.');
         return b;
       }
       b.onclick = () => {
@@ -160,7 +161,13 @@
         return bar;
       }
       if (m.follow || m.tasks || m.mem || m.pending) return bar; // these render their own card
-      const q = questionFor(cur, i), ans = String(m.content || '');
+      const q = questionFor(cur, i);
+      // An image-only answer has no text: rewrite buttons must work on the last real answer, not on
+      // the image prompt, which is why «بسّط» used to reply to the prompt instead of the reply.
+      let ans = String(m.content || '');
+      if (!ans.trim()) {
+        for (let k = i - 1; k >= 0; k--) { const p = cur.msgs[k]; if (p && p.role === 'assistant' && p.content && String(p.content).trim()) { ans = String(p.content); break; } }
+      }
       bar.append(
         btn('نسخ', 'انسخ الإجابة', async b => { const ok = await copy(ans); b.textContent = ok ? '✓ تم النسخ' : 'تعذر النسخ'; toast(ok ? 'اتنسخ' : 'مقدرتش أنسخ، حدد النص بإيدك'); setTimeout(() => b.textContent = 'نسخ', 1400); }),
         listenBtn(ans, i),

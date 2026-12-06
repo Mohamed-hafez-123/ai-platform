@@ -35,7 +35,9 @@ export default async function handler(req, res) {
   if (!cors(req, res)) return;
   if (req.method !== 'POST') return res.status(405).json({ error: 'POST only' });
   if (!rateLimit(req, res, 40, 600000)) return;
-  if (!(await quota(req, res, 'chat'))) return;
+  // Rewrite/summarise/suggest are secondary actions on a reply that was already paid for when the
+  // user sent the message. Charging them again made one message cost four credits (the reply plus
+  // the automatic suggestion plus two rewrites), so they are rate-limited but not counted.
 
   const b = req.body || {};
   const mode = String(b.mode || '');
