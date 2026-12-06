@@ -381,4 +381,4 @@ async function doajSearch(q) {
 }
 
 const SOURCE_FN = { openalex: openalexSearch, crossref: crossrefSearch, pubmed: europePmcSearch, nasa: nasaSearch, wikidata: wikidataSearch, wikibooks: wikibooksSearch, doaj: doajSearch };
-export const SOURCE_NAMES = ['wikipedia', 'arxiv', 'wikidata', 'openalex', 'crossref', 'pubmed', 'nasa', 'wikibooks', 'doaj'];
+export const SOURCE_NAMES = ['wikipedia', 'arxiv', 'news', 'wikidata', 'openalex', 'crossref', 'pubmed', 'nasa', 'wikibooks', 'doaj'];
