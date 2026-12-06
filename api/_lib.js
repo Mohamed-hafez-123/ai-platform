@@ -46,6 +46,44 @@ async function call(url, key, model, messages, trace, maxTokens = 1500) {
   }
 }
 
+
+// Gemini's OpenAI-compatible endpoint rejected image requests with 400 for every model, so images
+// never reached a provider. Use Gemini's own API shape (inline_data) for vision; it is the one
+// format the models accept directly.
+async function geminiVision(messages, model, trace, maxTokens = 1200) {
+  const t0 = Date.now();
+  try {
+    const sys = messages.filter(m => m.role === 'system').map(m => (typeof m.content === 'string' ? m.content : '')).join('\n').slice(0, 4000);
+    const parts = [];
+    for (const m of messages.filter(m => m.role !== 'system').slice(-6)) {
+      if (typeof m.content === 'string') { parts.push({ text: (m.role === 'user' ? 'المستخدم: ' : 'المساعد: ') + m.content }); continue; }
+      for (const part of (m.content || [])) {
+        if (part.type === 'text') parts.push({ text: 'المستخدم: ' + part.text });
+        else if (part.type === 'image_url' && part.image_url?.url) {
+          const url = String(part.image_url.url);
+          const m2 = url.match(/^data:([^;]+);base64,(.+)$/);
+          if (m2) parts.push({ inline_data: { mime_type: m2[1], data: m2[2] } });
+        }
+      }
+    }
+    const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-goog-api-key': GEMINI_KEY },
+      body: JSON.stringify({ contents: [{ role: 'user', parts }], ...(sys ? { systemInstruction: { parts: [{ text: sys }] } } : {}), generationConfig: { maxOutputTokens: maxTokens, temperature: 0.6 } }),
+      signal: AbortSignal.timeout(20000),
+    });
+    const j = await r.json().catch(() => ({}));
+    const text = (j.candidates?.[0]?.content?.parts || []).map(p => p.text || '').join('').trim();
+    const msg = j.error?.message || '';
+    trace.push(`${model}(native):${r.status}${text ? ':ok' : ':bad'}:${Date.now() - t0}ms${msg ? ':' + String(msg).slice(0, 80) : ''}`);
+    if (!r.ok || !text) throw new Error('vision failed');
+    return text;
+  } catch (e) {
+    if (!trace.at(-1)?.includes(model)) trace.push(`${model}(native):err:${e.name}`);
+    throw e;
+  }
+}
+
 // ---- Task router ----
 // One classifier, one config map. The model order per task comes from env vars, so adding or
 // reordering a model later is a config change on Vercel, not a code change. Until the benchmark
@@ -77,6 +115,7 @@ const orList = (route, hasImage) => (hasImage ? OR_VISION : (ROUTES[route] || RO
 // hasImage: only some providers can read images.
 export async function ask(messages, hasImage = false, trace = [], opts = {}) {
   const tries = []; const t0 = Date.now(); const mt = opts.maxTokens || 1500;
+  if (hasImage && GEMINI_KEY) for (const m of GEMINI_MODELS) tries.push(() => geminiVision(messages, m.trim(), trace, 1200));
   if (GEMINI_KEY) for (const m of GEMINI_MODELS) tries.push(() => call(GEMINI_URL, GEMINI_KEY, m.trim(), messages, trace, mt));
   if (GROQ_KEY) for (const m of (hasImage ? GROQ_VISION : GROQ_TEXT)) tries.push(() => call(GROQ_URL, GROQ_KEY, m.trim(), messages, trace, mt));
   const route = opts.route || routeFor(messages, hasImage);
