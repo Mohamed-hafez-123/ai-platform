@@ -278,5 +278,9 @@
     }
 
     window.ReplyActions = { run: runReply, saveMemory };
+    // app.js renders once while this file is still loading, so decorate that first screen too.
+    const boot = () => { try { window.afterRender(); } catch {} };
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else setTimeout(boot, 60);
+    setTimeout(boot, 1300);
   } catch (e) { try { console.warn('reply-actions', e); } catch {} }
 })();

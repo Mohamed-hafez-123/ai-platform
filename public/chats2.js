@@ -1,0 +1,226 @@
+// Conversation organisation: pin, folders, search, rename, archive, share, a chat summary, a
+// temporary chat that is never stored, and "continue where I stopped". Builds only on the drawer's
+// existing row and modal patterns, so the drawer looks the same; each action is real.
+(function () {
+  try {
+    const $ = s => document.querySelector(s);
+    const A = () => window.App;
+    const el = (t, c, x) => { const n = document.createElement(t); if (c) n.className = c; if (x != null) n.textContent = x; return n; };
+    const store = (k, v) => { try { localStorage[k] = JSON.stringify(v); } catch {} };
+    const load = (k, d) => { try { return JSON.parse(localStorage[k] || 'null') || d; } catch { return d; } };
+    const folders = () => load('folders', []);
+    const q = () => String((document.getElementById('drSearch') || {}).value || '').trim();
+
+    // ---------- modal ----------
+    function modal(id, title) {
+      let m = document.getElementById(id);
+      if (m) { m.remove(); }
+      m = el('div', 'modal'); m.id = id;
+      const box = el('div', 'modal-box');
+      const head = el('div', 'modal-head');
+      const b = el('b', '', title);
+      const x = el('button', 'icon', '✕'); x.type = 'button'; x.onclick = () => m.remove();
+      head.append(b, x); box.append(head); m.append(box);
+      m.onclick = e => { if (e.target === m) m.remove(); };
+      document.body.append(m);
+      return { m, box };
+    }
+    const row = (label, fn, danger) => { const b = el('button', 'ghost' + (danger ? ' danger' : ''), label); b.type = 'button'; b.onclick = fn; return b; };
+
+    function toast(t) {
+      let n = document.getElementById('featToast');
+      if (!n) { n = el('div', 'vstat'); n.id = 'featToast'; const w = $('.composer-wrap'); if (!w) return; w.prepend(n); }
+      n.textContent = t; n.classList.add('show'); clearTimeout(n._t); n._t = setTimeout(() => n.classList.remove('show'), 1900);
+    }
+
+    // ---------- list ----------
+    function matches(c, needle) {
+      if (!needle) return true;
+      const t = String(c.title || '').toLowerCase();
+      if (t.indexOf(needle) >= 0) return true;
+      return (c.msgs || []).some(m => m && m.content && String(m.content).toLowerCase().indexOf(needle) >= 0);
+    }
+    function itemEl(c, cur) {
+      const d = el('div', 'item' + (c === cur ? ' on' : '') + (c.arch ? ' arch' : ''));
+      const t0 = String(c.title || '').trim();
+      const dflt = !t0 || /^محادثة( جديدة|\s*\d+)?$/.test(t0);
+      const first = (c.msgs || []).find(m => m.role === 'user' && m.content);
+      const label = (!dflt && t0) || (first && String(first.content).replace(/\s+/g, ' ').trim().slice(0, 40)) || t0 || 'محادثة جديدة';
+      d.innerHTML = '<span class="it-ico" aria-hidden="true"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.4 8.4 0 0 1-9 8.4 9 9 0 0 1-3.9-.9L3 21l1.9-4.6A8.4 8.4 0 0 1 12 3.1a8.4 8.4 0 0 1 9 8.4Z"/></svg></span>' +
+        '<span class="t">' + (c.pin ? '📌 ' : '') + A().esc(label) + '</span><span class="w">' + A().esc(A().whenLabel(A().chatAt(c))) + '</span>' +
+        '<button class="more" title="خيارات" aria-label="خيارات">⋯</button><button class="del" title="حذف">🗑</button>';
+      d.onclick = e => { if (e.target.closest('button')) return; A().openChat(c); };
+      d.querySelector('.del').onclick = e => {
+        e.stopPropagation();
+        if (!confirm('تحذف المحادثة «' + label.slice(0, 40) + '»؟ مش هينفع ترجعها.')) return;
+        const chats = A().chats().filter(x => x !== c); A().setChats(chats);
+        if (A().cur() === c) { const n = chats[0]; if (n) A().openChat(n); else A().newChat(); } else { A().save(); A().render(); }
+      };
+      d.querySelector('.more').onclick = e => { e.stopPropagation(); menu(c); };
+      return d;
+    }
+    function section(title, extra) {
+      const h = el('div', 'dr-sec'); const s = el('span', '', title); h.append(s);
+      if (extra) h.append(extra);
+      return h;
+    }
+    function renderList() {
+      const list = document.getElementById('list'); if (!list) return;
+      const a = A(); if (!a) return;
+      const cur = a.cur(), needle = q().toLowerCase();
+      const all = a.chats().filter(c => c && (c.msgs || []).length && matches(c, needle));
+      const pinned = all.filter(c => c.pin && !c.arch);
+      const rest = all.filter(c => !c.pin && !c.arch);
+      const arch = all.filter(c => c.arch);
+      const fnames = folders();
+      list.innerHTML = '';
+      const addAll = (arr) => arr.forEach(c => list.append(itemEl(c, cur)));
+      if (pinned.length) { list.append(section('مثبتة')); addAll(pinned); }
+      if (fnames.length) {
+        const noFolder = rest.filter(c => !c.folder || fnames.indexOf(c.folder) < 0);
+        fnames.forEach(f => {
+          const inF = rest.filter(c => c.folder === f);
+          if (!inF.length) return;
+          list.append(section('📁 ' + f)); addAll(inF);
+        });
+        if (noFolder.length) { list.append(section(pinned.length ? 'باقي المحادثات' : 'محادثاتك')); addAll(noFolder); }
+      } else {
+        list.append(section(pinned.length ? 'باقي المحادثات' : 'محادثاتك'));
+        addAll(rest);
+      }
+      if (arch.length) {
+        const b = el('button', 'dr-item dr-more', 'الأرشيف (' + arch.length + ')');
+        b.type = 'button'; b.onclick = () => { list.querySelectorAll('.arch').forEach(n => n.hidden = !n.hidden); };
+        list.append(b);
+        arch.forEach(c => { const n = itemEl(c, cur); n.hidden = true; list.append(n); });
+      }
+      if (!all.length) list.innerHTML = '<p class="hint" style="padding:8px 12px">' + (needle ? 'مفيش نتائج للبحث ده.' : 'لسه مفيش محادثات.') + '</p>';
+      const cnt = document.getElementById('drCount'); if (cnt) { cnt.hidden = !all.length; cnt.textContent = String(all.length); }
+    }
+
+    // ---------- per-chat menu ----------
+    function menu(c) {
+      const { box } = modal('chatMenu', 'خيارات المحادثة');
+      box.append(
+        row(c.pin ? '📌 إلغاء التثبيت' : '📌 تثبيت المحادثة', () => { c.pin = !c.pin; A().save(); A().render(); document.getElementById('chatMenu').remove(); }),
+        row('✏️ إعادة تسمية', () => rename(c)),
+        row('📁 نقل إلى مجلد', () => pickFolder(c)),
+        row(c.arch ? '↩️ رجّع من الأرشيف' : '🗄 أرشفة', () => { c.arch = !c.arch; A().save(); A().render(); document.getElementById('chatMenu').remove(); }),
+        row('🔗 مشاركة المحادثة', () => shareChat(c)),
+        row('🧾 ملخص المحادثة', () => summarize(c)),
+        row('▶️ كمّل من حيث وقفت', () => recap(c)),
+        row('🗑 حذف المحادثة', () => { if (!confirm('تحذف المحادثة؟ مش هينفع ترجعها.')) return; A().setChats(A().chats().filter(x => x !== c)); if (A().cur() === c) A().newChat(); else { A().save(); A().render(); } document.getElementById('chatMenu').remove(); }, true),
+      );
+    }
+    function rename(c) {
+      const { box } = modal('renChat', 'إعادة تسمية');
+      const inp = el('input'); inp.value = c.title || ''; inp.maxLength = 60;
+      inp.style.cssText = 'width:100%;background:var(--panel2);border:1px solid var(--line);border-radius:var(--r-sm);color:var(--text);padding:10px;font:inherit;margin:8px 0';
+      const save = el('button', 'btn-new', 'حفظ'); save.type = 'button';
+      save.onclick = () => { const v = inp.value.trim(); if (v) { c.title = v; A().save(); A().render(); } document.getElementById('renChat').remove(); };
+      box.append(inp, save);
+      document.getElementById('chatMenu').remove();
+    }
+    function pickFolder(c) {
+      const { box } = modal('foldChat', 'نقل إلى مجلد');
+      folders().forEach(f => box.append(row('📁 ' + f, () => { c.folder = f; A().save(); A().render(); document.getElementById('foldChat').remove(); })));
+      const inp = el('input'); inp.placeholder = 'اسم مجلد جديد'; inp.maxLength = 30;
+      inp.style.cssText = 'width:100%;background:var(--panel2);border:1px solid var(--line);border-radius:var(--r-sm);color:var(--text);padding:10px;font:inherit;margin:8px 0';
+      const add = el('button', 'btn-new', 'أنشئ وانقل'); add.type = 'button';
+      add.onclick = () => {
+        const v = inp.value.trim(); if (!v) return;
+        const f = folders(); if (f.indexOf(v) < 0) f.push(v); store('folders', f);
+        c.folder = v; A().save(); A().render(); document.getElementById('foldChat').remove();
+      };
+      box.append(inp, add);
+      if (c.folder) box.append(row('بدون مجلد', () => { c.folder = ''; A().save(); A().render(); document.getElementById('foldChat').remove(); }));
+      const del = row('🗑 حذف مجلد (المحادثات تفضل)', () => {
+        const f = folders(); const i = f.indexOf(c.folder); if (i >= 0) f.splice(i, 1); store('folders', f);
+        A().chats().forEach(x => { if (x.folder === c.folder) x.folder = ''; });
+        A().save(); A().render(); document.getElementById('foldChat').remove();
+      }, true);
+      if (c.folder) box.append(del);
+      document.getElementById('chatMenu').remove();
+    }
+    function chatText(c) {
+      return (c.msgs || []).map(m => (m.role === 'user' ? 'أنا: ' : 'المساعد: ') + String(m.content || '')).join('\n\n');
+    }
+    async function shareChat(c) {
+      const text = String(c.title || 'محادثة') + '\n\n' + chatText(c);
+      if (navigator.share) { try { await navigator.share({ text }); document.getElementById('chatMenu').remove(); return; } catch {} }
+      try { await navigator.clipboard.writeText(text); toast('اتنسخت المحادثة'); } catch { toast('تعذر النسخ'); }
+      document.getElementById('chatMenu').remove();
+    }
+
+    // ---------- model-backed: summary / recap / temporary ----------
+    async function streamInto(c, payload, at) {
+      const a = A();
+      const msg = { role: 'assistant', content: '', summary: true, pending: true };
+      c.msgs.splice(at, 0, msg); a.setCur(c); a.render();
+      try {
+        const res = await fetch('/api/reply', { method: 'POST', headers: { 'Content-Type': 'application/json', ...(window.authHdr ? await window.authHdr() : {}) }, body: JSON.stringify(payload) });
+        const rd = res.body.getReader(), dec = new TextDecoder(); let buf = '';
+        const paint = () => { const row = document.querySelector('#msgs .row[data-i="' + at + '"] .md'); if (row) row.innerHTML = a.md(msg.content); };
+        while (true) { const { done, value } = await rd.read(); if (done) break; buf += dec.decode(value, { stream: true }); let i; while ((i = buf.indexOf('\n')) >= 0) { const line = buf.slice(0, i); buf = buf.slice(i + 1); if (!line.trim()) continue; let o; try { o = JSON.parse(line); } catch { continue; } if (o.t === 'd') { msg.content += o.v; paint(); } } }
+        if (!msg.content) msg.content = 'تعذر توليد الملخص دلوقتي، جرب تاني.';
+      } catch { msg.content = msg.content || 'تعذر الاتصال، جرب تاني.'; }
+      msg.pending = false; a.save(); a.render();
+    }
+    function history(c) { return (c.msgs || []).filter(m => m && m.content && !m.summary).slice(-20).map(m => ({ role: m.role, content: String(m.content).slice(0, 1200) })); }
+    function summarize(c) {
+      document.getElementById('chatMenu').remove();
+      A().openChat(c);
+      streamInto(c, { mode: 'summarize', history: history(c), question: '', answer: '' }, 0);
+      toast('بعمل ملخص…');
+    }
+    function recap(c) {
+      document.getElementById('chatMenu').remove();
+      A().openChat(c);
+      streamInto(c, { mode: 'recap', history: history(c), question: '', answer: '' }, c.msgs.length);
+      toast('بسترجع السياق…');
+    }
+    function tempChat() {
+      const a = A();
+      const c = { id: Date.now(), title: 'محادثة مؤقتة', msgs: [], temp: true, at: Date.now() };
+      a.setChats([c, ...a.chats()]); a.openChat(c);
+      toast('محادثة مؤقتة: مش هتتحفظ بعد ما تقفل');
+    }
+
+    // ---------- mount ----------
+    function mount() {
+      const a = A(); if (!a) return;
+      const list = document.getElementById('list'); if (!list) return;
+      if (!list.dataset.owned) {
+        list.dataset.owned = '1';
+        const search = document.getElementById('drSearch');
+        if (search) search.addEventListener('input', () => { try { renderList(); } catch {} });
+        const nav = document.querySelector('.dr-menu');
+        if (nav && !document.getElementById('tempChatBtn')) {
+          const b = el('button', 'dr-item', ''); b.id = 'tempChatBtn'; b.type = 'button';
+          b.innerHTML = '<i data-ic="chat"></i><span>محادثة مؤقتة</span>';
+          const anchor = document.getElementById('drHist');
+          if (anchor && anchor.parentNode) anchor.parentNode.insertBefore(b, anchor.nextSibling); else nav.append(b);
+          b.onclick = () => { tempChat(); a.side(false); };
+        }
+      }
+      renderList();
+      // a temporary chat says so, right at the top of the conversation
+      const cur = a.cur();
+      let banner = document.getElementById('tempBanner');
+      if (cur && cur.temp) {
+        if (!banner) { banner = el('div', 'vstat show'); banner.id = 'tempBanner'; const sc = document.getElementById('scroll'); if (sc) sc.prepend(banner); }
+        banner.textContent = '⏳ محادثة مؤقتة — مش بتتحفظ ومش بتستخدم كذاكرة.';
+      } else if (banner) banner.remove();
+    }
+
+    const prev = window.afterRender;
+    window.afterRender = function () {
+      try { if (prev) prev(); } catch {}
+      try { mount(); } catch (e) { try { console.warn('chats2', e); } catch {} }
+    };
+    window.Chats2 = { renderList, menu, summarize, tempChat };
+    const boot = () => { try { mount(); } catch {} };
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else setTimeout(boot, 60);
+    setTimeout(boot, 1300);
+  } catch (e) { try { console.warn('chats2', e); } catch {} }
+})();

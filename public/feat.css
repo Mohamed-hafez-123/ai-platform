@@ -70,3 +70,8 @@
 
 /* Reading highlight: native selection, so the text keeps its own styling */
 .reading{outline:1px solid var(--line);outline-offset:6px;border-radius:var(--r-md)}
+
+/* The chat row gains one quiet button next to the existing delete one, same size and colour. */
+.item .more{border:0;background:none;color:var(--mute);opacity:.5;font-size:15px;padding:0 4px;line-height:1}
+.item .more:active{opacity:1}
+.item.on .more{opacity:.7}
