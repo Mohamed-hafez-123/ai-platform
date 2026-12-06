@@ -237,6 +237,7 @@ function render() {
   if (cur) { try { localStorage.curId = String(cur.id); } catch {} }
   renderList();
   try { usageFromStore(); } catch {}
+  try { usageFromAccount(); } catch {}
   const tEl = $('#title'); if (tEl) tEl.textContent = cur.title;
   $('#welcome').style.display = cur.msgs.length ? 'none' : '';
   try { renderHome(); } catch (e) { try { console.warn('home', e); } catch {} }
@@ -329,6 +330,20 @@ function usageFromStore() {
     const u = JSON.parse(localStorage.usage || 'null');
     if (u && !(u.limit > 0)) { try { delete localStorage.usage; } catch {} return; }  // a stored 0/0 is a bad read, not a real limit
     if (u && Number.isFinite(u.left) && Number.isFinite(u.limit)) { usageNote(u.left, u.limit); lockComposer(u.left <= 0, u.left <= 0 ? 'خلص حدك النهاردة (' + u.limit + ' طلب). بيتجدد 2 صباحًا بتوقيت القاهرة.' : ''); }
+  } catch {}
+}
+// The account's own number, from the per-user table (my_usage) through /api/usage: the line is right
+// from the first load, before the first message of the day.
+let usageAsked = 0;
+async function usageFromAccount() {
+  try {
+    if (!window.authHdr) return;
+    if (Date.now() - usageAsked < 60000) return;
+    const h = await window.authHdr(); if (!h || !h.Authorization) return;
+    usageAsked = Date.now();
+    const r = await fetch(window.apiUrl ? window.apiUrl('/api/usage') : '/api/usage', { headers: h });
+    const j = await r.json().catch(() => ({}));
+    if (j && j.ok && j.signed && Number.isFinite(j.left) && Number.isFinite(j.limit) && j.limit > 0) window.__setUsage(j.left, j.limit);
   } catch {}
 }
 // One place that records the real server counter, so every request (text or image) paints it.

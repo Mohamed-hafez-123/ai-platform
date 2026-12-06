@@ -257,7 +257,16 @@ export async function quota(req, res, kind = 'chat') {
     const rpc = (fn, body) => call(headers, fn, body);
     // Per-account first: a request over the caller's own limit must never consume the shared pool,
     // otherwise one person can starve everyone else.
-    const mine = await rpc('bump_usage', { p_key: key });
+    // A signed-in user is counted on the new per-user table, keyed by auth.uid() inside the function,
+    // so the number can only ever be their own. Guests keep the device/IP counter.
+    let mine;
+    if (signed) {
+      const k = kind === 'kb' ? 'kb' : (kind === 'image' ? 'image' : (kind === 'agent' ? 'agent' : 'chat'));
+      mine = await rpc('bump_user', { p_kind: k });
+      if (!mine.ok || typeof mine.v !== 'number' || mine.v < 0) mine = await rpc('bump_usage', { p_key: key });
+    } else {
+      mine = await rpc('bump_usage', { p_key: key });
+    }
     // Fail closed: a request we cannot count is a request we do not serve, with a clean message
     // instead of a silent free pass.
     if (!mine.ok || typeof mine.v !== 'number') {

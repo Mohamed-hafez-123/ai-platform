@@ -37,6 +37,7 @@ export default async function handler(req, res) {
       return res.json({ ok: true, count: hits.length, hits });
     }
     if (action === 'ingest') {
+      if (!isAdmin(req)) return res.status(403).json({ ok: false, error: 'غير مصرح: إدخال مصادر للمكتبة يحتاج مفتاح إدارة.' });
       const q = String(b.q || '').trim().slice(0, 200);
       const src = String(b.src || 'wikipedia');
       if (!q) return res.status(400).json({ error: 'اكتب موضوع الإدخال' });
@@ -45,8 +46,11 @@ export default async function handler(req, res) {
       return res.json({ ok: true, ...out });
     }
     if (action === 'stats') {
+      if (!isAdmin(req)) return res.status(403).json({ ok: false, error: 'غير مصرح: إحصائيات المكتبة تحتاج مفتاح إدارة.' });
       const r = await rpc('kb_stats', {});
-      return res.json({ ok: r.ok, stats: r.v });
+      // Never hand a raw Postgres error to the client: say what happened in one clean line.
+      if (!r.ok) return res.status(503).json({ ok: false, error: 'إحصائيات المكتبة مش متاحة دلوقتي. جرب تاني بعد شوية.' });
+      return res.json({ ok: true, stats: r.v });
     }
     if (action === 'list') {
       const r = await rpc('kb_list', { p_limit: Math.min(Number(b.limit) || 80, 200) });
@@ -60,6 +64,7 @@ export default async function handler(req, res) {
       return res.json({ ok: r.ok, deleted: r.v });
     }
     if (action === 'probe') {
+      if (!isAdmin(req)) return res.status(403).json({ ok: false, error: 'غير مصرح: فحص المصادر يحتاج مفتاح إدارة.' });
       // Access test for every source: one real query each, no storage. Used to prove a source works.
       const q = String(b.q || 'Mars water').slice(0, 80);
       const out = {};
