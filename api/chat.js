@@ -1,6 +1,6 @@
 // deploy retry marker
 import { ask, askStream, searchBetter, searchRich, BUSY_MSG, SYSTEM_PROMPT, rateLimit, quota, pickChunks, cors } from './_lib.js';
-import { searchPages } from './search.js';
+import { searchPages } from './_search.js';
 import { kbSearch, kbIngest, englishTopic } from './_kb.js';
 
 // The relevance check lives in this file so the API never depends on an export that might not be

@@ -34,7 +34,42 @@
     accRow.onclick = () => { const m = document.querySelector('#setModal'); if (m) m.hidden = true; btn.click(); };
     const first = box.querySelector('#memBtn');
     if (first && first.parentNode) first.parentNode.insertBefore(accRow, first); else box.appendChild(accRow);
+    mountDel(accRow);
   };
+
+  // Delete account: shown only to a signed-in user and only when the server says it can really do it
+  // (GET /api/delete-account -> available). Needs a typed confirmation: the deletion is permanent.
+  let canDelete = false, delBox = null, probed = false;
+  const probeDelete = () => fetch(window.apiUrl ? window.apiUrl('/api/delete-account') : '/api/delete-account').then(r => r.json()).then(j => { canDelete = !!(j && j.available); ui(); }).catch(() => {});
+  function mountDel(after) {
+    if (delBox && delBox.isConnected) return;
+    delBox = document.createElement('div'); delBox.id = 'delAcc'; delBox.hidden = true;
+    delBox.innerHTML = '<button type="button" id="delOpen" class="ghost" style="color:#ef6c6c">🗑 حذف حسابي</button>' +
+      '<div id="delPanel" hidden style="margin-top:8px"><p class="hint" style="margin:0 0 6px">هيتحذف حسابك وكل محادثاتك وذاكرتك المحفوظة على السيرفر نهائيًا ومينفعش يرجعوا. اكتب كلمة «حذف» للتأكيد.</p>' +
+      '<input id="delTxt" placeholder="حذف" autocomplete="off" style="width:100%;margin-bottom:6px">' +
+      '<div class="auth-row"><button type="button" id="delGo" class="ghost" style="color:#ef6c6c" disabled>تأكيد الحذف النهائي</button><button type="button" id="delNo" class="ghost">إلغاء</button></div>' +
+      '<p id="delMsg" class="hint"></p></div>';
+    after.parentNode.insertBefore(delBox, after.nextSibling);
+    const q = x => delBox.querySelector(x);
+    q('#delOpen').onclick = () => { q('#delPanel').hidden = false; q('#delTxt').focus(); };
+    q('#delNo').onclick = () => { q('#delPanel').hidden = true; q('#delTxt').value = ''; q('#delGo').disabled = true; q('#delMsg').textContent = ''; };
+    q('#delTxt').oninput = () => { q('#delGo').disabled = q('#delTxt').value.trim() !== 'حذف'; };
+    q('#delGo').onclick = async () => {
+      const m = q('#delMsg'), go = q('#delGo'); go.disabled = true; m.style.color = ''; m.textContent = 'جارٍ الحذف...';
+      try {
+        const sess = (await sb.auth.getSession()).data.session;
+        if (!sess) { m.style.color = '#ef6c6c'; m.textContent = 'الجلسة انتهت، سجّل دخول وجرّب تاني.'; return; }
+        const r = await fetch(window.apiUrl ? window.apiUrl('/api/delete-account') : '/api/delete-account', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + sess.access_token }, body: '{}' });
+        const j = await r.json().catch(() => ({}));
+        if (!r.ok || !j.ok) { m.style.color = '#ef6c6c'; m.textContent = j.error || 'تعذر حذف الحساب دلوقتي. جرّب تاني بعد شوية.'; go.disabled = false; return; }
+        try { await sb.auth.signOut(); } catch (e) {}
+        user = null; try { localStorage.removeItem('userName'); } catch {}
+        ui(); q('#delPanel').hidden = true; q('#delTxt').value = '';
+        m.textContent = ''; alert('تم حذف حسابك وبياناتك على السيرفر.');
+      } catch (e) { m.style.color = '#ef6c6c'; m.textContent = 'تعذر الاتصال. جرّب تاني.'; go.disabled = false; }
+    };
+    ui();
+  }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', mountRow); else mountRow();
   const msg = (t, bad) => { const m = $('#auMsg'); m.textContent = t; m.style.color = bad ? '#ef6c6c' : ''; };
   const arErr = e => {
@@ -55,6 +90,8 @@
       if (nm) localStorage.userName = nm;
     } else btn.textContent = '👤 تسجيل الدخول';
     if (accRow && accRow.isConnected) accRow.textContent = user ? '👤 حسابي: ' + ((user.email || '').split('@')[0]) : '👤 تسجيل الدخول';
+    if (user && !probed) { probed = true; probeDelete(); }
+    if (delBox && delBox.isConnected) delBox.hidden = !(user && canDelete);
     if (window.renderGreeting) try { window.renderGreeting(); } catch {}
   }
   // Two-step logout: confirm() is blocked or auto-dismissed in some browsers and in automation,

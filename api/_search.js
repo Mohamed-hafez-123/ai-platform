@@ -1,3 +1,4 @@
+// Library, not an endpoint: the leading underscore keeps Vercel from serving it as a function.
 // Retrieval for the agent's search step.
 // Measured problem: a full Arabic sentence retrieves junk from Wikipedia (the solar/wind goal
 // returned "مقياس الإشعاع السماوي" and "عنفة رياح"), and a page about another country ranked
@@ -94,11 +95,4 @@ export async function runSearch({ goal, raw, gen = [], searchRich, clip, log }) 
   const out = { ok: true, output: use.map(s => '- ' + s.title + ': ' + s.extract).join('\n'), sources: use.map(s => ({ title: s.title, url: s.url })) };
   if (process.env.SEARCH_DEBUG) Object.assign(out, { titles: use.map(s => s.title), queries, places });
   return out;
-}
-
-// This file is a library (imported by api/chat.js), but anything under api/ is also served as a
-// function. Without a default export Vercel answers every request with FUNCTION_INVOCATION_FAILED
-// (500). Measured 2026-12-05: every /api/search request returned 500. Answer 404 instead.
-export default function handler(req, res) {
-  res.status(404).json({ ok: false, error: 'not an endpoint' });
 }

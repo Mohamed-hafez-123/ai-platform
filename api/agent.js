@@ -1,5 +1,5 @@
 import { ask, askTools, searchRich, rateLimit, quota, pickChunks, cors } from './_lib.js';
-import { runSearch } from './search.js';
+import { runSearch } from './_search.js';
 export const config = { maxDuration: 60, api: { bodyParser: { sizeLimit: '4mb' } } };
 
 // Tool registry. "llm" tools cost one model request. "external" tells the user what leaves the platform.
