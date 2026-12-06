@@ -10,6 +10,26 @@ const YEARS = /\b(20(2[4-9]|3\d))\b/;
 
 const norm = t => String(t || '').replace(/[\u064b-\u0652]/g, '');
 
+
+// --- Topic matching for shown sources -------------------------------------------------------
+// A link under an answer has to be about the question, not just mention one word in passing:
+// Arabic Wikipedia pages about AMD CPUs were being shown as "sources" for an AI-news question.
+const STOP = new Set(['عن','في','من','على','إلى','الى','ايه','إيه','هو','هي','اللي','ولا','او','أو','مع','بين','كل','بس','لو','عايز','ممكن','قولي','قولى','اشرحلي','اشرحلى','يعني','يعنى','اخبار','أخبار','اخر','آخر','النهاردة','النهارده','اليوم','دلوقتي','دلوقتى','الجديد','احدث','أحدث','حاجة','حاجه','the','and','for','about','latest','news','today','what','with','from','this','that','are','was','how','why']);
+
+export function topicKey(s) {
+  return String(s || '')
+    .replace(/[\u064b-\u0652]/g, '')
+    .replace(/[أإآ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه')
+    .replace(/[^\p{L}\p{N} ]/gu, ' ')
+    .toLowerCase();
+}
+
+export function topicTerms(text) {
+  return [...new Set(topicKey(text).split(/\s+/))]
+    .map(w => w.replace(/^ال/, ''))
+    .filter(w => w.length >= 3 && !STOP.has(w));
+}
+
 export function needsSearch(text) {
   const t = norm(text).trim();
   if (!t) return false;

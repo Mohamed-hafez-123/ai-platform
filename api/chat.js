@@ -2,7 +2,7 @@
 import { ask, askStream, searchBetter, searchRich, BUSY_MSG, SYSTEM_PROMPT, rateLimit, quota, pickChunks, cors } from './_lib.js';
 import { searchPages } from './_search.js';
 import { stylePrompt } from './_style.js';
-import { needsSearch, cleanAnswer, EMPTY_ANSWER } from './_intent.js';
+import { needsSearch, cleanAnswer, EMPTY_ANSWER, topicTerms, topicKey } from './_intent.js';
 import { kbSearch, kbIngest, englishTopic } from './_kb.js';
 
 // The relevance check lives in this file so the API never depends on an export that might not be
@@ -90,6 +90,17 @@ export default async function handler(req, res) {
       hits = hits.slice().sort((a, b) => rank(b) - rank(a));
       const top = rank(hits[0]);
       hits = hits.filter(h => rank(h) >= top * 0.8).slice(0, 8);
+    }
+    // A shown source must be about the question. A page that only mentions a word in passing is not
+    // a source: better to answer from knowledge with no links than to show a wrong link.
+    if (hits.length) {
+      const terms = topicTerms(q);
+      if (/[\u0600-\u06ff]/.test(q)) { try { const enq = await englishTopic(q); if (enq) terms.push(...topicTerms(enq)); } catch {} }
+      if (terms.length) {
+        const strong = hits.filter(h => h.src === 'arxiv' || terms.some(w => topicKey(h.title).includes(w)));
+        hits = strong;
+        if (!hits.length) trace.push('sources:dropped-irrelevant');
+      }
     }
     // One entry per document for display (chunks of the same article collapse), full evidence in the prompt.
     const seen = new Set();
