@@ -28,7 +28,12 @@ if (devId) {
 
 let chats = JSON.parse(localStorage.chats || '[]');
 // Old saved chats have no ids or times; give them both so ordering and reply binding work.
-chats.forEach(c => { (c.msgs || []).forEach((m, i) => { if (!m) return; if (!m.id) m.id = uid(); if (!m.ts) m.ts = (c.at || Date.now()) + i; }); });
+// (Inline ids here: uid() is declared further down and is not initialised yet at this point.)
+chats.forEach(c => { (c.msgs || []).forEach((m, i) => {
+  if (!m) return;
+  if (!m.id) m.id = 'm-' + (c.at || 0) + '-' + i + '-' + Math.random().toString(36).slice(2, 7);
+  if (!m.ts) m.ts = (c.at || Date.now()) + i;
+}); });
 let cur = null, imageData = '', fileText = '', fileName = '', webOn = false, imgOn = false, ttsOn = false, busy = false;
 // Storage can fill up (generated images are data URLs). Dropping whole chats to fit threw away
 // conversations; drop the images in older chats first and keep every chat's text.
