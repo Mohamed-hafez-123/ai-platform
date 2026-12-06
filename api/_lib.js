@@ -213,11 +213,33 @@ function quotaBlock(res, msg, left) {
   res.status(429).json({ ok: false, busy: true, quota: true, error: msg, reply: msg });
   return false;
 }
+// Verify a Supabase access token against the auth server, cached per token so a burst of messages
+// costs one check. Returns 'ok', 'bad' (the server rejected it) or 'unknown' (could not ask).
+const TOK_CACHE = new Map();   // token -> { verdict, until }
+async function verifyToken(token) {
+  const now = Date.now();
+  const hit = TOK_CACHE.get(token);
+  if (hit && hit.until > now) return hit.verdict;
+  let verdict = 'unknown';
+  try {
+    const r = await fetch(SB_URL + '/auth/v1/user', { headers: { apikey: SB_ANON, Authorization: 'Bearer ' + token }, signal: AbortSignal.timeout(3000) });
+    if (r.ok) { const u = await r.json().catch(() => null); verdict = u && u.id ? 'ok' : 'bad'; }
+    else if (r.status === 401 || r.status === 403) verdict = 'bad';
+  } catch {}
+  if (TOK_CACHE.size > 500) TOK_CACHE.clear();
+  TOK_CACHE.set(token, { verdict, until: now + (verdict === 'ok' ? 300000 : 60000) });
+  return verdict;
+}
 export async function quota(req, res, kind = 'chat') {
   try {
     const raw = String(req.headers.authorization || '');
     const token = raw.startsWith('Bearer ') ? raw.slice(7).trim() : '';
-    const signed = token.split('.').length === 3;
+    // A token shaped like a JWT is not a signed-in user: Supabase is asked whether it really signed
+    // it. A rejected token gets the guest limit; a check that could not run (network) keeps the old
+    // behaviour instead of punishing a real user for our outage.
+    const shapeOk = token.split('.').length === 3;
+    const verified = shapeOk ? await verifyToken(token) : 'bad';
+    const signed = shapeOk && verified !== 'bad';
     const ip = String(req.headers['x-forwarded-for'] || req.socket?.remoteAddress || 'x').split(',')[0].trim();
     const dev = String(req.headers['x-device'] || '').trim().slice(0, 64);
     const devOk = /^[A-Za-z0-9_-]{8,64}$/.test(dev);
@@ -236,7 +258,13 @@ export async function quota(req, res, kind = 'chat') {
     // Per-account first: a request over the caller's own limit must never consume the shared pool,
     // otherwise one person can starve everyone else.
     const mine = await rpc('bump_usage', { p_key: key });
-    if (!mine.ok || typeof mine.v !== 'number') return true; // fail open
+    // Fail closed: a request we cannot count is a request we do not serve, with a clean message
+    // instead of a silent free pass.
+    if (!mine.ok || typeof mine.v !== 'number') {
+      res.setHeader('Retry-After', '30');
+      res.status(503).json({ ok: false, busy: true, error: 'الخدمة مشغولة دلوقتي، جرب تاني بعد لحظات.', reply: 'الخدمة مشغولة دلوقتي، جرب تاني بعد لحظات.' });
+      return false;
+    }
     const n = mine.v;
     res.setHeader('X-Usage-Limit', String(limit));
     res.setHeader('X-Usage-Left', String(Math.max(0, limit - n)));
