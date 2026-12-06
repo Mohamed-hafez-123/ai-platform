@@ -106,7 +106,7 @@
     // Many Android phones have no Arabic voice installed, and Chrome then refuses to speak at all.
     // The same sentence is fetched as an MP3 from our own /api/tts and played here instead, with the
     // same player, highlight and speed controls, so «استمع» works on those phones too.
-    const srv = { on: false, audio: null, cache: new Map(), seq: 0, unlocked: false };
+    const srv = { on: false, audio: null, cache: new Map(), seq: 0, unlocked: false, real: false };
     // A silent 44-byte WAV: playing it inside the tap itself unlocks the audio element on Android
     // Chrome, so the real MP3 (fetched a moment later, after an await) is still allowed to play.
     const SILENT = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAgD4AAAB9AAACABAAZGF0YQAAAAA=';
@@ -117,7 +117,9 @@
         const a = srv.audio || (srv.audio = new Audio());
         a.src = SILENT; a.muted = true;
         const p = a.play(); if (p && p.catch) p.catch(() => {});
-        setTimeout(() => { try { a.pause(); a.muted = false; } catch {} }, 40);
+        // Only stop the placeholder: when the real MP3 arrives within these 40ms (a cached TTS
+        // answer), pausing here would silence the answer itself.
+        setTimeout(() => { try { if (!srv.real) a.pause(); a.muted = false; } catch {} }, 40);
       } catch {}
     }
     const ttsUrl = t => (window.apiUrl ? window.apiUrl('/api/tts') : '/api/tts') +
@@ -140,6 +142,7 @@
         }
         if (seq !== srv.seq) return;
         const a = srv.audio || (srv.audio = new Audio());
+        srv.real = true; a.muted = false;   // the placeholder's 40ms cleanup must not touch this
         a.src = url; a.playbackRate = Math.min(2, Math.max(0.75, Number(prefs().ttsRate || 1) || 1));
         a.onended = () => { if (seq === srv.seq && state.playing) { if (state.i + 1 < state.sentences.length) srvPlay(state.i + 1); else stop(); } };
         a.onerror = () => { if (seq === srv.seq) { if (window.__speakState) window.__speakState('error', 'تعذر تشغيل الصوت. جرب تاني.'); stop(); } };
