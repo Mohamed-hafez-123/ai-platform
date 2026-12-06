@@ -26,7 +26,10 @@ for (const pg of PAGES) for (const w of pg.toks) DF.set(w, (DF.get(w) || 0) + 1)
 const idf = w => Math.log(1 + PAGES.length / (1 + (DF.get(w) || 0)));
 
 export function searchBookPages(q, { subject = '', limit = 3 } = {}) {
-  const qs = [...new Set(tokens(q))];
+  // «من كتاب الكيمياء» is the subject, not the topic: leaving those words in made the book's own
+  // title pages outrank the page that actually explains the lesson.
+  const subjToks = subject ? new Set(tokens(subject)) : null;
+  const qs = [...new Set(tokens(q))].filter(w => !subjToks || !subjToks.has(w));
   if (!qs.length) return [];
   const want = subject ? BOOK_META.map((m, i) => (m.subject === subject ? i : -1)).filter(i => i >= 0) : null;
   const scored = [];
@@ -43,7 +46,7 @@ export function searchBookPages(q, { subject = '', limit = 3 } = {}) {
     // A page that carries the whole phrase ("الثورة العرابية") beats one that only has the words apart.
     const phrase = normAr(qs.join(' ')).replace(/[^\p{L}\p{N}]+/gu, '');
     if (phrase.length >= 6 && pg.flat.includes(phrase)) score += 2.5;
-    if (hit >= (subject ? 1 : Math.min(2, Math.ceil(qs.length / 2))) && score > 0) scored.push({ pg, score: score / Math.sqrt(pg.text.length / 500 + 1) });
+    if (hit >= Math.min(2, Math.ceil(qs.length / 2)) && score > 0) scored.push({ pg, score: score / Math.sqrt(pg.text.length / 500 + 1) });
   }
   scored.sort((a, b) => b.score - a.score);
   return scored.slice(0, limit).map(({ pg, score }) => {
