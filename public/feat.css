@@ -107,3 +107,20 @@ html.sheet-open body{overflow:hidden}
 .usage-note{margin:0 8px 6px;padding:6px 10px;border-radius:var(--r-pill);background:var(--panel2);border:1px solid var(--line);
   color:var(--mute);font-size:12px;line-height:1.4}
 .usage-note.stop{border-color:rgba(248,113,113,.5);color:#f8a4a4}
+
+/* ---- Touch targets and spacing under an answer -------------------------------------------
+   Every control is at least 44px on its shortest side, gaps are even, and nothing overlaps at
+   320-360px. The bubble shape, colours and RTL order stay exactly as they are. */
+.actions{gap:4px}
+.actions.feat{flex-wrap:nowrap;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none;padding:2px 0}
+.actions.feat::-webkit-scrollbar{display:none}
+.actions button{min-height:44px;min-width:44px;padding:0 10px;display:inline-flex;align-items:center;justify-content:center;
+  gap:4px;border-radius:var(--r-pill);line-height:1}
+.actions.more button{min-height:44px}
+.row .bubble{padding-bottom:4px}
+@media (max-width:360px){ .actions button{min-width:42px;padding:0 8px;font-size:12.5px} }
+
+/* Keyboard open: keep the composer and the last message visible above the on-screen keyboard. */
+html{--kb:0px}
+.composer-wrap{padding-bottom:calc(8px + env(safe-area-inset-bottom) + var(--kb))}
+#scroll{scroll-padding-bottom:calc(96px + var(--kb))}

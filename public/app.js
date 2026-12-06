@@ -385,6 +385,22 @@ async function send(opts) {
   if (cur.req === reqId) cur.req = '';   // this request is over; nothing else may paint into the chat
   busy = false; abortCtl = null; setSendBtn(false); save(); render();
 }
+// On-screen keyboard: shrink the space under the composer by the real keyboard height, so the
+// input and the last message are never hidden behind it (iOS and Android report it differently).
+try {
+  const vv = window.visualViewport;
+  if (vv) {
+    const apply = () => {
+      const kb = Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop));
+      document.documentElement.style.setProperty('--kb', (kb > 60 ? kb : 0) + 'px');
+      const s2 = document.getElementById('scroll');
+      if (kb > 60 && s2) s2.scrollTop = s2.scrollHeight;
+    };
+    vv.addEventListener('resize', apply); vv.addEventListener('scroll', apply);
+    document.getElementById('q')?.addEventListener('focus', () => setTimeout(apply, 250));
+    document.getElementById('q')?.addEventListener('blur', () => setTimeout(() => { document.documentElement.style.setProperty('--kb', '0px'); }, 150));
+  }
+} catch {}
 const autosize = () => { const q = $('#q'); q.style.height = 'auto'; q.style.height = Math.min(q.scrollHeight, 180) + 'px'; };
 $('#q').oninput = autosize;
 $('#q').onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); if (!busy) send(); } };
