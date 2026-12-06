@@ -27,6 +27,8 @@ if (devId) {
 }
 
 let chats = JSON.parse(localStorage.chats || '[]');
+// Old saved chats have no ids or times; give them both so ordering and reply binding work.
+chats.forEach(c => { (c.msgs || []).forEach((m, i) => { if (!m) return; if (!m.id) m.id = uid(); if (!m.ts) m.ts = (c.at || Date.now()) + i; }); });
 let cur = null, imageData = '', fileText = '', fileName = '', webOn = false, imgOn = false, ttsOn = false, busy = false;
 // Storage can fill up (generated images are data URLs). Dropping whole chats to fit threw away
 // conversations; drop the images in older chats first and keep every chat's text.
@@ -219,7 +221,7 @@ function render() {
   if (!cur.msgs.length) { var sc0 = document.getElementById('scroll'); if (sc0) sc0.scrollTop = 0; }
   const box = $('#msgs'); box.innerHTML = '';
   cur.msgs.forEach((m, mi) => {
-    const r = document.createElement('div'); r.className = 'row ' + m.role; r.dataset.i = mi;
+    const r = document.createElement('div'); r.className = 'row ' + m.role; r.dataset.i = mi; r.dataset.mid = mid(m);
     let inner;
     try { inner = `<div class="avatar">✦</div><div class="bubble">${bubbleHTML(m)}${m.role === 'assistant' && m.content ? '<div class="actions"><button type="button" class="cp">نسخ</button>' + (m.failed ? '<button type="button" class="rt">↻ حاول تاني</button>' : '') + '</div>' : ''}</div>`; }
     catch (e) { inner = '<div class="avatar">✦</div><div class="bubble"><div class="md">تعذر عرض هذه الرسالة.</div></div>'; try { console.warn('render msg', e); } catch {} }
@@ -231,7 +233,9 @@ function render() {
       if (!lastUser) { render(); return; }
       cur.msgs = cur.msgs.filter(x => x !== m);
       const i = cur.msgs.lastIndexOf(lastUser); if (i >= 0) cur.msgs.splice(i, 1);
-      $('#q').value = lastUser.content; autosize(); save(); render(); send();
+      $('#q').value = lastUser.content; autosize(); save(); render();
+      // Retry reuses the attachment that message already had: no re-picking the file.
+      send(lastUser.att || lastUser.doc ? { att: lastUser.att, doc: lastUser.doc } : undefined);
     };
     box.append(r);
   });
@@ -244,17 +248,36 @@ const post = async (u, b) => (await fetch(window.apiUrl ? window.apiUrl(u) : u, 
 
 let abortCtl = null;
 let sendAt = 0;
+// Every message and every attachment carries its own id, so a request can be bound to the exact
+// message it answers and a late reply can never be painted over a newer one.
+const uid = () => (window.crypto && crypto.randomUUID ? crypto.randomUUID() : 'id-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8));
+const mid = m => (m && (m.id || (m.id = uid()))) || '';
+// Messages stay in send order: time first, then id as the tie-breaker for same-millisecond sends.
+const orderMsgs = list => list.slice().sort((a, b) => ((a.ts || 0) - (b.ts || 0)) || String(mid(a)).localeCompare(String(mid(b))));
+let sendLock = false;
 const SEND_PLANE = '<svg viewBox="0 0 24 24" width="21" height="21" aria-hidden="true"><path d="M3.4 11.2 19.8 4.1c1-.4 1.9.5 1.5 1.5l-7.1 16.4c-.4 1-1.9 1-2.3 0l-2.3-5.6-5.6-2.3c-1-.4-1-1.9 0-2.3Z" fill="#fff"/></svg>';
 const SEND_STOP = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><rect x="5" y="5" width="14" height="14" rx="3" fill="#fff"/></svg>';
 const setSendBtn = on => { const b = $('#send'); b.innerHTML = on ? SEND_STOP : SEND_PLANE; b.setAttribute('aria-label', on ? 'إيقاف' : 'إرسال'); b.classList.toggle('stop', on); };
 async function send(opts) {
-  let t = $('#q').value.trim(); if (!t || busy) return;
+  let t = $('#q').value.trim();
+  // An image or a document on its own is a valid message: "sometimes it doesn't send" was partly
+  // the empty-text guard.
+  if ((!t && !imageData && !fileText) || busy || sendLock) return;
+  if (!t) t = imageData ? 'إيه ده؟' : 'لخص الملف ده';
+  sendLock = true; setTimeout(() => { sendLock = false; }, 400);   // a double tap sends once
   // The server keeps the first 8000 characters of a message; say so instead of cutting it silently.
   if (t.length > 8000) { t = t.slice(0, 8000); alert('الرسالة طويلة (أكثر من 8000 حرف)، فهبعت أول 8000 حرف. لو عندك نص أطول، ارفعه كملف من زر + وهقراه كله.'); }
+  // The attachment belongs to THIS message from now on: it travels with the message, and the next
+  // message never inherits it.
+  const att = (opts && opts.att) || (imageData ? { id: uid(), name: fileName || 'image.jpg', data: imageData } : null);
+  const doc = (opts && opts.doc) || (fileText ? { id: uid(), name: fileName || 'file', text: fileText } : null);
+  const userMsg = { id: uid(), role: 'user', content: t, ts: Date.now(), att: att || null, doc: doc || null, state: 'sending' };
   $('#q').value = ''; autosize();
   if (!cur.msgs.length) cur.title = t.slice(0, 32);
   cur.at = Date.now();
-  cur.msgs.push({ role: 'user', content: t }); busy = true; sendAt = Date.now(); setSendBtn(true); abortCtl = new AbortController(); render();
+  cur.msgs.push(userMsg); busy = true; sendAt = Date.now(); setSendBtn(true); abortCtl = new AbortController();
+  const reqId = uid(); cur.req = reqId;   // this conversation is now waiting on this request only
+  render();
   const useImg = imgOn || (!imageData && imgDetect(t));
   try {
     if (!useImg && !imageData && !(opts && opts.noTask) && window.taskDetect && window.taskDetect(t) && await window.taskStart(t)) { busy = false; abortCtl = null; setSendBtn(false); save(); render(); return; }
@@ -272,33 +295,52 @@ async function send(opts) {
       cur.msgs.push(good ? { role: 'assistant', img: good } : { role: 'assistant', content: r.error || 'تعذر توليد الصورة دلوقتي. جرب تاني بعد شوية.' });
       imgOn = false; if ($('#img')) $('#img').classList.remove('on'); // back to normal chat after one image
     } else {
-      const m = { role: 'assistant', content: '', sources: [] }; let started = false;
-      const res = await fetch(window.apiUrl ? window.apiUrl('/api/chat') : '/api/chat', { method: 'POST', signal: abortCtl.signal, headers: { 'Content-Type': 'application/json', ...(window.authHdr ? await window.authHdr() : {}) }, body: JSON.stringify({ messages: cur.msgs.filter(x => !x.img && x.content && !x.failed && !/^⏹ تم الإيقاف\.?$/.test(String(x.content).trim())).map(({ role, content }) => ({ role, content })), useSearch: webOn, fileText, image: imageData, stream: true, memory: memEnabled() ? memGet() : [], ...(window.chatExtra ? window.chatExtra() : {}) }) });
+      const m = { id: uid(), role: 'assistant', content: '', sources: [], ts: Date.now(), answers: userMsg.id }; let started = false;
+      // Only this message's own attachment is sent, and only once: an older image can never leak
+      // into a newer question.
+      const res = await fetch(window.apiUrl ? window.apiUrl('/api/chat') : '/api/chat', { method: 'POST', signal: abortCtl.signal, headers: { 'Content-Type': 'application/json', ...(window.authHdr ? await window.authHdr() : {}) }, body: JSON.stringify({ messages: cur.msgs.filter(x => !x.img && x.content && !x.failed && !/^⏹ تم الإيقاف\.?$/.test(String(x.content).trim())).map(({ role, content }) => ({ role, content })), useSearch: webOn, fileText: doc ? doc.text : '', image: att ? att.data : '', stream: true, memory: memEnabled() ? memGet() : [], ...(window.chatExtra ? window.chatExtra() : {}) }) });
+      // Accepted: the message owns the image now, so the composer draft is cleared (and only if it
+      // is still the same image the user picked).
+      userMsg.state = 'sent';
+      if (att) { if (imageData === att.data) { imageData = ''; fileName = ''; const fc = $('#filechip'); if (fc) fc.hidden = true; } }
+      if (doc) { if (fileText === doc.text) { fileText = ''; const fc = $('#filechip'); if (fc) fc.hidden = true; } }
       if (/^application\/json/.test(res.headers.get('content-type') || '')) {
-        const r = await res.json(); cur.msgs.push({ role: 'assistant', content: r.reply || r.error || 'حصل خطأ، جرب تاني.', sources: r.sources, searched: !!webOn });
+        const r = await res.json();
+        if (cur.req === reqId) { const at = cur.msgs.indexOf(userMsg); cur.msgs.splice(at + 1, 0, { id: uid(), role: 'assistant', content: r.reply || r.error || 'حصل خطأ، جرب تاني.', sources: r.sources, searched: !!webOn, ts: Date.now(), answers: userMsg.id }); }
       } else {
         const rd = res.body.getReader(), dec = new TextDecoder(); let buf = '', err = '';
-        const paint = () => { if (!started) { started = true; cur.msgs.push(m); } const rows = document.querySelectorAll('#msgs .row.assistant'); const last = rows[rows.length - 1]; const liveBox = last && started && last.dataset.live ? last.querySelector('.md') : null; if (liveBox) liveBox.innerHTML = md(m.content); else render(); const row = [...document.querySelectorAll('#msgs .row.assistant')].pop(); if (row) row.dataset.live = '1'; const s = $('#scroll'); s.scrollTop = s.scrollHeight; };
+        // A reply for an older request must never touch this conversation any more.
+        const stale = () => cur.req !== reqId || cur.msgs.indexOf(userMsg) < 0;
+        const paint = () => {
+          if (stale()) return;
+          if (!started) { started = true; const at = cur.msgs.indexOf(userMsg); cur.msgs.splice(at + 1, 0, m); render(); }
+          const row = document.querySelector('#msgs .row[data-mid="' + m.id + '"]');
+          const box2 = row && row.querySelector('.md');
+          if (box2) box2.innerHTML = md(m.content); else render();
+          const s = $('#scroll'); s.scrollTop = s.scrollHeight;
+        };
         while (true) {
           const { done, value } = await rd.read(); if (done) break;
           buf += dec.decode(value, { stream: true }); let i;
           while ((i = buf.indexOf('\n')) >= 0) {
             const line = buf.slice(0, i); buf = buf.slice(i + 1); if (!line.trim()) continue;
             let o; try { o = JSON.parse(line); } catch { continue; }
-            if (o.t === 'd') { m.content += o.v; paint(); } else if (o.t === 'end') m.sources = o.sources || []; else if (o.t === 'err') err = o.v;
+            if (o.t === 'd') { if (stale()) continue; m.content += o.v; paint(); } else if (o.t === 'end') m.sources = o.sources || []; else if (o.t === 'err') err = o.v;
           }
         }
         m.searched = !!webOn;
-        if (!m.content) { m.content = err || 'حصل خطأ، جرب تاني.'; m.failed = true; if (!started) cur.msgs.push(m); }
-        else if (!started) cur.msgs.push(m);
+        if (stale()) { /* the conversation moved on; drop this reply */ }
+        else if (!m.content) { m.content = err || 'حصل خطأ، جرب تاني.'; m.failed = true; userMsg.state = 'failed'; if (!started) { const at = cur.msgs.indexOf(userMsg); cur.msgs.splice(at + 1, 0, m); } }
+        else if (!started) { const at = cur.msgs.indexOf(userMsg); cur.msgs.splice(at + 1, 0, m); }
         if (ttsOn && m.content) { const u = new SpeechSynthesisUtterance(m.content.replace(/[`*#]/g, '')); u.lang = 'ar-EG'; speechSynthesis.speak(u); }
       }
     }
   } catch (e) {
-    const last = cur.msgs[cur.msgs.length - 1];
-    if (e.name === 'AbortError') { if (!(last && last.role === 'assistant')) cur.msgs.push({ role: 'assistant', content: '⏹ تم الإيقاف.' }); else if (last.content) last.content += '\n\n⏹ تم الإيقاف.'; }
-    else cur.msgs.push({ role: 'assistant', content: 'تعذر الاتصال بالخادم، جرب تاني.', failed: true });
+    const at = cur.msgs.indexOf(userMsg);
+    if (e.name === 'AbortError') { userMsg.state = 'sent'; const nx = cur.msgs[at + 1]; if (nx && nx.role === 'assistant' && !nx.content) cur.msgs.splice(at + 1, 1); else if (!nx || nx.role !== 'assistant') cur.msgs.splice(at + 1, 0, { id: uid(), role: 'assistant', content: '⏹ تم الإيقاف.', ts: Date.now(), answers: userMsg.id }); }
+    else { userMsg.state = 'failed'; cur.msgs.splice(at + 1, 0, { id: uid(), role: 'assistant', content: 'تعذر الاتصال بالخادم، جرب تاني.', failed: true, ts: Date.now(), answers: userMsg.id }); }
   }
+  if (cur.req === reqId) cur.req = '';   // this request is over; nothing else may paint into the chat
   busy = false; abortCtl = null; setSendBtn(false); save(); render();
 }
 const autosize = () => { const q = $('#q'); q.style.height = 'auto'; q.style.height = Math.min(q.scrollHeight, 180) + 'px'; };
