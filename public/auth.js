@@ -188,8 +188,16 @@
       if (!user && was && ev === 'SIGNED_OUT') reset();
     });
   }
-  const s = document.createElement('script');
-  s.src = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js';
-  s.onload = boot; s.onerror = () => { btn.textContent = '👤 الدخول غير متاح الآن'; btn.disabled = true; };
-  document.head.append(s);
+  // Load the SDK from our own domain first: a CDN hiccup at page load used to disable sign-in for
+  // the whole session with no retry (measured 2026-12-06 in a real browser: the CDN was reachable
+  // seconds later, but the page had already given up). The CDN stays as a fallback.
+  const load = (src, ok, fail) => {
+    const s = document.createElement('script'); s.src = src;
+    s.onload = ok; s.onerror = fail; document.head.append(s);
+  };
+  const CDN = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js';
+  load('vendor/supabase.js?v=2.45.4', boot, () => load(CDN, boot, () => {
+    btn.textContent = '👤 الدخول غير متاح الآن'; btn.disabled = true;
+    if (accRow) accRow.textContent = '👤 الدخول غير متاح دلوقتي';
+  }));
 })();
