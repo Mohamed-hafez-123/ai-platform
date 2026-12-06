@@ -27,7 +27,7 @@ if (devId) {
 }
 
 let chats = JSON.parse(localStorage.chats || '[]');
-let cur = null, imageData = '', fileText = '', fileName = '', webOn = true, imgOn = false, ttsOn = false, busy = false;
+let cur = null, imageData = '', fileText = '', fileName = '', webOn = false, imgOn = false, ttsOn = false, busy = false;
 // Storage can fill up (generated images are data URLs). Dropping whole chats to fit threw away
 // conversations; drop the images in older chats first and keep every chat's text.
 const save = () => {
@@ -172,7 +172,8 @@ function bubbleHTML(m) {
   if (m.content == null && !m.img) return '<div class="md">تعذر عرض هذه الرسالة.</div>';
   let h = `<div class="md">${md(m.content)}</div>`;
   if (m.sources?.length) h += `<p class="hint">المصادر (${m.sources.length})</p><div class="sources">` + m.sources.map((s, i) => `<a class="src" target="_blank" rel="noopener" href="${esc(s.url)}">[${i + 1}] ${esc(s.title)}</a>`).join('') + '</div>';
-  else if (m.searched) h += '<p class="hint">بحثت على الإنترنت وملقيتش مصادر مناسبة للرد ده.</p>';
+  // No "I searched and found nothing" line: a normal answer is just an answer. Sources, when a
+  // search really ran and found something, still show under the reply.
   return h;
 }
 // ---- home: last-conversation card + recent list, from the real stored chats ----

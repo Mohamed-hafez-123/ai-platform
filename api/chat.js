@@ -2,6 +2,7 @@
 import { ask, askStream, searchBetter, searchRich, BUSY_MSG, SYSTEM_PROMPT, rateLimit, quota, pickChunks, cors } from './_lib.js';
 import { searchPages } from './_search.js';
 import { stylePrompt } from './_style.js';
+import { needsSearch, cleanAnswer } from './_intent.js';
 import { kbSearch, kbIngest, englishTopic } from './_kb.js';
 
 // The relevance check lives in this file so the API never depends on an export that might not be
@@ -23,9 +24,13 @@ export default async function handler(req, res) {
   const ownIds = new Set();
   const trackIngest = r => { try { for (const s of (r && r.saved) || []) if (s && s.doc_id) ownIds.add(s.doc_id); } catch {} };
   const smallTalk = q => { const t = String(q || '').trim(); if (!t || t.length > 40) return false; const words = t.replace(/[!.,؟?،]/g, ' ').split(/\s+/).filter(Boolean); if (!words.length || words.length > 4) return false; const G = new Set(['اهلا','أهلا','اهلين','السلام','عليكم','ورحمة','الله','وبركاته','سلام','هاي','هلا','صباح','مساء','الخير','شكرا','شكرًا','متشكر','تسلم','تمام','ازيك','إزيك','عامل','ايه','يا','استاذ','hi','hello','hey','thanks','thank','you','ok','okay','good','morning','evening','كيفك','كيف','حالك','اخبارك','أخبارك','بخير','الحمد','الحمدلله','عاملة','عاملين','يومك','ماشي','طيب','اكيد','أكيد','بالتوفيق','تصبح','وحشتني']); return words.every(w => G.has(w.toLowerCase())); };
-  if (useSearch && msgs.length && !smallTalk(msgs[msgs.length - 1].content)) {
+  // A search runs only when the message really needs live facts or the user asked for sources.
+  // The client's web switch is an explicit request, so it still forces a search when it is on.
+  const lastQ = msgs.length ? String(msgs[msgs.length - 1].content || '') : '';
+  const doSearch = !!(msgs.length && !smallTalk(lastQ) && (useSearch || needsSearch(lastQ)));
+  if (doSearch) {
     searched = true;
-    const q = msgs[msgs.length - 1].content;
+    const q = lastQ;
     let hits = [];
     try { hits = await kbSearch(q, 6); } catch {}
     // Nothing useful in the index yet: ingest from the free sources first, then search again.
@@ -93,9 +98,7 @@ export default async function handler(req, res) {
     const REL = { 1: 'جهة رسمية', 2: 'بحث محكّم', 3: 'مرجع/جامعي', 4: 'صحافة', 5: 'غير موثّق' };
     if (sources.length) {
       const ctx = hits.map((h, i) => `[${i + 1}] ${h.title} — ${h.src || 'مصدر'}${h.published ? '، ' + h.published : ''}، موثوقية: ${REL[h.reliability] || 'مرجع'}\n${String(h.body || '').slice(0, 1200)}\n${h.url || ''}`).join('\n\n');
-      msgs = [{ role: 'system', content: `الأرقام المسموح بها للاستشهاد هي من [1] إلى [${sources.length}] فقط، وأي رقم خارجها ممنوع. أجب اعتمادًا على الأدلة التالية فقط. استشهد برقم المصدر [n] بعد كل معلومة، واذكر تاريخ المصدر لو موجود. ميّز بوضوح بين حقيقة ثابتة ونتيجة بحث وفرضية. لو الأدلة ضعيفة أو متعارضة قل ذلك بصراحة بدل التخمين، وممنوع تمامًا اختراع مصادر أو أرقام أو روابط. الأدلة المسموح بها هي المذكورة في هذه الرسالة فقط: لا تنقل معلومات ولا أرقام استشهاد من رسائل سابقة في المحادثة، ولو كان السؤال عن موضوع مختلف فتجاهل أي مادة قديمة تمامًا:\n\n${ctx}` }, ...msgs];
-    } else if (searched) {
-      msgs = [{ role: 'system', content: 'بحثت في مصادر المعرفة ولم أجد دليلًا مناسبًا لهذا السؤال. أجب من معرفتك العامة المؤكدة وابدأ بالإجابة نفسها مباشرةً: ممنوع أن تبدأ باعتذار أو بجملة عن غياب المصدر. إن كانت الإجابة فيها وقائع أو أسماء أو تواريخ أو أرقام، اختمها بسطر واحد قصير فقط: «(من معرفتي العامة)». لا تخمّن تفاصيل محلية أو دراسية أو بيانات لحظية، ولا تنقل أي مادة أو أرقام مصادر من رسائل سابقة، واسأل سؤالًا توضيحيًا واحدًا فقط لو كان السؤال ناقصًا.' }, ...msgs];
+      msgs = [{ role: 'system', content: `الأرقام المسموح بها للاستشهاد هي من [1] إلى [${sources.length}] فقط، وأي رقم خارجها ممنوع. أجب اعتمادًا على الأدلة التالية فقط. استشهد برقم المصدر [n] بعد كل معلومة، واذكر تاريخ المصدر لو موجود. ميّز بوضوح بين حقيقة ثابتة ونتيجة بحث وفرضية. لو الأدلة ضعيفة أو متعارضة قل ذلك بصراحة بدل التخمين، وممنوع تمامًا اختراع مصادر أو أرقام أو روابط. ابدأ بالإجابة نفسها مباشرة: ممنوع أي جملة افتتاحية عن الأدلة أو المصادر أو البحث. الأدلة المسموح بها هي المذكورة في هذه الرسالة فقط: لا تنقل معلومات ولا أرقام استشهاد من رسائل سابقة في المحادثة، ولو كان السؤال عن موضوع مختلف فتجاهل أي مادة قديمة تمامًا:\n\n${ctx}` }, ...msgs];
     }
   }
   if (fileText) msgs = [{ role: 'system', content: 'أرفق المستخدم مستندًا. أجب اعتمادًا عليه ولا تخترع ما ليس فيه (قد يكون مقتطفات من مستند طويل مفصولة بـ [...]):\n' + pickChunks(fileText, msgs.length ? msgs[msgs.length - 1].content : '') }, ...msgs];
@@ -114,25 +117,34 @@ export default async function handler(req, res) {
     res.setHeader('Content-Type', 'application/x-ndjson; charset=utf-8'); res.setHeader('Cache-Control', 'no-cache, no-transform');
     const w = o => res.write(JSON.stringify(o) + '\n');
     const ac = new AbortController(); res.on('close', () => ac.abort());
-    let full = await askStream(msgs, hasImage, trace, v => w({ t: 'd', v }), ac.signal, { route: useSearch ? 'research' : '' });
+    // Hold the first ~90 characters so a research-style opening line can be removed before it is
+    // ever painted in the bubble; everything after that streams untouched.
+    let head = '', sentHead = false;
+    const emit = v => {
+      if (sentHead) return w({ t: 'd', v });
+      head += v;
+      if (head.length >= 90) { sentHead = true; w({ t: 'd', v: cleanAnswer(head) }); }
+    };
+    let full = await askStream(msgs, hasImage, trace, emit, ac.signal, { route: doSearch ? 'research' : '' });
+    if (!sentHead && head) { sentHead = true; w({ t: 'd', v: cleanAnswer(head) }); }
     // Some vision providers cannot stream: retry the same request without streaming before giving up.
     if (!full) {
-      const alt = await ask(msgs, hasImage, trace, { route: useSearch ? 'research' : '' });
-      if (alt) { full = alt; w({ t: 'd', v: alt }); }
+      const alt = await ask(msgs, hasImage, trace, { route: doSearch ? 'research' : '' });
+      if (alt) { full = alt; w({ t: 'd', v: sentHead ? alt : cleanAnswer(alt) }); }
     }
     if (!full) w({ t: 'err', v: hasImage ? 'تحليل الصور مش متاح دلوقتي. جرب بعد دقيقة.' : BUSY_MSG });
     else w({ t: 'end', sources: sources.map(({ extract, ...r }) => r) });
     if (debug) w({ t: 'trace', v: trace });
     return res.end();
   }
-  const reply = await ask(msgs, hasImage, trace, { route: useSearch ? 'research' : '' });
+  const reply = await ask(msgs, hasImage, trace, { route: doSearch ? 'research' : '' });
   if (!reply) return res.json({ reply: hasImage ? 'تحليل الصور مش متاح دلوقتي. جرب بعد دقيقة.' : BUSY_MSG, sources: sources.map(({ extract, ...r }) => r), busy: true, ...(debug ? { trace } : {}) });
   // Guard against invented citation numbers: a [7] with six sources is a wrong reference, so drop it.
   const maxCite = sources.length;
   // Handles grouped citations like [1, 3, 4] too: a single-number regex let those through unchecked.
-  const safe = String(reply).replace(/\[(\d+(?:\s*[,،]\s*\d+)*)\]/g, (m, inner) => {
+  const safe = cleanAnswer(String(reply).replace(/\[(\d+(?:\s*[,،]\s*\d+)*)\]/g, (m, inner) => {
     const keep = inner.split(/\s*[,،]\s*/).map(Number).filter(n => n >= 1 && n <= maxCite);
     return keep.length ? '[' + keep.join(', ') + ']' : '';
-  });
+  }));
   res.json({ reply: safe, sources: sources.map(({ extract, ...r }) => r), ...(debug ? { trace } : {}) });
 }

@@ -4,10 +4,11 @@
 // failure here must never touch normal chat.
 import { ask, askStream, BUSY_MSG, SYSTEM_PROMPT, rateLimit, quota, cors } from './_lib.js';
 import { stylePrompt } from './_style.js';
+import { cleanAnswer } from './_intent.js';
 
 export const config = { maxDuration: 60, api: { bodyParser: { sizeLimit: '2mb' } } };
 
-const RULES = 'قواعد ثابتة: نفس لغة السؤال الأصلي (عربية عامية لو السؤال عامية). ممنوع اختراع حقائق أو مصادر أو أرقام. ممنوع تحيات ولا مقدمات ولا تكرار للسؤال. ابدأ بالمحتوى مباشرة.';
+const RULES = 'قواعد ثابتة: نفس لغة السؤال الأصلي (عربية عامية لو السؤال عامية). ممنوع اختراع حقائق أو مصادر أو أرقام. ممنوع تحيات ولا مقدمات ولا تكرار للسؤال. ابدأ بالمحتوى مباشرة. ممنوع أي كلام عن البحث أو المصادر أو الأدلة أو «استناداً إلى…» أو «(من معرفتي العامة)»: إحنا بنعيد صياغة إجابة موجودة، مش بنعمل بحث.';
 
 const TASKS = {
   regen: 'اكتب إجابة جديدة على السؤال ده من الصفر، مختلفة فعلًا عن الإجابة القديمة: ترتيب مختلف، أمثلة مختلفة، وصياغة مختلفة. لو الإجابة القديمة فيها كود، اكتب حلًا مختلفًا أو أوضح. ممنوع نسخ جمل الإجابة القديمة.',
@@ -70,10 +71,14 @@ export default async function handler(req, res) {
   const ac = new AbortController();
   res.on('close', () => ac.abort());
 
-  let full = await askStream(msgs, false, trace, v => w({ t: 'd', v }), ac.signal, { route: mode === 'regen' ? 'general' : 'general' });
+  // Same guard as chat: hold the opening so a research-style preamble never reaches the bubble.
+  let head = '', sentHead = false;
+  const emit = v => { if (sentHead) return w({ t: 'd', v }); head += v; if (head.length >= 60) { sentHead = true; w({ t: 'd', v: cleanAnswer(head) }); } };
+  let full = await askStream(msgs, false, trace, emit, ac.signal, { route: 'general' });
+  if (!sentHead && head) { sentHead = true; w({ t: 'd', v: cleanAnswer(head) }); }
   if (!full) {
     const alt = await ask(msgs, false, trace);
-    if (alt) { full = alt; w({ t: 'd', v: alt }); }
+    if (alt) { full = alt; w({ t: 'd', v: sentHead ? alt : cleanAnswer(alt) }); }
   }
   if (!full) { w({ t: 'err', v: BUSY_MSG }); return res.end(); }
   w({ t: 'end', mode });
