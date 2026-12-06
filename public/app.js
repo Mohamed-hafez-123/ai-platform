@@ -275,7 +275,8 @@ function render() {
 const post = async (u, b) => {
   const r = await fetch(window.apiUrl ? window.apiUrl(u) : u, { method: 'POST', headers: { 'Content-Type': 'application/json', ...(window.authHdr ? await window.authHdr() : {}) }, body: JSON.stringify(b) });
   const j = await r.json().catch(() => ({}));
-  try { j.__left = Number(r.headers.get('X-Usage-Left')); j.__limit = Number(r.headers.get('X-Usage-Limit')); } catch {}
+  // A missing header is unknown, not zero: Number(null) is 0, which used to read as "no quota left".
+  try { const hl = r.headers.get('X-Usage-Left'), hm = r.headers.get('X-Usage-Limit'); j.__left = hl == null ? NaN : Number(hl); j.__limit = hm == null ? NaN : Number(hm); } catch {}
   return j;
 };
 
@@ -324,7 +325,11 @@ function lockComposer(on, why) {
 }
 // Paint whatever the last request recorded, so a visitor at zero sees the limit on first load.
 function usageFromStore() {
-  try { const u = JSON.parse(localStorage.usage || 'null'); if (u && Number.isFinite(u.left) && Number.isFinite(u.limit)) { usageNote(u.left, u.limit); lockComposer(u.left <= 0, u.left <= 0 ? 'خلص حدك النهاردة (' + u.limit + ' طلب). بيتجدد 2 صباحًا بتوقيت القاهرة.' : ''); } } catch {}
+  try {
+    const u = JSON.parse(localStorage.usage || 'null');
+    if (u && !(u.limit > 0)) { try { delete localStorage.usage; } catch {} return; }  // a stored 0/0 is a bad read, not a real limit
+    if (u && Number.isFinite(u.left) && Number.isFinite(u.limit)) { usageNote(u.left, u.limit); lockComposer(u.left <= 0, u.left <= 0 ? 'خلص حدك النهاردة (' + u.limit + ' طلب). بيتجدد 2 صباحًا بتوقيت القاهرة.' : ''); }
+  } catch {}
 }
 // One place that records the real server counter, so every request (text or image) paints it.
 window.__setUsage = (left, limit) => {
@@ -382,8 +387,11 @@ async function send(opts) {
       if (att) { if (imageData === att.data) { imageData = ''; fileName = ''; const fc = $('#filechip'); if (fc) fc.hidden = true; } }
       if (doc) { if (fileText === doc.text) { fileText = ''; const fc = $('#filechip'); if (fc) fc.hidden = true; } }
       // Real counter, straight from the server, on every reply.
-      const leftH = Number(res.headers.get('X-Usage-Left')), limH = Number(res.headers.get('X-Usage-Limit'));
-      if (Number.isFinite(leftH) && Number.isFinite(limH)) { try { localStorage.usage = JSON.stringify({ left: leftH, limit: limH, at: Date.now() }); } catch {} usageNote(leftH, limH); }
+      // Unknown stays unknown: if the server did not send the counters (fail-open), keep whatever we
+      // had instead of turning a missing header into "limit reached".
+      const hlH = res.headers.get('X-Usage-Left'), hmH = res.headers.get('X-Usage-Limit');
+      const leftH = hlH == null ? NaN : Number(hlH), limH = hmH == null ? NaN : Number(hmH);
+      if (Number.isFinite(leftH) && Number.isFinite(limH) && limH > 0) { try { localStorage.usage = JSON.stringify({ left: leftH, limit: limH, at: Date.now() }); } catch {} usageNote(leftH, limH); }
       if (res.status === 429) {
         // A blocked request is not an answer: keep it out of the conversation and say it once, quietly.
         const r = await res.json().catch(() => ({}));
