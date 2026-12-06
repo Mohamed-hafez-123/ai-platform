@@ -244,6 +244,9 @@ function render() {
   if (!cur.msgs.length) { var sc0 = document.getElementById('scroll'); if (sc0) sc0.scrollTop = 0; }
   const box = $('#msgs'); box.innerHTML = '';
   cur.msgs.forEach((m, mi) => {
+    // A message with nothing to show (an empty placeholder left by a refused request) used to be
+    // drawn as a grey empty bubble that looked like a broken reply.
+    if (m && m.role === 'assistant' && !m.content && !m.img && !m.limit && !m.follow && !m.tasks && !m.mem && !m.pending && !m.task) return;
     const r = document.createElement('div'); r.className = 'row ' + m.role; r.dataset.i = mi; r.dataset.mid = mid(m);
     let inner;
     try { inner = `<div class="avatar">✦</div><div class="bubble">${bubbleHTML(m)}${m.role === 'assistant' && m.content ? '<div class="actions"><button type="button" class="cp">نسخ</button>' + (m.failed ? '<button type="button" class="rt">↻ حاول تاني</button>' : '') + '</div>' : ''}</div>`; }

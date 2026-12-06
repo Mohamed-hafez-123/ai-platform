@@ -443,7 +443,8 @@
       const a = app(); const cur = a && a.cur(); if (!cur || !cur.msgs || !cur.msgs.length) return;
       const p = prefs(); if (p.suggest === false) return;
       const last = cur.msgs[cur.msgs.length - 1];
-      if (!last || last.role !== 'assistant' || last.pending || last.follow || last.fuTried || last.failed) return;
+      if (!last || last.role !== 'assistant' || last.limit || last.pending || last.follow || last.fuTried || last.failed) return;
+      if (document.body.classList.contains('limit-hit')) return;   // no model calls once the daily limit is gone
       if (!last.content || String(last.content).length < 60) return;
       last.fuTried = true;
       clearTimeout(autoTimer);
