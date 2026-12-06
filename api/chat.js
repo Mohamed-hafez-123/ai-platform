@@ -143,7 +143,12 @@ export default async function handler(req, res) {
   // Persona / answer style / learning-focus mode / past dislikes. Empty when the user kept defaults.
   const styleLine = stylePrompt({ persona, style, mode, focus, feedback });
   if (styleLine) msgs = [{ role: 'system', content: styleLine }, ...msgs];
+  const EGY = /(ايه|إيه|عامل|ازاي|إزاي|دلوقتي|كده|مش|هو ده|عايز|محتاج|خالص|بتاع|النهاردة|جامد|حلو|يعني|بقى|لسه|كمان|أوي|اوي|معلش|يلا|بجد|دح)/;
+  const egy = EGY.test(lastQ) || /(\b|^)(مصري|عامية)/.test(lastQ);
   msgs = [{ role: 'system', content: SYSTEM_PROMPT }, { role: 'system', content: 'أجب بنفس لغة رسالة المستخدم الأخيرة: لو كتب بالعربية أجب بالعربية (وبالعامية المصرية لو كتب عامية)، ولو كتب بالإنجليزية أجب بالإنجليزية، ولو بلغة أخرى أجب بنفسها. لا تخلط لغتين في الرد الواحد.' }, ...msgs];
+  // A guest writing Egyptian gets Egyptian back: the models drift to fusha on congratulations and
+  // formal-sounding moments, so the register is stated per request, not only in the base prompt.
+  if (egy) msgs = [{ role: 'system', content: 'المستخدم بيتكلم مصري. ارد بالعامية المصرية الطبيعية. ممنوع الفصحى: ممنوع «ألف مبروك حصولك»، ممنوع «أتمنى لك دوام التوفيق»، ممنوع «يعكس تعبك وجهدك». قولها زي ما صاحبك هيقولها: «مبروك يا بطل! جامد والله، استمر».' }, ...msgs];
   const hasImage = !!image && /^data:image\//.test(image);
   if (hasImage && msgs.length) {
     const last = msgs[msgs.length - 1];
