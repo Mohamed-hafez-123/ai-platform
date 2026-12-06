@@ -141,3 +141,13 @@ html{--kb:0px}
 /* Settings sheet: the last line used to sit under the composer edge, so the note was cut off. */
 .modal-box{padding-bottom:calc(18px + env(safe-area-inset-bottom,0px));overscroll-behavior:contain}
 .modal-box .hint:last-child{margin-bottom:2px}
+
+/* 360px: long labels in the feature grid and the about sheet were cut mid-word. */
+@media (max-width:370px){
+  .fgrid{gap:8px}
+  .fgrid button{padding:12px 8px}
+  .fgrid button b,.fgrid button small{font-size:12.5px;line-height:1.35;overflow-wrap:anywhere;min-width:0}
+  .facts div,.hintro p,.vbody p,.vbody small{overflow-wrap:anywhere}
+  .follow button{max-width:100%;white-space:normal;text-align:start}
+  .follow{margin-inline:0}
+}

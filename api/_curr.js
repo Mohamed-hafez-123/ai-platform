@@ -102,7 +102,7 @@ export function curriculumContext(text) {
     }
   }
 
-  // Page text, where the book's PDF gave us a real text layer (today: Programming & AI). The Arabic
+  // Page text, from the books' own PDF text layer (Programming, Chemistry, Financial culture)
   // and History PDFs lose their glyph map in extraction, so for them the structure index is all we
   // have and the answer must say the book text is not loaded.
   const pages = searchBookPages(t, { subject: subject || (hits[0] && hits[0].subject) || '', limit: 3 });
