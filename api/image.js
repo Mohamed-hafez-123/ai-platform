@@ -115,6 +115,27 @@ export default async function handler(req, res) {
       if (r.ok && isImage) return res.json({ data: 'data:' + ct + ';base64,' + buf.toString('base64'), provider: 'pollinations', prompt: en, ...(req.body?.debug ? { trace } : {}) });
     } catch (e) { trace.push('poll:err:' + e.name); }
   }
-  console.log(JSON.stringify({ action: 'image', cf: false, pollinations: 'no-image', trace }));
-  return res.status(503).json({ ok: false, error: 'مولّد الصور مش متاح دلوقتي (الحصة المجانية خلصت أو الخدمة رفضت). جرّب تاني بعد دقيقة.', retry: true, ...(req.body?.debug ? { trace } : {}) });
+  // Second keyless provider: a0.dev's image endpoint returns a real image and needs no key or card.
+  // Every candidate is checked for image bytes before it is shown, so a refusal can never look like
+  // a picture with English text in it.
+  const q = encodeURIComponent(en);
+  const alt = [
+    `https://api.a0.dev/assets/image?text=${q}&aspect=1:1`,
+    `https://api.a0.dev/assets/image?text=${q}&aspect=16:9`,
+    `https://api.a0.dev/assets/image?text=${q}&aspect=4:3`,
+  ];
+  for (const u of alt) {
+    const t0 = Date.now();
+    try {
+      const r = await fetch(u, { signal: AbortSignal.timeout(15000), redirect: 'follow' });
+      const ct = (r.headers.get('content-type') || '').split(';')[0].trim();
+      const buf = Buffer.from(await r.arrayBuffer());
+      trace.push('a0:' + r.status + ':' + ct + ':' + buf.length + ':' + (Date.now() - t0) + 'ms');
+      if (r.ok && ct.startsWith('image/') && buf.length > 2500) {
+        return res.json({ data: 'data:' + ct + ';base64,' + buf.toString('base64'), provider: 'a0', prompt: en, ...(req.body?.debug ? { trace } : {}) });
+      }
+    } catch (e) { trace.push('a0:err:' + e.name); }
+  }
+  console.log(JSON.stringify({ action: 'image', cf: false, pollinations: 'no-image', a0: 'no-image', trace }));
+  return res.status(503).json({ ok: false, error: 'مولّد الصور مش متاح دلوقتي (كل المزوّدين المجانيين رفضوا الطلب). جرّب تاني بعد دقيقة.', retry: true, ...(req.body?.debug ? { trace } : {}) });
 }

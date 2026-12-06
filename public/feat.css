@@ -128,3 +128,9 @@ html{--kb:0px}
 
 /* The user's own attached photo inside their bubble (it was stored but never drawn). */
 .row .bubble img.attimg{display:block;max-width:100%;max-height:240px;border-radius:var(--r-md);margin:0 0 6px;object-fit:cover}
+
+/* Retry after a failed image request: same pill shape and colours as the app's other actions. */
+#imsg{display:flex;flex-wrap:wrap;align-items:center;gap:8px;justify-content:center}
+#imsg .retrybtn{min-height:40px;padding:0 16px;border:1px solid rgba(255,255,255,.18);background:var(--panel2);
+  color:var(--text);border-radius:var(--r-pill);font:inherit;font-size:13px;font-weight:600;white-space:nowrap;cursor:pointer}
+#imsg .retrybtn:active{transform:scale(.98)}

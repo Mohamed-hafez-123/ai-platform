@@ -105,7 +105,9 @@
       const msg = (e && e.message && /[\u0600-\u06ff]/.test(e.message)) ? e.message : 'تعذر توليد الصورة دلوقتي. جرّب تاني بعد دقيقة.';
       $('#imsg').innerHTML = '';
       const t = document.createElement('span'); t.textContent = msg;
-      const r2 = document.createElement('button'); r2.type = 'button'; r2.className = 'ibtn'; r2.textContent = '↻ جرب تاني';
+      // The retry used to be an unstyled grey box: it needs to read as a real button next to the
+      // app's own actions, with a label that says what it does.
+      const r2 = document.createElement('button'); r2.type = 'button'; r2.className = 'retrybtn'; r2.textContent = '↻ جرّب تاني';
       r2.onclick = () => { $('#imsg').textContent = ''; $('#igen').click(); };
       $('#imsg').append(t, r2);
     }
