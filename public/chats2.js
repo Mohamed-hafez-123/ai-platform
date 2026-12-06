@@ -183,7 +183,7 @@
       const a = A();
       const c = { id: Date.now(), title: 'محادثة مؤقتة', msgs: [], temp: true, at: Date.now() };
       a.setChats([c, ...a.chats()]); a.openChat(c);
-      toast('محادثة مؤقتة: مش هتتحفظ بعد ما تقفل');
+      // No toast here: the banner inside the conversation already says it once.
     }
 
     // ---------- mount ----------
