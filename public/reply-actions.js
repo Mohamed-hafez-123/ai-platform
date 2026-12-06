@@ -173,7 +173,6 @@
         return bar;
       }
       if (m.follow || m.tasks || m.mem || m.pending) return bar; // these render their own card
-      const q = questionFor(cur, ansAt);
       // own = this reply's own text, empty on an image reply. The rewrite buttons work on the last
       // real answer (ans), but «استمع» and «نسخ» must never borrow it: tapping listen on an image
       // used to play an unrelated earlier answer instead of saying there is nothing to read.
@@ -182,6 +181,8 @@
       if (!ans.trim()) {
         for (let k = i - 1; k >= 0; k--) { const p = cur.msgs[k]; if (p && p.role === 'assistant' && p.content && String(p.content).trim()) { ans = String(p.content); ansAt = k; break; } }
       }
+      // The question belongs to the answer being rewritten, so it is read after ansAt is known.
+      const q = questionFor(cur, ansAt);
       if (m.img) bar.append(
         btn('⬇ تحميل', 'نزّل الصورة على جهازك', () => saveImage(m.img)),
         btn('⛶ تكبير', 'اعرض الصورة كبيرة', () => { if (window.openZoom) window.openZoom(m.img, m, cur); else window.open(m.img, '_blank'); }),
