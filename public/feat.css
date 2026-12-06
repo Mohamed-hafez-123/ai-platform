@@ -1,0 +1,72 @@
+/* Additions for the assistant features. Every rule below reuses the tokens and component shapes
+   the app already ships (panel, line, radius, accent) so nothing looks like a new design. */
+
+/* Answer action bar: the same .actions row the app already renders under a reply, just allowed to
+   wrap on a phone instead of overflowing. */
+.actions{flex-wrap:wrap;align-items:center}
+.actions button.on{color:var(--accent)}
+.actions button[disabled]{opacity:.45}
+.actions .sep{width:1px;height:14px;background:var(--line);margin:0 2px}
+
+/* Second row of answer tools, revealed by «المزيد» */
+.actions.more{margin-top:2px}
+.actions.more[hidden]{display:none}
+
+/* Mode chips above the composer (learning / focus): same pill as .tool */
+.modesbar{display:flex;gap:6px;flex-wrap:wrap;padding:0 2px 6px}
+.modesbar:empty{display:none}
+.modesbar button{border:1px solid var(--line);background:none;color:var(--mute);border-radius:var(--r-pill);padding:5px 12px;font-size:13px;min-height:34px}
+.modesbar button.on{color:#fff;background:var(--accent);border-color:var(--accent)}
+
+/* Audio player: the composer card language (panel, border, large radius, shadow), sitting directly
+   above the composer so it never covers the message it reads. */
+.vplayer{display:none;align-items:center;gap:8px;background:var(--panel);border:1px solid var(--line);border-radius:var(--r-lg);box-shadow:var(--shadow);padding:8px 10px;margin:0 auto 8px;max-width:792px}
+.vplayer.show{display:flex}
+.vplayer button{border:0;background:none;color:var(--text);font-size:15px;padding:6px 8px;border-radius:var(--r-sm);min-width:34px;min-height:34px}
+.vplayer button:active{background:var(--panel2)}
+.vplayer .vtext{flex:1;min-width:0;font-size:12px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.vplayer .vseek{flex:1;min-width:60px;height:4px;border-radius:2px;background:var(--line);position:relative;cursor:pointer}
+.vplayer .vseek i{position:absolute;inset-inline-start:0;top:0;bottom:0;width:0;border-radius:2px;background:var(--accent)}
+.vplayer select{background:none;border:1px solid var(--line);color:var(--mute);border-radius:var(--r-sm);font-size:12px;padding:4px}
+
+/* Follow-up suggestion chips under a reply: the home screen's chip, at message scale */
+.follow{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.follow button{border:1px solid var(--line);background:var(--panel2);color:var(--text);border-radius:var(--r-pill);padding:7px 12px;font-size:13px;text-align:start}
+.follow button:active{border-color:var(--accent)}
+
+/* Small inline cards inside a bubble (tasks list, chat summary) */
+.card{background:var(--panel2);border:1px solid var(--line);border-radius:var(--r-md);padding:10px 12px;margin-top:8px}
+.card h4{margin:0 0 6px;font-size:14px;color:var(--text)}
+.card ul{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:6px}
+.card li{display:flex;gap:8px;align-items:flex-start;font-size:14px}
+.card li input{margin-top:3px;accent-color:var(--accent)}
+.card li.done span{text-decoration:line-through;color:var(--mute)}
+.card .hint{margin:6px 0 0}
+
+/* Reason box for a dislike: an inline input, same look as the memory add row */
+.fbrow{display:flex;gap:6px;margin-top:6px}
+.fbrow input{flex:1;background:var(--panel2);border:1px solid var(--line);border-radius:var(--r-sm);color:var(--text);padding:8px 10px;font:inherit;font-size:13px;min-width:0}
+.fbrow button{border:1px solid var(--line);background:none;color:var(--mute);border-radius:var(--r-sm);padding:6px 10px;font-size:13px}
+
+/* Settings: sections built from the existing ghost rows and hints */
+.set-sec{margin-top:14px;padding-top:10px;border-top:1px solid var(--line)}
+.set-sec h4{margin:0 0 8px;font-size:14px;color:var(--mute);font-weight:600}
+.set-row{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:8px;font-size:14px}
+.set-row select{background:var(--panel2);border:1px solid var(--line);color:var(--text);border-radius:var(--r-sm);padding:8px 10px;font:inherit;font-size:14px;max-width:58%}
+.set-row label{display:flex;align-items:center;gap:8px;cursor:pointer}
+.set-row input[type=checkbox]{width:18px;height:18px;accent-color:var(--accent)}
+
+/* Chat list: pinned first, folders as the drawer's own section headers */
+.item .pin{opacity:.9;font-size:12px;margin-inline-start:4px}
+.dr-folder{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 12px;color:var(--mute);font-size:13px}
+.dr-folder b{font-weight:600}
+.item.arch{opacity:.6}
+
+/* Voice chat status pill, same shape as .filechip */
+.vstat{display:none;align-items:center;gap:8px;background:var(--panel2);border:1px solid var(--line);border-radius:var(--r-pill);padding:6px 12px;font-size:13px;color:var(--mute);margin:0 auto 8px;width:max-content}
+.vstat.show{display:flex}
+.vstat i{width:8px;height:8px;border-radius:50%;background:var(--accent);animation:pulse 1.2s infinite}
+@keyframes pulse{0%,100%{opacity:.35}50%{opacity:1}}
+
+/* Reading highlight: native selection, so the text keeps its own styling */
+.reading{outline:1px solid var(--line);outline-offset:6px;border-radius:var(--r-md)}

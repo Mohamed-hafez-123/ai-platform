@@ -31,10 +31,10 @@ let cur = null, imageData = '', fileText = '', fileName = '', webOn = true, imgO
 // Storage can fill up (generated images are data URLs). Dropping whole chats to fit threw away
 // conversations; drop the images in older chats first and keep every chat's text.
 const save = () => {
-  const noOldImgs = k => chats.slice(0, k).map((c, i) => i < 5 ? c : ({ ...c, msgs: (c.msgs || []).map(m => (m && m.img) ? { ...m, img: '' } : m) }));
+  const noOldImgs = k => chats.filter(c => !c.temp).slice(0, k).map((c, i) => i < 5 ? c : ({ ...c, msgs: (c.msgs || []).map(m => (m && m.img) ? { ...m, img: '' } : m) }));
   let n = 150;
   while (n > 0) {
-    try { localStorage.chats = JSON.stringify(chats.slice(0, n)); break; }
+    try { localStorage.chats = JSON.stringify(chats.filter(c => !c.temp).slice(0, n)); break; }
     catch { try { localStorage.chats = JSON.stringify(noOldImgs(n)); break; } catch { n = Math.floor(n / 2); } }
   }
   if (window.syncPush) window.syncPush();
@@ -217,8 +217,8 @@ function render() {
   document.body.classList.toggle('is-home', !cur.msgs.length);
   if (!cur.msgs.length) { var sc0 = document.getElementById('scroll'); if (sc0) sc0.scrollTop = 0; }
   const box = $('#msgs'); box.innerHTML = '';
-  cur.msgs.forEach(m => {
-    const r = document.createElement('div'); r.className = 'row ' + m.role;
+  cur.msgs.forEach((m, mi) => {
+    const r = document.createElement('div'); r.className = 'row ' + m.role; r.dataset.i = mi;
     let inner;
     try { inner = `<div class="avatar">✦</div><div class="bubble">${bubbleHTML(m)}${m.role === 'assistant' && m.content ? '<div class="actions"><button type="button" class="cp">نسخ</button>' + (m.failed ? '<button type="button" class="rt">↻ حاول تاني</button>' : '') + '</div>' : ''}</div>`; }
     catch (e) { inner = '<div class="avatar">✦</div><div class="bubble"><div class="md">تعذر عرض هذه الرسالة.</div></div>'; try { console.warn('render msg', e); } catch {} }
@@ -237,6 +237,7 @@ function render() {
   box.querySelectorAll('.codeblock .copy').forEach(b => b.onclick = () => { navigator.clipboard.writeText(b.closest('.codeblock').querySelector('code').textContent); b.textContent = 'تم النسخ'; setTimeout(() => b.textContent = 'نسخ', 1200); });
   if (busy && cur.msgs[cur.msgs.length - 1]?.role !== 'assistant') { const r = document.createElement('div'); r.className = 'row assistant'; r.innerHTML = `<div class="avatar">✦</div><div class="bubble"><div class="typing"><i></i><i></i><i></i></div>${webOn ? '<p class="hint">🔎 ببحث على الإنترنت…</p>' : ''}</div>`; box.append(r); }
   const s = $('#scroll'); s.scrollTop = s.scrollHeight;
+  try { window.afterRender && window.afterRender(); } catch (e) {}
 }
 const post = async (u, b) => (await fetch(window.apiUrl ? window.apiUrl(u) : u, { method: 'POST', headers: { 'Content-Type': 'application/json', ...(window.authHdr ? await window.authHdr() : {}) }, body: JSON.stringify(b) })).json();
 
@@ -271,7 +272,7 @@ async function send(opts) {
       imgOn = false; if ($('#img')) $('#img').classList.remove('on'); // back to normal chat after one image
     } else {
       const m = { role: 'assistant', content: '', sources: [] }; let started = false;
-      const res = await fetch(window.apiUrl ? window.apiUrl('/api/chat') : '/api/chat', { method: 'POST', signal: abortCtl.signal, headers: { 'Content-Type': 'application/json', ...(window.authHdr ? await window.authHdr() : {}) }, body: JSON.stringify({ messages: cur.msgs.filter(x => !x.img && x.content && !x.failed && !/^⏹ تم الإيقاف\.?$/.test(String(x.content).trim())).map(({ role, content }) => ({ role, content })), useSearch: webOn, fileText, image: imageData, stream: true, memory: memEnabled() ? memGet() : [] }) });
+      const res = await fetch(window.apiUrl ? window.apiUrl('/api/chat') : '/api/chat', { method: 'POST', signal: abortCtl.signal, headers: { 'Content-Type': 'application/json', ...(window.authHdr ? await window.authHdr() : {}) }, body: JSON.stringify({ messages: cur.msgs.filter(x => !x.img && x.content && !x.failed && !/^⏹ تم الإيقاف\.?$/.test(String(x.content).trim())).map(({ role, content }) => ({ role, content })), useSearch: webOn, fileText, image: imageData, stream: true, memory: memEnabled() ? memGet() : [], ...(window.chatExtra ? window.chatExtra() : {}) }) });
       if (/^application\/json/.test(res.headers.get('content-type') || '')) {
         const r = await res.json(); cur.msgs.push({ role: 'assistant', content: r.reply || r.error || 'حصل خطأ، جرب تاني.', sources: r.sources, searched: !!webOn });
       } else {
@@ -369,6 +370,14 @@ $('#memModal').onclick = e => { if (e.target.id === 'memModal') $('#memModal').h
 $('#memOn').onchange = e => { localStorage.memOn = e.target.checked ? '1' : '0'; };
 $('#memAdd').onclick = () => { const v = $('#memNew').value.trim(); if (!v) return; const a = memGet(); if (a.length >= 20) return alert('الحد الأقصى 20 معلومة'); a.push(v); memSet(a); $('#memNew').value = ''; memRender(); };
 $('#memClear').onclick = () => { if (confirm('مسح كل الذاكرة؟')) { memSet([]); memRender(); } };
+
+// Public surface for the optional feature files (reply actions, voice, chat organisation).
+// They load after this file and every one of them is wrapped so a failure there cannot stop chat.
+window.App = {
+  chats: () => chats, setChats: v => { chats = v; }, cur: () => cur, setCur: c => { cur = c; },
+  save, render, send, post, md, esc, memGet, memSet, memEnabled, newChat, openChat,
+  whenLabel, chatAt, bubbleHTML, autosize, side, setBusy: v => { busy = v; }, isBusy: () => busy,
+};
 
 // ---- syntax highlighting (no libraries) ----
 function hl(code, lang) {

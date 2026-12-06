@@ -1,0 +1,82 @@
+// Actions on an answer the user already has: regenerate, simplify, more detail, an example, shorter,
+// step by step, easier, continue, follow-up suggestions, a chat summary, tasks out of an answer,
+// and memory candidates. A separate endpoint from /api/chat on purpose: this work is optional, so a
+// failure here must never touch normal chat.
+import { ask, askStream, BUSY_MSG, SYSTEM_PROMPT, rateLimit, quota, cors } from './_lib.js';
+import { stylePrompt } from './_style.js';
+
+export const config = { maxDuration: 60, api: { bodyParser: { sizeLimit: '2mb' } } };
+
+const RULES = 'قواعد ثابتة: نفس لغة السؤال الأصلي (عربية عامية لو السؤال عامية). ممنوع اختراع حقائق أو مصادر أو أرقام. ممنوع تحيات ولا مقدمات ولا تكرار للسؤال. ابدأ بالمحتوى مباشرة.';
+
+const TASKS = {
+  regen: 'اكتب إجابة جديدة على السؤال ده من الصفر، مختلفة فعلًا عن الإجابة القديمة: ترتيب مختلف، أمثلة مختلفة، وصياغة مختلفة. لو الإجابة القديمة فيها كود، اكتب حلًا مختلفًا أو أوضح. ممنوع نسخ جمل الإجابة القديمة.',
+  simplify: 'بسّط نفس الإجابة: جمل أقصر، كلمات أسهل، وشيّل أي تفصيل مش ضروري. نفس المعنى بالظبط، لكن أسهل في القراءة.',
+  detail: 'اشرح نفس الموضوع بتفصيل أكبر: أسباب، خطوات، تفاصيل ناقصة، وحالات خاصة. ضيف اللي الإجابة القديمة ما قالتهوش، وممنوع تعيد نفس الكلام.',
+  example: 'ادّي مثال عملي واحد أو اتنين يوضحوا نفس الفكرة. المثال يكون ملموس وقريب من حياة طالب، مع توضيح ليه المثال ينطبق.',
+  shorten: 'اختصر نفس الإجابة لأقل عدد كلمات ممكن مع الحفاظ على كل المعلومات الأساسية. النقط المهمة فقط، بدون مقدمات.',
+  steps: 'حوّل الشرح لخطوات مرقّمة واضحة، كل خطوة سطر أو سطرين، وبعدها سطر واحد يقول إزاي يتأكد إن الخطوة نجحت.',
+  easier: 'اشرح نفس الموضوع كأنك بتشرح لطالب أصغر سنًا: تشبيهات من الحياة اليومية، بدون مصطلحات غير مشروحة، ولو اضطررت لمصطلح اشرحه في نفس السطر.',
+  continue: 'كمّل الإجابة القديمة من النقطة اللي وقفت عندها بالظبط. ممنوع تعيد أي جزء من الكلام السابق، وممنوع تلخصه. ابدأ من التكملة مباشرة.',
+  suggest: 'اقترح 3 أسئلة متابعة مفيدة ومناسبة للسياق، مختلفة عن السؤال الحالي وعن أي سؤال بديهي. اكتب كل سؤال في سطر لوحده، من غير ترقيم ومن غير شرطات ومن غير أي كلام تاني، وكل سؤال أقل من 12 كلمة.',
+  summarize: 'لخّص المحادثة دي في نقاط قصيرة: الموضوع الأساسي، أهم 3 لـ6 نتائج أو قرارات، وأي حاجة لسه مفتوحة. اكتب كل نقطة في سطر يبدأ بـ«- ».',
+  recap: 'اكتب استكمال قصير من 3 لـ4 سطور يقول فين وقفنا وإيه الخطوة الجاية، بصيغة «إحنا كنا بنعمل كذا، ووقفنا عند كذا، ونقدر نكمل بكذا».',
+  tasks: 'استخرج من الإجابة دي المهام العملية اللي المستخدم المفروض يعملها. اكتب كل مهمة في سطر لوحده، صيغة أمر قصيرة (٦ كلمات أو أقل)، من غير ترقيم ولا شرطات ولا مقدمات. لو مفيش مهام حقيقية اكتب سطر واحد: لا يوجد.',
+  memory: 'استخرج من كلام المستخدم ده المعلومات اللي تستحق الحفظ في الذاكرة (اسم، تفضيلات، مشروع، طريقة شرح مفضلة، مواعيد). كل معلومة في سطر واحد قصير يبدأ بضمير المتكلم كأن المستخدم قاله بنفسه. ممنوع أي معلومة حساسة (كلمات مرور، أرقام بطاقات، عنوان سكن دقيق، بيانات صحية). لو مفيش حاجة تستحق الحفظ اكتب سطر واحد: لا يوجد.',
+};
+
+const MAX_IN = 6000;
+const clip = v => String(v == null ? '' : v).slice(0, MAX_IN);
+
+export default async function handler(req, res) {
+  if (!cors(req, res)) return;
+  if (req.method !== 'POST') return res.status(405).json({ error: 'POST only' });
+  if (!rateLimit(req, res, 40, 600000)) return;
+  if (!(await quota(req, res, 'chat'))) return;
+
+  const b = req.body || {};
+  const mode = String(b.mode || '');
+  const rule = TASKS[mode];
+  if (!rule) return res.status(400).json({ ok: false, error: 'mode غير معروف' });
+
+  const question = clip(b.question);
+  const answer = clip(b.answer);
+  const history = (Array.isArray(b.history) ? b.history : []).slice(-10)
+    .map(m => ({ role: m && m.role === 'assistant' ? 'assistant' : 'user', content: clip(m && m.content) }))
+    .filter(m => m.content);
+
+  const parts = [SYSTEM_PROMPT, rule, RULES];
+  const style = stylePrompt({ persona: b.persona, style: b.style, mode: b.mode === 'learn' ? 'learn' : (b.focus ? 'focus' : '') });
+  if (style) parts.push(style);
+
+  let user;
+  if (mode === 'summarize' || mode === 'recap') {
+    const convo = history.length ? history.map(m => (m.role === 'user' ? 'المستخدم: ' : 'المساعد: ') + m.content).join('\n') : ('المستخدم: ' + question + '\nالمساعد: ' + answer);
+    user = 'المحادثة:\n' + convo.slice(-12000);
+  } else if (mode === 'suggest' || mode === 'tasks' || mode === 'memory') {
+    user = (question ? 'سؤال المستخدم: ' + question + '\n\n' : '') + 'إجابة المساعد: ' + answer;
+  } else if (mode === 'regen') {
+    user = 'السؤال: ' + question + (history.length ? '\n\nسياق المحادثة:\n' + history.map(m => (m.role === 'user' ? 'المستخدم: ' : 'المساعد: ') + m.content).join('\n') : '');
+  } else {
+    user = 'السؤال الأصلي: ' + question + '\n\nالإجابة القديمة:\n' + answer;
+  }
+
+  const msgs = [{ role: 'system', content: parts.join('\n\n') }, { role: 'user', content: user }];
+  const trace = [];
+
+  res.setHeader('Content-Type', 'application/x-ndjson; charset=utf-8');
+  res.setHeader('Cache-Control', 'no-cache, no-transform');
+  const w = o => { try { res.write(JSON.stringify(o) + '\n'); } catch {} };
+  const ac = new AbortController();
+  res.on('close', () => ac.abort());
+
+  let full = await askStream(msgs, false, trace, v => w({ t: 'd', v }), ac.signal, { route: mode === 'regen' ? 'general' : 'general' });
+  if (!full) {
+    const alt = await ask(msgs, false, trace);
+    if (alt) { full = alt; w({ t: 'd', v: alt }); }
+  }
+  if (!full) { w({ t: 'err', v: BUSY_MSG }); return res.end(); }
+  w({ t: 'end', mode });
+  if (b.debug) w({ t: 'trace', v: trace });
+  return res.end();
+}

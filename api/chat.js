@@ -1,6 +1,7 @@
 // deploy retry marker
 import { ask, askStream, searchBetter, searchRich, BUSY_MSG, SYSTEM_PROMPT, rateLimit, quota, pickChunks, cors } from './_lib.js';
 import { searchPages } from './_search.js';
+import { stylePrompt } from './_style.js';
 import { kbSearch, kbIngest, englishTopic } from './_kb.js';
 
 // The relevance check lives in this file so the API never depends on an export that might not be
@@ -14,7 +15,7 @@ export default async function handler(req, res) {
   if (req.method !== 'POST') return res.status(405).json({ error: 'POST only' });
   if (!rateLimit(req, res, 30, 600000)) return;
   if (!(await quota(req, res, 'chat'))) return;
-  const { messages = [], useSearch = false, fileText = '', image = '', debug = false, stream = false, memory = [] } = req.body || {};
+  const { messages = [], useSearch = false, fileText = '', image = '', debug = false, stream = false, memory = [], persona = '', style = '', mode = '', focus = false, feedback = [] } = req.body || {};
   const trace = [];
   let msgs = messages.slice(-20).map(m => ({ role: m.role === 'assistant' ? 'assistant' : 'user', content: String(m.content || '').slice(0, 8000) }));
   let sources = [];
@@ -100,6 +101,9 @@ export default async function handler(req, res) {
   if (fileText) msgs = [{ role: 'system', content: 'أرفق المستخدم مستندًا. أجب اعتمادًا عليه ولا تخترع ما ليس فيه (قد يكون مقتطفات من مستند طويل مفصولة بـ [...]):\n' + pickChunks(fileText, msgs.length ? msgs[msgs.length - 1].content : '') }, ...msgs];
   const mem = (Array.isArray(memory) ? memory : []).slice(0, 20).map(x => String(x).slice(0, 300)).filter(Boolean);
   if (mem.length) msgs = [{ role: 'system', content: 'معلومات كتبها المستخدم بنفسه عن نفسه وعن تفضيلاته (يمكنه حذفها في أي وقت). استخدمها عند الصلة فقط ولا تذكرها بدون داعٍ:\n- ' + mem.join('\n- ') }, ...msgs];
+  // Persona / answer style / learning-focus mode / past dislikes. Empty when the user kept defaults.
+  const styleLine = stylePrompt({ persona, style, mode, focus, feedback });
+  if (styleLine) msgs = [{ role: 'system', content: styleLine }, ...msgs];
   msgs = [{ role: 'system', content: SYSTEM_PROMPT }, { role: 'system', content: 'أجب بنفس لغة رسالة المستخدم الأخيرة: لو كتب بالعربية أجب بالعربية (وبالعامية المصرية لو كتب عامية)، ولو كتب بالإنجليزية أجب بالإنجليزية، ولو بلغة أخرى أجب بنفسها. لا تخلط لغتين في الرد الواحد.' }, ...msgs];
   const hasImage = !!image && /^data:image\//.test(image);
   if (hasImage && msgs.length) {

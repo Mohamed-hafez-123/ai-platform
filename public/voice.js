@@ -1,0 +1,287 @@
+// Voice: read an answer aloud with a real player (play/pause, seek by sentence, speed, sentence
+// highlight), hands-free voice conversation, and a recorded voice message with an editable
+// transcript. Uses only the browser's own speech engines (free, no key). Every entry point is
+// optional: if a browser lacks one, the rest keeps working.
+(function () {
+  try {
+    const $ = s => document.querySelector(s);
+    const SYN = window.speechSynthesis;
+    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    const prefs = () => (window.prefsGet ? window.prefsGet() : {});
+    const el = (t, c, x) => { const n = document.createElement(t); if (c) n.className = c; if (x != null) n.textContent = x; return n; };
+
+    // ---------- player shell ----------
+    let player = null, seekFill = null, timeEl = null, playBtn = null, speedSel = null, capEl = null;
+    function buildPlayer() {
+      if (player) return player;
+      const wrap = $('.composer-wrap'); if (!wrap) return null;
+      player = el('div', 'vplayer'); player.id = 'vplayer';
+      const prev = el('button', '', '⏮'); prev.title = 'الجملة السابقة';
+      playBtn = el('button', '', '▶'); playBtn.title = 'تشغيل/إيقاف';
+      const next = el('button', '', '⏭'); next.title = 'الجملة التالية';
+      const seek = el('div', 'vseek'); seekFill = el('i'); seek.append(seekFill);
+      timeEl = el('span', 'vtext', '');
+      speedSel = el('select');
+      [['0.75', '0.75×'], ['1', '1×'], ['1.25', '1.25×'], ['1.5', '1.5×'], ['2', '2×']].forEach(([v, t]) => { const o = el('option', '', t); o.value = v; speedSel.append(o); });
+      speedSel.value = String(prefs().ttsRate || 1);
+      speedSel.onchange = () => { window.prefsSet && window.prefsSet('ttsRate', Number(speedSel.value)); if (state.i >= 0) speakFrom(state.i, true); };
+      const close = el('button', '', '✕'); close.title = 'إيقاف القراءة';
+      prev.onclick = () => speakFrom(Math.max(0, state.i - 1), true);
+      next.onclick = () => speakFrom(Math.min(state.sentences.length - 1, state.i + 1), true);
+      playBtn.onclick = () => togglePause();
+      close.onclick = () => stop();
+      seek.onclick = e => { const r = seek.getBoundingClientRect(); const p = Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)); const k = Math.floor(p * state.sentences.length); speakFrom(Math.min(state.sentences.length - 1, Math.max(0, k)), true); };
+      capEl = el('div', 'vtext'); capEl.style.display = 'none';
+      player.append(prev, playBtn, next, seek, timeEl, speedSel, close);
+      wrap.insertBefore(player, wrap.firstChild);
+      return player;
+    }
+
+    // ---------- text -> sentences ----------
+    function splitSentences(text) {
+      const clean = String(text || '').replace(/```[\s\S]*?```/g, ' كود. ').replace(/[#*_>`]/g, '').replace(/\s+/g, ' ').trim();
+      const out = []; const re = /[^.!?؟\n]+[.!?؟]?/g; let m;
+      while ((m = re.exec(clean))) { const s = m[0].trim(); if (s) out.push({ text: s, start: m.index, end: m.index + m[0].length }); }
+      return out.length ? out : [{ text: clean, start: 0, end: clean.length }];
+    }
+
+    // ---------- highlight the sentence being read (native selection keeps the styling) ----------
+    function highlight(root, start, end) {
+      try {
+        const target = root && (root.querySelector('.md') || root);
+        if (!target) return;
+        const walker = document.createTreeWalker(target, NodeFilter.SHOW_TEXT);
+        let pos = 0, first = null, last = null, n;
+        while ((n = walker.nextNode())) {
+          const len = n.nodeValue.length;
+          if (!first && pos + len > start) first = { node: n, off: Math.max(0, start - pos) };
+          if (pos + len >= end) { last = { node: n, off: Math.min(len, end - pos) }; break; }
+          pos += len;
+        }
+        if (!first || !last) return;
+        const r = document.createRange(); r.setStart(first.node, first.off); r.setEnd(last.node, last.off);
+        const sel = window.getSelection(); sel.removeAllRanges(); sel.addRange(r);
+        target.classList.add('reading');
+      } catch {}
+    }
+    function clearHighlight() {
+      try { window.getSelection().removeAllRanges(); document.querySelectorAll('.reading').forEach(n => n.classList.remove('reading')); } catch {}
+    }
+
+    // ---------- speaking ----------
+    const state = { sentences: [], i: -1, root: null, playing: false, paused: false, u: null };
+    function voiceFor(lang) {
+      if (!SYN) return null;
+      const vs = SYN.getVoices() || [];
+      return vs.find(v => v.lang && v.lang.toLowerCase().startsWith('ar')) || vs.find(v => /arab/i.test(v.name || '')) || null;
+    }
+    function updateUI() {
+      if (!player) return;
+      const n = state.sentences.length || 0, i = state.i;
+      playBtn.textContent = state.paused ? '▶' : state.playing ? '⏸' : '▶';
+      if (n) { seekFill.style.width = Math.round(((i + 1) / n) * 100) + '%'; timeEl.textContent = (i + 1) + ' / ' + n; }
+    }
+    function speakFrom(i, force) {
+      if (!SYN) return;
+      if (!force && state.playing && !state.paused && i === state.i) return;
+      SYN.cancel();
+      clearHighlight();
+      state.i = i; state.playing = true; state.paused = false;
+      const s = state.sentences[i]; if (!s) return stop();
+      highlight(state.root, s.start, s.end);
+      updateUI();
+      const u = new SpeechSynthesisUtterance(s.text);
+      u.lang = /[\u0600-\u06ff]/.test(s.text) ? 'ar-EG' : 'en-US';
+      const v = voiceFor(u.lang); if (v) u.voice = v;
+      u.rate = Number(prefs().ttsRate || 1) || 1;
+      u.onend = () => {
+        if (state.i !== i) return;
+        if (state.i + 1 < state.sentences.length) speakFrom(state.i + 1, true);
+        else stop();
+      };
+      // No voice on this device, or the engine refused: keep the player open and say so, instead of
+      // the panel vanishing as if nothing happened.
+      u.onerror = ev => {
+        if (state.i !== i) return;
+        state.playing = false; state.paused = false;
+        if (player) { player.classList.add('show'); timeEl.textContent = 'تعذر تشغيل الصوت على الجهاز ده'; playBtn.textContent = '▶'; }
+        clearHighlight();
+      };
+      state.u = u;
+      SYN.speak(u);
+      if (window.__voiceOnSpeakEnd) window.__voiceOnSpeakEnd();
+    }
+    function togglePause() {
+      if (!SYN) return;
+      if (state.paused) { SYN.resume(); state.paused = false; }
+      else { SYN.pause(); state.paused = true; }
+      updateUI();
+    }
+    function stop() {
+      try { SYN && SYN.cancel(); } catch {}
+      state.playing = false; state.paused = false; state.i = -1; state.sentences = []; state.root = null;
+      clearHighlight();
+      if (player) { player.classList.remove('show'); updateUI(); }
+      if (window.__voiceAfterStop) window.__voiceAfterStop();
+    }
+    function speak(text, root) {
+      if (!SYN) { return; }
+      buildPlayer();
+      state.sentences = splitSentences(text); state.root = root || null;
+      player.classList.add('show');
+      speakFrom(0, true);
+    }
+    window.Speak = { speak, stop, togglePause, isPlaying: () => state.playing };
+
+    // ---------- hands-free voice conversation ----------
+    let vmode = false, rec = null, stat = null;
+    function status(text) {
+      if (!stat) {
+        const wrap = $('.composer-wrap'); if (!wrap) return;
+        stat = el('div', 'vstat'); stat.id = 'vstat'; wrap.insertBefore(stat, wrap.firstChild);
+      }
+      if (!text) { stat.classList.remove('show'); return; }
+      stat.innerHTML = ''; stat.append(el('i'), el('span', '', text)); stat.classList.add('show');
+    }
+    function startListening() {
+      if (!SR || !vmode) return;
+      try { rec && rec.abort(); } catch {}
+      rec = new SR(); rec.lang = 'ar-EG'; rec.continuous = false; rec.interimResults = true;
+      let said = '';
+      rec.onresult = e => {
+        const r = e.results[e.results.length - 1];
+        const txt = r[0].transcript.trim();
+        if (txt) { said = txt; status('🎤 ' + txt.slice(0, 60)); }
+        if (r.isFinal && txt) {
+          status('🤔 بيفكر...');
+          if (SYN && state.playing) stop(); // the user talking interrupts the assistant
+          const q = document.getElementById('q'); q.value = txt;
+          const f = document.getElementById('f'); if (f && f.requestSubmit) f.requestSubmit(); else if (f) f.dispatchEvent(new Event('submit', { cancelable: true }));
+        }
+      };
+      rec.onerror = e => { if (e.error === 'not-allowed') { stopVoice(); status(''); alert('لازم تسمح للمتصفح بالمايك من إعدادات الموقع.'); } };
+      rec.onend = () => { if (vmode && !state.playing) setTimeout(() => { if (vmode) startListening(); }, 400); };
+      try { rec.start(); status('🎤 بيسمع...'); } catch {}
+    }
+    function startVoice() {
+      if (!SR) return alert('المحادثة الصوتية محتاجة Chrome على أندرويد أو كمبيوتر.');
+      vmode = true; buildPlayer();
+      const b = document.getElementById('voiceBtn'); if (b) b.classList.add('on');
+      window.__voiceAfterStop = () => { if (vmode) setTimeout(() => { if (vmode) startListening(); }, 300); };
+      startListening();
+    }
+    function stopVoice() {
+      vmode = false; window.__voiceAfterStop = null;
+      try { rec && rec.abort(); } catch {}
+      const b = document.getElementById('voiceBtn'); if (b) b.classList.remove('on');
+      status(''); stop();
+    }
+    // After each finished reply in voice mode, read it out.
+    let lastSpoken = -1;
+    const prevAfter = window.afterRender;
+    window.afterRender = function () {
+      try { if (prevAfter) prevAfter(); } catch {}
+      try {
+        if (!vmode) return;
+        const a = window.App, cur = a && a.cur(); if (!cur || !cur.msgs.length) return;
+        const i = cur.msgs.length - 1, m = cur.msgs[i];
+        if (!m || m.role !== 'assistant' || m.pending || !m.content || i === lastSpoken) return;
+        lastSpoken = i;
+        status('🔊 بيتكلم...');
+        speak(m.content, document.querySelector('#msgs .row[data-i="' + i + '"]'));
+      } catch {}
+    };
+
+    // ---------- recorded voice message with an editable transcript ----------
+    let mediaRec = null, chunks = [], msgSR = null, msgText = '';
+    async function startVoiceMessage(btn) {
+      if (!navigator.mediaDevices || !window.MediaRecorder) return alert('تسجيل الصوت مش مدعوم على المتصفح ده.');
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        chunks = []; msgText = '';
+        mediaRec = new MediaRecorder(stream);
+        mediaRec.ondataavailable = e => { if (e.data && e.data.size) chunks.push(e.data); };
+        mediaRec.onstop = () => { stream.getTracks().forEach(t => t.stop()); reviewVoice(); };
+        mediaRec.start();
+        btn.classList.add('on');
+        if (SR) {
+          msgSR = new SR(); msgSR.lang = 'ar-EG'; msgSR.continuous = true; msgSR.interimResults = true;
+          msgSR.onresult = e => { let t = ''; for (let i = 0; i < e.results.length; i++) t += e.results[i][0].transcript + ' '; msgText = t.trim(); };
+          try { msgSR.start(); } catch {}
+        }
+        status('⏺ بسجّل... اضغط تاني للإيقاف');
+        btn.dataset.rec = '1';
+      } catch (e) { alert('مش قادر أوصل للمايك. اتأكد من الإذن.'); }
+    }
+    function stopVoiceMessage(btn) {
+      try { mediaRec && mediaRec.state !== 'inactive' && mediaRec.stop(); } catch {}
+      try { msgSR && msgSR.stop(); } catch {}
+      btn.classList.remove('on'); btn.dataset.rec = '';
+      status('');
+    }
+    function reviewVoice() {
+      const wrap = $('.composer-wrap'); if (!wrap) return;
+      const old = document.getElementById('vreview'); if (old) old.remove();
+      const box = el('div', 'card'); box.id = 'vreview'; box.style.margin = '0 auto 8px'; box.style.maxWidth = '792px';
+      box.append(el('h4', '', '🎙 رسالة صوتية'));
+      const blob = new Blob(chunks, { type: (mediaRec && mediaRec.mimeType) || 'audio/webm' });
+      const url = URL.createObjectURL(blob);
+      const audio = el('audio'); audio.controls = true; audio.src = url; audio.style.width = '100%'; box.append(audio);
+      const ta = el('textarea'); ta.value = msgText; ta.placeholder = 'النص اللي اتسمع (عدّله لو فيه غلط)';
+      ta.style.cssText = 'width:100%;min-height:64px;margin-top:8px;background:var(--panel2);border:1px solid var(--line);border-radius:var(--r-sm);color:var(--text);padding:8px;font:inherit;font-size:14px';
+      if (!SR) ta.placeholder = 'المتصفح ده مش بيدعم تحويل الصوت لنص. اكتب اللي عايزه هنا أو ابعت التسجيل زي ما هو.';
+      box.append(ta);
+      const row = el('div', 'auth-row');
+      const send = el('button', 'btn-new', 'إرسال'); send.type = 'button';
+      const cancel = el('button', 'ghost', 'إلغاء'); cancel.type = 'button';
+      send.onclick = () => {
+        const text = ta.value.trim();
+        box.remove();
+        if (!text) { alert('مفيش نص للإرسال. اكتب النص أو الغي.'); return; }
+        const q = document.getElementById('q'); q.value = text;
+        const f = document.getElementById('f'); if (f && f.requestSubmit) f.requestSubmit(); else f.dispatchEvent(new Event('submit', { cancelable: true }));
+        try { URL.revokeObjectURL(url); } catch {}
+      };
+      cancel.onclick = () => { box.remove(); try { URL.revokeObjectURL(url); } catch {} };
+      row.append(send, cancel); box.append(row);
+      wrap.insertBefore(box, wrap.firstChild);
+    }
+
+    // ---------- buttons ----------
+    function mountButtons() {
+      // The app already puts its tools in the composer "+" menu, so voice lives there too: the
+      // screen gains no new row and nothing already visible moves.
+      const bar = document.getElementById('plusmenu'); if (!bar) return;
+      if (bar.dataset.ready) return;
+      bar.dataset.ready = '1';
+      const close = () => { const m = document.getElementById('plusmenu'); if (m) m.hidden = true; };
+      if (SR) {
+        const vb = el('button', 'mi', '🎧 محادثة صوتية'); vb.type = 'button'; vb.id = 'voiceBtn';
+        vb.onclick = () => { close(); vmode ? stopVoice() : startVoice(); };
+        bar.append(vb);
+      }
+      if (window.MediaRecorder) {
+        const mb = el('button', 'mi', '🎙 رسالة صوتية'); mb.type = 'button'; mb.id = 'voiceMsgBtn';
+        mb.onclick = () => { close(); mb.dataset.rec ? stopVoiceMessage(mb) : startVoiceMessage(mb); };
+        bar.append(mb);
+      }
+      if (SYN) {
+        const sb = el('button', 'mi', '🔊 قراءة آخر رد'); sb.type = 'button'; sb.id = 'ttsBtn';
+        sb.onclick = () => {
+          close();
+          const a = window.App, cur = a && a.cur(); if (!cur) return;
+          const last = [...cur.msgs].reverse().find(m => m && m.role === 'assistant' && m.content);
+          if (!last) return;
+          const i = cur.msgs.indexOf(last);
+          speak(last.content, document.querySelector('#msgs .row[data-i="' + i + '"]'));
+          sb.classList.add('on'); setTimeout(() => sb.classList.remove('on'), 1200);
+        };
+        bar.append(sb);
+      }
+    }
+    const boot = () => { try { mountButtons(); } catch (e) { console.warn('voice', e); } };
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
+    setTimeout(boot, 800);
+    window.Voice = { speak, stop, startVoice, stopVoice };
+  } catch (e) { try { console.warn('voice', e); } catch {} }
+})();
