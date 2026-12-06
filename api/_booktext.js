@@ -7,6 +7,10 @@ const FIX = [['األ', 'الأ'], ['اإل', 'الإ'], ['اآل', 'الآ']];
 export function normAr(s) {
   let t = String(s || '');
   for (const [a, b] of FIX) t = t.split(a).join(b);
+  // Arabic-Indic and Persian digits appear in the printed books and in OCR, so 1919 and ١٩١٩ must
+  // land on the same token before matching.
+  t = t.replace(/[\u0660-\u0669]/g, d => String(d.charCodeAt(0) - 0x0660))
+       .replace(/[\u06f0-\u06f9]/g, d => String(d.charCodeAt(0) - 0x06f0));
   return t
     .replace(/[\u064b-\u0652\u0640\u200b-\u200f\u202a-\u202e]/g, '')
     .replace(/[أإآ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه').replace(/ؤ/g, 'و').replace(/ئ/g, 'ي')
@@ -15,7 +19,7 @@ export function normAr(s) {
 const STOP = new Set(('من في علي على عن الي إلى ان أن كان كانت هذا هذه ذلك التي الذي اللي هو هي ما ماذا كيف ايه إيه ليه ليش عايز عاوز محتاج ممكن ازاي إزاي يعني بقى لسه كمان كده اوي أوي جدا جداا كل بعض غير بين عند بعد قبل حول اي أي ولا لكن او أو ثم قد لو انا أنا انت أنت هو هي احنا إحنا هم فين اشرح شرح درس الدرس صفحه صفحة كام عدد').split(/\s+/));
 const tokens = s => normAr(s).split(/[^\p{L}\p{N}]+/u).filter(w => w.length >= 3 && !STOP.has(w));
 
-const PAGES = BOOK_PAGES.map(([b, p, text]) => ({ b, p, text, toks: new Set(tokens(text)) }));
+const PAGES = BOOK_PAGES.map(([b, p, text]) => ({ b, p, text, toks: new Set(tokens(text)), flat: normAr(text).replace(/[^\p{L}\p{N}]+/gu, '') }));
 // Document frequency once at load: cheap (a few hundred pages) and makes rare words win.
 const DF = new Map();
 for (const pg of PAGES) for (const w of pg.toks) DF.set(w, (DF.get(w) || 0) + 1);
@@ -33,7 +37,13 @@ export function searchBookPages(q, { subject = '', limit = 3 } = {}) {
       if (pg.toks.has(w)) { score += idf(w); hit++; }
       else if (w.length >= 5 && [...pg.toks].some(t => t.includes(w))) { score += idf(w) * 0.5; hit += 0.5; }
     }
-    if (hit >= Math.min(2, qs.length) && score > 0) scored.push({ pg, score: score / Math.sqrt(pg.text.length / 500 + 1) });
+    // A two-word question ("ثورة 1919") must not need both words on the same page: the OCR often
+    // splits a date or a name across a line. One strong hit is enough to be a candidate; scoring
+    // still puts the pages with more matches first.
+    // A page that carries the whole phrase ("الثورة العرابية") beats one that only has the words apart.
+    const phrase = normAr(qs.join(' ')).replace(/[^\p{L}\p{N}]+/gu, '');
+    if (phrase.length >= 6 && pg.flat.includes(phrase)) score += 2.5;
+    if (hit >= Math.min(2, Math.ceil(qs.length / 2)) && score > 0) scored.push({ pg, score: score / Math.sqrt(pg.text.length / 500 + 1) });
   }
   scored.sort((a, b) => b.score - a.score);
   return scored.slice(0, limit).map(({ pg, score }) => {
