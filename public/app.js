@@ -178,7 +178,10 @@ function renderList() {
     l.append(d);
   });
 }
+// A blocked request is a state, not a chat turn: it gets its own card instead of leaving the
+// user's message with no answer under it.
 function bubbleHTML(m) {
+  if (m.limit) return '<div class="limitcard"><b>⛔ ' + esc(m.title || 'خلص حدك النهاردة') + '</b><span>' + esc(m.content || '') + '</span></div>';
   if (m.task) { try { if (window.taskHTML) return window.taskHTML(m); } catch (e) {} return `<div class="md">${md(m.content)}</div>`; }
   if (m.img) return `<img src="${m.img}" alt="صورة مولّدة" onerror="this.outerHTML='<div class=&quot;md&quot;>تعذر تحميل الصورة. جرب تولدها تاني.</div>'">`;
   if (m.role === 'user') {
@@ -233,6 +236,7 @@ function renderHome() {
 function render() {
   if (cur) { try { localStorage.curId = String(cur.id); } catch {} }
   renderList();
+  try { usageFromStore(); } catch {}
   const tEl = $('#title'); if (tEl) tEl.textContent = cur.title;
   $('#welcome').style.display = cur.msgs.length ? 'none' : '';
   try { renderHome(); } catch (e) { try { console.warn('home', e); } catch {} }
@@ -305,11 +309,26 @@ function usageNote(left, limit, blockedMsg) {
     } else el.hidden = true;
   } catch {}
 }
+// When the daily counter is at zero the composer says so and the send button is disabled, instead
+// of letting the visitor send a message that comes back refused.
+function lockComposer(on, why) {
+  try {
+    const b = document.getElementById('send'), q = document.getElementById('q');
+    if (b) { b.disabled = !!on; b.title = on ? (why || 'خلص الحد اليومي') : ''; b.classList.toggle('locked', !!on); }
+    if (q) { q.readOnly = false; q.placeholder = on ? (why || 'خلص الحد اليومي') : (q.dataset.ph || q.placeholder); if (!on && !q.dataset.ph) q.dataset.ph = ''; }
+    document.body.classList.toggle('limit-hit', !!on);
+  } catch {}
+}
+// Paint whatever the last request recorded, so a visitor at zero sees the limit on first load.
+function usageFromStore() {
+  try { const u = JSON.parse(localStorage.usage || 'null'); if (u && Number.isFinite(u.left) && Number.isFinite(u.limit)) { usageNote(u.left, u.limit); lockComposer(u.left <= 0, u.left <= 0 ? 'خلص حدك النهاردة (' + u.limit + ' طلب). بيتجدد 2 صباحًا بتوقيت القاهرة.' : ''); } } catch {}
+}
 // One place that records the real server counter, so every request (text or image) paints it.
 window.__setUsage = (left, limit) => {
   if (!Number.isFinite(left) || !Number.isFinite(limit) || limit <= 0) return;
   try { localStorage.usage = JSON.stringify({ left, limit, at: Date.now() }); } catch {}
   usageNote(left, limit);
+  lockComposer(left <= 0, left <= 0 ? 'خلص حدك النهاردة (' + limit + ' طلب). بيتجدد 2 صباحًا بتوقيت القاهرة.' : '');
 };
 
 async function send(opts) {
@@ -367,7 +386,11 @@ async function send(opts) {
         const r = await res.json().catch(() => ({}));
         userMsg.state = 'failed';
         if (att) { imageData = att.data; fileName = att.name; }
-        usageNote(leftH, limH, r.error || r.reply || 'خلص حدك اليومي. جرب تاني بكرة.');
+        const why = r.error || r.reply || 'خلص حدك اليومي. جرب تاني بكرة.';
+        usageNote(leftH, limH, why);
+        lockComposer(true, why);
+        // The refused message stays visible, but with a card under it that says why and what next.
+        cur.msgs.splice(cur.msgs.indexOf(userMsg) + 1, 0, { id: uid(), role: 'assistant', limit: true, title: 'خلص الحد اليومي', content: why + ' مش هينفع أبعت رسالة تانية لحد ما الحد يتجدد.', ts: Date.now(), answers: userMsg.id });
         if (cur.req === reqId) cur.req = '';
         busy = false; abortCtl = null; setSendBtn(false); save(); render();
         return;

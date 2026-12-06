@@ -168,3 +168,9 @@ html{--kb:0px}
 /* An empty drawer is one line of text, not a 30vh scroll box: the hint was cut in half at 360px. */
 #list:has(.dr-empty){max-height:none;overflow:visible}
 #list .dr-empty{padding:6px 8px 10px;line-height:1.5;white-space:normal;overflow-wrap:anywhere}
+
+/* Daily limit: a state card inside the conversation, and a send button that says why it is off. */
+.limitcard{display:flex;flex-direction:column;gap:4px;border:1px solid #5c2b2b;background:#2a1414;color:#ffd9d9;border-radius:var(--r-md);padding:10px 12px;font-size:13.5px;line-height:1.55}
+[data-theme=light] .limitcard{background:#fdecec;border-color:#f0b4b4;color:#7a2020}
+.limitcard b{font-size:14px}
+#send.locked{opacity:.5}
