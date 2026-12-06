@@ -39,7 +39,7 @@
 
   // Delete account: shown only to a signed-in user and only when the server says it can really do it
   // (GET /api/delete-account -> available). Needs a typed confirmation: the deletion is permanent.
-  let canDelete = false, delBox = null, probed = false;
+  let canDelete = false, delBox = null, probed = false, deleted = false;
   const probeDelete = () => fetch(window.apiUrl ? window.apiUrl('/api/delete-account') : '/api/delete-account').then(r => r.json()).then(j => { canDelete = !!(j && j.available); ui(); }).catch(() => {});
   function mountDel(after) {
     if (delBox && delBox.isConnected) return;
@@ -64,8 +64,10 @@
         if (!r.ok || !j.ok) { m.style.color = '#ef6c6c'; m.textContent = j.error || 'تعذر حذف الحساب دلوقتي. جرّب تاني بعد شوية.'; go.disabled = false; return; }
         try { await sb.auth.signOut(); } catch (e) {}
         user = null; try { localStorage.removeItem('userName'); } catch {}
-        ui(); q('#delPanel').hidden = true; q('#delTxt').value = '';
-        m.textContent = ''; alert('تم حذف حسابك وبياناتك على السيرفر.');
+        deleted = true; ui(); q('#delTxt').value = '';
+        q('#delTxt').hidden = true; q('#delGo').hidden = true; q('#delOpen').hidden = true;
+        q('#delNo').textContent = 'تمام'; q('#delNo').onclick = () => { deleted = false; ui(); };
+        m.style.color = '#3fb950'; m.textContent = 'تم حذف حسابك وبياناتك من السيرفر. مفيش حاجة اتخزنت عنك.';
       } catch (e) { m.style.color = '#ef6c6c'; m.textContent = 'تعذر الاتصال. جرّب تاني.'; go.disabled = false; }
     };
     ui();
@@ -91,7 +93,7 @@
     } else btn.textContent = '👤 تسجيل الدخول';
     if (accRow && accRow.isConnected) accRow.textContent = user ? '👤 حسابي: ' + ((user.email || '').split('@')[0]) : '👤 تسجيل الدخول';
     if (user && !probed) { probed = true; probeDelete(); }
-    if (delBox && delBox.isConnected) delBox.hidden = !(user && canDelete);
+    if (delBox && delBox.isConnected) delBox.hidden = !((user && canDelete) || deleted);
     if (window.renderGreeting) try { window.renderGreeting(); } catch {}
   }
   // Two-step logout: confirm() is blocked or auto-dismissed in some browsers and in automation,
