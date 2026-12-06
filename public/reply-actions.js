@@ -35,6 +35,14 @@
       const cur = a.cur(); if (!cur) return;
       if (busyModes.size) return;
       const { index, question, answer } = opts;
+      // A rewrite needs something to rewrite. On an image reply whose chat has no earlier text
+      // answer, `answer` is empty and the request used to carry the image prompt instead, so the
+      // model replied as if the user had just asked for a picture. Say it plainly instead.
+      const REWRITE = ['rephrase', 'translate', 'shorten', 'detail', 'example', 'steps', 'simplify', 'easier', 'continue'];
+      if (REWRITE.includes(mode) && !String(answer || '').trim()) {
+        toast('مفيش رد نصي قبل الرسالة دي أعيد صياغته. ابعت سؤال الأول وبعدها الأزرار دي تشتغل.');
+        return;
+      }
       let target, at;
       if (mode === 'regen') {
         target = cur.msgs[index]; at = index;
