@@ -37,27 +37,12 @@ export function chunk(text, size = 900) {
   return parts.slice(0, 40);
 }
 
-// The library functions (kb_add / kb_del / kb_stats) were callable by anyone with the public anon
-// key (measured 2026-12-05: kb_del answered 200), so they get revoked from anon/authenticated and
-// only the service role may call them. Try the service key first and keep the old call as a
-// fallback, so the revoke cannot break library ingestion or search mid-flight.
-const SERVICE = process.env.SUPABASE_SERVICE_KEY || '';
-const svcHeaders = SERVICE
-  ? { apikey: SERVICE, ...(/^sb_secret_/.test(SERVICE) ? {} : { Authorization: 'Bearer ' + SERVICE }) }
-  : null;
-const post = (fn, body, h, extra = {}) => fetch(SB_URL + '/rest/v1/rpc/' + fn, {
+export const rpc = (fn, body, headers = {}) => fetch(SB_URL + '/rest/v1/rpc/' + fn, {
   method: 'POST',
-  headers: { 'Content-Type': 'application/json', ...h, ...extra },
+  headers: { 'Content-Type': 'application/json', apikey: SB_ANON, Authorization: 'Bearer ' + SB_ANON, ...headers },
   body: JSON.stringify(body),
   signal: AbortSignal.timeout(15000),
 }).then(async r => ({ ok: r.ok, v: await r.json().catch(() => null), s: r.status }));
-// Service role only: no anon fallback. Once the library functions are revoked from anon, a silent
-// fallback would either fail every call or quietly run unguarded. A missing service key is an
-// operator misconfiguration and is reported as such (noSvc), not worked around.
-export const rpc = async (fn, body, headers = {}) => {
-  if (!svcHeaders) return { ok: false, v: null, s: 503, noSvc: true };
-  return post(fn, body, svcHeaders, headers);
-};
 
 // ---- Free sources. Every one of these is keyless and open; none of their text is stored beyond
 // short excerpts used for retrieval, and every result keeps its source URL and date. ----
