@@ -153,10 +153,14 @@ html{--kb:0px}
 }
 
 /* Image viewer: the bar sits under the picture and every control is a real button. */
+#zoom{position:fixed;inset:0;z-index:120;display:flex;align-items:center;justify-content:center;background:rgba(8,5,24,.9);padding:12px}
+#zoom[hidden]{display:none}
 #zoom .zoombox{display:flex;flex-direction:column;align-items:center;gap:10px;max-width:94vw;max-height:92vh}
 #zoom .zoombox img{max-width:94vw;max-height:74vh;border-radius:14px;object-fit:contain}
 #zoom .zoom-bar{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
-#zoom .zoom-bar button{min-height:44px;padding:0 14px}
+#zoom .zoom-bar button{min-height:44px;padding:0 14px;background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:var(--r-md);font:inherit}
+#zoom .zoom-bar button.danger{color:#ff9a9a;border-color:#5c2b2b}
+#zoom .zoom-bar #zx{min-width:44px;padding:0}
 /* Drawer rows: the title is a button, so an archived chat opens with a click, Enter or Space. */
 .item button.t{background:none;border:0;margin:0;padding:0;color:inherit;font:inherit;text-align:start;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer;min-height:34px;display:flex;align-items:center}
 .item:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:12px}
