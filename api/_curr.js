@@ -122,6 +122,7 @@ export function curriculumContext(text) {
   ];
   return {
     system: rules.join('\n') + '\n\n' + lines.join('\n') + (bookFor ? `\n\nالكتاب الرسمي للجزء ده: ${bookFor.url}` : ''),
+    pages,
     ask: lines.length ? '' : '',
     hits: hits.length,
     subject, grade,

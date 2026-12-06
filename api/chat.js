@@ -152,6 +152,16 @@ export default async function handler(req, res) {
   msgs = [{ role: 'system', content: SYSTEM_PROMPT }, { role: 'system', content: 'أجب بنفس لغة رسالة المستخدم الأخيرة: لو كتب بالعربية أجب بالعربية (وبالعامية المصرية لو كتب عامية)، ولو كتب بالإنجليزية أجب بالإنجليزية، ولو بلغة أخرى أجب بنفسها. لا تخلط لغتين في الرد الواحد.' }, ...msgs];
   // A guest writing Egyptian gets Egyptian back: the models drift to fusha on congratulations and
   // formal-sounding moments, so the register is stated per request, not only in the base prompt.
+  // The model kept reading a far-away system block as "the book is not loaded" and asked for a
+  // photo even when real page text was attached. The excerpts now travel with the question itself.
+  if (curr && curr.pages && curr.pages.length) {
+    const last = msgs[msgs.length - 1];
+    if (last && last.role === 'user' && typeof last.content === 'string') {
+      const block = curr.pages.map(p => `- ${p.subject} · ${p.part === 'part1' ? 'الجزء الأول' : 'الجزء الثاني'} · صفحة ${p.page}: ${p.text}`).join('\n');
+      last.content = 'دي مقتطفات حقيقية من صفحات كتاب الوزارة الرسمي (نص موجود عندك، مش طلب صورة):\n' + block + '\n\nسؤالي: ' + last.content;
+      try { if (debug) trace.push('pages-in-question:' + curr.pages.length); } catch {}
+    }
+  }
   if (egy) msgs = [{ role: 'system', content: 'المستخدم بيتكلم مصري. ارد بالعامية المصرية الطبيعية. ممنوع الفصحى: ممنوع «ألف مبروك حصولك»، ممنوع «أتمنى لك دوام التوفيق»، ممنوع «يعكس تعبك وجهدك». قولها زي ما صاحبك هيقولها: «مبروك يا بطل! جامد والله، استمر».' }, ...msgs];
   const hasImage = !!image && /^data:image\//.test(image);
   if (hasImage && msgs.length) {
