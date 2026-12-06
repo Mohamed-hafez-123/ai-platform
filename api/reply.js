@@ -8,7 +8,7 @@ import { cleanAnswer, EMPTY_ANSWER } from './_intent.js';
 
 export const config = { maxDuration: 60, api: { bodyParser: { sizeLimit: '2mb' } } };
 
-const RULES = 'قواعد ثابتة: نفس لغة السؤال الأصلي (عربية عامية لو السؤال عامية). ممنوع اختراع حقائق أو مصادر أو أرقام. ممنوع تحيات ولا مقدمات ولا تكرار للسؤال. ابدأ بالمحتوى مباشرة. ممنوع أي كلام عن البحث أو المصادر أو الأدلة أو «استناداً إلى…» أو «(من معرفتي العامة)»: إحنا بنعيد صياغة إجابة موجودة، مش بنعمل بحث.';
+const RULES = 'قواعد ثابتة: نفس لغة السؤال الأصلي (عربية عامية لو السؤال عامية). ممنوع اختراع حقائق أو مصادر أو أرقام. ممنوع تحيات ولا مقدمات ولا تكرار للسؤال. ابدأ بالمحتوى مباشرة. ممنوع أي كلام عن البحث أو المصادر أو الأدلة أو «استناداً إلى…» أو «(من معرفتي العامة)»: إحنا بنعيد صياغة إجابة موجودة، مش بنعمل بحث. الشغل هنا على النص اللي بين <<< و >>> فقط: أعد صياغته هو، وممنوع تطلب من المستخدم أي تفاصيل أو توضيح، وممنوع تسأله أي سؤال، وممنوع ترد على السؤال الأصلي من جديد — لو النص قصير أو ناقص، اشتغل على اللي فيه وبس.';
 
 const TASKS = {
   regen: 'اكتب إجابة جديدة على السؤال ده من الصفر، مختلفة فعلًا عن الإجابة القديمة: ترتيب مختلف، أمثلة مختلفة، وصياغة مختلفة. لو الإجابة القديمة فيها كود، اكتب حلًا مختلفًا أو أوضح. ممنوع نسخ جمل الإجابة القديمة.',
@@ -63,7 +63,11 @@ export default async function handler(req, res) {
   } else if (mode === 'regen') {
     user = 'السؤال: ' + question + (history.length ? '\n\nسياق المحادثة:\n' + history.map(m => (m.role === 'user' ? 'المستخدم: ' : 'المساعد: ') + m.content).join('\n') : '');
   } else {
-    user = 'السؤال الأصلي: ' + question + '\n\nالإجابة القديمة:\n' + answer;
+    // The old answer is the only thing to work on. Putting the question first made the model
+    // answer the question again, and when the question was an image prompt it asked the user for
+    // picture details instead of rewriting the text it was handed.
+    user = 'النص المطلوب إعادة صياغته:\n<<<\n' + answer + '\n>>>\n' +
+      (question ? '\n(ده السؤال اللي النص ده رد عليه، للفهم بس: ' + question + ')' : '');
   }
 
   const msgs = [{ role: 'system', content: parts.join('\n\n') }, { role: 'user', content: user }];
