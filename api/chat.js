@@ -3,7 +3,7 @@ import { ask, askStream, searchBetter, searchRich, BUSY_MSG, SYSTEM_PROMPT, rate
 import { searchPages } from './_search.js';
 import { stylePrompt } from './_style.js';
 import { needsSearch, cleanAnswer, EMPTY_ANSWER, topicTerms, topicKey } from './_intent.js';
-import { kbSearch, kbIngest, englishTopic } from './_kb.js';
+import { kbSearch, kbIngest, englishTopic, newsSearch } from './_kb.js';
 
 // The relevance check lives in this file so the API never depends on an export that might not be
 // deployed yet. An item counts as evidence only if it shares a real term with the question.
@@ -31,7 +31,7 @@ export default async function handler(req, res) {
   if (doSearch) {
     searched = true;
     const q = lastQ;
-    let hits = [];
+    let hits = [], newsHits = [];
     try { hits = await kbSearch(q, 6); } catch {}
     // Nothing useful in the index yet: ingest from the free sources first, then search again.
     const recency = /أحدث|احدث|آخر|اخر|جديد|حديث|latest|recent|newest/i.test(q);
@@ -43,6 +43,13 @@ export default async function handler(req, res) {
     // "Latest / newest" questions need today's headlines, not an encyclopedia snapshot. The RSS
     // feeds are keyless and cached for ten minutes; a dead feed just contributes nothing.
     if (recency) {
+      // Headlines are used straight from the feeds: they need no embeddings, so a news answer keeps
+      // its links even when the embedding quota is used up for the day.
+      try {
+        let en = '';
+        try { en = await englishTopic(q); } catch {}
+        newsHits = (await newsSearch(q, en)).map(d => ({ ...d, doc_id: 'news:' + d.url, score: 0.9 }));
+      } catch {}
       try { trackIngest(await kbIngest(q, 'news')); } catch {}
       try { hits = [...(await kbSearch(q, 4)), ...hits]; } catch {}
       // Fresh papers live in an English index, so search the English topic name too and merge.
@@ -71,7 +78,7 @@ export default async function handler(req, res) {
       hits = hits.filter(h => floor.some(f => relevantOnly(f, [h]).length));
     }
     // Only documents ingested for this question, or genuinely similar hits, may be used as evidence.
-    if (hits.length) hits = hits.filter(h => ownIds.has(h.doc_id) || (Number(h.score) || 0) >= 0.38);
+    if (hits.length) hits = hits.filter(h => h.src === 'rss' || ownIds.has(h.doc_id) || (Number(h.score) || 0) >= 0.38);
     // Measured: the KB can return hits that every filter then drops, leaving zero sources for a
     // question Wikipedia answers well. Retry with the entity-query retrieval AFTER the filters.
     if (!hits.length) {
@@ -81,6 +88,7 @@ export default async function handler(req, res) {
         hits = hits.filter(h => relevantOnly(q, [h]).length || relevantOnly(h.title, [h]).length);
       } catch (e) { try { trace.push('fallback-fail:' + String(e.message || e).slice(0, 60)); } catch {} }
     }
+    if (newsHits.length) hits = [...newsHits, ...hits.filter(h => !newsHits.some(n => n.url === h.url))];
     // Ranking: relevance first, then source reliability and freshness, then drop weak tails so a
     // namesake (a club called المريخ) does not sit beside the planet.
     if (hits.length) {
@@ -100,7 +108,7 @@ export default async function handler(req, res) {
       const terms = topicTerms(q);
       if (/[\u0600-\u06ff]/.test(q)) { try { const enq = await englishTopic(q); if (enq) terms.push(...topicTerms(enq)); } catch {} }
       if (terms.length) {
-        const strong = hits.filter(h => h.src === 'arxiv' || terms.some(w => topicKey(h.title).includes(w)));
+        const strong = hits.filter(h => h.src === 'arxiv' || h.src === 'rss' || terms.some(w => topicKey(h.title).includes(w)));
         hits = strong;
         if (!hits.length) trace.push('sources:dropped-irrelevant');
       }
