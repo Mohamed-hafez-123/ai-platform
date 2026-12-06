@@ -163,6 +163,8 @@
     }
 
     function buildBar(m, i, cur) {
+      // A daily-limit card is a state, not an answer: it gets no copy/listen/rewrite buttons.
+      if (m && m.limit) { const empty = el('div'); empty.hidden = true; return empty; }
       const bar = el('div', 'actions feat');
       const isAssistant = m.role === 'assistant';
       if (!isAssistant) {
