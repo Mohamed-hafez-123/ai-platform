@@ -137,8 +137,25 @@
 
 
     // ---- the "more" sheet ---------------------------------------------------------------
-    // One bottom sheet, grouped tools, same wording the user asked for. Built on demand and removed
-    // on close; the backdrop, the grip, the close button and Esc all close it.
+    // Matches the user's mockup: one compact sheet, three groups of three, line icons in the app's
+    // own style (no emoji), equal three-column grid, handle on top and a close control beside it.
+    const ICO = {
+      rephrase: '<path d="M4 8h12l-3-3M20 16H8l3 3"/>',
+      translate: '<path d="M5 18l4.5-11L14 18M6.8 14.5h5.4M16 12h5M18.5 12c0 3-1.4 5-4 6"/>',
+      summarize: '<path d="M5 7h14M5 12h10M5 17h7"/>',
+      detail: '<path d="M4 5.5A1.5 1.5 0 015.5 4H11v16H5.5A1.5 1.5 0 014 18.5zM20 5.5A1.5 1.5 0 0018.5 4H13v16h5.5A1.5 1.5 0 0020 18.5z"/>',
+      example: '<path d="M9.5 18h5M10 21h4M12 3a6 6 0 00-3.5 10.9c.3.2.5.6.5 1V15h6v-.1c0-.4.2-.8.5-1A6 6 0 0012 3z"/>',
+      steps: '<path d="M9 7h11M9 12h11M9 17h11M4.5 7h.01M4.5 12h.01M4.5 17h.01"/>',
+      share: '<path d="M8.5 13.5l7-4M8.5 10.5l7 4M18 8a2.5 2.5 0 10-5 0 2.5 2.5 0 005 0zM8 12a2.5 2.5 0 10-5 0 2.5 2.5 0 005 0zM18 16a2.5 2.5 0 10-5 0 2.5 2.5 0 005 0z"/>',
+      save: '<path d="M6 4h12v17l-6-4-6 4z"/>',
+      task: '<path d="M4 5.5A1.5 1.5 0 015.5 4h13A1.5 1.5 0 0120 5.5v13a1.5 1.5 0 01-1.5 1.5h-13A1.5 1.5 0 014 18.5zM8 12l2.5 2.5L16 9"/>',
+      simplify: '<path d="M6 12h12M9 8h6M10 16h4"/>',
+      easier: '<path d="M12 20V6M7 11l5-5 5 5M5 4h14"/>',
+      cont: '<path d="M4 12h13M13 7l5 5-5 5"/>',
+      suggest: '<path d="M12 4a5 5 0 00-2 9.6V16h4v-2.4A5 5 0 0012 4zM10 19h4"/>',
+      memory: '<path d="M9 4h6v3h3v6h-3v3H9v-3H6V7h3z"/>',
+    };
+    const ic = k => '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">' + ICO[k] + '</svg>';
     let sheetEl = null, sheetCtx = null;
     function closeSheet() {
       if (!sheetEl) return;
@@ -156,47 +173,61 @@
       sheetCtx = i;
       const run = mode => { closeSheet(); runReply(mode, { index: i, question: q, answer: ans }); };
       const root = el('div', 'sheet-wrap');
-      root.innerHTML = '<div class="sheet-backdrop"></div><div class="sheet" role="dialog" aria-modal="true" aria-label="أدوات الإجابة"><div class="sheet-grip"></div>'
-        + '<div class="sheet-head"><span>أدوات الإجابة</span><button type="button" class="sheet-x" aria-label="إغلاق">✕</button></div><div class="sheet-body"></div>'
-        + '<button type="button" class="sheet-close">⌃ إغلاق القائمة</button></div>';
+      root.innerHTML = '<div class="sheet-backdrop"></div><div class="sheet" role="dialog" aria-modal="true" aria-label="أدوات الإجابة">'
+        + '<div class="sheet-grip"></div>'
+        + '<div class="sheet-head"><span class="st">أدوات الإجابة</span><button type="button" class="sheet-x" aria-label="إغلاق">✕</button></div>'
+        + '<div class="sheet-body"></div></div>';
       const body = root.querySelector('.sheet-body');
-      const group = (title, items) => {
+      const group = (gicon, title, items) => {
         const g = el('div', 'sheet-group');
-        g.append(el('div', 'sheet-title', title));
+        const h = el('div', 'sheet-title');
+        h.innerHTML = '<span class="gi">' + gicon + '</span><span>' + title + '</span>';
         const grid = el('div', 'sheet-grid');
         for (const [icon, label, fn] of items) {
           const b = el('button', 'sheet-btn'); b.type = 'button';
-          b.innerHTML = '<span class="si">' + icon + '</span><span class="sl">' + label + '</span>';
+          b.innerHTML = '<span class="sl">' + label + '</span>' + ic(icon);
           b.onclick = fn; grid.append(b);
         }
-        g.append(grid); body.append(g);
+        g.append(h, grid); body.append(g);
       };
-      group('✨ أدوات الإجابة', [
-        ['🔁', 'إعادة الصياغة', () => run('rephrase')],
-        ['🅰️', 'الترجمة', () => run('translate')],
-        ['📋', 'التلخيص', () => run('shorten')],
+      const G1 = '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l1.8 4.6L18 9.4l-4.2 1.8L12 16l-1.8-4.8L6 9.4l4.2-1.8z"/></svg>';
+      const G2 = '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4L2.5 9 12 14l9.5-5zM6 11v4.5c0 1.5 2.7 3 6 3s6-1.5 6-3V11"/></svg>';
+      const G3 = '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6.5A1.5 1.5 0 015.5 5h13A1.5 1.5 0 0120 6.5v8a1.5 1.5 0 01-1.5 1.5H9l-5 4z"/></svg>';
+      group(G1, 'أدوات الإجابة', [
+        ['rephrase', 'إعادة الصياغة', () => run('rephrase')],
+        ['translate', 'الترجمة', () => run('translate')],
+        ['summarize', 'التلخيص', () => run('shorten')],
       ]);
-      group('🎓 أدوات التعلم', [
-        ['📖', 'شرح بالتفصيل', () => run('detail')],
-        ['💡', 'أمثلة', () => run('example')],
-        ['📊', 'خطوة بخطوة', () => run('steps')],
+      group(G2, 'أدوات التعلم', [
+        ['detail', 'شرح بالتفصيل', () => run('detail')],
+        ['example', 'أمثلة', () => run('example')],
+        ['steps', 'خطوة بخطوة', () => run('steps')],
       ]);
-      group('💬 أدوات المحادثة', [
-        ['🔗', 'مشاركة', () => { closeSheet(); share(ans); }],
-        ['📄', 'حفظ', () => { closeSheet(); download(ans, cur); }],
-        ['✅', 'تحويل إلى مهمة', () => run('tasks')],
+      group(G3, 'أدوات المحادثة', [
+        ['share', 'مشاركة', () => { closeSheet(); share(ans); }],
+        ['save', 'حفظ', () => { closeSheet(); download(ans, cur); }],
+        ['task', 'تحويل إلى مهمة', () => run('tasks')],
       ]);
-      group('➕ أدوات إضافية', [
-        ['🪄', 'بسّط', () => run('simplify')],
-        ['🌱', 'أسهل', () => run('easier')],
-        ['➡️', 'كمّل', () => run('continue')],
-        ['💭', 'اقتراحات', () => run('suggest')],
-        ['🧠', 'ذاكرة', () => run('memory')],
-      ]);
+      // The tools that used to sit in the long row stay reachable, folded away so the default view
+      // is exactly the agreed layout.
+      const fold = el('button', 'sheet-fold'); fold.type = 'button';
+      fold.innerHTML = '<span>أدوات إضافية</span><span class="chev">⌄</span>';
+      const extra = el('div', 'sheet-grid extra'); extra.hidden = true;
+      for (const [icon, label, fn] of [
+        ['simplify', 'بسّط', () => run('simplify')],
+        ['easier', 'أسهل', () => run('easier')],
+        ['cont', 'كمّل', () => run('continue')],
+        ['suggest', 'اقتراحات', () => run('suggest')],
+        ['memory', 'ذاكرة', () => run('memory')],
+      ]) {
+        const b = el('button', 'sheet-btn'); b.type = 'button';
+        b.innerHTML = '<span class="sl">' + label + '</span>' + ic(icon);
+        b.onclick = fn; extra.append(b);
+      }
+      fold.onclick = () => { extra.hidden = !extra.hidden; fold.classList.toggle('on', !extra.hidden); };
+      body.append(fold, extra);
       root.querySelector('.sheet-backdrop').onclick = closeSheet;
       root.querySelector('.sheet-x').onclick = closeSheet;
-      root.querySelector('.sheet-close').onclick = closeSheet;
-      root.querySelector('.sheet-grip').onclick = closeSheet;
       document.body.append(root);
       document.documentElement.classList.add('sheet-open');
       requestAnimationFrame(() => root.classList.add('on'));
