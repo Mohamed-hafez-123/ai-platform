@@ -4,7 +4,7 @@
 // failure here must never touch normal chat.
 import { ask, askStream, BUSY_MSG, SYSTEM_PROMPT, rateLimit, quota, cors } from './_lib.js';
 import { stylePrompt } from './_style.js';
-import { cleanAnswer } from './_intent.js';
+import { cleanAnswer, EMPTY_ANSWER } from './_intent.js';
 
 export const config = { maxDuration: 60, api: { bodyParser: { sizeLimit: '2mb' } } };
 
@@ -73,14 +73,17 @@ export default async function handler(req, res) {
 
   // Same guard as chat: hold the opening so a research-style preamble never reaches the bubble.
   let head = '', sentHead = false;
-  const emit = v => { if (sentHead) return w({ t: 'd', v }); head += v; if (head.length >= 60) { sentHead = true; w({ t: 'd', v: cleanAnswer(head) }); } };
+  let shown = '';
+  const push = v => { if (!v) return; shown += v; w({ t: 'd', v }); };
+  const emit = v => { if (sentHead) return push(v); head += v; if (head.length >= 60) { sentHead = true; push(cleanAnswer(head)); } };
   let full = await askStream(msgs, false, trace, emit, ac.signal, { route: 'general' });
-  if (!sentHead && head) { sentHead = true; w({ t: 'd', v: cleanAnswer(head) }); }
+  if (!sentHead && head) { sentHead = true; push(cleanAnswer(head)); }
   if (!full) {
     const alt = await ask(msgs, false, trace);
-    if (alt) { full = alt; w({ t: 'd', v: sentHead ? alt : cleanAnswer(alt) }); }
+    if (alt) { full = alt; push(sentHead ? alt : cleanAnswer(alt)); }
   }
   if (!full) { w({ t: 'err', v: BUSY_MSG }); return res.end(); }
+  if (!shown.trim()) w({ t: 'd', v: EMPTY_ANSWER });
   w({ t: 'end', mode });
   if (b.debug) w({ t: 'trace', v: trace });
   return res.end();

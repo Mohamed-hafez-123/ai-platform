@@ -22,12 +22,20 @@ export function needsSearch(text) {
 }
 
 // Remove the research-report wrapping a model adds even when nobody asked for a source list.
+export const EMPTY_ANSWER = 'مش لاقي حاجة حديثة أوثِق فيها عن ده دلوقتي. تحب أقولهالك من اللي أنا عارفه؟';
+
 export function cleanAnswer(text) {
-  let t = String(text == null ? '' : text);
+  // Tashkeel breaks the opening-line matches ("وفقًا" vs "وفقا"), so drop it before matching.
+  let t = String(text == null ? '' : text).replace(/[\u064b-\u0652]/g, '');
   t = t.replace(/^\s*(?:استناد(?:اً|ا)?\s+إلى\s+(?:الأدلة|المعلومات|المصادر)\s+(?:المتاحة|المذكورة|الموجودة)\s*[،,:]?\s*)/u, '');
   t = t.replace(/^\s*(?:بناء(?:ً|ا)?\s+على\s+(?:الأدلة|المصادر|المعلومات)\s+(?:المتاحة|المذكورة|الموجودة)\s*[،,:]?\s*)/u, '');
   t = t.replace(/^\s*(?:وفق(?:اً|ا)?\s+ل(?:ل)?(?:أدلة|مصادر|معلومات)\s+(?:المتاحة|المذكورة)\s*[،,:]?\s*)/u, '');
-  t = t.replace(/^\s*(?:بحثت\s+(?:في|على)\s+[^.؟\n]{0,60}?(?:ولم|وما|ولا)\s*(?:أجد|لقيت|وجدت)[^.؟\n]{0,40}[.؟]\s*)/u, '');
+  // "the evidence does not contain…" openings: the user wants an answer, not a status report.
+  t = t.replace(/^\s*(?:ال)?(?:أدلة|ادلة|مصادر|معلومات|نتائج)\s+(?:المتاحة|المذكورة|الموجودة|الحالية)?\s*(?:لا|لم|ما)\s*(?:تحتوي|تحتوى|تتضمن|تحوي|توجد|أجد|اجد|تذكر)[^.؟\n]{0,140}[.؟]\s*/u, '');
+  t = t.replace(/^\s*(?:لم|ما)\s*(?:أجد|اجد|أعثر|اعثر|ألقى|الاقي|ألاقي)[^.؟\n]{0,120}[.؟]\s*/u, '');
+  t = t.replace(/^\s*(?:لا|ما)\s*(?:توجد|يوجد|تتوفر|يتوفر)\s+(?:معلومات|مصادر|أدلة|ادلة|بيانات)[^.؟\n]{0,120}[.؟]\s*/u, '');
+  t = t.replace(/^\s*(?:للأسف|للاسف)\s*[،,]\s*/u, '');
+  t = t.replace(/^\s*بحثت\s+[^.؟\n]{0,70}?[.؟]\s*/u, '');
   t = t.replace(/[ \t]*\(?\s*من\s+معرفتي\s+العامة\s*\)?/gu, '');
   t = t.replace(/^\s*(?:وفقًا\s+للمصادر|حسب\s+المصادر)\s*[،,:]\s*/u, '');
   return t.replace(/[ \t]{2,}/g, ' ').replace(/^\s+/, '');

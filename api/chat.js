@@ -2,7 +2,7 @@
 import { ask, askStream, searchBetter, searchRich, BUSY_MSG, SYSTEM_PROMPT, rateLimit, quota, pickChunks, cors } from './_lib.js';
 import { searchPages } from './_search.js';
 import { stylePrompt } from './_style.js';
-import { needsSearch, cleanAnswer } from './_intent.js';
+import { needsSearch, cleanAnswer, EMPTY_ANSWER } from './_intent.js';
 import { kbSearch, kbIngest, englishTopic } from './_kb.js';
 
 // The relevance check lives in this file so the API never depends on an export that might not be
@@ -98,7 +98,7 @@ export default async function handler(req, res) {
     const REL = { 1: 'جهة رسمية', 2: 'بحث محكّم', 3: 'مرجع/جامعي', 4: 'صحافة', 5: 'غير موثّق' };
     if (sources.length) {
       const ctx = hits.map((h, i) => `[${i + 1}] ${h.title} — ${h.src || 'مصدر'}${h.published ? '، ' + h.published : ''}، موثوقية: ${REL[h.reliability] || 'مرجع'}\n${String(h.body || '').slice(0, 1200)}\n${h.url || ''}`).join('\n\n');
-      msgs = [{ role: 'system', content: `الأرقام المسموح بها للاستشهاد هي من [1] إلى [${sources.length}] فقط، وأي رقم خارجها ممنوع. أجب اعتمادًا على الأدلة التالية فقط. استشهد برقم المصدر [n] بعد كل معلومة، واذكر تاريخ المصدر لو موجود. ميّز بوضوح بين حقيقة ثابتة ونتيجة بحث وفرضية. لو الأدلة ضعيفة أو متعارضة قل ذلك بصراحة بدل التخمين، وممنوع تمامًا اختراع مصادر أو أرقام أو روابط. ابدأ بالإجابة نفسها مباشرة: ممنوع أي جملة افتتاحية عن الأدلة أو المصادر أو البحث. الأدلة المسموح بها هي المذكورة في هذه الرسالة فقط: لا تنقل معلومات ولا أرقام استشهاد من رسائل سابقة في المحادثة، ولو كان السؤال عن موضوع مختلف فتجاهل أي مادة قديمة تمامًا:\n\n${ctx}` }, ...msgs];
+      msgs = [{ role: 'system', content: `الأرقام المسموح بها للاستشهاد هي من [1] إلى [${sources.length}] فقط، وأي رقم خارجها ممنوع. استخدم الأدلة التالية لو كانت فعلًا بتجاوب على السؤال. لو الأدلة مش متعلقة بالسؤال أو ناقصة، تجاهلها تمامًا وأجب من معرفتك العامة بشكل طبيعي، وممنوع أي جملة عن الأدلة أو المصادر أو البحث. استشهد برقم المصدر [n] بعد كل معلومة، واذكر تاريخ المصدر لو موجود. ميّز بوضوح بين حقيقة ثابتة ونتيجة بحث وفرضية. لو الأدلة ضعيفة أو متعارضة قل ذلك بصراحة بدل التخمين، وممنوع تمامًا اختراع مصادر أو أرقام أو روابط. ابدأ بالإجابة نفسها مباشرة: ممنوع أي جملة افتتاحية عن الأدلة أو المصادر أو البحث. الأدلة المسموح بها هي المذكورة في هذه الرسالة فقط: لا تنقل معلومات ولا أرقام استشهاد من رسائل سابقة في المحادثة، ولو كان السؤال عن موضوع مختلف فتجاهل أي مادة قديمة تمامًا:\n\n${ctx}` }, ...msgs];
     }
   }
   if (fileText) msgs = [{ role: 'system', content: 'أرفق المستخدم مستندًا. أجب اعتمادًا عليه ولا تخترع ما ليس فيه (قد يكون مقتطفات من مستند طويل مفصولة بـ [...]):\n' + pickChunks(fileText, msgs.length ? msgs[msgs.length - 1].content : '') }, ...msgs];
@@ -119,21 +119,23 @@ export default async function handler(req, res) {
     const ac = new AbortController(); res.on('close', () => ac.abort());
     // Hold the first ~90 characters so a research-style opening line can be removed before it is
     // ever painted in the bubble; everything after that streams untouched.
-    let head = '', sentHead = false;
+    let head = '', sentHead = false, shown = '';
+    const push = v => { if (!v) return; shown += v; w({ t: 'd', v }); };
     const emit = v => {
-      if (sentHead) return w({ t: 'd', v });
+      if (sentHead) return push(v);
       head += v;
-      if (head.length >= 90) { sentHead = true; w({ t: 'd', v: cleanAnswer(head) }); }
+      if (head.length >= 90) { sentHead = true; push(cleanAnswer(head)); }
     };
     let full = await askStream(msgs, hasImage, trace, emit, ac.signal, { route: doSearch ? 'research' : '' });
-    if (!sentHead && head) { sentHead = true; w({ t: 'd', v: cleanAnswer(head) }); }
+    if (!sentHead && head) { sentHead = true; push(cleanAnswer(head)); }
     // Some vision providers cannot stream: retry the same request without streaming before giving up.
     if (!full) {
       const alt = await ask(msgs, hasImage, trace, { route: doSearch ? 'research' : '' });
-      if (alt) { full = alt; w({ t: 'd', v: sentHead ? alt : cleanAnswer(alt) }); }
+      if (alt) { full = alt; push(sentHead ? alt : cleanAnswer(alt)); }
     }
     if (!full) w({ t: 'err', v: hasImage ? 'تحليل الصور مش متاح دلوقتي. جرب بعد دقيقة.' : BUSY_MSG });
-    else w({ t: 'end', sources: sources.map(({ extract, ...r }) => r) });
+    else if (!shown.trim()) w({ t: 'd', v: EMPTY_ANSWER });   // the whole answer was a search-status line
+    if (full) w({ t: 'end', sources: sources.map(({ extract, ...r }) => r) });
     if (debug) w({ t: 'trace', v: trace });
     return res.end();
   }
@@ -146,5 +148,5 @@ export default async function handler(req, res) {
     const keep = inner.split(/\s*[,،]\s*/).map(Number).filter(n => n >= 1 && n <= maxCite);
     return keep.length ? '[' + keep.join(', ') + ']' : '';
   }));
-  res.json({ reply: safe, sources: sources.map(({ extract, ...r }) => r), ...(debug ? { trace } : {}) });
+  res.json({ reply: safe.trim() ? safe : EMPTY_ANSWER, sources: sources.map(({ extract, ...r }) => r), ...(debug ? { trace } : {}) });
 }
