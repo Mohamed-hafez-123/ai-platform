@@ -125,10 +125,13 @@
     // A tap used to call speak() and nothing visible happened, so a device with no Arabic voice
     // looked like a dead button. Now the button shows playing/paused, a second tap stops, and a
     // missing voice says so in words instead of failing silently.
-    let speakingBtn = null;
-    function resetListen(btn) { if (btn) { btn.textContent = '🔊 استمع'; btn.dataset.on = ''; } if (speakingBtn === btn) speakingBtn = null; }
+    let speakingBtn = null, speakingAt = -1;
+    function resetListen(btn) { if (btn) { btn.textContent = '🔊 استمع'; btn.dataset.on = ''; } if (!btn || speakingBtn === btn) { speakingBtn = null; speakingAt = -1; } }
     function listenBtn(ans, i) {
       const b = btn('🔊 استمع', 'اقرأ الإجابة بصوت');
+      // The list re-renders when suggestions or a new reply arrive, which used to reset this button
+      // to «استمع» while the answer was still being read. Keep the playing state on its own row.
+      if (speakingAt === i && window.Speak && window.Speak.isPlaying && window.Speak.isPlaying()) { speakingBtn = b; b.dataset.on = '1'; b.textContent = '⏸ إيقاف'; }
       // A reply that is only an image has no text: the button must say so instead of calling the
       // engine with an empty string (which looked like a dead button).
       if (!String(ans || '').replace(/[\s*#`_>]/g, '').length) {
@@ -142,7 +145,7 @@
         if (!window.Speak) { toast('القراءة الصوتية مش مدعومة في المتصفح ده. جرّب Chrome.'); return; }
         if (b.dataset.on === '1') { window.Speak.stop(); resetListen(b); return; }
         if (speakingBtn && speakingBtn !== b) resetListen(speakingBtn);
-        speakingBtn = b; b.dataset.on = '1'; b.textContent = '⏳ بجهّز الصوت…';
+        speakingBtn = b; speakingAt = i; b.dataset.on = '1'; b.textContent = '⏳ بجهّز الصوت…';
         window.__speakState = (kind, msg) => {
           if (kind === 'playing') { b.textContent = '⏸ إيقاف'; }
           else { resetListen(b); if (msg) toast(msg); }
