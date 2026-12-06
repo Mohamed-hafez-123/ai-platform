@@ -54,7 +54,7 @@ export function searchBookPages(q, { subject = '', limit = 3 } = {}) {
 
 // Short window around the first matching word, so the model sees the sentence and the page number
 // without the whole page being dumped into the prompt.
-function excerpt(text, qs, width = 420) {
+function excerpt(text, qs, width = 760) {
   const flat = normAr(text);
   let at = -1;
   for (const w of qs) { const i = flat.indexOf(w); if (i >= 0 && (at < 0 || i < at)) at = i; }

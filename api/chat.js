@@ -126,6 +126,7 @@ export default async function handler(req, res) {
   }
   // Curriculum questions are answered from the official structure index, with the book-text caveat.
   const curr = curriculumContext(lastQ);
+  try { if (debug) trace.push('curr:' + (curr ? (curr.hits || 0) + 'hits:' + ((String(curr.system || '').includes('مقتطفات') ? 'pages' : 'nopages')) : 'none')); } catch {}
   if (curr && curr.ask && !fileText) {
     // Missing grade/subject/lesson: ask for it instead of guessing a curriculum.
     if (stream) {
