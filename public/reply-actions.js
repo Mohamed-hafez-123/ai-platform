@@ -35,6 +35,10 @@
       const cur = a.cur(); if (!cur) return;
       if (busyModes.size) return;
       const { index, question, answer } = opts;
+      // The history must end at the turn the answer belongs to. On an image reply that is an
+      // earlier message; sending the image prompt as the last turn made the model answer the
+      // picture request instead of rewriting the text it was given.
+      const histAt = Number.isFinite(opts.histAt) ? opts.histAt : index;
       // A rewrite needs something to rewrite. On an image reply whose chat has no earlier text
       // answer, `answer` is empty and the request used to carry the image prompt instead, so the
       // model replied as if the user had just asked for a picture. Say it plainly instead.
@@ -59,7 +63,7 @@
       const p = prefs();
       const body = {
         mode, question, answer,
-        history: historyFor(cur, index),
+        history: historyFor(cur, histAt),
         persona: p.persona || '', style: p.style || '', focus: p.mode === 'focus',
       };
       try {
@@ -169,14 +173,14 @@
         return bar;
       }
       if (m.follow || m.tasks || m.mem || m.pending) return bar; // these render their own card
-      const q = questionFor(cur, i);
+      const q = questionFor(cur, ansAt);
       // own = this reply's own text, empty on an image reply. The rewrite buttons work on the last
       // real answer (ans), but «استمع» and «نسخ» must never borrow it: tapping listen on an image
       // used to play an unrelated earlier answer instead of saying there is nothing to read.
       const own = String(m.content || '');
-      let ans = own;
+      let ans = own, ansAt = i;
       if (!ans.trim()) {
-        for (let k = i - 1; k >= 0; k--) { const p = cur.msgs[k]; if (p && p.role === 'assistant' && p.content && String(p.content).trim()) { ans = String(p.content); break; } }
+        for (let k = i - 1; k >= 0; k--) { const p = cur.msgs[k]; if (p && p.role === 'assistant' && p.content && String(p.content).trim()) { ans = String(p.content); ansAt = k; break; } }
       }
       if (m.img) bar.append(
         btn('⬇ تحميل', 'نزّل الصورة على جهازك', () => saveImage(m.img)),
@@ -195,7 +199,7 @@
       );
       // "المزيد" opens one organised sheet instead of stacking a long row of buttons under the
       // answer. Groups match the agreed layout; every tool that used to live in the row is still here.
-      bar.querySelector('button:last-child').onclick = () => openSheet(i, cur, q, ans);
+      bar.querySelector('button:last-child').onclick = () => openSheet(i, cur, q, ans, ansAt);
       const more = el('div', 'actions more'); more.hidden = true; more.style.display = 'none';
       const wrap = el('div'); wrap.append(bar, more);
       return wrap;
@@ -233,11 +237,11 @@
       document.documentElement.classList.remove('sheet-open');
     }
     function sheetEsc(e) { if (e.key === 'Escape') closeSheet(); }
-    function openSheet(i, cur, q, ans) {
+    function openSheet(i, cur, q, ans, ansAt) {
       if (sheetEl && sheetCtx === i) { closeSheet(); return; }
       closeSheet();
       sheetCtx = i;
-      const run = mode => { closeSheet(); runReply(mode, { index: i, question: q, answer: ans }); };
+      const run = mode => { closeSheet(); runReply(mode, { index: i, question: q, answer: ans, histAt: ansAt }); };
       const root = el('div', 'sheet-wrap');
       root.innerHTML = '<div class="sheet-backdrop"></div><div class="sheet" role="dialog" aria-modal="true" aria-label="أدوات الإجابة">'
         + '<div class="sheet-grip"></div>'
