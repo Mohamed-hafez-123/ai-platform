@@ -164,3 +164,7 @@ html{--kb:0px}
 /* Drawer rows: the title is a button, so an archived chat opens with a click, Enter or Space. */
 .item button.t{background:none;border:0;margin:0;padding:0;color:inherit;font:inherit;text-align:start;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer;min-height:34px;display:flex;align-items:center}
 .item:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:12px}
+
+/* An empty drawer is one line of text, not a 30vh scroll box: the hint was cut in half at 360px. */
+#list:has(.dr-empty){max-height:none;overflow:visible}
+#list .dr-empty{padding:6px 8px 10px;line-height:1.5;white-space:normal;overflow-wrap:anywhere}

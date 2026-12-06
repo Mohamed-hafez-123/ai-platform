@@ -94,8 +94,8 @@
         addAll(rest);
       }
       if (!all.length) {
-        // A blank list looked like the chats had been deleted.
-        list.append(section(needle ? 'لا توجد نتائج' : 'محادثاتك'));
+        // A blank list looked like the chats had been deleted. One heading, not two: the section
+        // above already says «محادثاتك», so an empty drawer used to show the title twice.
         const e = el('div', 'dr-empty', needle ? 'مفيش محادثة بالاسم ده. جرّب كلمة تانية.' : 'لسه مفيش محادثات. ابدأ محادثة جديدة.');
         list.append(e);
         return;
