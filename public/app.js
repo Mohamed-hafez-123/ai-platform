@@ -249,7 +249,7 @@ function render() {
     if (m && m.role === 'assistant' && !m.content && !m.img && !m.limit && !m.follow && !m.tasks && !m.mem && !m.pending && !m.task) return;
     const r = document.createElement('div'); r.className = 'row ' + m.role; r.dataset.i = mi; r.dataset.mid = mid(m);
     let inner;
-    try { inner = `<div class="avatar">✦</div><div class="bubble">${bubbleHTML(m)}${m.role === 'assistant' && m.content ? '<div class="actions"><button type="button" class="cp">نسخ</button>' + (m.failed ? '<button type="button" class="rt">↻ حاول تاني</button>' : '') + '</div>' : ''}</div>`; }
+    try { inner = `<div class="avatar">✦</div><div class="bubble">${bubbleHTML(m)}${m.role === 'assistant' && m.content && !m.limit ? '<div class="actions"><button type="button" class="cp">نسخ</button>' + (m.failed ? '<button type="button" class="rt">↻ حاول تاني</button>' : '') + '</div>' : ''}</div>`; }
     catch (e) { inner = '<div class="avatar">✦</div><div class="bubble"><div class="md">تعذر عرض هذه الرسالة.</div></div>'; try { console.warn('render msg', e); } catch {} }
     r.innerHTML = inner;
     const cp = r.querySelector('.cp'); if (cp) cp.onclick = () => { navigator.clipboard.writeText(m.content); cp.textContent = 'تم'; setTimeout(() => cp.textContent = 'نسخ', 1200); };
