@@ -430,6 +430,11 @@
           const m = cur.msgs[i];
           const bubble = row.querySelector('.bubble');
           if (!m || !bubble || row.querySelector('.feat')) return;
+          // A message that renders its own card (suggestions, tasks, memory) never gets the small
+          // action bar, so the .feat check above stayed false and every extra decorate() call added
+          // a second identical block. The row itself records that it was decorated.
+          if (row.dataset.dec === '1') return;
+          row.dataset.dec = '1';
           const old = bubble.querySelector('.actions'); if (old) old.remove();
           const bar = buildBar(m, i, cur);
           if (bar && bar.querySelector('button')) bubble.append(bar);
