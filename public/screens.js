@@ -66,6 +66,13 @@
     '<div class="filerow"><button type="button" id="pdauto" class="genbtn">🤖 نفّذ الخطة تلقائيًا</button></div>' +
     '<div id="pdautofixBox" class="facts" hidden></div>' +
     '<button type="button" id="pdscaf" class="ghost" hidden>🧱 جهّز ملفات البداية</button>' +
+    '<div class="sty-h">استوديو الهوية</div>' +
+    '<div class="pbox"><b>هوية المشروع</b>'
+    + '<div class="hint">اسم + لون + خط، ويتكتب theme/brand.css في المشروع.</div>'
+    + '<input id="brname" autocapitalize="off" autocomplete="off" spellcheck="false" placeholder="اسم المشروع">'
+    + '<input id="brcolor" autocapitalize="off" autocomplete="off" spellcheck="false" placeholder="#7c5cff" value="#7c5cff">'
+    + '<div class="filerow"><button type="button" id="brmodern" class="ghost">خط حديث</button><button type="button" id="brclassic" class="ghost">كلاسيك</button><button type="button" id="brbold" class="ghost">عريض</button></div>'
+    + '<div id="brmsg" class="hint"></div></div>' +
     '<div class="sty-h">مصمم الواجهات</div>' +
     '<div class="pbox"><b>اعمل صفحة كاملة</b>'
     + '<div class="hint">بيكتب صفحة HTML كاملة (موبايل أولًا) في مجلد pages.</div>'
@@ -605,6 +612,37 @@
     }
     await projOpen(projCur);
   };
+
+  // استوديو الهوية: اسم + لون + خط → ملف هوية في المشروع.
+  const brMake = async function (font, btn) {
+    if (!projCur) return;
+    const msg = $('#brmsg');
+    btn.disabled = true;
+    msg.textContent = 'بولّد الهوية...';
+    const r = await projApi({
+      action: 'brandGen', id: projCur,
+      name: ($('#brname').value || '').trim(),
+      color: ($('#brcolor').value || '').trim(),
+      font: font,
+    });
+    btn.disabled = false;
+    if (!r.body || !r.body.ok) { msg.textContent = (r.body && r.body.error) || 'مش قادر أولّد الهوية دلوقتي.'; return; }
+    const v = r.body;
+    msg.innerHTML = '';
+    const d = document.createElement('div');
+    d.textContent = 'اتكتبت هوية «' + v.name + '»: ' + v.color + ' · خط ' + v.label + ' — ' + (v.files || []).join(' · ');
+    msg.appendChild(d);
+    const n = document.createElement('div');
+    n.className = 'hint';
+    n.textContent = v.honest || '';
+    msg.appendChild(n);
+  };
+  const brmodern = $('#brmodern');
+  if (brmodern) brmodern.onclick = function () { brMake('modern', brmodern); };
+  const brclassic = $('#brclassic');
+  if (brclassic) brclassic.onclick = function () { brMake('classic', brclassic); };
+  const brbold = $('#brbold');
+  if (brbold) brbold.onclick = function () { brMake('bold', brbold); };
 
   // مصمم الواجهات: بيكتب صفحة كاملة جوه المشروع.
   const uiMake = async function (kind, btn) {

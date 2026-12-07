@@ -913,6 +913,41 @@ export default async function handler(req, res) {
     }
   }
 
+  // استوديو الهوية: اسم + لون + خط، ويتكتب ملف هوية حقيقي (CSS variables) في المشروع.
+  if (action === 'brandGen') {
+    const id = String(body.id || '');
+    if (!/^[0-9a-f-]{36}$/i.test(id)) return res.status(400).json({ ok: false, error: 'معرّف المشروع غلط' });
+    const name = String(body.name || '').trim().slice(0, 40) || 'مشروعي';
+    let color = String(body.color || '').trim().toLowerCase();
+    if (!/^#[0-9a-f]{6}$/.test(color)) color = '#7c5cff';
+    const fonts = {
+      modern: { label: 'حديث', stack: 'system-ui, "Segoe UI", Tahoma, sans-serif', weight: 400 },
+      classic: { label: 'كلاسيك', stack: '"Times New Roman", "Amiri", serif', weight: 400 },
+      bold: { label: 'عريض', stack: 'system-ui, "Segoe UI", Tahoma, sans-serif', weight: 800 },
+    };
+    const fk = fonts[String(body.font || 'modern')] ? String(body.font) : 'modern';
+    const f = fonts[fk];
+    const css = ':root {\n  --brand: ' + color + ';\n  --brand-ink: #ffffff;\n  --font-brand: ' + f.stack + ';\n  --font-weight-brand: ' + f.weight + ';\n}\nbody {\n  font-family: var(--font-brand);\n  font-weight: var(--font-weight-brand);\n  margin: 0;\n}\nbutton, .btn {\n  background: var(--brand);\n  color: var(--brand-ink);\n  border: 0;\n  border-radius: 10px;\n  padding: 12px 18px;\n  font-family: inherit;\n  font-size: 16px;\n}\na { color: var(--brand); }\n';
+    const md = '# هوية ' + name + '\n\n- اللون الأساسي: `' + color + '`\n- الخط: ' + f.label + '\n\n## الاستخدام\nاربط الملف في صفحاتك:\n\n```html\n<link rel="stylesheet" href="../theme/brand.css">\n```\n\nاللون والخط متغيرات CSS، فتغييرهم مرة واحدة بيغيّر كل الصفحات.\n';
+    const rows5 = [
+      { project_id: id, path: '.builder/brand.json', content: JSON.stringify({ name, color, font: fk, at: new Date().toISOString() }), bytes: 0 },
+      { project_id: id, path: 'theme/brand.css', content: css, bytes: Buffer.byteLength(css, 'utf8') },
+      { project_id: id, path: 'theme/brand.md', content: md, bytes: Buffer.byteLength(md, 'utf8') },
+    ];
+    const w5 = await rest('builder_files?on_conflict=project_id,path', {
+      method: 'POST',
+      headers: { Prefer: 'resolution=merge-duplicates,return=minimal' },
+      body: JSON.stringify(rows5),
+    });
+    if (!w5.ok) return res.status(502).json({ ok: false, error: 'مش قادر أكتب هوية المشروع دلوقتي' });
+    await touchProject(id);
+    return res.json({
+      ok: true, name, color, font: fk, label: f.label,
+      files: ['theme/brand.css', 'theme/brand.md'],
+      honest: 'الهوية اتكتبت كمتغيرات CSS في المشروع — مش صورة شعار ولا تصميم جاهز.',
+    });
+  }
+
   // مصمم الواجهات: بيكتب صفحة كاملة حقيقية (HTML/CSS) في المشروع حسب نوعها.
   if (action === 'uiGen') {
     const id = String(body.id || '');
