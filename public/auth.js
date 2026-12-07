@@ -172,11 +172,22 @@
         const imgs = x => (x.msgs || []).filter(m => m && m.img).length;
         if (ln > pn || (ln === pn && imgs(c) > imgs(prev))) byId.set(k, c);
       }
-      const merged = [...byId.values()].sort((a, b) => b.id - a.id).slice(0, 150);
+      let merged = [...byId.values()].sort((a, b) => b.id - a.id).slice(0, 150);
+      // Signing out and back in used to stack a blank "محادثة جديدة" every time (each side kept
+      // pushing its own empty chat), so the drawer grew a row per session. Keep at most one.
+      const empties = merged.filter(c => !((c.msgs || []).length));
+      if (empties.length > 1) {
+        const keepEmpty = empties.find(c => String(c.id) === String(localStorage.curId || '')) || empties[0];
+        merged = merged.filter(c => (c.msgs || []).length || c === keepEmpty);
+      }
       let lm = []; try { lm = JSON.parse(localStorage.mem || '[]'); } catch {}
       const mm = rm.concat(lm.filter(x => !rm.includes(x))).slice(0, 20);
       chats = merged; localStorage.mem = JSON.stringify(mm);
-      const keep = chats.find(c => String(c.id) === String(localStorage.curId || '')); if (keep) cur = keep; else if (!chats.length) newChat(); else cur = chats[0];
+      // Land on the newest chat that has something in it: opening the app on a blank sheet right
+      // after signing in read as "my history is gone" even though it was in the drawer.
+      const filled = chats.filter(c => (c.msgs || []).length);
+      const keep = filled.find(c => String(c.id) === String(localStorage.curId || ''));
+      if (keep) cur = keep; else if (filled.length) cur = filled[0]; else if (!chats.length) newChat(); else cur = chats[0];
       save(); render();
     } finally { pulling = false; }
     push();
