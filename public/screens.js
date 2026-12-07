@@ -53,6 +53,9 @@
     '<div class="sty-h">المعاينة</div>' +
     '<button type="button" id="pdprev" class="genbtn">🔄 معاينة المشروع</button>' +
     '<button type="button" id="pdscaf" class="ghost" hidden>🧱 جهّز ملفات البداية</button>' +
+    '<div class="sty-h">التحكم في البناء</div>' +
+    '<div class="filerow"><button type="button" id="pdpause" class="ghost">⏸ إيقاف مؤقت</button><button type="button" id="pdstop" class="ghost">⏹ إيقاف نهائي</button></div>' +
+    '<div id="pdctlMsg" class="hint"></div>' +
     '<div id="pdprevMsg" class="hint"></div>' +
     '<div id="pdprevBox" hidden><iframe id="pdprevF" title="معاينة المشروع" sandbox="allow-scripts allow-forms allow-modals allow-popups"></iframe></div>' +
     '</div></section>');
@@ -138,11 +141,46 @@
   // ---- Project Builder screen -------------------------------------------------------------
   // It never claims a build happened: creating a project returns a plan, and every line below is
   // something the server actually returned.
-  async function projApi(payload) {
+  // One in-flight request at a time, so «إيقاف نهائي» can really cancel the step that is running
+  // instead of only changing a label. An aborted or dropped request comes back as a normal failed
+  // result: no button is left dead and no screen is left silent.
+  let projAbort = null;
+  async function projApi(payload, signal) {
     const h = { 'Content-Type': 'application/json', ...(window.authHdr ? await window.authHdr() : {}) };
-    const r = await fetch(window.apiUrl ? window.apiUrl('/api/builder') : '/api/builder', { method: 'POST', headers: h, body: JSON.stringify(payload) });
+    let r;
+    try {
+      r = await fetch(window.apiUrl ? window.apiUrl('/api/builder') : '/api/builder', { method: 'POST', headers: h, body: JSON.stringify(payload), signal });
+    } catch (e) {
+      return { status: 0, body: { ok: false, aborted: true, error: 'الطلب اتلغى.' } };
+    }
     const j = await r.json().catch(() => ({}));
     return { status: r.status, body: j };
+  }
+  // Build state shown on the project screen: 'active' runs, 'paused' waits, 'stopped' is final.
+  let projState = 'active';
+  function projCtl(state) {
+    projState = state || 'active';
+    const pz = $('#pdpause'), sp = $('#pdstop'), msg = $('#pdctlMsg');
+    const runB = $('#pdrun'), scB = $('#pdscaf');
+    if (projState === 'active') {
+      if (pz) { pz.hidden = false; pz.textContent = '⏸ إيقاف مؤقت'; }
+      if (sp) sp.hidden = false;
+      if (runB) runB.disabled = false;
+      if (scB) scB.disabled = false;
+      if (msg) msg.textContent = '';
+    } else if (projState === 'paused') {
+      if (pz) { pz.hidden = false; pz.textContent = '▶ استكمال'; }
+      if (sp) sp.hidden = false;
+      if (runB) runB.disabled = true;
+      if (scB) scB.disabled = true;
+      if (msg) msg.textContent = 'متوقف مؤقتًا: خطوات البناء مقفولة لحد ما تدوس «استكمال».';
+    } else {
+      if (pz) pz.hidden = true;
+      if (sp) sp.hidden = true;
+      if (runB) runB.disabled = true;
+      if (scB) scB.disabled = true;
+      if (msg) msg.textContent = 'متوقف نهائيًا: مفيش خطوة بناء هتشتغل. ابدأ مشروع جديد لو عايز تكمل.';
+    }
   }
   function projRenderList(projects) {
     const box = $('#plist'); if (!box) return;
@@ -208,6 +246,8 @@
     // Starter files are only offered while the project is empty: after that they would overwrite
     // whatever the user wrote.
     const sc = $('#pdscaf'); if (sc) sc.hidden = !!(r.body.files && r.body.files.length);
+    projCtl(r.body.control || 'active');
+    const sc2 = $('#pdscaf'); if (sc2 && projState !== 'active') sc2.disabled = true;
     // The old default was 'node index.js' while the starter project ships app.js: the first run
     // failed with MODULE_NOT_FOUND. Use a command that works for what is actually saved.
     const cmdBox = $('#pdcmd');
@@ -228,7 +268,8 @@
     if (!cmd) { if (out) out.textContent = 'اكتب الأمر الأول.'; return; }
     pdrun.disabled = true;
     if (out) out.textContent = 'بشغّل جوه ماكينة معزولة...';
-    const r = await projApi({ action: 'run', id: projCur, command: cmd });
+    projAbort = new AbortController();
+    const r = await projApi({ action: 'run', id: projCur, command: cmd }, projAbort.signal);
     pdrun.disabled = false;
     if (!r.body || !r.body.ok) { if (out) out.textContent = (r.body && r.body.error) || 'التشغيل فشل.'; return; }
     const run = r.body.run || {};
@@ -472,7 +513,8 @@
     const msg = $('#pdprevMsg'); const box = $('#pdprevBox'); const frame = $('#pdprevF');
     pdprev.disabled = true;
     if (msg) msg.textContent = 'بجهّز المعاينة من ملفات المشروع...';
-    const r = await projApi({ action: 'preview', id: projCur });
+    projAbort = new AbortController();
+    const r = await projApi({ action: 'preview', id: projCur }, projAbort.signal);
     pdprev.disabled = false;
     if (!r.body || !r.body.ok) { if (msg) msg.textContent = (r.body && r.body.error) || 'مش قادر أجهّز المعاينة.'; return; }
     if (frame) frame.srcdoc = r.body.html;
@@ -485,13 +527,41 @@
     const msg = $('#pdprevMsg');
     pdscaf.disabled = true;
     if (msg) msg.textContent = 'بكتب ملفات البداية...';
-    const r = await projApi({ action: 'scaffold', id: projCur });
+    projAbort = new AbortController();
+    const r = await projApi({ action: 'scaffold', id: projCur }, projAbort.signal);
     pdscaf.disabled = false;
     if (!r.body || !r.body.ok) { if (msg) msg.textContent = (r.body && r.body.error) || 'مش قادر أكتب الملفات.'; return; }
     if (msg) msg.textContent = 'اتكتب ' + r.body.written + ' ملف. اضغط معاينة.';
     pdscaf.hidden = true;
     await projOpen(projCur);
     if (msg) msg.textContent = 'اتكتب ' + r.body.written + ' ملف. اضغط «معاينة المشروع».';
+  };
+
+  const pdpause = $('#pdpause');
+  if (pdpause) pdpause.onclick = async function () {
+    if (!projCur) return;
+    const want = projState === 'paused' ? 'resume' : 'pause';
+    const msg = $('#pdctlMsg');
+    pdpause.disabled = true;
+    const r = await projApi({ action: 'control', id: projCur, control: want });
+    pdpause.disabled = false;
+    if (!r.body || !r.body.ok) { if (msg) msg.textContent = (r.body && r.body.error) || 'مش قادر أغيّر حالة المشروع.'; return; }
+    projCtl(r.body.control);
+    if (msg) msg.textContent = r.body.message || '';
+  };
+  const pdstop = $('#pdstop');
+  if (pdstop) pdstop.onclick = async function () {
+    if (!projCur) return;
+    if (!confirm('إيقاف المشروع نهائيًا؟ خطوات البناء هتقفل ومش هيرجع يشتغل.')) return;
+    const msg = $('#pdctlMsg');
+    pdstop.disabled = true;
+    // The step that is running right now is cancelled too, not only the next one.
+    if (projAbort) { try { projAbort.abort(); } catch (e) {} projAbort = null; }
+    const r = await projApi({ action: 'control', id: projCur, control: 'stop' });
+    pdstop.disabled = false;
+    if (!r.body || !r.body.ok) { if (msg) msg.textContent = (r.body && r.body.error) || 'مش قادر أوقف المشروع.'; return; }
+    projCtl(r.body.control);
+    if (msg) msg.textContent = r.body.message || '';
   };
 
   const pcreateBtn = $('#pcreate');

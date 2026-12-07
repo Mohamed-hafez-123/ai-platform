@@ -19,6 +19,7 @@
 //   POST /api/builder  {action:'remove'}   -> delete a file or a whole folder
 //   POST /api/builder  {action:'board'}    -> tasks + activity + counts for the project board
 //   POST /api/builder  {action:'tasksSave'}-> write the project's task list
+//   POST /api/builder  {action:'control'}  -> pause / resume / stop a project's build steps
 //
 // Every database call uses the CALLER'S token, so row level security decides what is visible.
 // The service key is never used here: a bug in this file must not be able to read another user's
@@ -109,6 +110,33 @@ export default async function handler(req, res) {
   };
   const touchProject = (id) => rest('builder_projects?id=eq.' + id, { method: 'PATCH', body: JSON.stringify({ updated_at: new Date().toISOString() }) });
 
+  // ---- pause / resume / stop ------------------------------------------------------------------
+  // A "build step" is a real server call: writing the starter files, or running one command inside
+  // the isolated machine. The control state lives in the project's reserved '.builder/' folder, so
+  // it needs no new table and no schema change, and the refusal below comes from the saved state
+  // rather than from the page: a paused project cannot be built even by calling the API directly.
+  const STATE_PATH = '.builder/state.json';
+  const readState = async (id) => {
+    const r = await rest('builder_files?project_id=eq.' + id + '&path=eq.' + encodeURIComponent(STATE_PATH) + '&select=content');
+    const rows = await r.json().catch(() => null);
+    if (!r.ok || !Array.isArray(rows) || !rows.length) return { build: 'active', at: null, prev: null };
+    try {
+      const j = JSON.parse(rows[0].content || '{}');
+      return { build: ['active', 'paused', 'stopped'].includes(j.build) ? j.build : 'active', at: j.at || null, prev: j.prev || null };
+    } catch { return { build: 'active', at: null, prev: null }; }
+  };
+  const writeState = (id, state) => rest('builder_files?on_conflict=project_id,path', {
+    method: 'POST',
+    headers: { Prefer: 'resolution=merge-duplicates,return=minimal' },
+    body: JSON.stringify([{ project_id: id, path: STATE_PATH, content: JSON.stringify(state), bytes: Buffer.byteLength(JSON.stringify(state), 'utf8') }]),
+  });
+  const blockBuild = async (id) => {
+    const st = await readState(id);
+    if (st.build === 'paused') return { status: 409, body: { ok: false, control: 'paused', error: 'المشروع متوقف مؤقتًا. اضغط «استكمال» وبعدها جرّب تاني.' } };
+    if (st.build === 'stopped') return { status: 409, body: { ok: false, control: 'stopped', error: 'المشروع متوقف نهائيًا. ابدأ مشروع جديد لو عايز تكمل.' } };
+    return null;
+  };
+
   // ---- projects: every call runs as the caller, so RLS is the isolation, not our code ----
   const raw = String(req.headers.authorization || '');
   const token = raw.slice(7).trim();
@@ -149,7 +177,8 @@ export default async function handler(req, res) {
     const files = await f.json().catch(() => []);
     // The builder's own bookkeeping (.builder/) is never part of the user's file list.
     const mine = (Array.isArray(files) ? files : []).filter(x => !String(x.path).startsWith('.builder/'));
-    return res.json({ ok: true, project: rows[0], files: mine });
+    const ctl = await readState(id);
+    return res.json({ ok: true, project: rows[0], files: mine, control: ctl.build, controlAt: ctl.at });
   }
 
   if (action === 'saveFiles') {
@@ -362,10 +391,35 @@ export default async function handler(req, res) {
     return res.json({ ok: true, path, removed: source.length });
   }
 
+  // Pause, resume, stop. Nothing here touches the saved files: it only decides whether build steps
+  // are allowed to run, and the answer is stored with the project.
+  if (action === 'control') {
+    const id = String(body.id || '');
+    const want = String(body.control || '');
+    if (!/^[0-9a-f-]{36}$/i.test(id)) return res.status(400).json({ ok: false, error: 'معرّف المشروع غلط' });
+    if (!['pause', 'resume', 'stop'].includes(want)) return res.status(400).json({ ok: false, error: 'أمر غير معروف' });
+    const pj = await rest('builder_projects?id=eq.' + id + '&select=id');
+    const pjRows = await pj.json().catch(() => null);
+    if (!pj.ok || !Array.isArray(pjRows) || !pjRows[0]) return res.status(404).json({ ok: false, error: 'المشروع مش موجود' });
+    const st = await readState(id);
+    if (want === 'resume' && st.build === 'stopped') return res.status(409).json({ ok: false, control: 'stopped', error: 'المشروع متوقف نهائيًا، مينفعش يرجع يشتغل. ابدأ مشروع جديد.' });
+    const next = want === 'pause' ? 'paused' : want === 'stop' ? 'stopped' : 'active';
+    const at = new Date().toISOString();
+    const w = await writeState(id, { build: next, at, prev: next === 'active' ? null : (st.build || 'active') });
+    if (!w.ok) return res.status(502).json({ ok: false, error: 'مش قادر أحفظ حالة المشروع دلوقتي' });
+    await touchProject(id);
+    const message = next === 'paused' ? 'المشروع متوقف مؤقتًا: خطوات البناء مقفولة لحد ما تدوس «استكمال».'
+      : next === 'stopped' ? 'المشروع اتوقف نهائيًا: خطوات البناء مقفولة خلاص.'
+      : 'المشروع رجع يشتغل.';
+    return res.json({ ok: true, control: next, at, message });
+  }
+
   // Real starter files, so a project has something to show and run the moment it exists.
   if (action === 'scaffold') {
     const id = String(body.id || '');
     if (!/^[0-9a-f-]{36}$/i.test(id)) return res.status(400).json({ ok: false, error: 'معرّف المشروع غلط' });
+    const blockedS = await blockBuild(id);
+    if (blockedS) return res.status(blockedS.status).json(blockedS.body);
     const pj = await rest('builder_projects?id=eq.' + id + '&select=*');
     const pjRows = await pj.json().catch(() => null);
     if (!pj.ok || !Array.isArray(pjRows) || !pjRows[0]) return res.status(404).json({ ok: false, error: 'المشروع مش موجود' });
@@ -399,6 +453,8 @@ export default async function handler(req, res) {
     const id = String(body.id || '');
     const cmd = String(body.command || '').slice(0, 2000);
     if (!/^[0-9a-f-]{36}$/i.test(id)) return res.status(400).json({ ok: false, error: 'معرّف المشروع غلط' });
+    const blockedR = await blockBuild(id);
+    if (blockedR) return res.status(blockedR.status).json(blockedR.body);
     if (!cmd) return res.status(400).json({ ok: false, error: 'اكتب الأمر اللي عايز تشغله' });
     // Per-user daily ceiling, counted from the caller's own runs today (UTC, same reset as models).
     const dayStart = new Date().toISOString().slice(0, 10) + 'T00:00:00Z';
