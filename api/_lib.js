@@ -183,16 +183,21 @@ export function rateLimit(req, res, max = 30, windowMs = 600000) {
 const SB_URL = process.env.SUPABASE_URL || 'https://giulbepopzghtzvqaudt.supabase.co';
 const SB_ANON = process.env.SUPABASE_ANON_KEY || 'sb_publishable_oLJMfrkc2P1Qsz5JC9KSJg_yCDpyAlr';
 // Limits, env-tunable. Per-account caps are the real guard; the global number is only a
-// last-resort breaker for the whole platform. Measured free ceilings (Dec 2026):
-// Cloudflare Workers AI 10,000 Neurons/day (~700 typical replies), OpenRouter free models
-// 20 req/min and 50 req/day per account, both reset at 00:00 UTC.
+// last-resort breaker for the whole platform. Free ceilings measured/read (Dec 2026):
+// Cloudflare Workers AI 10,000 Neurons/day for the whole account (about 400-475 short replies on
+// the 8B model, far fewer on the 70B), OpenRouter free models have their own per-account daily
+// cap, Gemini free tier is a per-project requests/day cap per model, and every provider resets
+// at 00:00 UTC. The platform's total free capacity is therefore in the low thousands of replies
+// a day, which is why one account cannot be promised thousands: the per-account number below is
+// the slice that stays safe with a handful of accounts, and the global number is what the
+// providers can actually absorb in a day.
 const num = (v, d) => { const n = Number(v); return Number.isFinite(n) && n > 0 ? n : d; };
 // One counter per account per day (chat, agent steps and images all draw from it), so the number
 // the user sees is the number that applies. LIMIT_CHAT stays as an alias for older configs.
 const DAILY = {
-  user: num(process.env.LIMIT_USER, num(process.env.LIMIT_CHAT, 40)),
+  user: num(process.env.LIMIT_USER, num(process.env.LIMIT_CHAT, 250)),
   guest: num(process.env.LIMIT_GUEST, 10),
-  global: num(process.env.LIMIT_GLOBAL, 600),
+  global: num(process.env.LIMIT_GLOBAL, 800),
   kb: num(process.env.LIMIT_KB, 200),
   // Abuse backstop for guests: a forged device id must not be enough to dodge the limit, so every
   // guest request also counts against its IP with a much higher ceiling.
@@ -202,6 +207,9 @@ const DAILY = {
   // an open tap on the free model quotas.
   globalFallback: num(process.env.LIMIT_GLOBAL_FALLBACK, 50),
 };
+// The same numbers, exported so /api/usage and the app show exactly what the limiter enforces
+// instead of a second copy that can drift.
+export const LIMITS = { account: DAILY.user, guest: DAILY.guest, platform: DAILY.global, kb: DAILY.kb };
 // Per-instance, per-UTC-day allowance used only while the shared counter is unreachable.
 const LOCAL_FALLBACK = { day: '', n: 0 };
 function localFallback() {
@@ -273,7 +281,10 @@ export async function quota(req, res, kind = 'chat') {
     // so the number can only ever be their own. Guests keep the device/IP counter.
     let mine;
     if (signed) {
-      const k = kind === 'kb' ? 'kb' : (kind === 'image' ? 'image' : (kind === 'agent' ? 'agent' : 'chat'));
+      // One counter per account: chat, agent steps and images all draw from the same daily number,
+      // so the number the app shows is the number that actually applies. The knowledge base keeps
+      // its own, higher ceiling.
+      const k = kind === 'kb' ? 'kb' : 'chat';
       mine = await rpc('bump_user', { p_kind: k });
       if (!mine.ok || typeof mine.v !== 'number' || mine.v < 0) mine = await rpc('bump_usage', { p_key: key });
     } else {
