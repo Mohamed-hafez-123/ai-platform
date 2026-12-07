@@ -913,6 +913,73 @@ export default async function handler(req, res) {
     }
   }
 
+  // ربط قواعد البيانات: المستخدم بيكتب جداوله، والتطبيق بيكتب له SQL حقيقي في ملف المشروع.
+  // التطبيق مش بينفّذ أي SQL على قاعدة بيانات — الملف للمراجعة والتشغيل عند المستخدم.
+  if (action === 'dbSave') {
+    const id = String(body.id || '');
+    if (!/^[0-9a-f-]{36}$/i.test(id)) return res.status(400).json({ ok: false, error: 'معرّف المشروع غلط' });
+    const raw = String(body.schema || '').slice(0, 4000);
+    const tables = [];
+    for (const line of raw.split('\n')) {
+      const t = line.trim();
+      if (!t || t.charAt(0) === '#') continue;
+      const m = t.match(/^([A-Za-z_][A-Za-z0-9_]{0,40})\s*:\s*(.+)$/);
+      if (!m) continue;
+      const cols = m[2].split(',').map(x => x.trim()).filter(Boolean).slice(0, 24).map(x => {
+        const parts = x.split(/\s+/);
+        const name = String(parts[0] || '').replace(/[^A-Za-z0-9_]/g, '');
+        const type = String(parts[1] || 'text').toLowerCase().replace(/[^a-z]/g, '');
+        const pk = parts.indexOf('pk') > -1 || /primary/i.test(x);
+        const notnull = parts.indexOf('notnull') > -1 || /not\s*null/i.test(x);
+        return { name, type, pk, notnull };
+      }).filter(c => c.name);
+      if (cols.length) tables.push({ name: m[1], columns: cols });
+    }
+    if (!tables.length) return res.status(400).json({ ok: false, error: 'اكتب جدول واحد على الأقل بالشكل: notes: id uuid pk, title text' });
+    const capped = tables.slice(0, 12);
+    const TYPES = { text: 'text', varchar: 'text', string: 'text', int: 'integer', integer: 'integer', bigint: 'bigint', number: 'numeric', numeric: 'numeric', decimal: 'numeric', bool: 'boolean', boolean: 'boolean', date: 'timestamptz', datetime: 'timestamptz', timestamptz: 'timestamptz', uuid: 'uuid', json: 'jsonb', jsonb: 'jsonb', float: 'numeric', real: 'numeric' };
+    const sql = capped.map(tb => {
+      const cols = tb.columns.map(c => {
+        const ty = TYPES[c.type] || 'text';
+        const bits = ['  ' + c.name + ' ' + ty];
+        if (c.pk) bits.push('primary key');
+        if (c.notnull && !c.pk) bits.push('not null');
+        if (c.pk && ty === 'uuid') bits.push('default gen_random_uuid()');
+        if (ty === 'timestamptz') bits.push('default now()');
+        return bits.join(' ');
+      });
+      return 'create table if not exists ' + tb.name + ' (\n' + cols.join(',\n') + '\n);';
+    }).join('\n\n') + '\n';
+    const rows2 = [
+      { project_id: id, path: '.builder/db.json', content: JSON.stringify({ tables: capped, at: new Date().toISOString() }), bytes: 0 },
+      { project_id: id, path: 'db/schema.sql', content: sql, bytes: Buffer.byteLength(sql, 'utf8') },
+    ];
+    const w = await rest('builder_files?on_conflict=project_id,path', {
+      method: 'POST',
+      headers: { Prefer: 'resolution=merge-duplicates,return=minimal' },
+      body: JSON.stringify(rows2),
+    });
+    if (!w.ok) return res.status(502).json({ ok: false, error: 'مش قادر أحفظ الجداول دلوقتي' });
+    await touchProject(id);
+    return res.json({
+      ok: true, tables: capped.length, file: 'db/schema.sql', sql,
+      honest: 'الـSQL اتكتب في ملف المشروع للمراجعة — التطبيق مش بينفّذه على قاعدة بياناتك.',
+    });
+  }
+
+  if (action === 'dbGet') {
+    const id = String(body.id || '');
+    if (!/^[0-9a-f-]{36}$/i.test(id)) return res.status(400).json({ ok: false, error: 'معرّف المشروع غلط' });
+    const r = await rest('builder_files?project_id=eq.' + id + '&path=eq.' + encodeURIComponent('.builder/db.json') + '&select=content');
+    const rows3 = await r.json().catch(() => null);
+    if (!r.ok || !Array.isArray(rows3) || !rows3.length) return res.json({ ok: true, tables: 0, schema: '' });
+    let j = {};
+    try { j = JSON.parse(rows3[0].content || '{}'); } catch { j = {}; }
+    const tables = Array.isArray(j.tables) ? j.tables : [];
+    const schema = tables.map(tb => tb.name + ': ' + (tb.columns || []).map(c => c.name + ' ' + c.type + (c.pk ? ' pk' : '')).join(', ')).join('\n');
+    return res.json({ ok: true, tables: tables.length, schema });
+  }
+
   // تقدير الحجم: أرقام من الخطة والملفات الحقيقية — مش وعد بوقت.
   if (action === 'estimate') {
     const id = String(body.id || '');

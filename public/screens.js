@@ -66,6 +66,12 @@
     '<div class="filerow"><button type="button" id="pdauto" class="genbtn">🤖 نفّذ الخطة تلقائيًا</button></div>' +
     '<div id="pdautofixBox" class="facts" hidden></div>' +
     '<button type="button" id="pdscaf" class="ghost" hidden>🧱 جهّز ملفات البداية</button>' +
+    '<div class="sty-h">قاعدة البيانات</div>' +
+    '<div class="pbox"><b>جداول المشروع</b>'
+    + '<div class="hint">كل سطر جدول بالشكل: الاسم: عمود نوع, عمود نوع — مثال: notes: id uuid pk, title text, created_at timestamptz</div>'
+    + '<textarea id="dbschema" rows="4" spellcheck="false" autocapitalize="off" autocomplete="off" placeholder="notes: id uuid pk, title text"></textarea>'
+    + '<div class="filerow"><button type="button" id="dbsave" class="genbtn">🗄 احفظ واعمل SQL</button><button type="button" id="dbget" class="ghost">📥 هات المحفوظ</button></div>'
+    + '<div id="dbmsg" class="hint"></div></div>' +
     '<div class="filerow"><button type="button" id="pdest" class="ghost">📐 تقدير الحجم</button></div>' +
     '<div id="pdestBox" class="facts" hidden></div>' +
     '<div class="sty-h">الربط بـGitHub</div>' +
@@ -587,6 +593,43 @@
       box.appendChild(n);
     }
     await projOpen(projCur);
+  };
+
+  // قاعدة البيانات: المستخدم بيكتب جداوله، والسيرفر بيكتب SQL في ملف المشروع.
+  const dbsave = $('#dbsave');
+  if (dbsave) dbsave.onclick = async function () {
+    if (!projCur) return;
+    const msg = $('#dbmsg');
+    const schema = ($('#dbschema').value || '').trim();
+    if (!schema) { msg.textContent = 'اكتب جدول واحد على الأقل.'; return; }
+    dbsave.disabled = true;
+    msg.textContent = 'بحفظ وبيجهّز الـSQL...';
+    const r = await projApi({ action: 'dbSave', id: projCur, schema: schema });
+    dbsave.disabled = false;
+    if (!r.body || !r.body.ok) { msg.textContent = (r.body && r.body.error) || 'مش قادر أحفظ دلوقتي.'; return; }
+    const v = r.body;
+    msg.innerHTML = '';
+    const d = document.createElement('div');
+    d.textContent = 'اتحفظ ' + v.tables + ' جدول، والـSQL اتكتب في ' + v.file;
+    msg.appendChild(d);
+    const pre = document.createElement('pre');
+    pre.style.whiteSpace = 'pre-wrap';
+    pre.style.fontSize = '12px';
+    pre.textContent = v.sql;
+    msg.appendChild(pre);
+    const n = document.createElement('div');
+    n.className = 'hint';
+    n.textContent = v.honest || '';
+    msg.appendChild(n);
+  };
+  const dbget = $('#dbget');
+  if (dbget) dbget.onclick = async function () {
+    if (!projCur) return;
+    const msg = $('#dbmsg');
+    const r = await projApi({ action: 'dbGet', id: projCur });
+    if (!r.body || !r.body.ok) { msg.textContent = 'مفيش جداول محفوظة لسه.'; return; }
+    if (r.body.schema) $('#dbschema').value = r.body.schema;
+    msg.textContent = r.body.tables ? ('فيه ' + r.body.tables + ' جدول محفوظ.') : 'مفيش جداول محفوظة لسه.';
   };
 
   // تقدير الحجم: أرقام من الخطة والملفات الحقيقية.
