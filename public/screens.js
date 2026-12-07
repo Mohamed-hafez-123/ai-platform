@@ -279,12 +279,20 @@
       // project the user worked on last, and only fall back to the list when there is none.
       let last = null;
       try { last = localStorage.projLast || null; } catch (e) {}
-      if (!last) {
-        view('proj');
-        const m = $('#pmsg'); if (m) m.textContent = 'افتح مشروع من القائمة، وبعدها اللوحة هتفتح على طول.';
-        return;
-      }
-      Promise.resolve(projOpen(last)).then(function () {
+      // No remembered project: take the newest one the account has, so the drawer button opens a
+      // board instead of landing on the list. Only a user with no projects at all sees the list.
+      Promise.resolve(last ? last : projApi({ action: 'list' }).then(function (r) {
+        const first = (r && r.body && Array.isArray(r.body.projects) && r.body.projects[0]) || null;
+        if (!first) {
+          view('proj');
+          const m = $('#pmsg'); if (m) m.textContent = 'اعمل مشروع الأول، وبعدها اللوحة هتفتح على طول.';
+          return null;
+        }
+        return first.id;
+      })).then(function (id) {
+        if (!id) return null;
+        return projOpen(id);
+      }).then(function () {
         if (!projCur) return;
         return boardOpen(projCur);
       }).then(function () {
