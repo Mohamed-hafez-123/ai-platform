@@ -66,34 +66,34 @@
     '<div class="filerow"><button type="button" id="pdauto" class="genbtn">🤖 نفّذ الخطة تلقائيًا</button></div>' +
     '<div id="pdautofixBox" class="facts" hidden></div>' +
     '<button type="button" id="pdscaf" class="ghost" hidden>🧱 جهّز ملفات البداية</button>' +
-    '<div class="sty-h">مختبر الـAPI</div>' +
+    '<div class="sty-h" id="sec-api">مختبر الـAPI</div>' +
     '<div class="pbox"><b>ابعت طلب</b>'
     + '<div class="hint">عنوان + نوع الطلب، وبيرجّع الحالة والوقت وأول جزء من الرد. التوكنات مش بتتبعت من هنا.</div>'
     + '<input id="apurl" autocapitalize="off" autocomplete="off" spellcheck="false" placeholder="https://api.example.com/items">'
     + '<div class="filerow"><button type="button" id="apget" class="ghost">GET</button><button type="button" id="appost" class="ghost">POST</button></div>'
     + '<textarea id="appay" rows="3" spellcheck="false" placeholder="{&quot;name&quot;:&quot;test&quot;}"></textarea>'
     + '<div id="apmsg" class="hint"></div></div>' +
-    '<div class="sty-h">فاحص المواقع</div>' +
+    '<div class="sty-h" id="sec-inspect">فاحص المواقع</div>' +
     '<div class="pbox"><b>افحص صفحة</b>'
     + '<div class="hint">بيفحص صفحة واحدة من برّه: الحالة، السرعة، العنوان، الموبايل، الصور من غير alt.</div>'
     + '<input id="scurl" autocapitalize="off" autocomplete="off" spellcheck="false" placeholder="example.com">'
     + '<button type="button" id="scgo" class="genbtn">🔎 افحص الصفحة</button>'
     + '<div id="scmsg" class="hint"></div></div>' +
-    '<div class="sty-h">استوديو العروض</div>' +
+    '<div class="sty-h" id="sec-slides">استوديو العروض</div>' +
     '<div class="pbox"><b>اعمل عرض</b>'
     + '<div class="hint">سطر عنوان، وبعده السطور. أي سطر بينتهي بنقطتين (:) يبدأ شريحة جديدة.</div>'
     + '<input id="sltitle" autocapitalize="off" autocomplete="off" spellcheck="false" placeholder="عنوان العرض">'
     + '<textarea id="sllines" rows="4" spellcheck="false" placeholder="مقدمة:\nمشروع بيبيع كتب\nليه احنا:\nسعر أقل"></textarea>'
     + '<button type="button" id="slgo" class="genbtn">🎬 اعمل العرض</button>'
     + '<div id="slmsg" class="hint"></div></div>' +
-    '<div class="sty-h">استوديو الهوية</div>' +
+    '<div class="sty-h" id="sec-brand">استوديو الهوية</div>' +
     '<div class="pbox"><b>هوية المشروع</b>'
     + '<div class="hint">اسم + لون + خط، ويتكتب theme/brand.css في المشروع.</div>'
     + '<input id="brname" autocapitalize="off" autocomplete="off" spellcheck="false" placeholder="اسم المشروع">'
     + '<input id="brcolor" autocapitalize="off" autocomplete="off" spellcheck="false" placeholder="#7c5cff" value="#7c5cff">'
     + '<div class="filerow"><button type="button" id="brmodern" class="ghost">خط حديث</button><button type="button" id="brclassic" class="ghost">كلاسيك</button><button type="button" id="brbold" class="ghost">عريض</button></div>'
     + '<div id="brmsg" class="hint"></div></div>' +
-    '<div class="sty-h">مصمم الواجهات</div>' +
+    '<div class="sty-h" id="sec-ui">مصمم الواجهات</div>' +
     '<div class="pbox"><b>اعمل صفحة كاملة</b>'
     + '<div class="hint">بيكتب صفحة HTML كاملة (موبايل أولًا) في مجلد pages.</div>'
     + '<div class="filerow"><button type="button" id="uihome" class="ghost">الرئيسية</button><button type="button" id="uilist" class="ghost">قائمة</button></div>'
@@ -1107,6 +1107,28 @@
     await saveOpenFile(fileCur, inst.getValue());
   };
 
+  // Tools that live inside the project screen open that screen and jump to their own section,
+  // so a drawer row never says «لسه بتتبني» about something that already works.
+  window.openProjSection = async function (name) {
+    const jump = function () {
+      const el = document.querySelector('#sec-' + name);
+      if (!el) return false;
+      try { el.scrollIntoView({ block: 'start' }); } catch (e) {}
+      return true;
+    };
+    if (!projCur) {
+      const r = await projApi({ action: 'list' });
+      const list = (r.body && r.body.projects) || [];
+      if (!list.length) { toast('اعمل مشروع الأول من «مشاريعي» وبعدها ارجع للأداة دي.'); return; }
+      window.openProject(list[0].id);
+      await new Promise(function (res) { setTimeout(res, 1400); });
+    } else {
+      if (window.showView) window.showView('proj');
+      await new Promise(function (res) { setTimeout(res, 350); });
+    }
+    jump();
+  };
+
   // ---- file management: new file, new folder, rename, delete --------------------------------
   // Each one is a server action on builder_files, and the list is rebuilt from the server right
   // after, so what is on screen is what is saved. The reserved .builder/ folder is refused by the
@@ -1151,7 +1173,15 @@
     box.hidden = false;
     const t = $('#pdfrnt');
     if (t) t.textContent = String(path).endsWith('/') ? 'المجلد: ' + String(path).replace(/\/$/, '') : 'الملف: ' + path;
-    const i = $('#pdfrnp'); if (i) { i.value = String(path).replace(/\/$/, ''); try { i.focus(); } catch (e) {} }
+    const i = $('#pdfrnp');
+    if (i) {
+      i.value = String(path).replace(/\/$/, '');
+      // select() so typing replaces the old name: on a phone the keyboard sometimes keeps the
+      // old text, and then «تم» sent the old name and the app claimed a rename that never happened.
+      try { i.focus(); i.select(); } catch (e) {}
+      setTimeout(function () { try { i.focus(); i.select(); } catch (e) {} }, 150);
+    }
+    try { box.scrollIntoView({ block: 'center' }); } catch (e) {}
     const m = $('#pdfrnm'); if (m) m.textContent = '';
   }
   function renClose() { const box = $('#pdfrn'); if (box) box.hidden = true; renFrom = null; }
@@ -1167,6 +1197,10 @@
     // الاسم لوحده معناه نفس المجلد: الملف اللي في src/ لو اتعمله rename لـ app.js يفضل في src/.
     if (wasFile && String(renFrom).indexOf('/') > -1 && to.indexOf('/') < 0) {
       to = String(renFrom).slice(0, String(renFrom).lastIndexOf('/') + 1) + to;
+    }
+    if (to === String(renFrom) || to === String(renFrom).replace(/\/+$/, '')) {
+      if (m) m.textContent = 'الاسم زي ما هو — اكتب اسم جديد الأول.';
+      return;
     }
     pdfrnok.disabled = true;
     if (m) m.textContent = 'بغيّر الاسم...';
@@ -1187,6 +1221,7 @@
     const made = r.body.path;
     renClose();
     await projOpen(projCur);
+    if (!r.body.moved) { fileMsg('مفيش تغيير: الاسم لسه زي ما هو.'); return; }
     if (wasFile) await fileOpen(made);
     fileMsg('اتغيّر الاسم لـ: ' + made);
   };

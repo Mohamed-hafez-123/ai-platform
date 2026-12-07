@@ -194,7 +194,6 @@
     clearTimeout(noticeT);
     noticeT = setTimeout(function () { if (noticeEl) noticeEl.hidden = true; }, 2600);
   }
-  const soonPal = (name) => notice('«' + name + '» لسه بتتبني — مش جاهزة بعد.');
   wire('drBoard', () => { shut(); window.openBoard && window.openBoard('top'); });
   wire('drTasks', () => { shut(); window.openBoard && window.openBoard('tasks'); });
   wire('drAct', () => { shut(); window.openBoard && window.openBoard('activity'); });
@@ -210,9 +209,11 @@
   wire('drSummary', openToolRow('sum'));
   // الملاحظات بتتعمل جوه المشروع نفسه، فالصف بيقول مكانها بدل ما يقول «لسه بتتبني».
   wire('drFeedback', () => notice('استوديو الملاحظات جوه المشروع: افتح مشروعك من «مشاريعي» وهتلاقي قسم «الملاحظات».'));
-  [['drInspect', 'فاحص المواقع'], ['drUi', 'مصمم الواجهات'],
-   ['drBrand', 'استوديو الهوية'], ['drSlides', 'استوديو العروض'], ['drApi', 'مختبر API']
-  ].forEach(([id, name]) => wire(id, () => soonPal(name)));
+  // These five are sections inside the project screen, so the row opens the project and jumps
+  // there. Before this they said «لسه بتتبني» while the section was working inside the project.
+  [['drInspect', 'inspect'], ['drUi', 'ui'], ['drBrand', 'brand'],
+   ['drSlides', 'slides'], ['drApi', 'api']
+  ].forEach(([id, sec]) => wire(id, () => { shut(); if (window.openProjSection) window.openProjSection(sec); }));
 })();
 
 // Drawer scroll hint: «بناء المشاريع» and «مشاريعي» sit below the fold on a phone, so a thin line
