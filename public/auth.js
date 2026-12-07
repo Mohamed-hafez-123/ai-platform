@@ -131,7 +131,11 @@
   $('#auGh').onclick = () => sb.auth.signInWithOAuth({ provider: 'github', options: { redirectTo: location.origin + '/' } });
   if (GOOGLE_ON) $('#auGg').onclick = async () => {
     // A disabled provider or a blocked popup used to leave the button looking dead: say what happened.
-    msg('جارٍ التحويل إلى Google...');
+    // Google asks for email and password whenever its own session is missing, which is normal inside
+    // an installed app (standalone): that webview does not share the browser's Google login. Say so up
+    // front, so Google's own sign-in page is not mistaken for the app's email form.
+    const standalone = (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true;
+    msg(standalone ? 'هنتحول لجوجل. لو طلب منك الإيميل والباسورد ده طبيعي: التطبيق المثبّت مش بيشارك جلسة جوجل. سجّل دخولك وهترجع هنا تلقائيًا.' : 'جارٍ التحويل إلى Google...');
     try {
       const { error } = await sb.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: location.origin + '/' } });
       if (error) msg('تعذر فتح تسجيل الدخول بجوجل: ' + (error.message || 'جرب تاني.'), 1);
