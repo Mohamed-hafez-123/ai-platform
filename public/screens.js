@@ -36,6 +36,8 @@
   const projDet = mk('<section id="projDetScr" class="view" hidden><div class="vhead">' + back + '<b id="pdt">مشروع</b><span></span></div><div class="vbody">' +
     '<div class="hint" id="pdstat"></div>' +
     '<div class="sty-h">ملفات المشروع</div><div id="pdfiles" class="facts"><div>مفيش ملفات بعد.</div></div>' +
+    '<div class="pbox" id="pdfbox" hidden><b id="pdfname">ملف</b><textarea id="pdfedit" rows="10" spellcheck="false"></textarea>' +
+    '<button type="button" id="pdfsave" class="genbtn">💾 احفظ الملف</button><div id="pdfmsg" class="hint"></div></div>' +
     '<div class="pbox"><b>أمر التشغيل</b><textarea id="pdcmd" rows="2">node index.js</textarea></div>' +
     '<button type="button" id="pdrun" class="genbtn">▶ شغّل الأمر</button><div id="pdout" class="hint"></div>' +
     '<div class="sty-h">المعاينة</div>' +
@@ -160,8 +162,13 @@
       fb.innerHTML = '';
       if (!r.body.files || !r.body.files.length) { fb.innerHTML = '<div>مفيش ملفات محفوظة للمشروع ده لسه.</div>'; }
       else (r.body.files || []).forEach(function (f) {
-        const d = document.createElement('div');
+        // A file row opens the editor: the text shown is the text saved on the server, not a copy.
+        const d = document.createElement('button');
+        d.type = 'button';
+        d.className = 'dr-item';
+        d.style.textAlign = 'right';
         d.textContent = f.path + ' · ' + (f.bytes || 0) + ' بايت';
+        d.onclick = function () { fileOpen(f.path); };
         fb.appendChild(d);
       });
     }
@@ -171,6 +178,7 @@
     const sc = $('#pdscaf'); if (sc) sc.hidden = !!(r.body.files && r.body.files.length);
     const pv = $('#pdprevBox'); if (pv) { pv.hidden = true; const f = $('#pdprevF'); if (f) f.removeAttribute('srcdoc'); }
     const pm = $('#pdprevMsg'); if (pm) pm.textContent = '';
+    const eb = $('#pdfbox'); if (eb) eb.hidden = true;
     view('projDet');
   }
   const pdrun = $('#pdrun');
@@ -186,6 +194,40 @@
     if (!r.body || !r.body.ok) { if (out) out.textContent = (r.body && r.body.error) || 'التشغيل فشل.'; return; }
     const run = r.body.run || {};
     if (out) out.textContent = 'الخروج: ' + run.exitCode + ' · ' + run.ms + 'ms · متبقي ' + r.body.left + ' أمر النهاردة\n' + (run.output || '(مفيش ناتج)');
+  };
+
+  // ---- file editing ------------------------------------------------------------------------
+  // Reading and writing one file at a time: the editor never invents content, and saving goes through
+  // the same saveFiles action the rest of the builder uses (RLS keeps it inside the caller's project).
+  let fileCur = null;
+  async function fileOpen(path) {
+    if (!projCur) return;
+    const box = $('#pdfbox'); const ta = $('#pdfedit'); const nm = $('#pdfname'); const msg = $('#pdfmsg');
+    if (!box || !ta) return;
+    if (msg) msg.textContent = 'بقرا الملف...';
+    const r = await projApi({ action: 'readFile', id: projCur, path: path });
+    if (!r.body || !r.body.ok) { if (msg) msg.textContent = (r.body && r.body.error) || 'مش قادر أقرا الملف.'; return; }
+    fileCur = path;
+    box.hidden = false;
+    if (nm) nm.textContent = path;
+    ta.value = r.body.content || '';
+    if (msg) msg.textContent = (r.body.bytes || 0) + ' بايت';
+  }
+  const pdfsave = $('#pdfsave');
+  if (pdfsave) pdfsave.onclick = async function () {
+    if (!projCur || !fileCur) return;
+    const ta = $('#pdfedit'); const msg = $('#pdfmsg');
+    if (!ta) return;
+    pdfsave.disabled = true;
+    if (msg) msg.textContent = 'بحفظ...';
+    const r = await projApi({ action: 'saveFiles', id: projCur, files: [{ path: fileCur, content: ta.value }] });
+    pdfsave.disabled = false;
+    if (!r.body || !r.body.ok) { if (msg) msg.textContent = (r.body && r.body.error) || 'مش قادر أحفظ.'; return; }
+    if (msg) msg.textContent = 'اتحفظ. اضغط «معاينة المشروع» تشوف النتيجة.';
+    // Keep the file list sizes honest after an edit without losing what is open in the editor.
+    await projOpen(projCur);
+    await fileOpen(fileCur);
+    if (msg) msg.textContent = 'اتحفظ. اضغط «معاينة المشروع» تشوف النتيجة.';
   };
 
   // ---- live preview -----------------------------------------------------------------------

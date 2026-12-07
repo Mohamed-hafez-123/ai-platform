@@ -12,6 +12,7 @@
 //   POST /api/builder  {action:'run'}      -> one real command inside the project's sandbox
 //   POST /api/builder  {action:'scaffold'} -> real starter files for a project (written by code, no model)
 //   POST /api/builder  {action:'preview'}  -> one self-contained document built from the saved files
+//   POST /api/builder  {action:'readFile'} -> the saved text of one file, for editing in the app
 //
 // Every database call uses the CALLER'S token, so row level security decides what is visible.
 // The service key is never used here: a bug in this file must not be able to read another user's
@@ -133,6 +134,18 @@ export default async function handler(req, res) {
     if (!r.ok) return res.status(502).json({ ok: false, error: 'مش قادر أحفظ الملفات دلوقتي' });
     await rest('builder_projects?id=eq.' + id, { method: 'PATCH', body: JSON.stringify({ updated_at: new Date().toISOString() }) });
     return res.json({ ok: true, saved: rows.length });
+  }
+
+  // One file's saved text, so the app can show it in an editor and write it back with saveFiles.
+  if (action === 'readFile') {
+    const id = String(body.id || '');
+    const path = String(body.path || '').slice(0, 300);
+    if (!/^[0-9a-f-]{36}$/i.test(id) || !path) return res.status(400).json({ ok: false, error: 'محتاج المشروع ومسار الملف' });
+    const f = await rest('builder_files?project_id=eq.' + id + '&path=eq.' + encodeURIComponent(path) + '&select=path,content,bytes');
+    const rows = await f.json().catch(() => null);
+    if (!f.ok || !Array.isArray(rows)) return res.status(502).json({ ok: false, error: 'مش قادر أقرا الملف' });
+    if (!rows.length) return res.status(404).json({ ok: false, error: 'الملف مش موجود' });
+    return res.json({ ok: true, path: rows[0].path, content: rows[0].content || '', bytes: rows[0].bytes || 0 });
   }
 
   // Real starter files, so a project has something to show and run the moment it exists.
