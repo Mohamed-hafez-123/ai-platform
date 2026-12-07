@@ -192,6 +192,26 @@ export default async function handler(req, res) {
     return { ok: true, version: entry };
   };
 
+  // ---- the plan the user can edit -------------------------------------------------------------
+  // The plan starts as the one generated from the idea, but the user's edits are the truth once they
+  // save them: they live in the project's reserved folder and the board builds its tasks from them.
+  const PLAN_PATH = '.builder/plan.json';
+  const readPlan = async (id) => {
+    const r = await rest('builder_files?project_id=eq.' + id + '&path=eq.' + encodeURIComponent(PLAN_PATH) + '&select=content');
+    const rows = await r.json().catch(() => null);
+    if (!r.ok || !Array.isArray(rows) || !rows.length) return null;
+    try {
+      const j = JSON.parse(rows[0].content || '{}');
+      if (!Array.isArray(j.steps) || !j.steps.length) return null;
+      return j.steps.filter(x => x && String(x.title || '').trim()).map(x => ({ title: String(x.title).slice(0, 200), doneWhen: String(x.doneWhen || '').slice(0, 200) }));
+    } catch { return null; }
+  };
+  const writePlan = (id, steps) => rest('builder_files?on_conflict=project_id,path', {
+    method: 'POST',
+    headers: { Prefer: 'resolution=merge-duplicates,return=minimal' },
+    body: JSON.stringify([{ project_id: id, path: PLAN_PATH, content: JSON.stringify({ steps: steps.slice(0, 40), at: new Date().toISOString() }), bytes: 0 }]),
+  });
+
   // ---- projects: every call runs as the caller, so RLS is the isolation, not our code ----
   const raw = String(req.headers.authorization || '');
   const token = raw.slice(7).trim();
@@ -513,26 +533,6 @@ export default async function handler(req, res) {
     await touchProject(id);
     return res.json({ ok: true, restored: rowsW.length, removed: extra.length, at: snap.at || null, note: snap.note || '' });
   }
-
-  // ---- the plan the user can edit -------------------------------------------------------------
-  // The plan starts as the one generated from the idea, but the user's edits are the truth once they
-  // save them: they live in the project's reserved folder and the board builds its tasks from them.
-  const PLAN_PATH = '.builder/plan.json';
-  const readPlan = async (id) => {
-    const r = await rest('builder_files?project_id=eq.' + id + '&path=eq.' + encodeURIComponent(PLAN_PATH) + '&select=content');
-    const rows = await r.json().catch(() => null);
-    if (!r.ok || !Array.isArray(rows) || !rows.length) return null;
-    try {
-      const j = JSON.parse(rows[0].content || '{}');
-      if (!Array.isArray(j.steps) || !j.steps.length) return null;
-      return j.steps.filter(x => x && String(x.title || '').trim()).map(x => ({ title: String(x.title).slice(0, 200), doneWhen: String(x.doneWhen || '').slice(0, 200) }));
-    } catch { return null; }
-  };
-  const writePlan = (id, steps) => rest('builder_files?on_conflict=project_id,path', {
-    method: 'POST',
-    headers: { Prefer: 'resolution=merge-duplicates,return=minimal' },
-    body: JSON.stringify([{ project_id: id, path: PLAN_PATH, content: JSON.stringify({ steps: steps.slice(0, 40), at: new Date().toISOString() }), bytes: 0 }]),
-  });
 
   // Pause, resume, stop. Nothing here touches the saved files  // Pause, resume, stop. Nothing here touches the saved files: it only decides whether build steps
   // are allowed to run, and the answer is stored with the project.
