@@ -291,7 +291,7 @@
     if (st) st.classList.toggle('on', standalone);
     [planH, planBox, planSave, planMsg].forEach(function (el) { if (el) el.hidden = standalone; });
     if (msg) msg.textContent = standalone
-      ? 'وضع مستقل: الملفات والماكينة والمعاينة بس — الخطة والخطوات مخفية.'
+      ? 'وضع مستقل: الملفات والماكينة بس — الخطة والخطوات مخفية.'
       : 'وضع موجّه: الخطة والخطوات ولوحة المشروع بتمشي معاك.';
   }
 
@@ -457,8 +457,7 @@
       st.innerHTML = '';
       [['الإنجاز', (c2.percent || 0) + '% · ' + (c2.done || 0) + ' من ' + (c2.tasks || 0) + ' مهمة'],
        ['الملفات', (c2.files || 0) + ' ملف · ' + Math.round((c2.bytes || 0) / 1024) + ' كيلوبايت'],
-       ['التشغيلات', (c2.runs || 0) + (b.lastRun ? (' · آخر واحد: ' + (b.lastRun.status === 'ok' ? 'نجح' : b.lastRun.status === 'failed' ? 'فشل' : b.lastRun.status)) : '')],
-       ['المعاينة', b.hasHtml ? 'جاهزة (فيها ملف HTML)' : 'محتاجة ملف HTML']].forEach(function (row) {
+       ['التشغيلات', (c2.runs || 0) + (b.lastRun ? (' · آخر واحد: ' + (b.lastRun.status === 'ok' ? 'نجح' : b.lastRun.status === 'failed' ? 'فشل' : b.lastRun.status)) : '')]].forEach(function (row) {
         const d = document.createElement('div'); d.textContent = row[0] + ': ' + row[1]; st.appendChild(d);
       });
     }
