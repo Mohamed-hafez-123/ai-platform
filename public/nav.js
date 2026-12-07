@@ -162,7 +162,7 @@
     { t: 'مصمم الواجهات', ic: 'grid', soon: 'مصمم الواجهات' },
     { t: 'استوديو الهوية', ic: 'image', soon: 'استوديو الهوية' },
     { t: 'استوديو العروض', ic: 'file', soon: 'استوديو العروض' },
-    { t: 'استوديو المحتوى', ic: 'file', soon: 'استوديو المحتوى' },
+    { t: 'استوديو المحتوى', ic: 'file', fn: () => window.openTool && window.openTool('content') },
     { t: 'منسّق الأكواد', ic: 'code', fn: () => window.openTool && window.openTool('fmt') },
     { t: 'مكتبة الأكواد', ic: 'code', fn: () => window.openTool && window.openTool('snip') },
     { t: 'مختبر API', ic: 'web', soon: 'مختبر API' },

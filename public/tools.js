@@ -25,6 +25,7 @@
     fmt: ['منسّق الأكواد', '⌘'],
     snip: ['مكتبة الأكواد', '⌘'],
     sum: ['الملخص الذكي', '📝'],
+    content: ['استوديو المحتوى', '✍️'],
   };
 
   const TOOLS = {};
@@ -489,6 +490,62 @@
       };
       const cp = $('#smCopy');
       if (cp) cp.onclick = async function () { say('#smMsg', (await copy($('#smOut').value)) ? 'اتنسخ.' : 'مش قادر أنسخ.'); };
+    },
+  };
+
+  // ---- 7) استوديو المحتوى -------------------------------------------------------------------
+  // One model call, one screen: pick the format and the tone, write the topic, get text you can copy.
+  TOOLS.content = {
+    body: function () {
+      return '<div class="sty-h">الشكل</div><div class="filerow" id="cnKind">' +
+        '<button type="button" class="ghost on" data-k="linkedin">لينكدإن</button>' +
+        '<button type="button" class="ghost" data-k="tweet">تغريدة</button>' +
+        '<button type="button" class="ghost" data-k="caption">كابشن</button>' +
+        '<button type="button" class="ghost" data-k="email">إيميل</button></div>' +
+        '<div class="sty-h">النبرة</div><div class="filerow" id="cnTone">' +
+        '<button type="button" class="ghost on" data-t="ودّي">ودّي</button>' +
+        '<button type="button" class="ghost" data-t="رسمي">رسمي</button>' +
+        '<button type="button" class="ghost" data-t="تسويقي">تسويقي</button></div>' +
+        '<div class="pbox"><b>الموضوع</b><textarea id="cnTopic" rows="4" placeholder="مثال: إطلاق ميزة جديدة في تطبيق إدارة المشاريع"></textarea></div>' +
+        '<button type="button" id="cnGo" class="genbtn">✍️ اكتب</button><div id="cnMsg" class="hint"></div>' +
+        '<div class="pbox" id="cnBox" hidden><b>النص</b><textarea id="cnOut" rows="12" readonly></textarea>' +
+        '<div class="filerow"><button type="button" id="cnCopy" class="ghost">📋 انسخ</button></div></div>';
+    },
+    bind: function () {
+      let kind = 'linkedin', tone = 'ودّي';
+      const k = $('#cnKind'), t = $('#cnTone');
+      if (k) k.querySelectorAll('button').forEach((b) => { b.onclick = function () { kind = b.dataset.k; k.querySelectorAll('button').forEach((x) => x.classList.toggle('on', x === b)); }; });
+      if (t) t.querySelectorAll('button').forEach((b) => { b.onclick = function () { tone = b.dataset.t; t.querySelectorAll('button').forEach((x) => x.classList.toggle('on', x === b)); }; });
+      const rules = {
+        linkedin: 'منشور لينكدإن: 4 إلى 6 سطور قصيرة، أول سطر يشد، وفي الآخر سؤال أو دعوة للتعليق. من غير هاشتاجات كتير (2 بالكتير).',
+        tweet: 'تغريدة واحدة: أقل من 280 حرف، جملة قوية، من غير مقدمات.',
+        caption: 'كابشن إنستجرام: 2 إلى 3 سطور قصيرة + 5 هاشتاجات مناسبة.',
+        email: 'إيميل قصير: سطر موضوع في الأول يبدأ بـ«الموضوع:»، وبعده 3 فقرات قصيرة، وبعدها توقيع بسيط.',
+      };
+      const go = $('#cnGo');
+      if (!go) return;
+      go.onclick = async function () {
+        const topic = ($('#cnTopic').value || '').trim();
+        const box = $('#cnBox');
+        if (!topic) { say('#cnMsg', 'اكتب الموضوع الأول.'); box.hidden = true; return; }
+        go.disabled = true;
+        say('#cnMsg', 'بكتب...');
+        box.hidden = true;
+        const prompt = 'اكتب ' + rules[kind] + '\nالنبرة: ' + tone + '.\nالموضوع: ' + topic +
+          '\nاكتب بالعربي المصري الواضح، من غير حشو ولا كلام عن نفسك، ومن غير أي شرح قبل النص أو بعده. متخترعش أرقام أو أسماء مش موجودة في الموضوع.';
+        try {
+          const h = { 'Content-Type': 'application/json', ...(window.authHdr ? await window.authHdr() : {}) };
+          const r = await fetch(window.apiUrl ? window.apiUrl('/api/chat') : '/api/chat', { method: 'POST', headers: h, body: JSON.stringify({ messages: [{ role: 'user', content: prompt }] }) });
+          const j = await r.json().catch(() => ({}));
+          go.disabled = false;
+          if (!r.ok || !j.reply) { say('#cnMsg', j.error || 'مش قادر أكتب دلوقتي، جرب تاني.'); return; }
+          $('#cnOut').value = j.reply.trim();
+          box.hidden = false;
+          say('#cnMsg', '');
+        } catch (e) { go.disabled = false; say('#cnMsg', 'مش قادر أكتب دلوقتي، جرب تاني.'); }
+      };
+      const cp = $('#cnCopy');
+      if (cp) cp.onclick = async function () { say('#cnMsg', (await copy($('#cnOut').value)) ? 'اتنسخ.' : 'مش قادر أنسخ.'); };
     },
   };
 
