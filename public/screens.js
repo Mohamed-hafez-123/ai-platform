@@ -38,6 +38,11 @@
     '<div class="sty-h">ملفات المشروع</div><div id="pdfiles" class="facts"><div>مفيش ملفات بعد.</div></div>' +
     '<div class="pbox"><b>أمر التشغيل</b><textarea id="pdcmd" rows="2">node index.js</textarea></div>' +
     '<button type="button" id="pdrun" class="genbtn">▶ شغّل الأمر</button><div id="pdout" class="hint"></div>' +
+    '<div class="sty-h">المعاينة</div>' +
+    '<button type="button" id="pdprev" class="genbtn">🔄 معاينة المشروع</button>' +
+    '<button type="button" id="pdscaf" class="ghost" hidden>🧱 جهّز ملفات البداية</button>' +
+    '<div id="pdprevMsg" class="hint"></div>' +
+    '<div id="pdprevBox" hidden><iframe id="pdprevF" title="معاينة المشروع" sandbox="allow-scripts allow-forms allow-modals allow-popups"></iframe></div>' +
     '</div></section>');
   const tabs = mk('<nav id="tabs" hidden><button type="button" data-t="home" class="on"><i data-ic="home"></i>الرئيسية</button><button type="button" data-t="chat"><i data-ic="chat"></i>المحادثات</button><button type="button" data-t="lib"><i data-ic="grid"></i>المكتبة</button><button type="button" data-t="set"><i data-ic="gear"></i>الإعدادات</button></nav>');
   main.append(hub, img, lib, proj, projDet, tabs);
@@ -161,6 +166,11 @@
       });
     }
     const out = $('#pdout'); if (out) out.textContent = '';
+    // Starter files are only offered while the project is empty: after that they would overwrite
+    // whatever the user wrote.
+    const sc = $('#pdscaf'); if (sc) sc.hidden = !!(r.body.files && r.body.files.length);
+    const pv = $('#pdprevBox'); if (pv) { pv.hidden = true; const f = $('#pdprevF'); if (f) f.removeAttribute('srcdoc'); }
+    const pm = $('#pdprevMsg'); if (pm) pm.textContent = '';
     view('projDet');
   }
   const pdrun = $('#pdrun');
@@ -176,6 +186,41 @@
     if (!r.body || !r.body.ok) { if (out) out.textContent = (r.body && r.body.error) || 'التشغيل فشل.'; return; }
     const run = r.body.run || {};
     if (out) out.textContent = 'الخروج: ' + run.exitCode + ' · ' + run.ms + 'ms · متبقي ' + r.body.left + ' أمر النهاردة\n' + (run.output || '(مفيش ناتج)');
+  };
+
+  // ---- live preview -----------------------------------------------------------------------
+  // The iframe gets the project's own saved files as one document and runs them for real inside a
+  // sandbox. Errors the project throws come back through postMessage, so a broken project says so.
+  window.addEventListener('message', function (ev) {
+    const d = ev.data || {};
+    if (d.__bp === 'error') { const m = $('#pdprevMsg'); if (m) m.textContent = 'المشروع عمل خطأ أثناء المعاينة: ' + String(d.message || '').slice(0, 300); }
+  });
+  const pdprev = $('#pdprev');
+  if (pdprev) pdprev.onclick = async function () {
+    if (!projCur) return;
+    const msg = $('#pdprevMsg'); const box = $('#pdprevBox'); const frame = $('#pdprevF');
+    pdprev.disabled = true;
+    if (msg) msg.textContent = 'بجهّز المعاينة من ملفات المشروع...';
+    const r = await projApi({ action: 'preview', id: projCur });
+    pdprev.disabled = false;
+    if (!r.body || !r.body.ok) { if (msg) msg.textContent = (r.body && r.body.error) || 'مش قادر أجهّز المعاينة.'; return; }
+    if (frame) frame.srcdoc = r.body.html;
+    if (box) box.hidden = false;
+    if (msg) msg.textContent = 'معاينة من ' + r.body.entry + ' · ' + r.body.files + ' ملف · ' + Math.round((r.body.bytes || 0) / 1024) + ' كيلوبايت' + ((r.body.warnings && r.body.warnings.length) ? (' · ' + r.body.warnings[0]) : '');
+  };
+  const pdscaf = $('#pdscaf');
+  if (pdscaf) pdscaf.onclick = async function () {
+    if (!projCur) return;
+    const msg = $('#pdprevMsg');
+    pdscaf.disabled = true;
+    if (msg) msg.textContent = 'بكتب ملفات البداية...';
+    const r = await projApi({ action: 'scaffold', id: projCur });
+    pdscaf.disabled = false;
+    if (!r.body || !r.body.ok) { if (msg) msg.textContent = (r.body && r.body.error) || 'مش قادر أكتب الملفات.'; return; }
+    if (msg) msg.textContent = 'اتكتب ' + r.body.written + ' ملف. اضغط معاينة.';
+    pdscaf.hidden = true;
+    await projOpen(projCur);
+    if (msg) msg.textContent = 'اتكتب ' + r.body.written + ' ملف. اضغط «معاينة المشروع».';
   };
 
   const pcreateBtn = $('#pcreate');

@@ -174,3 +174,8 @@ html{--kb:0px}
 [data-theme=light] .limitcard{background:#fdecec;border-color:#f0b4b4;color:#7a2020}
 .limitcard b{font-size:14px}
 #send.locked{opacity:.5}
+/* Project Builder — live preview. Same frame tokens as the cards around it, white inside because the
+   page being previewed is the user's project, not the app. */
+#pdprevBox{margin-top:10px}
+#pdprevBox iframe{display:block;width:100%;height:62vh;min-height:300px;border:1px solid var(--line);border-radius:var(--r-md);background:#fff}
+#pdscaf{margin-top:8px}

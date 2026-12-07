@@ -10,6 +10,8 @@
 //   POST /api/builder  {action:'get'}      -> one project + its saved files
 //   POST /api/builder  {action:'saveFiles'}-> write/overwrite files for a project
 //   POST /api/builder  {action:'run'}      -> one real command inside the project's sandbox
+//   POST /api/builder  {action:'scaffold'} -> real starter files for a project (written by code, no model)
+//   POST /api/builder  {action:'preview'}  -> one self-contained document built from the saved files
 //
 // Every database call uses the CALLER'S token, so row level security decides what is visible.
 // The service key is never used here: a bug in this file must not be able to read another user's
@@ -17,6 +19,7 @@
 import { cors } from './_lib.js';
 import { getEngine, engineReady, BUILDER_LIMITS } from './_builder/engine.js';
 import { plan, canBuildToday } from './_builder/plan.js';
+import { buildPreview, scaffold } from './_builder/preview.js';
 
 const SB_URL = process.env.SUPABASE_URL || 'https://giulbepopzghtzvqaudt.supabase.co';
 const SB_ANON = process.env.SUPABASE_ANON_KEY || 'sb_publishable_oLJMfrkc2P1Qsz5JC9KSJg_yCDpyAlr';
@@ -130,6 +133,39 @@ export default async function handler(req, res) {
     if (!r.ok) return res.status(502).json({ ok: false, error: 'مش قادر أحفظ الملفات دلوقتي' });
     await rest('builder_projects?id=eq.' + id, { method: 'PATCH', body: JSON.stringify({ updated_at: new Date().toISOString() }) });
     return res.json({ ok: true, saved: rows.length });
+  }
+
+  // Real starter files, so a project has something to show and run the moment it exists.
+  if (action === 'scaffold') {
+    const id = String(body.id || '');
+    if (!/^[0-9a-f-]{36}$/i.test(id)) return res.status(400).json({ ok: false, error: 'معرّف المشروع غلط' });
+    const pj = await rest('builder_projects?id=eq.' + id + '&select=*');
+    const pjRows = await pj.json().catch(() => null);
+    if (!pj.ok || !Array.isArray(pjRows) || !pjRows[0]) return res.status(404).json({ ok: false, error: 'المشروع مش موجود' });
+    const p = plan(pjRows[0].idea, { name: pjRows[0].name });
+    const files = scaffold(pjRows[0], p).slice(0, BUILDER_LIMITS.maxFiles)
+      .map(f => ({ project_id: id, path: f.path, content: f.content.slice(0, BUILDER_LIMITS.maxFileBytes), bytes: Buffer.byteLength(f.content, 'utf8') }));
+    const w = await rest('builder_files?on_conflict=project_id,path', {
+      method: 'POST',
+      headers: { Prefer: 'resolution=merge-duplicates,return=minimal' },
+      body: JSON.stringify(files),
+    });
+    if (!w.ok) return res.status(502).json({ ok: false, error: 'مش قادر أكتب ملفات المشروع دلوقتي' });
+    await rest('builder_projects?id=eq.' + id, { method: 'PATCH', body: JSON.stringify({ status: 'scaffolded', updated_at: new Date().toISOString() }) });
+    return res.json({ ok: true, written: files.length, paths: files.map(f => f.path) });
+  }
+
+  // The live preview: the saved files, inlined into one document the page renders in a sandboxed
+  // iframe. Nothing is generated here — if the file is not saved, it is not in the preview.
+  if (action === 'preview') {
+    const id = String(body.id || '');
+    if (!/^[0-9a-f-]{36}$/i.test(id)) return res.status(400).json({ ok: false, error: 'معرّف المشروع غلط' });
+    const f = await rest('builder_files?project_id=eq.' + id + '&select=path,content&order=path&limit=' + BUILDER_LIMITS.maxFiles);
+    const files = await f.json().catch(() => null);
+    if (!f.ok || !Array.isArray(files)) return res.status(502).json({ ok: false, error: 'مش قادر أقرا ملفات المشروع' });
+    const out = buildPreview(files, { entry: body.entry });
+    if (!out.ok) return res.status(400).json(out);
+    return res.json({ ok: true, entry: out.entry, files: out.files, warnings: out.warnings, html: out.html, bytes: Buffer.byteLength(out.html, 'utf8') });
   }
 
   if (action === 'run') {
