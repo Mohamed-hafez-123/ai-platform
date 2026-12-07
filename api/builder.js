@@ -32,7 +32,7 @@
 // project.
 import { cors } from './_lib.js';
 import { getEngine, engineReady, BUILDER_LIMITS } from './_builder/engine.js';
-import { plan, clarify, architecture, designKit, componentsKit, canBuildToday } from './_builder/plan.js';
+import { plan, clarify, architecture, designKit, componentsKit, designReview, canBuildToday } from './_builder/plan.js';
 import { buildPreview, scaffold } from './_builder/preview.js';
 
 const SB_URL = process.env.SUPABASE_URL || 'https://giulbepopzghtzvqaudt.supabase.co';
@@ -294,6 +294,32 @@ export default async function handler(req, res) {
     if (!w.ok) return res.status(502).json({ ok: false, error: 'مش قادر أكتب ملفات المكوّنات دلوقتي' });
     await touchProject(id);
     return res.json({ ok: true, components: kit.components, written: rowsW.map(function (r) { return r.path; }), honest: kit.honest });
+  }
+
+  // مراجعة التصميم: تباين حقيقي + إصلاح اللون الأساسي لو مش مقروء.
+  if (action === 'designReview') {
+    const id = String(body.id || '');
+    if (!/^[0-9a-f-]{36}$/i.test(id)) return res.status(400).json({ ok: false, error: 'معرّف المشروع غلط' });
+    const tk = await rest('builder_files?project_id=eq.' + id + '&path=eq.' + encodeURIComponent('design/tokens.json') + '&select=content&limit=1');
+    const trows = await tk.json().catch(() => null);
+    if (!tk.ok || !Array.isArray(trows) || !trows[0]) return res.status(404).json({ ok: false, error: 'مفيش تصميم في المشروع لسه: اضغط «ولّد التصميم» الأول' });
+    let tokens = null;
+    try { tokens = JSON.parse(trows[0].content || '{}'); } catch { tokens = null; }
+    const rev = designReview(tokens);
+    if (!rev.ok) return res.status(400).json(rev);
+    if (!body.apply || !rev.fixed) return res.json(rev);
+    const kit = designKit(rev.fixed.style, rev.fixed.accent);
+    const rowsW = kit.files.map(function (f) {
+      return { project_id: id, path: f.path, content: f.content, bytes: Buffer.byteLength(f.content, 'utf8') };
+    });
+    const w = await rest('builder_files?on_conflict=project_id,path', {
+      method: 'POST',
+      headers: { Prefer: 'resolution=merge-duplicates,return=minimal' },
+      body: JSON.stringify(rowsW),
+    });
+    if (!w.ok) return res.status(502).json({ ok: false, error: 'مش قادر أكتب التصميم المعدّل دلوقتي' });
+    await touchProject(id);
+    return res.json({ ok: true, applied: true, checks: rev.checks, issues: rev.issues, fixed: rev.fixed, written: rowsW.map(function (r) { return r.path; }), honest: rev.honest });
   }
 
   // مصمم الواجهات: بيكتب ملفات تصميم حقيقية جوه المشروع (tokens + css + صفحة مكوّنات).

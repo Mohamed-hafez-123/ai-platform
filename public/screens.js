@@ -67,6 +67,10 @@
     '<div class="sty-h">التحكم في البناء</div>' +
     '<div class="filerow"><button type="button" id="pdpause" class="ghost">⏸ إيقاف مؤقت</button><button type="button" id="pdstop" class="ghost">⏹ إيقاف نهائي</button></div>' +
     '<div id="pdctlMsg" class="hint"></div>' +
+    '<div class="sty-h">مراجعة التصميم</div>' +
+    '<div class="filerow"><button type="button" id="pdrev" class="ghost">🔍 راجع التصميم</button><button type="button" id="pdrevfix" class="ghost" hidden>🛠 طبّق التعديل</button></div>' +
+    '<div id="pdrevBox" class="facts" hidden></div>' +
+    '<div id="pdrevMsg" class="hint"></div>' +
     '<div class="sty-h">مكوّنات تفاعلية</div>' +
     '<div class="filerow"><button type="button" id="pdcomp" class="ghost">🧩 اكتب المكوّنات في المشروع</button></div>' +
     '<div id="pdcompBox" class="facts" hidden></div>' +
@@ -881,6 +885,49 @@
 
   const pdtests = $('#pdtests');
   if (pdtests) pdtests.onclick = function () { if (window.openTool) window.openTool('tests'); };
+
+  // مراجعة التصميم: أرقام تباين حقيقية، ولو فيه لون مش مقروء بيتصلّح بضغطة.
+  async function revRun(apply) {
+    if (!projCur) return;
+    const box = $('#pdrevBox'), msg = $('#pdrevMsg'), fix = $('#pdrevfix'), btn = $('#pdrev');
+    if (btn) btn.disabled = true;
+    if (fix) fix.disabled = true;
+    if (msg) msg.textContent = apply ? 'بصلّح التصميم...' : 'بحسب التباين...';
+    const r = await projApi({ action: 'designReview', id: projCur, apply: !!apply });
+    if (btn) btn.disabled = false;
+    if (fix) fix.disabled = false;
+    if (!r.body || !r.body.ok) { if (msg) msg.textContent = (r.body && r.body.error) || 'مش قادر أراجع التصميم دلوقتي.'; return; }
+    const v = r.body;
+    if (box) {
+      box.innerHTML = '';
+      (v.checks || []).forEach(function (k) {
+        const d = document.createElement('div');
+        d.textContent = (k.ratio !== null && k.ratio >= k.min ? '✅ ' : '❌ ') + k.name + ': ' + k.ratio + ':1 (المطلوب ' + k.min + ':1)';
+        box.appendChild(d);
+      });
+      if (v.fixed && !v.applied) {
+        const d = document.createElement('div');
+        d.textContent = 'الحل: اللون الأساسي ' + v.fixed.from + ' → ' + v.fixed.accent + ' (تباين ' + v.fixed.ratioAfter + ':1)';
+        box.appendChild(d);
+      }
+      if (v.applied) {
+        const d = document.createElement('div');
+        d.textContent = 'اتصلّح: ' + (v.written || []).join(' · ');
+        box.appendChild(d);
+      }
+      const h = document.createElement('div');
+      h.textContent = v.honest || '';
+      box.appendChild(h);
+      box.hidden = false;
+    }
+    if (fix) fix.hidden = !(v.fixed && !v.applied);
+    if (msg) msg.textContent = v.applied ? 'اتحدّث التصميم في المشروع.' : '';
+    if (v.applied) await projOpen(projCur);
+  }
+  const pdrev = $('#pdrev');
+  if (pdrev) pdrev.onclick = function () { revRun(false); };
+  const pdrevfix = $('#pdrevfix');
+  if (pdrevfix) pdrevfix.onclick = function () { revRun(true); };
 
   // مكوّنات تفاعلية: مودال/تبويبات/أكورديون/رسالة، بكود حقيقي في المشروع.
   const pdcomp = $('#pdcomp');

@@ -296,3 +296,50 @@ export function componentsKit() {
     honest: 'الكود ده ملفات حقيقية في مشروعك: افتح components/demo.html أو ui.js من المحرر وعدّله زي ما تحب.',
   };
 }
+
+// مراجعة التصميم: بتحسب تباين الألوان الحقيقي (WCAG) وتقول إيه اللي مش مقروء، وبتصلّح اللون
+// الأساسي لما يبقى مش مقروء مع الأبيض. الحساب مش رأي: نفس الأرقام اللي أي فاحص تباين بيطلعها.
+const lum = (hex) => {
+  const h = String(hex || '').replace('#', '');
+  if (!/^[0-9a-f]{6}$/i.test(h)) return null;
+  const v = [0, 2, 4].map(i => parseInt(h.slice(i, i + 2), 16) / 255).map(c => (c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4)));
+  return 0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2];
+};
+const contrast = (a, b) => {
+  const la = lum(a), lb = lum(b);
+  if (la === null || lb === null) return null;
+  const hi = Math.max(la, lb), lo = Math.min(la, lb);
+  return Math.round(((hi + 0.05) / (lo + 0.05)) * 100) / 100;
+};
+const darken = (hex, step) => {
+  const h = String(hex).replace('#', '');
+  const parts = [0, 2, 4].map(i => Math.max(0, Math.round(parseInt(h.slice(i, i + 2), 16) * (1 - step))));
+  return '#' + parts.map(v => v.toString(16).padStart(2, '0')).join('');
+};
+export function designReview(tokens) {
+  const c = (tokens && tokens.color) || {};
+  if (!c.bg || !c.text) return { ok: false, error: 'مفيش تصميم في المشروع لسه: اضغط «ولّد التصميم» الأول' };
+  const checks = [
+    { name: 'النص على الخلفية', ratio: contrast(c.text, c.bg), min: 4.5 },
+    { name: 'النص الخافت على الخلفية', ratio: contrast(c.muted, c.bg), min: 3 },
+    { name: 'الأبيض على اللون الأساسي', ratio: contrast('#ffffff', c.accent), min: 4.5 },
+  ];
+  const issues = checks.filter(k => k.ratio !== null && k.ratio < k.min)
+    .map(k => k.name + ': التباين ' + k.ratio + ' والمطلوب ' + k.min + ':1');
+  let accent = c.accent;
+  let changed = false;
+  if (checks[2].ratio !== null && checks[2].ratio < 4.5) {
+    for (let i = 1; i <= 40; i++) {
+      const trial = darken(c.accent, i / 100);
+      const r = contrast('#ffffff', trial);
+      if (r !== null && r >= 4.5) { accent = trial; changed = true; break; }
+    }
+  }
+  return {
+    ok: true,
+    checks,
+    issues,
+    fixed: changed ? { style: (tokens && tokens.style) || 'modern', accent, from: c.accent, ratioAfter: contrast('#ffffff', accent) } : null,
+    honest: 'التباين محسوب بالأرقام على ألوان التصميم المحفوظة في المشروع، مش تقدير.',
+  };
+}
