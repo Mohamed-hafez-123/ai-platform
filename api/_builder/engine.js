@@ -62,7 +62,13 @@ const vercelSandbox = {
   async runCommand(handle, cmd, opts = {}) {
     const t0 = Date.now();
     const r = await handle.runCommand({ cmd: 'bash', args: ['-lc', cmd], ...(opts.cwd ? { cwd: opts.cwd } : {}) });
-    const output = typeof r.output === 'function' ? await r.output() : (r.output || '');
+    // v4 exposes stdout()/stderr(); older shapes expose output(). Support both instead of guessing.
+    let output = '';
+    if (typeof r.stdout === 'function') {
+      output = await r.stdout().catch(() => '');
+      if (typeof r.stderr === 'function') output += await r.stderr().catch(() => '');
+    } else if (typeof r.output === 'function') output = await r.output();
+    else output = r.output || '';
     return { exitCode: typeof r.exitCode === 'number' ? r.exitCode : null, output: String(output).slice(0, 20000), ms: Date.now() - t0 };
   },
   async exposePort(handle, port) {
