@@ -23,6 +23,7 @@
     color: ['استوديو الألوان', '🎨'],
     qr: ['مولّد QR', '▦'],
     fmt: ['منسّق الأكواد', '⌘'],
+    snip: ['مكتبة الأكواد', '⌘'],
   };
 
   const TOOLS = {};
@@ -384,6 +385,66 @@
     // JS: a careful strip that keeps line breaks, because dropping them breaks return statements.
     return text.split('\n').map((l) => l.trim()).filter(Boolean).map((l) => l.replace(/\s{2,}/g, ' ')).join('\n');
   }
+
+  // ---- 5) مكتبة الأكواد ---------------------------------------------------------------------
+  // Saved on this device only, and the screen says so: syncing snippets to the account needs a table
+  // that has not been approved yet, so nothing is promised that is not there.
+  const SNIP_KEY = 'snips';
+  const snipLoad = () => { try { const v = JSON.parse(localStorage[SNIP_KEY] || '[]'); return Array.isArray(v) ? v : []; } catch (e) { return []; } };
+  const snipSave = (list) => { try { localStorage[SNIP_KEY] = JSON.stringify(list.slice(0, 300)); } catch (e) {} };
+  TOOLS.snip = {
+    body: function () {
+      return '<div class="hint">محفوظة على الجهاز ده بس، مش على حسابك.</div>' +
+        '<div class="pbox"><b>عنوان المقتطف</b><input id="snTitle" autocapitalize="off" autocomplete="off" placeholder="مثال: قراءة ملف JSON"></div>' +
+        '<div class="sty-h">اللغة</div><div class="filerow" id="snLang">' +
+        ['js', 'css', 'html', 'sql', 'bash'].map((l, i) => '<button type="button" class="ghost' + (i === 0 ? ' on' : '') + '" data-l="' + l + '">' + l + '</button>').join('') + '</div>' +
+        '<div class="pbox"><b>الكود</b><textarea id="snCode" rows="6" spellcheck="false" placeholder="const x = 1;"></textarea></div>' +
+        '<button type="button" id="snAdd" class="genbtn">💾 احفظ المقتطف</button><div id="snMsg" class="hint"></div>' +
+        '<div class="pbox"><input id="snSearch" placeholder="ابحث في المقتطفات..." autocapitalize="off" autocomplete="off"></div>' +
+        '<div class="sty-h">المقتطفات</div><div id="snList"></div>';
+    },
+    bind: function () {
+      let lang = 'js';
+      const row = $('#snLang');
+      if (row) row.querySelectorAll('button').forEach((b) => {
+        b.onclick = function () { lang = b.dataset.l; row.querySelectorAll('button').forEach((x) => x.classList.toggle('on', x === b)); };
+      });
+      const add = $('#snAdd');
+      if (add) add.onclick = function () {
+        const title = ($('#snTitle').value || '').trim();
+        const code = ($('#snCode').value || '').trim();
+        if (!title || !code) { say('#snMsg', 'اكتب العنوان والكود.'); return; }
+        const list = snipLoad();
+        list.unshift({ id: 's' + Date.now(), title: title.slice(0, 120), lang: lang, code: code.slice(0, 8000), at: Date.now() });
+        snipSave(list);
+        $('#snTitle').value = ''; $('#snCode').value = '';
+        say('#snMsg', 'اتحفظ.');
+        render();
+      };
+      const search = $('#snSearch');
+      if (search) search.oninput = render;
+      function render() {
+        const box = $('#snList');
+        const q = (($('#snSearch') && $('#snSearch').value) || '').trim().toLowerCase();
+        const list = snipLoad().filter((x) => !q || (x.title + ' ' + x.code).toLowerCase().indexOf(q) >= 0);
+        if (!list.length) { box.innerHTML = '<div class="facts"><div>مفيش مقتطفات' + (q ? ' بالبحث ده' : ' لسه') + '.</div></div>'; return; }
+        box.innerHTML = '';
+        list.forEach(function (x) {
+          const el = mk('<div class="pbox"><b>' + esc(x.title) + '</b><div class="hint">' + esc(x.lang) + ' · ' + String(x.code).split('\n').length + ' سطر</div>' +
+            '<pre class="snpre">' + esc(String(x.code).slice(0, 400)) + '</pre>' +
+            '<div class="filerow"><button type="button" class="ghost" data-a="cp">📋 نسخ</button><button type="button" class="ghost" data-a="del">🗑 حذف</button></div></div>');
+          el.querySelector('[data-a="cp"]').onclick = async function () { say('#snMsg', (await copy(x.code)) ? 'اتنسخ.' : 'مش قادر أنسخ.'); };
+          el.querySelector('[data-a="del"]').onclick = function () {
+            if (!confirm('تحذف المقتطف ده؟')) return;
+            snipSave(snipLoad().filter((y) => y.id !== x.id));
+            render();
+          };
+          box.appendChild(el);
+        });
+      }
+      render();
+    },
+  };
 
   // ---- screen + router ----------------------------------------------------------------------
   const scr = mk('<section id="toolScr" class="view" hidden><div class="vhead">' +
