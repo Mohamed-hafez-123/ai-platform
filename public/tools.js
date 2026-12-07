@@ -666,7 +666,7 @@
         }
         if (!parts.length) { gen.disabled = false; say('#exDocMsg', 'مش قادر أقرا الملفات.'); return; }
         const prompt = 'دي ملفات مشروع برمجي. اكتب README.md بالعربي المصري المختصر: عنوان المشروع، إيه اللي بيعمله، طريقة التشغيل، وشرح سريع لكل ملف.\n' +
-          'قواعد: ماركداون نضيف، من غير كلام عن نفسك، ومتخترعش أي حاجة مش في الملفات، ولو حاجة مش واضحة قول «غير واضح من الملفات».\n\n' + parts.join('\n\n').slice(0, 9000);
+          'قواعد: ماركداون نضيف، من غير كلام عن نفسك، ومتخترعش أي حاجة مش في الملفات، ولو حاجة مش واضحة قول «غير واضح من الملفات». ابدأ بالعنوان على طول من غير أي جملة ترحيب أو «خد الكلام ده».\n\n' + parts.join('\n\n').slice(0, 9000);
         try {
           const h = { 'Content-Type': 'application/json', ...(window.authHdr ? await window.authHdr() : {}) };
           const r = await fetch(window.apiUrl ? window.apiUrl('/api/chat') : '/api/chat', { method: 'POST', headers: h, body: JSON.stringify({ messages: [{ role: 'user', content: prompt }], tool: true }) });
