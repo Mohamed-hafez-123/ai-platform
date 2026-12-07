@@ -32,7 +32,7 @@
 // project.
 import { cors } from './_lib.js';
 import { getEngine, engineReady, BUILDER_LIMITS } from './_builder/engine.js';
-import { plan, canBuildToday } from './_builder/plan.js';
+import { plan, clarify, canBuildToday } from './_builder/plan.js';
 import { buildPreview, scaffold } from './_builder/preview.js';
 
 const SB_URL = process.env.SUPABASE_URL || 'https://giulbepopzghtzvqaudt.supabase.co';
@@ -65,6 +65,12 @@ export default async function handler(req, res) {
   if (req.method !== 'POST') return res.status(405).json({ error: 'GET or POST only' });
   const body = req.body || {};
   const action = String(body.action || '');
+
+  // أسئلة توضيح قبل البناء: بترجع سؤالين/تلاتة وإجاباتها بتتضاف للفكرة وقت الإنشاء.
+  if (action === 'clarify') {
+    const c = clarify(body.idea);
+    return res.status(c.ok ? 200 : 400).json(c);
+  }
 
   if (action === 'plan') {
     const p = plan(body.idea, { name: body.name });

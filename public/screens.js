@@ -31,6 +31,8 @@
   const proj = mk('<section id="projScr" class="view" hidden><div class="vhead">' + back + '<b>مشاريعي</b><span class="vic">🧩</span></div><div class="vbody">' +
     '<div class="pbox"><b>فكرة المشروع</b><textarea id="pidea" rows="3" placeholder="مثال: موقع صغير لبيع الكتب المستعملة، المستخدم يضيف كتاب للسلة ويشتري"></textarea></div>' +
     '<button type="button" id="pcreate" class="genbtn">✨ إنشاء المشروع</button><div id="pmsg" class="hint"></div><div id="pplan" class="hint"></div>' +
+    '<div class="pbox" id="pclar" hidden><b>أسئلة سريعة قبل البناء</b><div id="pclarQ" class="facts"></div><div id="pclarNote" class="hint"></div>' +
+    '<div class="filerow"><button type="button" id="pclarmake" class="genbtn">كمّل الإنشاء</button><button type="button" id="pclarskip" class="ghost">تخطي الأسئلة</button></div></div>' +
     '<div class="sty-h">مشاريعك</div><div id="plist" class="facts"><div>مفيش مشاريع لسه.</div></div>' +
     '</div></section>');
   const projDet = mk('<section id="projDetScr" class="view" hidden><div class="vhead">' + back + '<b id="pdt">مشروع</b><span></span></div><div class="vbody">' +
@@ -920,10 +922,8 @@
   };
 
   const pcreateBtn = $('#pcreate');
-  if (pcreateBtn) pcreateBtn.onclick = async function () {
-    const idea = ($('#pidea') && $('#pidea').value || '').trim();
+  async function doCreate(idea) {
     const msg = $('#pmsg');
-    if (!idea) { if (msg) msg.textContent = 'اكتب فكرة المشروع الأول.'; return; }
     pcreateBtn.disabled = true;
     if (msg) msg.textContent = 'بفكر في الخطة...';
     let r;
@@ -959,6 +959,76 @@
     }
     if ($('#pidea')) $('#pidea').value = '';
     projRender();
+  }
+
+  // أسئلة توضيح قبل البناء: الفكرة بتتحول لسؤالين/تلاتة، والإجابات بتتضاف للفكرة قبل ما الخطة تتولد.
+  let clarIdea = '';
+  const clarAns = {};
+  function clarRender(qs, note) {
+    const box = $('#pclar'), qBox = $('#pclarQ'), nt = $('#pclarNote');
+    if (!box || !qBox) return;
+    qBox.innerHTML = '';
+    qs.forEach(function (q) {
+      const wrap = document.createElement('div');
+      const t = document.createElement('div');
+      t.textContent = q.q;
+      wrap.appendChild(t);
+      const row = document.createElement('div');
+      row.className = 'filerow';
+      (q.options || []).forEach(function (o) {
+        const b = document.createElement('button');
+        b.type = 'button'; b.className = 'ghost'; b.textContent = o;
+        b.onclick = function () {
+          clarAns[q.id] = { q: q.q, a: o };
+          [...row.children].forEach(function (x) { x.classList.remove('on'); x.style.borderColor = ''; });
+          b.classList.add('on');
+          b.style.borderColor = 'var(--brand, #7c5cff)';
+        };
+        row.appendChild(b);
+      });
+      wrap.appendChild(row);
+      qBox.appendChild(wrap);
+    });
+    if (nt) nt.textContent = note || '';
+    box.hidden = false;
+    const m = $('#pmsg'); if (m) m.textContent = '';
+    try { box.scrollIntoView({ block: 'start' }); } catch (e) {}
+  }
+  function clarText() {
+    const keys = Object.keys(clarAns);
+    if (!keys.length) return '';
+    return '\nأسئلة قبل البناء:\n' + keys.map(function (k) { return '- ' + clarAns[k].q + ' ' + clarAns[k].a; }).join('\n');
+  }
+  if (pcreateBtn) pcreateBtn.onclick = async function () {
+    const idea = ($('#pidea') && $('#pidea').value || '').trim();
+    const msg = $('#pmsg');
+    const box = $('#pclar'); if (box) box.hidden = true;
+    if (!idea) { if (msg) msg.textContent = 'اكتب فكرة المشروع الأول.'; return; }
+    pcreateBtn.disabled = true;
+    if (msg) msg.textContent = 'بجهّز أسئلة سريعة...';
+    let r = null;
+    try { r = await projApi({ action: 'clarify', idea: idea }); } catch (e) { r = null; }
+    pcreateBtn.disabled = false;
+    if (r && r.body && r.body.ok && (r.body.questions || []).length) {
+      clarIdea = idea;
+      Object.keys(clarAns).forEach(function (k) { delete clarAns[k]; });
+      clarRender(r.body.questions, r.body.note);
+      return;
+    }
+    // لو الأسئلة نفسها وقعت، الإنشاء بيكمّل زي الأول: السؤال مش بوابة.
+    return doCreate(idea);
+  };
+  const clarMake = $('#pclarmake');
+  if (clarMake) clarMake.onclick = function () {
+    const box = $('#pclar'); if (box) box.hidden = true;
+    const idea = clarIdea + clarText();
+    if ($('#pidea')) $('#pidea').value = '';
+    doCreate(idea);
+  };
+  const clarSkip = $('#pclarskip');
+  if (clarSkip) clarSkip.onclick = function () {
+    const box = $('#pclar'); if (box) box.hidden = true;
+    doCreate(clarIdea);
   };
   if (!wire('#drProj', () => view('proj'))) {
     const dp = document.createElement('button'); dp.type = 'button'; dp.className = 'dr-item'; dp.id = 'drProj';

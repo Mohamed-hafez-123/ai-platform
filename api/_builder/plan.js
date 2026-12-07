@@ -82,3 +82,34 @@ export function canBuildToday(usedToday, limit = 40) {
   const cap = Number(limit) || 40;
   return { allowed: n < cap, used: n, left: Math.max(0, cap - n), cap };
 }
+
+// أسئلة توضيح قبل البناء: سؤالين أو تلاتة قصيرة على قد الفكرة، وإجاباتها بتتضاف للفكرة قبل
+// ما الخطة تتولد. قواعد ثابتة مش موديل: أسرع، ومش بتفشل، وبتدّي نفس النتيجة كل مرة.
+export function clarify(idea) {
+  const text = String(idea || '').trim();
+  if (!text) return { ok: false, error: 'اكتب فكرة المشروع الأول' };
+  const kind = classify(text);
+  const t = text.toLowerCase();
+  const FOCUS = {
+    storefront: ['عرض المنتجات', 'السلة وإتمام الطلب', 'إدارة الطلبات'],
+    dashboard: ['الأرقام والتقارير', 'الرسوم البيانية', 'التصدير'],
+    assistant: ['الرد على الأسئلة', 'حفظ المحادثات', 'الإجابة من ملفات'],
+    game: ['اللعب والنقاط', 'المستويات', 'لوحة النتائج'],
+    content: ['عرض المحتوى', 'البحث في المقالات', 'التواصل'],
+    tool: ['الحساب نفسه', 'حفظ النتائج', 'التصدير'],
+    webapp: ['الوظيفة الأساسية', 'الحساب والدخول', 'لوحة الإدارة'],
+  };
+  const questions = [
+    { id: 'who', q: 'مين اللي هيستخدم المشروع؟', options: ['أنا لوحدي', 'فريق صغير', 'زوار عاديين'] },
+    { id: 'focus', q: 'إيه أهم حاجة فيه؟', options: (FOCUS[kind] || FOCUS.webapp).slice() },
+  ];
+  const needsAuth = has(t, ['مستخدم', 'مستخدمين', 'زوار', 'فريق', 'حساب', 'login', 'تسجيل', 'admin', 'إدارة']);
+  if (needsAuth) questions.push({ id: 'auth', q: 'محتاج تسجيل دخول؟', options: ['أيوه', 'لأ', 'مش متأكد'] });
+  else questions.push({ id: 'lang', q: 'الواجهة بأي لغة؟', options: ['عربي', 'إنجليزي', 'الاتنين'] });
+  return {
+    ok: true,
+    kind,
+    questions,
+    note: 'الإجابات بتتضاف لفكرة المشروع قبل ما الخطة تتولد، عشان الخطوات تطلع على مقاس استخدامك.',
+  };
+}
