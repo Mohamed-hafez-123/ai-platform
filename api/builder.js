@@ -913,6 +913,57 @@ export default async function handler(req, res) {
     }
   }
 
+  // مصمم تسجيل الدخول: بيكتب ملفات دخول جاهزة (صفحة + كود + شرح) بنفس اختيار المستخدم.
+  // ده كود بداية حقيقي في المشروع — مش سيرفر مصادقة شغال، والشرح بيقول كده بصراحة.
+  if (action === 'authGen') {
+    const id = String(body.id || '');
+    if (!/^[0-9a-f-]{36}$/i.test(id)) return res.status(400).json({ ok: false, error: 'معرّف المشروع غلط' });
+    const method = ['password', 'magic', 'google'].indexOf(String(body.method || 'password')) > -1 ? String(body.method) : 'password';
+    const labels = { password: 'بريد وكلمة سر', magic: 'رابط سحري بالإيميل', google: 'الدخول بجوجل' };
+    const html = '<!doctype html>\n<html lang="ar" dir="rtl">\n<head>\n<meta charset="utf-8">\n<meta name="viewport" content="width=device-width, initial-scale=1">\n<title>تسجيل الدخول</title>\n<style>\nbody{font-family:system-ui,sans-serif;background:#0e0b1f;color:#fff;display:grid;place-items:center;min-height:100vh;margin:0}\nform{background:#1a1533;padding:24px;border-radius:16px;width:min(92vw,340px)}\ninput{width:100%;padding:12px;margin:8px 0;border-radius:10px;border:1px solid #3a3160;background:#0e0b1f;color:#fff}\nbutton{width:100%;padding:12px;border:0;border-radius:10px;background:#7c5cff;color:#fff;font-size:16px;margin-top:8px}\n#msg{min-height:20px;font-size:14px;color:#ffb4b4}\n</style>\n</head>\n<body>\n<form id="loginForm">\n<h2>تسجيل الدخول</h2>\n<div id="msg"></div>\n<input id="email" type="email" placeholder="الإيميل" required>\n' +
+      (method === 'password' ? '<input id="password" type="password" placeholder="كلمة السر" required>\n' : '') +
+      '<button type="submit">' + labels[method] + '</button>\n</form>\n<script src="./auth.js"></script>\n</body>\n</html>\n';
+    const js = '// كود الدخول — الطريقة: ' + labels[method] + '\n' +
+      '// TODO: حط عنوان الـAPI بتاعك هنا (مثال: https://your-project.supabase.co)\n' +
+      'const API_BASE = "https://your-project.example.com";\n' +
+      'const form = document.getElementById("loginForm");\n' +
+      'const msg = document.getElementById("msg");\n' +
+      'form.addEventListener("submit", async function (e) {\n' +
+      '  e.preventDefault();\n' +
+      '  msg.textContent = "";\n' +
+      '  const email = document.getElementById("email").value.trim();\n' +
+      (method === 'password'
+        ? '  const password = document.getElementById("password").value;\n  const res = await fetch(API_BASE + "/auth/v1/token?grant_type=password", {\n    method: "POST",\n    headers: { "Content-Type": "application/json", apikey: window.PUBLIC_KEY || "" },\n    body: JSON.stringify({ email: email, password: password }),\n  });\n'
+        : method === 'magic'
+        ? '  const res = await fetch(API_BASE + "/auth/v1/otp", {\n    method: "POST",\n    headers: { "Content-Type": "application/json", apikey: window.PUBLIC_KEY || "" },\n    body: JSON.stringify({ email: email, create_user: true }),\n  });\n'
+        : '  // جوجل: لازم تسجّل التطبيق عند جوجل وتحط client_id هنا\n  const clientId = "YOUR_GOOGLE_CLIENT_ID";\n  const redirect = encodeURIComponent(location.origin + "/auth/callback.html");\n  location.href = "https://accounts.google.com/o/oauth2/v2/auth?client_id=" + clientId + "&redirect_uri=" + redirect + "&response_type=token&scope=openid%20email%20profile";\n  return;\n') +
+      '  if (!res.ok) { msg.textContent = "الدخول فشل. اتأكد من الإيميل والبيانات."; return; }\n' +
+      '  const data = await res.json();\n' +
+      '  localStorage.setItem("session", JSON.stringify(data));\n' +
+      '  location.href = "/";\n' +
+      '});\n' +
+      '// ملاحظة: الكود ده واجهة فقط — لازم خدمة مصادقة حقيقية وراه.\n';
+    const readme = '# تسجيل الدخول\n\nالطريقة المختارة: **' + labels[method] + '**\n\n## الملفات\n- `auth/login.html` — صفحة الدخول.\n- `auth/auth.js` — كود الاتصال بخدمة المصادقة.\n\n## اللي ناقص عليك\n1. اعمل مشروع مصادقة (مثال: Supabase) وخد `URL` و`anon key`.\n2. حط الـURL في `API_BASE` جوه `auth/auth.js`، والـanon key في `window.PUBLIC_KEY` قبل تحميل الملف.\n3. شغّل ملف الـSQL اللي في `db/schema.sql` على قاعدة بياناتك (بعد ما تراجعه).\n4. اختبر الدخول بنفسك على بيئتك.\n\n> الملفات دي كود بداية، مش خدمة مصادقة شغالة. مفيش أي مفتاح سري متخزن جوه المشروع.\n';
+    const rows4 = [
+      { project_id: id, path: '.builder/auth.json', content: JSON.stringify({ method, at: new Date().toISOString() }), bytes: 0 },
+      { project_id: id, path: 'auth/login.html', content: html, bytes: Buffer.byteLength(html, 'utf8') },
+      { project_id: id, path: 'auth/auth.js', content: js, bytes: Buffer.byteLength(js, 'utf8') },
+      { project_id: id, path: 'auth/README.md', content: readme, bytes: Buffer.byteLength(readme, 'utf8') },
+    ];
+    const w2 = await rest('builder_files?on_conflict=project_id,path', {
+      method: 'POST',
+      headers: { Prefer: 'resolution=merge-duplicates,return=minimal' },
+      body: JSON.stringify(rows4),
+    });
+    if (!w2.ok) return res.status(502).json({ ok: false, error: 'مش قادر أكتب ملفات الدخول دلوقتي' });
+    await touchProject(id);
+    return res.json({
+      ok: true, method, label: labels[method],
+      files: ['auth/login.html', 'auth/auth.js', 'auth/README.md'],
+      honest: 'دي ملفات دخول جاهزة في المشروع (واجهة + كود + شرح). مش خدمة مصادقة شغالة، ومفيش مفاتيح سرية جواها.',
+    });
+  }
+
   // ربط قواعد البيانات: المستخدم بيكتب جداوله، والتطبيق بيكتب له SQL حقيقي في ملف المشروع.
   // التطبيق مش بينفّذ أي SQL على قاعدة بيانات — الملف للمراجعة والتشغيل عند المستخدم.
   if (action === 'dbSave') {

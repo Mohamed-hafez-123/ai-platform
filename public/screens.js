@@ -66,6 +66,11 @@
     '<div class="filerow"><button type="button" id="pdauto" class="genbtn">🤖 نفّذ الخطة تلقائيًا</button></div>' +
     '<div id="pdautofixBox" class="facts" hidden></div>' +
     '<button type="button" id="pdscaf" class="ghost" hidden>🧱 جهّز ملفات البداية</button>' +
+    '<div class="sty-h">تسجيل الدخول</div>' +
+    '<div class="pbox"><b>جهّز ملفات الدخول</b>'
+    + '<div class="hint">بيكتب كود بداية حقيقي في المشروع (صفحة + كود + شرح) — مش خدمة مصادقة شغالة.</div>'
+    + '<div class="filerow"><button type="button" id="authpw" class="ghost">بريد وكلمة سر</button><button type="button" id="authmg" class="ghost">رابط سحري</button><button type="button" id="authgg" class="ghost">جوجل</button></div>'
+    + '<div id="authmsg" class="hint"></div></div>' +
     '<div class="sty-h">قاعدة البيانات</div>' +
     '<div class="pbox"><b>جداول المشروع</b>'
     + '<div class="hint">كل سطر جدول بالشكل: الاسم: عمود نوع, عمود نوع — مثال: notes: id uuid pk, title text, created_at timestamptz</div>'
@@ -594,6 +599,32 @@
     }
     await projOpen(projCur);
   };
+
+  // تسجيل الدخول: بيولّد ملفات دخول في المشروع بالطريقة اللي المستخدم يختارها.
+  const authMake = async function (method, btn) {
+    if (!projCur) return;
+    const msg = $('#authmsg');
+    btn.disabled = true;
+    msg.textContent = 'بجهّز ملفات الدخول...';
+    const r = await projApi({ action: 'authGen', id: projCur, method: method });
+    btn.disabled = false;
+    if (!r.body || !r.body.ok) { msg.textContent = (r.body && r.body.error) || 'مش قادر أجهّز الملفات دلوقتي.'; return; }
+    const v = r.body;
+    msg.innerHTML = '';
+    const d = document.createElement('div');
+    d.textContent = 'اتجهّز «' + v.label + '»: ' + (v.files || []).join(' · ');
+    msg.appendChild(d);
+    const n = document.createElement('div');
+    n.className = 'hint';
+    n.textContent = v.honest || '';
+    msg.appendChild(n);
+  };
+  const authpw = $('#authpw');
+  if (authpw) authpw.onclick = function () { authMake('password', authpw); };
+  const authmg = $('#authmg');
+  if (authmg) authmg.onclick = function () { authMake('magic', authmg); };
+  const authgg = $('#authgg');
+  if (authgg) authgg.onclick = function () { authMake('google', authgg); };
 
   // قاعدة البيانات: المستخدم بيكتب جداوله، والسيرفر بيكتب SQL في ملف المشروع.
   const dbsave = $('#dbsave');
