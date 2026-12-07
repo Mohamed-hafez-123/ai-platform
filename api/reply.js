@@ -55,7 +55,7 @@ export default async function handler(req, res) {
     .filter(m => m.content);
 
   const parts = [SYSTEM_PROMPT, rule, RULES];
-  const style = stylePrompt({ persona: b.persona, style: b.style, mode: b.mode === 'learn' ? 'learn' : (b.focus ? 'focus' : '') });
+  const style = stylePrompt({ persona: b.persona, style: b.style, mode: b.mode === 'learn' ? 'learn' : (b.focus ? 'focus' : ''), userText: String(b.question || '') });
   if (style) parts.push(style);
 
   let user;
