@@ -284,6 +284,9 @@ const post = async (u, b) => {
   const j = await r.json().catch(() => ({}));
   // A missing header is unknown, not zero: Number(null) is 0, which used to read as "no quota left".
   try { const hl = r.headers.get('X-Usage-Left'), hm = r.headers.get('X-Usage-Limit'); j.__left = hl == null ? NaN : Number(hl); j.__limit = hm == null ? NaN : Number(hm); } catch {}
+  // Keep the status: a 413 from the platform has no JSON body, and "no text in the file" is the
+  // wrong thing to tell someone whose upload was simply too large.
+  j.__status = r.status;
   return j;
 };
 
@@ -508,6 +511,7 @@ $('#file').onchange = async e => {
   if (f.size > 2.8 * 1024 * 1024) { alert('الملف كبير (' + (f.size / 1048576).toFixed(1) + ' ميجا). الحد الأقصى حوالي 2.8 ميجا. جرب ملف أصغر أو قسّمه.'); e.target.value = ''; return; }
   const b64 = await new Promise(r => { const x = new FileReader(); x.onload = () => r(x.result.split(',')[1]); x.readAsDataURL(f); });
     let r; try { r = await post('/api/extract', { name: f.name, data: b64 }); } catch { r = { error: 'تعذر رفع الملف. اتأكد من النت وجرب تاني.' }; }
+  if (r.__status === 413) { alert('الملف كبير على الرفع (' + (f.size / 1048576).toFixed(1) + ' ميجا). جرّب ملف أصغر أو قسّمه على أكتر من ملف.'); e.target.value = ''; return; }
   if (r.error) { alert(r.error); e.target.value = ''; return; }
   if (r.empty || !String(r.text || '').trim()) { alert(r.warning || 'مفيش نص يتقرى في الملف ده.'); e.target.value = ''; return; }
 fileText = r.text; fileName = f.name;
