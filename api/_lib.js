@@ -197,7 +197,19 @@ const DAILY = {
   // Abuse backstop for guests: a forged device id must not be enough to dodge the limit, so every
   // guest request also counts against its IP with a much higher ceiling.
   guestIp: num(process.env.LIMIT_GUEST_IP, 40),
+  // If the shared counter cannot be read at all, each warm instance may still serve this many
+  // requests in the day, then it stops. Small and logged on purpose: an outage must never become
+  // an open tap on the free model quotas.
+  globalFallback: num(process.env.LIMIT_GLOBAL_FALLBACK, 50),
 };
+// Per-instance, per-UTC-day allowance used only while the shared counter is unreachable.
+const LOCAL_FALLBACK = { day: '', n: 0 };
+function localFallback() {
+  const day = new Date().toISOString().slice(0, 10);
+  if (LOCAL_FALLBACK.day !== day) { LOCAL_FALLBACK.day = day; LOCAL_FALLBACK.n = 0; }
+  LOCAL_FALLBACK.n += 1;
+  return LOCAL_FALLBACK.n;
+}
 const nounFor = n => (n >= 3 && n <= 10 ? 'طلبات' : 'طلب');
 // Next 00:00 UTC expressed in Cairo local time, so the message says when the limit really returns.
 function resetText() {
@@ -288,10 +300,27 @@ export async function quota(req, res, kind = 'chat') {
     }
     // Global breaker: last resort only, and only after the caller passed their own limit.
     const glob = await call(svcHeaders || headers, 'bump_global', {});
-    const g = typeof glob.v === 'number' ? glob.v : 0;
-    if (g > DAILY.global) return quotaBlock(res, `الخدمة وصلت لحدها اليومي المجاني كله (حماية للمنصة من الاستهلاك الزايد). بيرجع يشتغل الساعة ${resetText()} بتوقيت القاهرة.`, 0);
+    if (typeof glob.v === 'number') {
+      if (glob.v > DAILY.global) return quotaBlock(res, `الخدمة وصلت لحدها اليومي المجاني كله (حماية للمنصة من الاستهلاك الزايد). بيرجع يشتغل الساعة ${resetText()} بتوقيت القاهرة.`, 0);
+      return true;
+    }
+    // The shared counter could not be read. Cost safety wins over availability: keep serving only
+    // inside a small per-instance allowance, log every step, then stop with the busy message.
+    const nf = localFallback();
+    console.log(JSON.stringify({ breaker: 'fallback', n: nf, cap: DAILY.globalFallback, at: new Date().toISOString() }));
+    if (nf > DAILY.globalFallback) {
+      res.setHeader('Retry-After', '30');
+      return quotaBlock(res, 'الخدمة مشغولة دلوقتي، جرب تاني بعد لحظات.', 0);
+    }
+    res.setHeader('X-Breaker-Fallback', String(nf));
     return true;
-  } catch { return true; }
+  } catch (e) {
+    // Nothing may leave the counter open: an uncountable request is not served, and it is logged.
+    console.log(JSON.stringify({ quota: 'exception', err: String((e && e.message) || e).slice(0, 140), at: new Date().toISOString() }));
+    res.setHeader('Retry-After', '30');
+    res.status(503).json({ ok: false, busy: true, error: 'الخدمة مشغولة دلوقتي، جرب تاني بعد لحظات.', reply: 'الخدمة مشغولة دلوقتي، جرب تاني بعد لحظات.' });
+    return false;
+  }
 }
 
 // ---- CORS for the Android app shell ----
