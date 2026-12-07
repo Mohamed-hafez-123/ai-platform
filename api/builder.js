@@ -296,6 +296,20 @@ export default async function handler(req, res) {
     return res.json({ ok: true, components: kit.components, written: rowsW.map(function (r) { return r.path; }), honest: kit.honest });
   }
 
+  // Tasks helpers live here because the autonomous run below reads and writes the task list.
+  const TASKS_PATH = '.builder/tasks.json';
+  const readTasks = async (id) => {
+    const r = await rest('builder_files?project_id=eq.' + id + '&path=eq.' + encodeURIComponent(TASKS_PATH) + '&select=content');
+    const rows = await r.json().catch(() => null);
+    if (!r.ok || !Array.isArray(rows) || !rows.length) return null;
+    try { const j = JSON.parse(rows[0].content || '{}'); return Array.isArray(j.tasks) ? j.tasks : null; } catch { return null; }
+  };
+  const writeTasks = async (id, tasks) => rest('builder_files?on_conflict=project_id,path', {
+    method: 'POST',
+    headers: { Prefer: 'resolution=merge-duplicates,return=minimal' },
+    body: JSON.stringify([{ project_id: id, path: TASKS_PATH, content: JSON.stringify({ tasks: tasks.slice(0, 200), at: new Date().toISOString() }), bytes: JSON.stringify({ tasks }).length }]),
+  });
+
   // التنفيذ الذاتي: بيمشي على خطوات الخطة واحدة واحدة من غير ما تسأله، بيكتب ملفات كل خطوة
   // اللي ليها ملف بداية، ويعلّم مهمتها خلصت — وبيقف فورًا لو المشروع متوقف مؤقتًا أو نهائيًا.
   if (action === 'autoRun') {
@@ -509,18 +523,6 @@ export default async function handler(req, res) {
   // ---- project board: tasks, activity, counts ------------------------------------------------
   // The board's own data lives in the project's reserved '.builder/' folder inside builder_files,
   // so it inherits the same per-user isolation and needs no new table.
-  const TASKS_PATH = '.builder/tasks.json';
-  const readTasks = async (id) => {
-    const r = await rest('builder_files?project_id=eq.' + id + '&path=eq.' + encodeURIComponent(TASKS_PATH) + '&select=content');
-    const rows = await r.json().catch(() => null);
-    if (!r.ok || !Array.isArray(rows) || !rows.length) return null;
-    try { const j = JSON.parse(rows[0].content || '{}'); return Array.isArray(j.tasks) ? j.tasks : null; } catch { return null; }
-  };
-  const writeTasks = async (id, tasks) => rest('builder_files?on_conflict=project_id,path', {
-    method: 'POST',
-    headers: { Prefer: 'resolution=merge-duplicates,return=minimal' },
-    body: JSON.stringify([{ project_id: id, path: TASKS_PATH, content: JSON.stringify({ tasks: tasks.slice(0, 200), at: new Date().toISOString() }), bytes: JSON.stringify({ tasks }).length }]),
-  });
 
   if (action === 'tasksSave') {
     const id = String(body.id || '');
