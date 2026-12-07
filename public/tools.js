@@ -24,6 +24,7 @@
     qr: ['مولّد QR', '▦'],
     fmt: ['منسّق الأكواد', '⌘'],
     snip: ['مكتبة الأكواد', '⌘'],
+    sum: ['الملخص الذكي', '📝'],
   };
 
   const TOOLS = {};
@@ -443,6 +444,51 @@
         });
       }
       render();
+    },
+  };
+
+  // ---- 6) الملخص الذكي ----------------------------------------------------------------------
+  // One model call through the chat route, with the length chosen in the screen. The text never goes
+  // anywhere else: no file upload, no new endpoint.
+  TOOLS.sum = {
+    body: function () {
+      return '<div class="pbox"><b>النص</b><textarea id="smIn" rows="9" placeholder="الصق النص أو المقال اللي عايز تلخّصه"></textarea></div>' +
+        '<div class="sty-h">الطول</div><div class="filerow" id="smLen">' +
+        '<button type="button" class="ghost" data-n="3">3 نقاط</button><button type="button" class="ghost on" data-n="5">5 نقاط</button><button type="button" class="ghost" data-n="8">8 نقاط</button></div>' +
+        '<button type="button" id="smGo" class="genbtn">📝 لخّص</button><div id="smMsg" class="hint"></div>' +
+        '<div class="pbox" id="smBox" hidden><b>الملخص</b><textarea id="smOut" rows="10" readonly></textarea>' +
+        '<div class="filerow"><button type="button" id="smCopy" class="ghost">📋 انسخ الملخص</button></div></div>';
+    },
+    bind: function () {
+      let n = 5;
+      const row = $('#smLen');
+      if (row) row.querySelectorAll('button').forEach((b) => {
+        b.onclick = function () { n = Number(b.dataset.n) || 5; row.querySelectorAll('button').forEach((x) => x.classList.toggle('on', x === b)); };
+      });
+      const go = $('#smGo');
+      if (!go) return;
+      go.onclick = async function () {
+        const text = ($('#smIn').value || '').trim();
+        const box = $('#smBox');
+        if (text.length < 40) { say('#smMsg', 'النص قصير أوي على تلخيص — الصق فقرة على الأقل.'); box.hidden = true; return; }
+        go.disabled = true;
+        say('#smMsg', 'بلخّص...');
+        box.hidden = true;
+        const prompt = 'لخّص النص ده في ' + n + ' نقاط قصيرة وواضحة بالعربي.\n' +
+          'قواعد: كل نقطة سطر واحد يبدأ بـ«- »، من غير مقدمة ولا خاتمة ولا كلام عن نفسك، وممنوع تخترع أي معلومة مش موجودة في النص. لو النص فيه أرقام أو أسماء مهمة اذكرها في النقطة بتاعتها.\n\nالنص:\n' + text.slice(0, 6000);
+        try {
+          const h = { 'Content-Type': 'application/json', ...(window.authHdr ? await window.authHdr() : {}) };
+          const r = await fetch(window.apiUrl ? window.apiUrl('/api/chat') : '/api/chat', { method: 'POST', headers: h, body: JSON.stringify({ messages: [{ role: 'user', content: prompt }] }) });
+          const j = await r.json().catch(() => ({}));
+          go.disabled = false;
+          if (!r.ok || !j.reply) { say('#smMsg', j.error || 'مش قادر ألخّص دلوقتي، جرب تاني.'); return; }
+          $('#smOut').value = j.reply.trim();
+          box.hidden = false;
+          say('#smMsg', '');
+        } catch (e) { go.disabled = false; say('#smMsg', 'مش قادر ألخّص دلوقتي، جرب تاني.'); }
+      };
+      const cp = $('#smCopy');
+      if (cp) cp.onclick = async function () { say('#smMsg', (await copy($('#smOut').value)) ? 'اتنسخ.' : 'مش قادر أنسخ.'); };
     },
   };
 

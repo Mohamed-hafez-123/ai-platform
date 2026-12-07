@@ -171,7 +171,7 @@
     { t: 'مركز النشر', ic: 'web', soon: 'مركز النشر' },
     { t: 'استوديو الملاحظات', ic: 'chat', soon: 'استوديو الملاحظات' },
     { t: 'السبورة', ic: 'grid', soon: 'السبورة' },
-    { t: 'الملخص الذكي', ic: 'memory', soon: 'الملخص الذكي' }
+    { t: 'الملخص الذكي', ic: 'memory', fn: () => window.openTool && window.openTool('sum') }
   ];
 
   let pal = null, palInput = null, palList = null, palHint = null, projCache = null;
