@@ -51,7 +51,7 @@
     '<div class="pbox" id="pdfmk" hidden><b id="pdfmkt">ملف جديد</b><input id="pdfmkp" placeholder="مثال: src/app.js" autocapitalize="off" autocomplete="off" spellcheck="false"><div id="pdfmkm" class="hint"></div>' +
     '<button type="button" id="pdfmkok" class="genbtn">إنشاء</button><button type="button" id="pdfmkx" class="ghost">إلغاء</button></div>' +
     '<div id="pdfiles" class="facts"><div>مفيش ملفات بعد.</div></div><div id="pdfilem" class="hint"></div>' +
-    '<div class="pbox" id="pdfbox" hidden><b id="pdfname">ملف</b><textarea id="pdfedit" rows="10" spellcheck="false"></textarea>' +
+    '<div class="pbox" id="pdfbox" hidden><b id="pdfname">ملف</b><div id="pded"></div>' +
     '<button type="button" id="pdfsave" class="genbtn">💾 احفظ الملف</button>' +
     '<div class="filerow"><button type="button" id="pdfren" class="ghost">✏️ إعادة تسمية</button><button type="button" id="pdfdel" class="ghost">🗑 حذف الملف</button></div>' +
     '<div id="pdfmsg" class="hint"></div></div>' +
@@ -308,6 +308,10 @@
     projCtl(r.body.control || 'active');
     projModeSet(r.body.mode || 'guided');
     notesRender(r.body.notes || []);
+    // Another project means different files: drop the open tabs and what was typed in them.
+    edOpen = []; edVals = {}; fileCur = null;
+    if (edInst && edInst.setFile) edInst.setFile({ path: '', value: '' });
+    edTabsRender();
     // The plan textarea shows the plan that is really saved for this project (edited or generated).
     const pl = $('#pdplan');
     if (pl) {
@@ -454,34 +458,101 @@
   // Reading and writing one file at a time: the editor never invents content, and saving goes through
   // the same saveFiles action the rest of the builder uses (RLS keeps it inside the caller's project).
   let fileCur = null;
+  // ---- the code editor ---------------------------------------------------------------------
+  // Tabs for several files, line numbers, and highlighting done in the browser by editor.js. The
+  // text is edited in a real textarea on top of the coloured copy, so the phone keyboard, selection
+  // and undo all behave the way they should. Saving writes the same builder_files rows as before.
+  let edOpen = [];      // الملفات المفتوحة في التبويبات
+  let edVals = {};      // آخر نص لكل ملف مفتوح، عشان التبديل ما يضيّعش تعديل
+  let edInst = null;
+  function edMount() {
+    const host = $('#pded');
+    if (!host) return null;
+    if (edInst) return edInst;
+    if (window.mkCodeEditor) {
+      edInst = window.mkCodeEditor(host, { onSave: function (v, p) { saveOpenFile(p, v); } });
+      return edInst;
+    }
+    const tabs = document.createElement('div');
+    tabs.className = 'edtabs';
+    const ta = document.createElement('textarea');
+    ta.className = 'edin';
+    ta.style.cssText = 'position:static;color:var(--text);width:100%;height:40vh';
+    ta.spellcheck = false;
+    host.innerHTML = '';
+    host.appendChild(tabs);
+    host.appendChild(ta);
+    edInst = {
+      el: { tabs: tabs, textarea: ta },
+      setFile: function (f) { ta.value = (f && f.value) || ''; },
+      getValue: function () { return ta.value; },
+      focus: function () { ta.focus(); },
+    };
+    return edInst;
+  }
+  function edTabsRender() {
+    const inst = edMount(); if (!inst) return;
+    const box = inst.el.tabs; if (!box) return;
+    box.innerHTML = '';
+    edOpen.forEach(function (p) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'edtab' + (p === fileCur ? ' on' : '');
+      b.textContent = p.split('/').pop();
+      b.title = p;
+      b.onclick = function () { edSwitch(p); };
+      box.appendChild(b);
+    });
+    if (edOpen.length) {
+      const x = document.createElement('button');
+      x.type = 'button'; x.className = 'edtab'; x.textContent = '✕'; x.title = 'اقفل التبويبات';
+      x.onclick = function () {
+        edOpen = []; edVals = {}; edTabsRender();
+        const bx = $('#pdfbox'); if (bx) bx.hidden = true;
+        const m = $('#pdfmsg'); if (m) m.textContent = '';
+      };
+      box.appendChild(x);
+    }
+  }
+  function edSwitch(p) {
+    const inst = edMount(); if (!inst) return;
+    if (fileCur && fileCur !== p) edVals[fileCur] = inst.getValue();
+    fileCur = p;
+    const nm = $('#pdfname'); if (nm) nm.textContent = p;
+    inst.setFile({ path: p, value: edVals[p] || '' });
+    edTabsRender();
+  }
+  async function saveOpenFile(path, value) {
+    if (!projCur || !path) return;
+    const msg = $('#pdfmsg');
+    const btn = $('#pdfsave'); if (btn) btn.disabled = true;
+    if (msg) msg.textContent = 'بحفظ...';
+    const r = await projApi({ action: 'saveFiles', id: projCur, files: [{ path: path, content: value }] });
+    if (btn) btn.disabled = false;
+    if (!r.body || !r.body.ok) { if (msg) msg.textContent = (r.body && r.body.error) || 'مش قادر أحفظ.'; return; }
+    edVals[path] = value;
+    const m2 = $('#pdfmsg'); if (m2) m2.textContent = 'اتحفظ. اضغط «معاينة المشروع» تشوف النتيجة.';
+  }
   async function fileOpen(path) {
     if (!projCur) return;
-    const box = $('#pdfbox'); const ta = $('#pdfedit'); const nm = $('#pdfname'); const msg = $('#pdfmsg');
-    if (!box || !ta) return;
+    const box = $('#pdfbox'); const nm = $('#pdfname'); const msg = $('#pdfmsg');
+    if (!box) return;
     if (msg) msg.textContent = 'بقرا الملف...';
     const r = await projApi({ action: 'readFile', id: projCur, path: path });
     if (!r.body || !r.body.ok) { if (msg) msg.textContent = (r.body && r.body.error) || 'مش قادر أقرا الملف.'; return; }
-    fileCur = path;
     box.hidden = false;
+    if (edOpen.indexOf(path) < 0) edOpen.push(path);
+    edVals[path] = r.body.content || '';
+    edSwitch(path);
     if (nm) nm.textContent = path;
-    ta.value = r.body.content || '';
-    if (msg) msg.textContent = (r.body.bytes || 0) + ' بايت';
+    const lang = window.codeLangOf ? window.codeLangOf(path) : '';
+    if (msg) msg.textContent = (r.body.bytes || 0) + ' بايت' + (lang && lang !== 'text' ? (' · ' + lang) : '');
   }
   const pdfsave = $('#pdfsave');
   if (pdfsave) pdfsave.onclick = async function () {
     if (!projCur || !fileCur) return;
-    const ta = $('#pdfedit'); const msg = $('#pdfmsg');
-    if (!ta) return;
-    pdfsave.disabled = true;
-    if (msg) msg.textContent = 'بحفظ...';
-    const r = await projApi({ action: 'saveFiles', id: projCur, files: [{ path: fileCur, content: ta.value }] });
-    pdfsave.disabled = false;
-    if (!r.body || !r.body.ok) { if (msg) msg.textContent = (r.body && r.body.error) || 'مش قادر أحفظ.'; return; }
-    if (msg) msg.textContent = 'اتحفظ. اضغط «معاينة المشروع» تشوف النتيجة.';
-    // Keep the file list sizes honest after an edit without losing what is open in the editor.
-    await projOpen(projCur);
-    await fileOpen(fileCur);
-    if (msg) msg.textContent = 'اتحفظ. اضغط «معاينة المشروع» تشوف النتيجة.';
+    const inst = edMount(); if (!inst) return;
+    await saveOpenFile(fileCur, inst.getValue());
   };
 
   // ---- file management: new file, new folder, rename, delete --------------------------------
