@@ -218,9 +218,9 @@ html{--kb:0px}
 .edbody{display:flex;border:1px solid var(--line);border-radius:var(--r-md);overflow:hidden;background:rgba(0,0,0,.22)}
 .edgut{flex:0 0 auto;padding:10px 6px;text-align:end;font:12px/1.55 ui-monospace,SFMono-Regular,Menlo,monospace;color:rgba(255,255,255,.32);user-select:none;overflow:hidden;white-space:pre}
 .edmain{position:relative;flex:1;min-width:0}
-.edhl,.edin{margin:0;padding:10px;font:12px/1.55 ui-monospace,SFMono-Regular,Menlo,monospace;white-space:pre;overflow:auto;tab-size:2}
-.edhl{position:absolute;inset:0;pointer-events:none;color:var(--text)}
-.edin{position:relative;width:100%;height:42vh;min-height:200px;background:transparent!important;color:transparent!important;caret-color:var(--text);border:0;outline:none;resize:vertical;white-space:pre;overflow:auto}
+.edhl,.edin{margin:0!important;padding:10px!important;font:12px/18.6px ui-monospace,SFMono-Regular,Menlo,monospace!important;white-space:pre!important;tab-size:2;letter-spacing:normal!important;word-spacing:normal!important;direction:ltr!important;text-align:left!important;border:0!important}
+.edhl{position:absolute;inset:0;pointer-events:none;color:var(--text);overflow:hidden}
+.edin{position:relative;width:100%;height:42vh;min-height:200px;background:transparent!important;color:transparent!important;-webkit-text-fill-color:transparent!important;caret-color:var(--text);outline:none;resize:vertical;overflow:auto}
 .edin::selection{background:rgba(143,123,255,.35)}
 .tk-cmt{color:rgba(255,255,255,.34);font-style:italic}
 .tk-str{color:rgba(255,255,255,.82)}
