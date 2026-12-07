@@ -2,6 +2,7 @@
 import { ask, askStream, searchBetter, searchRich, BUSY_MSG, SYSTEM_PROMPT, rateLimit, quota, pickChunks, cors } from './_lib.js';
 import { searchPages } from './_search.js';
 import { stylePrompt } from './_style.js';
+import { exchangeRate } from './_fx.js';
 import { needsSearch, cleanAnswer, EMPTY_ANSWER, topicTerms, topicKey } from './_intent.js';
 import { curriculumContext } from './_curr.js';
 import { kbSearch, kbIngest, englishTopic, newsSearch } from './_kb.js';
@@ -132,9 +133,28 @@ export default async function handler(req, res) {
     // Digits alone are not a live rate: an encyclopaedia article about the dollar contains plenty of
     // numbers and none of them is today's price. What matters is whether any source is a rate source.
     const liveRateSource = sources.some(s2 => /(xe\.com|investing\.com|tradingview|bloomberg|reuters|forex|exchange-?rate|currency|rates?|البنك المركزي|cbe\.org|investing)/i.test(String((s2.url || '') + ' ' + (s2.title || ''))));
-    const evidenceNumbers = liveRateSource;
+    let evidenceNumbers = liveRateSource;
+    // A live rate question gets a real rate from a free table, not an article about the dollar.
+    let rateLine = '';
+    if (wantsNumber) {
+      const fx = await exchangeRate(lastQ);
+      if (fx && fx.ok) {
+        const when = fx.updated ? ' (آخر تحديث للمصدر: ' + fx.updated + ')' : '';
+        rateLine = 'سعر الصرف الحقيقي المتاح دلوقتي: 1 ' + fx.baseName + ' = ' + Number(fx.rate.toFixed(4)) + ' ' + fx.targetName + when + '. استخدم الرقم ده بالظبط واذكر وقت التحديث، ومتقربوش بطريقتك.';
+        sources = [{ title: 'أسعار صرف محدثة — ' + fx.base + '/' + fx.target, url: fx.source, published: fx.updated || null, reliability: 1, snippet: rateLine, score: 1 }, ...sources];
+        hits = [{ title: 'أسعار صرف محدثة', src: 'exchangerate-api', published: fx.updated || null, reliability: 1, body: rateLine, url: fx.source }, ...hits];
+        evidenceNumbers = true;
+        try { if (debug) trace.push('fx:' + fx.base + fx.target + ':' + fx.rate.toFixed(3)); } catch {}
+      } else if (fx && fx.reason === 'source-down') {
+        rateLine = 'مصدر أسعار الصرف مش متاح دلوقتي. قول بصراحة إن السعر مش متاح الآن، من غير أي رقم ومن غير مصادر.';
+      }
+    }
+    if (rateLine) msgs = [{ role: 'system', content: rateLine }, ...msgs];
     if (wantsNumber && !evidenceNumbers) {
-      msgs = [{ role: 'system', content: 'السؤال بيطلب رقم حالي (سعر أو قيمة النهاردة)، والأدلة اللي معاك مفيهاش أي رقم محدّث. لازم تقول بصراحة في أول سطر إنك مش لاقي رقم محدّث دلوقتي من مصدر حي، وتوضح إن المصادر المتاحة تعريفية مش أسعار. ممنوع تمامًا تخترع رقم، وممنوع تعرض المصادر كأنها إجابة، وممنوع تعتمد على ذاكرتك في سعر متغيّر.' }, ...msgs];
+      // No number anywhere: the reply is text only, with no side sources attached.
+      sources = [];
+      hits = [];
+      msgs = [{ role: 'system', content: 'السؤال بيطلب رقم حالي (سعر أو قيمة النهاردة)، ومفيش أي رقم محدّث من مصدر حي. لازم تقول بصراحة في أول سطر إنك مش لاقي رقم محدّث دلوقتي، وتوجّه المستخدم لمصدر حي (بنك أو البنك المركزي). ممنوع تمامًا تخترع رقم، وممنوع تعتمد على ذاكرتك في سعر متغيّر، وممنوع تذكر أي مصادر أو روابط.' }, ...msgs];
     }
     if (sources.length) {
       const ctx = hits.map((h, i) => `[${i + 1}] ${h.title} — ${h.src || 'مصدر'}${h.published ? '، ' + h.published : ''}، موثوقية: ${REL[h.reliability] || 'مرجع'}\n${String(h.body || '').slice(0, 1200)}\n${h.url || ''}`).join('\n\n');
