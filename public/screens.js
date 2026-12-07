@@ -67,6 +67,10 @@
     '<div class="sty-h">التحكم في البناء</div>' +
     '<div class="filerow"><button type="button" id="pdpause" class="ghost">⏸ إيقاف مؤقت</button><button type="button" id="pdstop" class="ghost">⏹ إيقاف نهائي</button></div>' +
     '<div id="pdctlMsg" class="hint"></div>' +
+    '<div class="sty-h">مكوّنات تفاعلية</div>' +
+    '<div class="filerow"><button type="button" id="pdcomp" class="ghost">🧩 اكتب المكوّنات في المشروع</button></div>' +
+    '<div id="pdcompBox" class="facts" hidden></div>' +
+    '<div id="pdcompMsg" class="hint"></div>' +
     '<div class="sty-h">تصميم الواجهة</div>' +
     '<div class="filerow" id="pdstyleRow"><button type="button" class="ghost" data-style="modern">حديث</button><button type="button" class="ghost" data-style="minimal">بسيط</button><button type="button" class="ghost" data-style="classic">كلاسيكي</button><button type="button" class="ghost" data-style="bold">جرافيك</button></div>' +
     '<div class="filerow"><input id="pdaccent" value="#7c5cff" autocapitalize="off" spellcheck="false" style="max-width:120px" aria-label="اللون الأساسي"><button type="button" id="pddesign" class="genbtn">🎨 ولّد التصميم</button></div>' +
@@ -877,6 +881,35 @@
 
   const pdtests = $('#pdtests');
   if (pdtests) pdtests.onclick = function () { if (window.openTool) window.openTool('tests'); };
+
+  // مكوّنات تفاعلية: مودال/تبويبات/أكورديون/رسالة، بكود حقيقي في المشروع.
+  const pdcomp = $('#pdcomp');
+  if (pdcomp) pdcomp.onclick = async function () {
+    if (!projCur) return;
+    const box = $('#pdcompBox'), msg = $('#pdcompMsg');
+    pdcomp.disabled = true;
+    if (msg) msg.textContent = 'بكتب ملفات المكوّنات...';
+    const r = await projApi({ action: 'components', id: projCur });
+    pdcomp.disabled = false;
+    if (!r.body || !r.body.ok) { if (msg) msg.textContent = (r.body && r.body.error) || 'مش قادر أكتب المكوّنات دلوقتي.'; return; }
+    const k = r.body;
+    if (box) {
+      box.innerHTML = '';
+      const t = document.createElement('div');
+      t.className = 'fh';
+      t.textContent = (k.components || []).length + ' مكوّن: ' + (k.components || []).join('، ');
+      box.appendChild(t);
+      const f2 = document.createElement('div');
+      f2.textContent = 'الملفات: ' + (k.written || []).join(' · ');
+      box.appendChild(f2);
+      const h = document.createElement('div');
+      h.textContent = k.honest || '';
+      box.appendChild(h);
+      box.hidden = false;
+    }
+    if (msg) msg.textContent = '';
+    await projOpen(projCur);
+  };
 
   // مصمم الواجهات: ستايل + لون، وبيكتب ملفات تصميم حقيقية في المشروع.
   let designStyle = 'modern';
