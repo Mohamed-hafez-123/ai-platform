@@ -44,8 +44,9 @@
     '<button type="button" id="pdfsave" class="genbtn">💾 احفظ الملف</button>' +
     '<div class="filerow"><button type="button" id="pdfren" class="ghost">✏️ إعادة تسمية</button><button type="button" id="pdfdel" class="ghost">🗑 حذف الملف</button></div>' +
     '<div id="pdfmsg" class="hint"></div></div>' +
-    '<div class="pbox" id="pdfrn" hidden><b>الاسم الجديد</b><input id="pdfrnp" autocapitalize="off" autocomplete="off" spellcheck="false"><div id="pdfrnm" class="hint"></div>' +
-    '<button type="button" id="pdfrnok" class="genbtn">تم</button><button type="button" id="pdfrnx" class="ghost">إلغاء</button></div>' +
+    '<div class="pbox" id="pdfrn" hidden><b id="pdfrnt">إعادة تسمية</b><input id="pdfrnp" autocapitalize="off" autocomplete="off" spellcheck="false"><div id="pdfrnm" class="hint"></div>' +
+    '<button type="button" id="pdfrnok" class="genbtn">تم</button>' +
+    '<div class="filerow"><button type="button" id="pdfrnx" class="ghost">إلغاء</button><button type="button" id="pdfrndel" class="ghost">🗑 حذف</button></div></div>' +
     '<div class="pbox"><b>أمر التشغيل</b><textarea id="pdcmd" rows="2">ls -la</textarea></div>' +
     '<button type="button" id="pdrun" class="genbtn">▶ شغّل الأمر</button><div id="pdout" class="hint"></div>' +
     '<button type="button" id="pdboard" class="ghost">📊 لوحة المشروع</button>' +
@@ -181,18 +182,14 @@
         // A folder is a saved row whose path ends with '/': it shows as a folder line with its own
         // rename and delete, because a folder has no text to edit.
         if (String(f.path).endsWith('/')) {
-          const row = document.createElement('div');
-          row.className = 'filrow';
-          const lab = document.createElement('span');
-          lab.textContent = '📁 ' + String(f.path).replace(/\/$/, '');
-          const rb = document.createElement('button');
-          rb.type = 'button'; rb.className = 'ghost'; rb.textContent = '✏️'; rb.title = 'إعادة تسمية المجلد';
-          rb.onclick = function () { renOpen(f.path); };
-          const db = document.createElement('button');
-          db.type = 'button'; db.className = 'ghost'; db.textContent = '🗑'; db.title = 'حذف المجلد';
-          db.onclick = function () { fileDel(f.path, 'المجلد'); };
-          row.append(lab, rb, db);
-          fb.appendChild(row);
+          // A folder has no text to edit, so its row opens the rename box, which also offers delete.
+          const d = document.createElement('button');
+          d.type = 'button';
+          d.className = 'dr-item';
+          d.style.textAlign = 'right';
+          d.textContent = '📁 ' + String(f.path).replace(/\/$/, '');
+          d.onclick = function () { renOpen(f.path); };
+          fb.appendChild(d);
           return;
         }
         // A file row opens the editor: the text shown is the text saved on the server, not a copy.
@@ -416,6 +413,8 @@
     renFrom = path;
     const box = $('#pdfrn'); if (!box) return;
     box.hidden = false;
+    const t = $('#pdfrnt');
+    if (t) t.textContent = String(path).endsWith('/') ? 'المجلد: ' + String(path).replace(/\/$/, '') : 'الملف: ' + path;
     const i = $('#pdfrnp'); if (i) { i.value = String(path).replace(/\/$/, ''); try { i.focus(); } catch (e) {} }
     const m = $('#pdfrnm'); if (m) m.textContent = '';
   }
@@ -450,6 +449,13 @@
     fileMsg('اتمسح: ' + path);
   }
   const pdfdel = $('#pdfdel'); if (pdfdel) pdfdel.onclick = function () { if (fileCur) fileDel(fileCur, 'الملف'); };
+  const pdfrndel = $('#pdfrndel');
+  if (pdfrndel) pdfrndel.onclick = function () {
+    if (!renFrom) return;
+    const path = renFrom;
+    renClose();
+    fileDel(path, String(path).endsWith('/') ? 'المجلد' : 'الملف');
+  };
 
   // ---- live preview -----------------------------------------------------------------------
   // The iframe gets the project's own saved files as one document and runs them for real inside a

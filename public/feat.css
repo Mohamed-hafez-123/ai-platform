@@ -185,6 +185,4 @@ html{--kb:0px}
 .filerow{display:flex;gap:8px;margin:8px 0}
 .filerow .ghost{width:auto;flex:1;padding:9px 12px}
 .filerow .genbtn{margin:0}
-.filrow{display:flex;align-items:center;gap:8px;justify-content:space-between;padding:2px 0}
-.filrow .ghost{width:auto;padding:6px 10px;font-size:14px}
 .pbox input{border:0;background:none;font:inherit;color:var(--text);outline:none;padding:6px 0;min-width:0}
