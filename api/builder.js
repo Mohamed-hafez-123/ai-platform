@@ -32,7 +32,7 @@
 // project.
 import { cors } from './_lib.js';
 import { getEngine, engineReady, BUILDER_LIMITS } from './_builder/engine.js';
-import { plan, clarify, architecture, designKit, componentsKit, designReview, autofix, perf, canBuildToday } from './_builder/plan.js';
+import { plan, clarify, architecture, designKit, componentsKit, designReview, autofix, perf, security, canBuildToday } from './_builder/plan.js';
 import { buildPreview, scaffold } from './_builder/preview.js';
 
 const SB_URL = process.env.SUPABASE_URL || 'https://giulbepopzghtzvqaudt.supabase.co';
@@ -294,6 +294,18 @@ export default async function handler(req, res) {
     if (!w.ok) return res.status(502).json({ ok: false, error: 'مش قادر أكتب ملفات المكوّنات دلوقتي' });
     await touchProject(id);
     return res.json({ ok: true, components: kit.components, written: rowsW.map(function (r) { return r.path; }), honest: kit.honest });
+  }
+
+  // اختبار الأمان: فحص ثابت لملفات المشروع.
+  if (action === 'security') {
+    const id = String(body.id || '');
+    if (!/^[0-9a-f-]{36}$/i.test(id)) return res.status(400).json({ ok: false, error: 'معرّف المشروع غلط' });
+    const own = await rest('builder_projects?id=eq.' + id + '&select=id&limit=1');
+    const orows = await own.json().catch(() => null);
+    if (!own.ok || !Array.isArray(orows) || !orows[0]) return res.status(404).json({ ok: false, error: 'مش لاقي المشروع ده' });
+    const files = await codeFiles(id);
+    if (!files) return res.status(502).json({ ok: false, error: 'مش قادر أقرا ملفات المشروع' });
+    return res.json(security(files));
   }
 
   // اختبار الأداء: قياسات من ملفات المشروع.

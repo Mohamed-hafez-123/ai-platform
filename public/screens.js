@@ -62,7 +62,7 @@
     '<div class="filerow"><button type="button" id="pdfrnx" class="ghost">إلغاء</button><button type="button" id="pdfrndel" class="ghost">🗑 حذف</button></div></div>' +
     '<button type="button" id="pdboard" class="ghost">📊 لوحة المشروع</button>' +
     // الأداتان كانتا في «كل المزايا» بس: بقى لهما زرار جوه المشروع نفسه، لأنهم بيشتغلوا على ملفاته.
-    '<div class="filerow"><button type="button" id="pdtests" class="ghost">🧪 الاختبارات</button><button type="button" id="pdautofix" class="ghost">🛠 أصلح الأخطاء</button><button type="button" id="pdperf" class="ghost">⚡ اختبار الأداء</button></div>' +
+    '<div class="filerow"><button type="button" id="pdtests" class="ghost">🧪 الاختبارات</button><button type="button" id="pdautofix" class="ghost">🛠 أصلح الأخطاء</button><button type="button" id="pdperf" class="ghost">⚡ اختبار الأداء</button><button type="button" id="pdsec" class="ghost">🔒 اختبار الأمان</button></div>' +
     '<div id="pdautofixBox" class="facts" hidden></div>' +
     '<button type="button" id="pdscaf" class="ghost" hidden>🧱 جهّز ملفات البداية</button>' +
     '<div class="sty-h">التحكم في البناء</div>' +
@@ -550,6 +550,39 @@
 
   const pbtests = $('#pbtests');
   if (pbtests) pbtests.onclick = function () { if (window.openTool) window.openTool('tests'); };
+
+  // اختبار الأمان: فحص ملفات المشروع.
+  const pdsec = $('#pdsec');
+  if (pdsec) pdsec.onclick = async function () {
+    if (!projCur) return;
+    const box = $('#pdautofixBox');
+    pdsec.disabled = true;
+    const r = await projApi({ action: 'security', id: projCur });
+    pdsec.disabled = false;
+    if (!r.body || !r.body.ok) { if (box) { box.hidden = false; box.textContent = (r.body && r.body.error) || 'مش قادر أفحص الأمان دلوقتي.'; } return; }
+    const v = r.body, c = v.counts || {};
+    if (box) {
+      box.innerHTML = '';
+      const h = document.createElement('div');
+      h.className = 'fh';
+      h.textContent = 'التقييم: ' + v.score + '/100 · ' + (c.danger || 0) + ' خطر · ' + (c.warn || 0) + ' تحذير';
+      box.appendChild(h);
+      if (!(v.findings || []).length) {
+        const g = document.createElement('div');
+        g.textContent = 'مفيش أسرار ولا أنماط خطرة واضحة في الملفات دي';
+        box.appendChild(g);
+      }
+      (v.findings || []).forEach(function (f) {
+        const d = document.createElement('div');
+        d.textContent = (f.level === 'خطر' ? '⛔ ' : '⚠️ ') + f.file + ':' + f.line + ' — ' + f.what;
+        box.appendChild(d);
+      });
+      const n = document.createElement('div');
+      n.textContent = v.honest || '';
+      box.appendChild(n);
+      box.hidden = false;
+    }
+  };
 
   // اختبار الأداء: أرقام من ملفات المشروع.
   const pdperf = $('#pdperf');

@@ -452,3 +452,42 @@ export function perf(files) {
     honest: 'القياسات دي من محتوى ملفات المشروع نفسه (حجم ووسوم)، مش سرعة تحميل مقاسة من الشبكة.',
   };
 }
+
+// اختبار الأمان: فحص حقيقي لملفات المشروع — أسرار مكتوبة في الكود، eval، innerHTML بمتغير،
+// روابط http، وملفات .env متسابة. كل نتيجة بتقول الملف والسطر، ومفيش تخمين.
+export function security(files) {
+  const list = (files || []).map(f => ({ path: String(f.path || ''), content: String(f.content || '') }));
+  if (!list.length) return { ok: false, error: 'مفيش ملفات في المشروع لسه' };
+  const findings = [];
+  const SECRETS = [
+    { re: /sk-[A-Za-z0-9]{16,}/, what: 'مفتاح OpenAI' },
+    { re: /AIza[0-9A-Za-z_\-]{20,}/, what: 'مفتاح Google' },
+    { re: /gh[pousr]_[A-Za-z0-9]{20,}/, what: 'توكن GitHub' },
+    { re: /AKIA[0-9A-Z]{12,}/, what: 'مفتاح AWS' },
+    { re: /-----BEGIN [A-Z ]*PRIVATE KEY-----/, what: 'مفتاح خاص' },
+    { re: /(?:password|passwd|api[_-]?key|secret|token)\s*[:=]\s*['"][^'"]{6,}['"]/i, what: 'كلمة سر أو مفتاح مكتوب في الكود' },
+  ];
+  list.forEach(function (f) {
+    const lines = f.content.split('\n');
+    lines.forEach(function (line, i) {
+      SECRETS.forEach(function (s) {
+        if (s.re.test(line)) findings.push({ file: f.path, line: i + 1, level: 'خطر', what: s.what + ' مكتوب جوه الملف' });
+      });
+      if (/\beval\s*\(/.test(line)) findings.push({ file: f.path, line: i + 1, level: 'خطر', what: 'استخدام eval: بينفّذ أي كود يوصله' });
+      if (/\.innerHTML\s*=\s*[^'"\s]/.test(line)) findings.push({ file: f.path, line: i + 1, level: 'تحذير', what: 'innerHTML بمتغير: احتمال حقن HTML' });
+      if (/http:\/\//.test(line) && !/localhost|127\.0\.0\.1/.test(line)) findings.push({ file: f.path, line: i + 1, level: 'تحذير', what: 'رابط غير مشفّر http' });
+      if (/\bon(?:click|load|error|mouseover)\s*=\s*"/i.test(line)) findings.push({ file: f.path, line: i + 1, level: 'تحذير', what: 'حدث مكتوب جوه الوسم (onclick=)' });
+    });
+    if (/^\.env/i.test(f.path) && /=\S/.test(f.content)) findings.push({ file: f.path, line: 1, level: 'خطر', what: 'ملف .env فيه قيم حقيقية جوه المشروع' });
+  });
+  const danger = findings.filter(f => f.level === 'خطر').length;
+  const warn = findings.filter(f => f.level === 'تحذير').length;
+  const score = Math.max(0, 100 - danger * 25 - warn * 5);
+  return {
+    ok: true,
+    score: score,
+    counts: { files: list.length, danger: danger, warn: warn },
+    findings: findings.slice(0, 40),
+    honest: 'ده فحص ثابت لملفات المشروع (أنماط معروفة)، مش اختبار اختراق ولا ضمان إن المشروع آمن.',
+  };
+}
