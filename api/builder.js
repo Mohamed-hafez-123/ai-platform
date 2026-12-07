@@ -296,6 +296,60 @@ export default async function handler(req, res) {
     return res.json({ ok: true, components: kit.components, written: rowsW.map(function (r) { return r.path; }), honest: kit.honest });
   }
 
+  // التنفيذ الذاتي: بيمشي على خطوات الخطة واحدة واحدة من غير ما تسأله، بيكتب ملفات كل خطوة
+  // اللي ليها ملف بداية، ويعلّم مهمتها خلصت — وبيقف فورًا لو المشروع متوقف مؤقتًا أو نهائيًا.
+  if (action === 'autoRun') {
+    const id = String(body.id || '');
+    if (!/^[0-9a-f-]{36}$/i.test(id)) return res.status(400).json({ ok: false, error: 'معرّف المشروع غلط' });
+    const blockedA = await blockBuild(id);
+    if (blockedA) return res.status(blockedA.status).json(blockedA.body);
+    const pj = await rest('builder_projects?id=eq.' + id + '&select=*');
+    const pjRows = await pj.json().catch(() => null);
+    if (!pj.ok || !Array.isArray(pjRows) || !pjRows[0]) return res.status(404).json({ ok: false, error: 'المشروع مش موجود' });
+    const project = pjRows[0];
+    const p = plan(project.idea, { name: project.name });
+    const custom = await readPlan(id);
+    const steps = custom && custom.length ? custom : (p.steps || []);
+    if (!steps.length) return res.status(400).json({ ok: false, error: 'مفيش خطة في المشروع ده' });
+    const beforeA = await codeFiles(id);
+    if (beforeA && beforeA.length) await snapshot(id, 'قبل التنفيذ الذاتي');
+    const scaf = scaffold(project, p);
+    const scafMap = new Map(scaf.map(f => [String(f.path), String(f.content)]));
+    const tasks = (await readTasks(id)) || [];
+    const results = [];
+    let stopped = null;
+    for (const step of steps) {
+      const st = await readState(id);
+      if (st.build === 'paused' || st.build === 'stopped') { stopped = st.build; break; }
+      const have = new Set(((await codeFiles(id)) || []).map(f => String(f.path)));
+      const want = (step.files || []).filter(fp => scafMap.has(fp) && !have.has(fp));
+      if (want.length) {
+        const rowsW = want.map(fp => ({ project_id: id, path: fp, content: scafMap.get(fp).slice(0, BUILDER_LIMITS.maxFileBytes), bytes: Buffer.byteLength(scafMap.get(fp), 'utf8') }));
+        const w = await rest('builder_files?on_conflict=project_id,path', {
+          method: 'POST',
+          headers: { Prefer: 'resolution=merge-duplicates,return=minimal' },
+          body: JSON.stringify(rowsW),
+        });
+        if (!w.ok) { results.push({ title: step.title, status: 'failed', files: [], why: 'الكتابة على قاعدة البيانات فشلت' }); break; }
+      }
+      const idx = tasks.findIndex(t => String(t.title || '').trim() === String(step.title || '').trim());
+      if (idx > -1 && tasks[idx].status !== 'done') { tasks[idx].status = 'done'; tasks[idx].doneAt = new Date().toISOString(); }
+      results.push({ title: step.title, status: want.length ? 'done' : 'skipped', files: want });
+      await touchProject(id);
+    }
+    if (tasks.length) await writeTasks(id, tasks);
+    return res.json({
+      ok: true,
+      ran: results.filter(r => r.status === 'done').length,
+      skipped: results.filter(r => r.status === 'skipped').length,
+      steps: results,
+      stopped: stopped,
+      honest: stopped === 'paused' ? 'الوقوف بسبب «إيقاف مؤقت»: الخطوات اللي بعدها ما اشتغلتش.'
+        : stopped === 'stopped' ? 'الوقوف بسبب «إيقاف نهائي»: الخطوات اللي بعدها ما اشتغلتش.'
+        : 'الخطوات اتنفذت بملفات البداية الحقيقية، والمهام اتعلّمت خلصت. ده تنفيذ للخطة، مش ضمان إن المشروع جاهز للنشر.',
+    });
+  }
+
   // اختبار الأمان: فحص ثابت لملفات المشروع.
   if (action === 'security') {
     const id = String(body.id || '');

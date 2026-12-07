@@ -63,6 +63,7 @@
     '<button type="button" id="pdboard" class="ghost">📊 لوحة المشروع</button>' +
     // الأداتان كانتا في «كل المزايا» بس: بقى لهما زرار جوه المشروع نفسه، لأنهم بيشتغلوا على ملفاته.
     '<div class="filerow"><button type="button" id="pdtests" class="ghost">🧪 الاختبارات</button><button type="button" id="pdautofix" class="ghost">🛠 أصلح الأخطاء</button><button type="button" id="pdperf" class="ghost">⚡ اختبار الأداء</button><button type="button" id="pdsec" class="ghost">🔒 اختبار الأمان</button></div>' +
+    '<div class="filerow"><button type="button" id="pdauto" class="genbtn">🤖 نفّذ الخطة تلقائيًا</button></div>' +
     '<div id="pdautofixBox" class="facts" hidden></div>' +
     '<button type="button" id="pdscaf" class="ghost" hidden>🧱 جهّز ملفات البداية</button>' +
     '<div class="sty-h">التحكم في البناء</div>' +
@@ -550,6 +551,35 @@
 
   const pbtests = $('#pbtests');
   if (pbtests) pbtests.onclick = function () { if (window.openTool) window.openTool('tests'); };
+
+  // التنفيذ الذاتي: بيمشي على خطوات الخطة واحدة واحدة.
+  const pdauto = $('#pdauto');
+  if (pdauto) pdauto.onclick = async function () {
+    if (!projCur) return;
+    const box = $('#pdautofixBox');
+    pdauto.disabled = true;
+    if (box) { box.hidden = false; box.textContent = 'بنفّذ خطوات الخطة...'; }
+    const r = await projApi({ action: 'autoRun', id: projCur });
+    pdauto.disabled = false;
+    if (!r.body || !r.body.ok) { if (box) { box.hidden = false; box.textContent = (r.body && r.body.error) || 'مش قادر أنفّذ الخطة دلوقتي.'; } return; }
+    const v = r.body;
+    if (box) {
+      box.innerHTML = '';
+      const h = document.createElement('div');
+      h.className = 'fh';
+      h.textContent = 'اتنفّذ ' + (v.ran || 0) + ' خطوة · اتخطّى ' + (v.skipped || 0);
+      box.appendChild(h);
+      (v.steps || []).forEach(function (s2) {
+        const d = document.createElement('div');
+        d.textContent = (s2.status === 'done' ? '✅ ' : s2.status === 'skipped' ? '➖ ' : '⛔ ') + s2.title + (s2.files && s2.files.length ? ' — ' + s2.files.join(', ') : '');
+        box.appendChild(d);
+      });
+      const n = document.createElement('div');
+      n.textContent = v.honest || '';
+      box.appendChild(n);
+    }
+    await projOpen(projCur);
+  };
 
   // اختبار الأمان: فحص ملفات المشروع.
   const pdsec = $('#pdsec');
