@@ -155,6 +155,7 @@
     { t: 'المكتبة', ic: 'grid', fn: () => window.showView && window.showView('lib') },
     { t: 'إنشاء صورة', ic: 'image', fn: () => window.showView && window.showView('img') },
     { t: 'تحليل ملف', ic: 'file', fn: () => { const f = $('#file'); if (f) f.click(); } },
+    { t: 'الوكلاء المتخصصون', ic: 'agent', fn: () => window.openTool && window.openTool('agents') },
     { t: 'كل المزايا', ic: 'home', fn: () => window.showView && window.showView('hub') },
     { t: 'فاحص المواقع', ic: 'web', soon: 'فاحص المواقع' },
     { t: 'مختبر الأفكار', ic: 'agent', fn: () => window.openTool && window.openTool('idea') },

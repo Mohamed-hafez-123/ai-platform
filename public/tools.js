@@ -26,6 +26,7 @@
     snip: ['مكتبة الأكواد', '⌘'],
     sum: ['الملخص الذكي', '📝'],
     content: ['استوديو المحتوى', '✍️'],
+    agents: ['الوكلاء المتخصصون', '🤖'],
   };
 
   const TOOLS = {};
@@ -546,6 +547,46 @@
       };
       const cp = $('#cnCopy');
       if (cp) cp.onclick = async function () { say('#cnMsg', (await copy($('#cnOut').value)) ? 'اتنسخ.' : 'مش قادر أنسخ.'); };
+    },
+  };
+
+  // ---- 8) الوكلاء المتخصصون ------------------------------------------------------------------
+  // Each role opens a chat already carrying that role's instructions. The screen says exactly that:
+  // these are role presets, not processes that run on their own.
+  const ROLES = [
+    { k: 'data', n: 'محلل بيانات', ic: '📊', d: 'يقرأ جدول أو أرقام ويطلع منها الخلاصة والأخطاء.',
+      p: 'أنت محلل بيانات. لما أديك أرقام أو جدول، اطلع أهم 3 استنتاجات، واذكر أي مشكلة في البيانات (قيم ناقصة أو متضاربة)، ومتخترعش أرقام مش موجودة.' },
+    { k: 'writer', n: 'كاتب محتوى', ic: '✍️', d: 'يكتب بوست أو كابشن أو إيميل بنبرة تحددها.',
+      p: 'أنت كاتب محتوى بالعربي المصري. اسألني عن الشكل والنبرة لو مش واضحين، وبعدها اكتب النص جاهز للنسخ من غير مقدمات.' },
+    { k: 'code', n: 'مراجع كود', ic: '🧑‍💻', d: 'يراجع الكود ويقول الأخطاء والتحسينات المهمة.',
+      p: 'أنت مراجع كود. راجع الكود اللي هبعتلك، واذكر الأخطاء الحقيقية الأول، وبعدها تحسينات مختصرة، ومتكتبش الكود كله تاني إلا لو الفرق مهم.' },
+    { k: 'plan', n: 'مخطط مشاريع', ic: '🗂️', d: 'يحول فكرة لمهام ومراحل بمواعيد واقعية.',
+      p: 'أنت مخطط مشاريع. حوّل الفكرة لمهام صغيرة مرتبة بمراحل، وكل مهمة في سطر واحد، وقول أنهي مهمة تبدأ بيها وليه.' },
+    { k: 'study', n: 'مدرّس', ic: '📚', d: 'يشرح أي موضوع بمستوى يناسبك وبأمثلة.',
+      p: 'أنت مدرّس. اشرح الموضوع ببساطة وبأمثلة من الحياة، واسألني سؤال صغير في الآخر تتأكد إني فهمت.' },
+    { k: 'market', n: 'مساعد تسويق', ic: '📣', d: 'يقترح رسائل تسويقية وقنوات مناسبة.',
+      p: 'أنت مساعد تسويق. اقترح رسائل وقنوات مناسبة للمشروع اللي هقوله، ومتخترعش أرقام سوق أو نتائج مضمونة.' },
+  ];
+  TOOLS.agents = {
+    body: function () {
+      return '<div class="hint">كل وكيل بيفتحلك محادثة ومعاها تعليمات الدور. مفيش وكيل بيشتغل لوحده من غيرك.</div>' +
+        '<div id="agList">' + ROLES.map((r) => '<div class="pbox"><b>' + r.ic + ' ' + esc(r.n) + '</b><div class="hint">' + esc(r.d) + '</div>' +
+          '<button type="button" class="ghost" data-k="' + r.k + '">ابدأ مع ' + esc(r.n) + '</button></div>').join('') + '</div>';
+    },
+    bind: function () {
+      document.querySelectorAll('#agList [data-k]').forEach((b) => {
+        b.onclick = function () {
+          const r = ROLES.find((x) => x.k === b.dataset.k);
+          if (!r) return;
+          if (window.showView) window.showView('chat');
+          const q = document.querySelector('#q');
+          if (q) {
+            q.value = r.p + '\n\nمهمتي: ';
+            q.dispatchEvent(new Event('input', { bubbles: true }));
+            try { q.focus(); } catch (e) {}
+          }
+        };
+      });
     },
   };
 
