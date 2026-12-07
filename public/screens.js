@@ -231,7 +231,8 @@
     if (!r.body || !r.body.ok) { if (st) st.innerHTML = '<div>' + ((r.body && r.body.error) || 'مش قادر أجيب بيانات اللوحة') + '</div>'; view('pb'); return; }
     const b = r.body;
     boardTasks = b.tasks || [];
-    if (t) t.textContent = (b.project && b.project.name) || 'لوحة المشروع';
+    // Keep the title the entry asked for: «مركز النشاط» must not turn into the project name.
+    if (t) t.textContent = mode === 'activity' ? 'مركز النشاط' : mode === 'tasks' ? 'لوحة المهام' : ((b.project && b.project.name) || 'لوحة المشروع');
     if (st) {
       const c2 = b.counts || {};
       st.innerHTML = '';
