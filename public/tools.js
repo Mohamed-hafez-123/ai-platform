@@ -27,6 +27,7 @@
     sum: ['الملخص الذكي', '📝'],
     content: ['استوديو المحتوى', '✍️'],
     agents: ['الوكلاء المتخصصون', '🤖'],
+    export: ['التصدير والتوثيق', '📦'],
   };
 
   const TOOLS = {};
@@ -587,6 +588,115 @@
           }
         };
       });
+    },
+  };
+
+  // ---- 9) التصدير والتوثيق -------------------------------------------------------------------
+  // Works on the project the user opened last: real files from builder_files, a README written from
+  // those files, and downloads that are the files themselves, not a picture of them.
+  TOOLS.export = {
+    body: function () {
+      return '<div class="hint">بيشتغل على آخر مشروع فتحته.</div>' +
+        '<button type="button" id="exLoad" class="genbtn">📦 هات ملفات المشروع</button>' +
+        '<div id="exMsg" class="hint"></div><div id="exFiles"></div>' +
+        '<div id="exDoc" hidden><button type="button" id="exReadme" class="genbtn">📝 ولّد README من الملفات</button>' +
+        '<div id="exDocMsg" class="hint"></div>' +
+        '<div class="pbox" id="exBox" hidden><b>README.md</b><textarea id="exOut" rows="14" readonly></textarea>' +
+        '<div class="filerow"><button type="button" id="exDl" class="ghost">⬇ نزّل README</button><button type="button" id="exSave" class="ghost">💾 احفظه في المشروع</button></div></div></div>';
+    },
+    bind: function () {
+      let files = [];
+      let pid = null;
+      const api = async (payload) => {
+        const h = { 'Content-Type': 'application/json', ...(window.authHdr ? await window.authHdr() : {}) };
+        const r = await fetch(window.apiUrl ? window.apiUrl('/api/builder') : '/api/builder', { method: 'POST', headers: h, body: JSON.stringify(payload) });
+        return { status: r.status, body: await r.json().catch(() => ({})) };
+      };
+      const load = $('#exLoad');
+      if (load) load.onclick = async function () {
+        pid = null; try { pid = localStorage.projLast || null; } catch (e) {}
+        if (!pid) { say('#exMsg', 'افتح مشروع الأول من «مشاريعي».'); return; }
+        load.disabled = true; say('#exMsg', 'بجيب الملفات...');
+        const r = await api({ action: 'get', id: pid });
+        load.disabled = false;
+        if (!r.body || !r.body.ok) { say('#exMsg', (r.body && r.body.error) || 'مش قادر أجيب ملفات المشروع.'); return; }
+        files = r.body.files || [];
+        const proj = r.body.project || {};
+        say('#exMsg', (proj.name || 'مشروع') + ' · ' + files.length + ' ملف');
+        const box = $('#exFiles');
+        box.innerHTML = '';
+        if (!files.length) { box.innerHTML = '<div class="facts"><div>المشروع مفيهوش ملفات لسه.</div></div>'; $('#exDoc').hidden = true; return; }
+        const list = mk('<div class="facts"></div>');
+        files.forEach(function (f) {
+          const row = document.createElement('div');
+          row.className = 'filrowx';
+          const name = document.createElement('span');
+          name.textContent = String(f.path).replace(/\/$/, '') + (String(f.path).endsWith('/') ? ' (مجلد)' : '');
+          row.appendChild(name);
+          if (!String(f.path).endsWith('/')) {
+            const b = document.createElement('button');
+            b.type = 'button'; b.className = 'ghost'; b.textContent = '⬇';
+            b.title = 'نزّل الملف';
+            b.onclick = async function () {
+              const one = await api({ action: 'readFile', id: pid, path: f.path });
+              if (!one.body || !one.body.ok) { say('#exMsg', 'مش قادر أقرا الملف ده.'); return; }
+              const a = document.createElement('a');
+              a.href = URL.createObjectURL(new Blob([one.body.content || ''], { type: 'text/plain;charset=utf-8' }));
+              a.download = String(f.path).split('/').pop();
+              document.body.append(a); a.click();
+              setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
+            };
+            row.appendChild(b);
+          }
+          list.appendChild(row);
+        });
+        box.appendChild(list);
+        $('#exDoc').hidden = false;
+      };
+
+      const gen = $('#exReadme');
+      if (gen) gen.onclick = async function () {
+        if (!pid || !files.length) { say('#exDocMsg', 'هات ملفات المشروع الأول.'); return; }
+        gen.disabled = true; say('#exDocMsg', 'بقرا الملفات وبكتب...');
+        const code = files.filter((f) => !String(f.path).endsWith('/')).slice(0, 10);
+        const parts = [];
+        for (const f of code) {
+          const one = await api({ action: 'readFile', id: pid, path: f.path });
+          if (one.body && one.body.ok) parts.push('### ' + f.path + '\n```\n' + String(one.body.content || '').slice(0, 1500) + '\n```');
+        }
+        if (!parts.length) { gen.disabled = false; say('#exDocMsg', 'مش قادر أقرا الملفات.'); return; }
+        const prompt = 'دي ملفات مشروع برمجي. اكتب README.md بالعربي المصري المختصر: عنوان المشروع، إيه اللي بيعمله، طريقة التشغيل، وشرح سريع لكل ملف.\n' +
+          'قواعد: ماركداون نضيف، من غير كلام عن نفسك، ومتخترعش أي حاجة مش في الملفات، ولو حاجة مش واضحة قول «غير واضح من الملفات».\n\n' + parts.join('\n\n').slice(0, 9000);
+        try {
+          const h = { 'Content-Type': 'application/json', ...(window.authHdr ? await window.authHdr() : {}) };
+          const r = await fetch(window.apiUrl ? window.apiUrl('/api/chat') : '/api/chat', { method: 'POST', headers: h, body: JSON.stringify({ messages: [{ role: 'user', content: prompt }] }) });
+          const j = await r.json().catch(() => ({}));
+          gen.disabled = false;
+          if (!r.ok || !j.reply) { say('#exDocMsg', j.error || 'مش قادر أكتب README دلوقتي.'); return; }
+          $('#exOut').value = j.reply.trim();
+          $('#exBox').hidden = false;
+          say('#exDocMsg', '');
+        } catch (e) { gen.disabled = false; say('#exDocMsg', 'مش قادر أكتب README دلوقتي.'); }
+      };
+      const dl = $('#exDl');
+      if (dl) dl.onclick = function () {
+        const text = $('#exOut').value;
+        if (!text) return;
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(new Blob([text], { type: 'text/markdown;charset=utf-8' }));
+        a.download = 'README.md';
+        document.body.append(a); a.click();
+        setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
+      };
+      const sv = $('#exSave');
+      if (sv) sv.onclick = async function () {
+        const text = $('#exOut').value;
+        if (!pid || !text) return;
+        sv.disabled = true;
+        const r = await api({ action: 'saveFiles', id: pid, files: [{ path: 'README.md', content: text }] });
+        sv.disabled = false;
+        say('#exDocMsg', (r.body && r.body.ok) ? 'اتحفظ README.md في المشروع.' : ((r.body && r.body.error) || 'مش قادر أحفظ.'));
+      };
     },
   };
 

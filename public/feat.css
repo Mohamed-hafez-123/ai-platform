@@ -200,3 +200,6 @@ html{--kb:0px}
 .filerow .ghost.on{border-color:#8f7bff}
 /* snippet library: the code preview keeps its own line breaks */
 .snpre{margin:0;padding:10px;border-radius:10px;background:rgba(0,0,0,.25);font-size:12px;line-height:1.6;white-space:pre-wrap;word-break:break-word;max-height:150px;overflow:auto}
+/* export list: one row per file, name on the right, download on the left */
+.filrowx{display:flex;align-items:center;gap:8px;justify-content:space-between;padding:3px 0}
+.filrowx .ghost{width:auto;padding:5px 10px;font-size:13px}
