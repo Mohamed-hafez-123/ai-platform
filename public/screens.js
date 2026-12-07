@@ -61,6 +61,8 @@
     '<div class="pbox"><b>أمر التشغيل</b><textarea id="pdcmd" rows="2">ls -la</textarea></div>' +
     '<button type="button" id="pdrun" class="genbtn">▶ شغّل الأمر</button><div id="pdout" class="hint"></div>' +
     '<button type="button" id="pdboard" class="ghost">📊 لوحة المشروع</button>' +
+    // الأداتان كانتا في «كل المزايا» بس: بقى لهما زرار جوه المشروع نفسه، لأنهم بيشتغلوا على ملفاته.
+    '<div class="filerow"><button type="button" id="pdtests" class="ghost">🧪 الاختبارات</button><button type="button" id="pdexport" class="ghost">📦 التصدير</button></div>' +
     '<div class="sty-h">المعاينة</div>' +
     '<button type="button" id="pdprev" class="genbtn">🔄 معاينة المشروع</button>' +
     '<button type="button" id="pdscaf" class="ghost" hidden>🧱 جهّز ملفات البداية</button>' +
@@ -840,6 +842,11 @@
     if (!r.body || !r.body.ok) { if (msg) msg.textContent = (r.body && r.body.error) || 'مش قادر أحفظ الخطة.'; return; }
     if (msg) msg.textContent = 'اتحفظت الخطة: ' + r.body.count + ' خطوة.';
   };
+
+  const pdtests = $('#pdtests');
+  if (pdtests) pdtests.onclick = function () { if (window.openTool) window.openTool('tests'); };
+  const pdexport = $('#pdexport');
+  if (pdexport) pdexport.onclick = function () { if (window.openTool) window.openTool('export'); };
 
   const pdver = $('#pdver');
   if (pdver) pdver.onclick = async function () {
