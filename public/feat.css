@@ -208,3 +208,34 @@ html{--kb:0px}
    more below, in the same line colour as the rest of the UI, and it goes away at the end. */
 #drMore{position:sticky;bottom:0;height:2px;margin:4px 10px 0;border-radius:2px;background:var(--line);pointer-events:none;flex:0 0 auto}
 #drMore[hidden]{display:none}
+
+/* محرر الأكواد: نفس البطاقات والخط، والتلوين كله من لون واحد موجود في المنصة (#8f7bff) ودرجات
+   من نفس لون النص — مفيش لون أو خط جديد. */
+.edwrap{margin-top:8px}
+.edtabs{display:flex;gap:6px;overflow-x:auto;padding-bottom:6px}
+.edtab{flex:0 0 auto;padding:6px 10px;border-radius:10px;border:1px solid var(--line);background:none;color:var(--text);font:inherit;font-size:12.5px;white-space:nowrap}
+.edtab.on{border-color:#8f7bff}
+.edbody{display:flex;border:1px solid var(--line);border-radius:var(--r-md);overflow:hidden;background:rgba(0,0,0,.22)}
+.edgut{flex:0 0 auto;padding:10px 6px;text-align:end;font:12px/1.55 ui-monospace,SFMono-Regular,Menlo,monospace;color:rgba(255,255,255,.32);user-select:none;overflow:hidden;white-space:pre}
+.edmain{position:relative;flex:1;min-width:0}
+.edhl,.edin{margin:0;padding:10px;font:12px/1.55 ui-monospace,SFMono-Regular,Menlo,monospace;white-space:pre;overflow:auto;tab-size:2}
+.edhl{position:absolute;inset:0;pointer-events:none;color:var(--text)}
+.edin{position:relative;width:100%;height:42vh;min-height:200px;background:transparent;color:transparent;caret-color:var(--text);border:0;outline:none;resize:vertical}
+.tk-cmt{color:rgba(255,255,255,.34);font-style:italic}
+.tk-str{color:rgba(255,255,255,.82)}
+.tk-kw{color:#8f7bff;font-weight:600}
+.tk-num{color:rgba(255,255,255,.95)}
+.tk-tag{color:#8f7bff}
+.tk-attr{color:rgba(255,255,255,.82)}
+.tk-sel{color:#8f7bff}
+.tk-prop{color:rgba(255,255,255,.82)}
+.tk-punc{color:rgba(255,255,255,.5)}
+.edkeys{display:flex;gap:6px;overflow-x:auto;padding-top:6px}
+.edkeys button{flex:0 0 auto;min-width:34px;padding:7px 9px;border-radius:9px;border:1px solid var(--line);background:none;color:var(--text);font:inherit;font-size:13px}
+[data-theme=light] .edbody{background:rgba(20,12,60,.04)}
+[data-theme=light] .edgut{color:rgba(20,12,60,.4)}
+[data-theme=light] .tk-cmt{color:rgba(20,12,60,.45)}
+[data-theme=light] .tk-str{color:rgba(20,12,60,.85)}
+[data-theme=light] .tk-attr,[data-theme=light] .tk-prop{color:rgba(20,12,60,.85)}
+[data-theme=light] .tk-num{color:rgba(20,12,60,1)}
+[data-theme=light] .tk-punc{color:rgba(20,12,60,.55)}
