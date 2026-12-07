@@ -8,7 +8,8 @@ export default async function handler(req, res) {
   if (!rateLimit(req, res, 20, 600000)) return;
   const { name = '', data = '' } = req.body || {};
   const buf = Buffer.from(String(data), 'base64');
-  if (!buf.length || buf.length > 3 * 1024 * 1024) return res.status(400).json({ error: 'حجم الملف لازم يكون أقل من 3 ميجا' });
+  if (!buf.length) return res.status(400).json({ error: 'ارفع ملف الأول' });
+  if (buf.length > 3 * 1024 * 1024) return res.status(400).json({ error: 'حجم الملف لازم يكون أقل من 3 ميجا' });
   let text = '';
   try {
     if (/\.pdf$/i.test(name)) { if (buf.slice(0, 4).toString() !== '%PDF') throw 0; text = (await extractText(await getDocumentProxy(new Uint8Array(buf)), { mergePages: true })).text; }

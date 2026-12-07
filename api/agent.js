@@ -111,6 +111,9 @@ async function runStep(body) {
   const prior = results.slice(0, MAX_STEPS).map(r => ({ title: clip(r.title, 80), tool: clip(r.tool, 20), status: r.status, output: clip(r.output, 2400), sources: Array.isArray(r.sources) ? r.sources.slice(0, 6) : [] }));
 
   if (tool === 'search') {
+    // An empty search used to come back as a real answer about whatever Wikipedia ranked first
+    // (measured 2026-12-07: no input at all returned Bloom's taxonomy). Refuse it instead.
+    if (!String(step.input || goal || '').trim()) return { ok: false, error: 'اكتب اللي عايز تبحث عنه الأول' };
     const raw = clip(step.input || goal, 200);
     const STOP = /^(عن|في|من|على|و|أو|او|ثم|مع|إلى|الى|هو|هي|ما|ماذا|كيف|لماذا|أحدث|احدث|أفضل|افضل|معلومات|مميزات|عيوب|ومميزاتها|وعيوبها|مميزاتها|عيوبها|ابحث|بحث|تقرير|ملخص|لخص|اكتب|شرح|اشرح|حول|خلال|كوكب|the|of|and|about|pros|cons|advantages|disadvantages|what|how|why)$/i;
     const clean = w => w.replace(/[^\p{L}\p{N}-]/gu, '');
