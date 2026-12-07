@@ -147,7 +147,7 @@
       { t: 'لوحة المهام', ic: 'memory', row: 'drTasks' },
       { t: 'مركز النشاط', ic: 'clock', row: 'drAct' },
       { t: 'الاختبارات الآلية', ic: 'code', tool: 'tests' },
-      { t: 'التصدير والتوثيق', ic: 'file', tool: 'export' },
+      { t: 'التصدير والتوثيق', ic: 'file', tool: 'export', hide: true },
       { t: 'محرر الكود', ic: 'code', row: 'drProj', note: 'داخل المشروع' },
       { t: 'استوديو الملاحظات', ic: 'chat', row: 'drProj', note: 'داخل المشروع' },
     ] },
@@ -182,6 +182,7 @@
       const grid = document.createElement('div');
       grid.className = 'allgrid';
       grp.items.forEach(function (it) {
+        if (it.hide) return;  // ميزة اتشالت من التقرير بطلب محمد: الكارت بيتخفي، والكود والزرار زي ما هما
         const c = document.createElement('button');
         c.type = 'button';
         c.className = 'allcard' + (it.soon ? ' soon' : '');

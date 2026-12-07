@@ -244,7 +244,8 @@ html{--kb:0px}
 /* كل المزايا: شبكة كروت بنفس البطاقات والحدود والألوان الموجودة، عمودين على الموبايل */
 .allgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin:6px 0 14px}
 .allcard{display:flex;flex-direction:column;align-items:flex-start;gap:4px;padding:12px;border-radius:var(--r-md);border:1px solid var(--line);background:var(--panel);color:var(--text);font:inherit;text-align:start}
-.allcard i{font-style:normal;font-size:18px;opacity:.9}
+.allcard i{font-style:normal;font-size:18px;opacity:.9;display:block;line-height:0}
+.allcard i svg{width:20px;height:20px;display:block}
 .allcard b{font-size:14px;font-weight:600}
 .allcard small{font-size:11px;opacity:.6}
 .allcard.soon{opacity:.55}
