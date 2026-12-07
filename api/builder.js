@@ -913,6 +913,60 @@ export default async function handler(req, res) {
     }
   }
 
+  // مختبر الـAPI: بيبعت طلب واحد لعنوان برّه ويرجّع الرد زي ما رجع.
+  // نفس حماية فاحص المواقع: http/https بس، ممنوع الداخلي، حد 200 كيلوبايت و8 ثواني.
+  if (action === 'apiTest') {
+    const rawUrl = String(body.url || '').trim();
+    if (!rawUrl) return res.status(400).json({ ok: false, error: 'اكتب عنوان الـAPI' });
+    const withProto = /^https?:\/\//i.test(rawUrl) ? rawUrl : 'https://' + rawUrl;
+    let target;
+    try { target = new URL(withProto); } catch (e) { return res.status(400).json({ ok: false, error: 'العنوان مش صح' }); }
+    if (target.protocol !== 'http:' && target.protocol !== 'https:') return res.status(400).json({ ok: false, error: 'لازم يكون http أو https' });
+    const host = target.hostname.toLowerCase();
+    const isPrivate2 = host === 'localhost' || host.endsWith('.local') || /^127\./.test(host) || /^10\./.test(host) || /^192\.168\./.test(host) || /^169\.254\./.test(host) || /^172\.(1[6-9]|2\d|3[01])\./.test(host) || host === '0.0.0.0';
+    if (isPrivate2) return res.status(400).json({ ok: false, error: 'العنوان ده داخلي ومش مسموح' });
+    const method = ['GET', 'POST', 'PUT', 'DELETE', 'PATCH', 'HEAD'].indexOf(String(body.method || 'GET').toUpperCase()) > -1 ? String(body.method || 'GET').toUpperCase() : 'GET';
+    const headers = { 'User-Agent': 'mansati-api-test' };
+    String(body.headers || '').split('\n').map(x => x.trim()).filter(Boolean).slice(0, 12).forEach(function (line) {
+      const i = line.indexOf(':');
+      if (i < 1) return;
+      const k = line.slice(0, i).trim();
+      const v = line.slice(i + 1).trim();
+      if (!/^[A-Za-z0-9-]{1,40}$/.test(k)) return;
+      if (/^(authorization|cookie)$/i.test(k)) return; // مفيش أسرار بتتبعت من هنا
+      headers[k] = v.slice(0, 300);
+    });
+    const bodyText = method === 'GET' || method === 'HEAD' ? undefined : String(body.payload || '').slice(0, 4000);
+    if (bodyText) headers['Content-Type'] = headers['Content-Type'] || 'application/json';
+    const ctrl2 = new AbortController();
+    const timer2 = setTimeout(() => ctrl2.abort(), 8000);
+    const t1 = Date.now();
+    let r3;
+    try {
+      r3 = await fetch(target.toString(), { method, headers, body: bodyText, redirect: 'manual', signal: ctrl2.signal });
+    } catch (e) {
+      clearTimeout(timer2);
+      return res.status(400).json({ ok: false, error: 'الطلب مردّش في الوقت المسموح' });
+    }
+    clearTimeout(timer2);
+    const ms2 = Date.now() - t1;
+    let preview = '';
+    let bytes = 0;
+    try {
+      const buf2 = await r3.arrayBuffer();
+      const sl2 = buf2.byteLength > 200000 ? buf2.slice(0, 200000) : buf2;
+      bytes = buf2.byteLength;
+      preview = Buffer.from(sl2).toString('utf8').slice(0, 1200);
+    } catch (e) { preview = ''; }
+    let jsonOk = null;
+    try { JSON.parse(preview); jsonOk = true; } catch (e) { jsonOk = false; }
+    return res.json({
+      ok: true, method, url: target.toString(), status: r3.status, ms: ms2, bytes,
+      contentType: String(r3.headers.get('content-type') || ''), json: jsonOk, preview,
+      honest: 'ده طلب واحد حقيقي من السيرفر. مش اختبار كامل للـAPI، ومفيش توكنات بتتبعت من هنا.',
+    });
+  }
+
   // فاحص المواقع: بيجيب صفحة واحدة من برّه ويرجّع أرقام حقيقية عنها.
   // حماية: http/https بس، ومنع العناوين الداخلية، وحد أقصى للحجم والوقت.
   if (action === 'siteCheck') {

@@ -66,6 +66,13 @@
     '<div class="filerow"><button type="button" id="pdauto" class="genbtn">🤖 نفّذ الخطة تلقائيًا</button></div>' +
     '<div id="pdautofixBox" class="facts" hidden></div>' +
     '<button type="button" id="pdscaf" class="ghost" hidden>🧱 جهّز ملفات البداية</button>' +
+    '<div class="sty-h">مختبر الـAPI</div>' +
+    '<div class="pbox"><b>ابعت طلب</b>'
+    + '<div class="hint">عنوان + نوع الطلب، وبيرجّع الحالة والوقت وأول جزء من الرد. التوكنات مش بتتبعت من هنا.</div>'
+    + '<input id="apurl" autocapitalize="off" autocomplete="off" spellcheck="false" placeholder="https://api.example.com/items">'
+    + '<div class="filerow"><button type="button" id="apget" class="ghost">GET</button><button type="button" id="appost" class="ghost">POST</button></div>'
+    + '<textarea id="appay" rows="3" spellcheck="false" placeholder="{&quot;name&quot;:&quot;test&quot;}"></textarea>'
+    + '<div id="apmsg" class="hint"></div></div>' +
     '<div class="sty-h">فاحص المواقع</div>' +
     '<div class="pbox"><b>افحص صفحة</b>'
     + '<div class="hint">بيفحص صفحة واحدة من برّه: الحالة، السرعة، العنوان، الموبايل، الصور من غير alt.</div>'
@@ -625,6 +632,38 @@
     }
     await projOpen(projCur);
   };
+
+  // مختبر الـAPI: بيبعت طلب واحد من السيرفر ويرجّع الرد.
+  const apiSend = async function (method, btn) {
+    const msg = $('#apmsg');
+    const url = ($('#apurl').value || '').trim();
+    if (!url) { msg.textContent = 'اكتب عنوان الـAPI الأول.'; return; }
+    btn.disabled = true;
+    msg.textContent = 'ببعت الطلب...';
+    const r = await projApi({ action: 'apiTest', url: url, method: method, payload: ($('#appay').value || '') });
+    btn.disabled = false;
+    if (!r.body || !r.body.ok) { msg.textContent = (r.body && r.body.error) || 'مش قادر أبعت الطلب دلوقتي.'; return; }
+    const v = r.body;
+    msg.innerHTML = '';
+    const head = document.createElement('div');
+    head.textContent = v.method + ' → ' + v.status + ' · ' + v.ms + ' مللي ثانية · ' + v.bytes + ' بايت · ' + (v.contentType || 'بدون نوع') + (v.json ? ' · JSON صح' : '');
+    msg.appendChild(head);
+    const pre = document.createElement('pre');
+    pre.dir = 'ltr';
+    pre.style.whiteSpace = 'pre-wrap';
+    pre.style.fontSize = '12px';
+    pre.style.textAlign = 'left';
+    pre.textContent = v.preview || '(رد فاضي)';
+    msg.appendChild(pre);
+    const n = document.createElement('div');
+    n.className = 'hint';
+    n.textContent = v.honest || '';
+    msg.appendChild(n);
+  };
+  const apget = $('#apget');
+  if (apget) apget.onclick = function () { apiSend('GET', apget); };
+  const appost = $('#appost');
+  if (appost) appost.onclick = function () { apiSend('POST', appost); };
 
   // فاحص المواقع: بيبعت العنوان للسيرفر اللي بيجيب الصفحة ويرجّع أرقامها.
   const scgo = $('#scgo');
