@@ -913,5 +913,96 @@ export default async function handler(req, res) {
     }
   }
 
+  // الربط بـGitHub: بيرفع ملفات المشروع في كوميت واحد على ريبو المستخدم.
+  // التوكن بيتطلب في كل مرة ومش بيتخزن في أي مكان — عشان مفيش أسرار تتخزن في التطبيق.
+  if (action === 'githubPush') {
+    const id = String(body.id || '');
+    if (!/^[0-9a-f-]{36}$/i.test(id)) return res.status(400).json({ ok: false, error: 'معرّف المشروع غلط' });
+    let repo = String(body.repo || '').trim().replace(/^https?:\/\/(www\.)?github\.com\//i, '').replace(/\.git$/i, '').replace(/\/+$/, '');
+    const token = String(body.token || '').trim();
+    if (!/^[\w.-]+\/[\w.-]+$/.test(repo)) return res.status(400).json({ ok: false, error: 'اسم الريبو لازم يكون بالشكل owner/repo' });
+    if (!/^[A-Za-z0-9_-]{20,}$/.test(token)) return res.status(400).json({ ok: false, error: 'شكل التوكن مش صح' });
+    const files = await codeFiles(id);
+    if (!files || !files.length) return res.status(400).json({ ok: false, error: 'مفيش ملفات في المشروع تترفع' });
+    const gh = async (path, init = {}) => fetch('https://api.github.com' + path, {
+      method: init.method || 'GET',
+      headers: Object.assign({
+        Authorization: 'Bearer ' + token,
+        Accept: 'application/vnd.github+json',
+        'User-Agent': 'mansati-ai',
+        'X-GitHub-Api-Version': '2022-11-28',
+      }, init.body ? { 'Content-Type': 'application/json' } : {}),
+      body: init.body ? JSON.stringify(init.body) : undefined,
+    });
+    let createdRepo = false;
+    let r = await gh('/repos/' + repo);
+    if (r.status === 401) return res.status(400).json({ ok: false, error: 'GitHub رفض التوكن. اتأكد إنه صح وإن عنده صلاحية repo' });
+    if (r.status === 404) {
+      const who = await gh('/user');
+      const wj = await who.json().catch(() => null);
+      if (!who.ok || !wj || !wj.login) return res.status(400).json({ ok: false, error: 'مش قادر أوصل لحساب GitHub بالتوكن ده' });
+      const cr = await gh('/user/repos', { method: 'POST', body: { name: repo.split('/')[1], private: true, auto_init: true } });
+      const cj = await cr.json().catch(() => null);
+      if (!cr.ok) return res.status(400).json({ ok: false, error: 'مش قادر أعمل الريبو: ' + String((cj && cj.message) || cr.status) });
+      repo = String(cj.full_name || repo);
+      createdRepo = true;
+      await new Promise(s2 => setTimeout(s2, 1500));
+      r = await gh('/repos/' + repo);
+    }
+    if (!r.ok) {
+      const ej = await r.json().catch(() => null);
+      return res.status(400).json({ ok: false, error: 'مش قادر أوصل للريبو: ' + String((ej && ej.message) || r.status) });
+    }
+    const rj = await r.json();
+    const branch = String(rj.default_branch || 'main');
+    let parentSha = null;
+    let baseTree = null;
+    const rf = await gh('/repos/' + repo + '/git/ref/heads/' + branch);
+    if (rf.ok) {
+      const rfj = await rf.json().catch(() => null);
+      parentSha = rfj && rfj.object ? String(rfj.object.sha || '') : '';
+      if (parentSha) {
+        const cm = await gh('/repos/' + repo + '/git/commits/' + parentSha);
+        const cmj = await cm.json().catch(() => null);
+        baseTree = cmj && cmj.tree ? String(cmj.tree.sha || '') : null;
+      }
+    }
+    const take = files.slice(0, 60);
+    const tree = [];
+    for (const f of take) {
+      const b = await gh('/repos/' + repo + '/git/blobs', { method: 'POST', body: { content: String(f.content == null ? '' : f.content).slice(0, 900000), encoding: 'utf-8' } });
+      const bj = await b.json().catch(() => null);
+      if (!b.ok || !bj || !bj.sha) return res.status(400).json({ ok: false, error: 'مش قادر أرفع الملف ' + f.path });
+      tree.push({ path: String(f.path), mode: '100644', type: 'blob', sha: bj.sha });
+    }
+    const tr = await gh('/repos/' + repo + '/git/trees', { method: 'POST', body: baseTree ? { base_tree: baseTree, tree } : { tree } });
+    const tj = await tr.json().catch(() => null);
+    if (!tr.ok || !tj || !tj.sha) return res.status(400).json({ ok: false, error: 'مش قادر أبني شجرة الملفات على GitHub' });
+    const commitBody = { message: String(body.message || 'منصتي الذكية: تحديث ملفات المشروع').slice(0, 200), tree: tj.sha };
+    if (parentSha) commitBody.parents = [parentSha];
+    const cc = await gh('/repos/' + repo + '/git/commits', { method: 'POST', body: commitBody });
+    const ccj = await cc.json().catch(() => null);
+    if (!cc.ok || !ccj || !ccj.sha) return res.status(400).json({ ok: false, error: 'مش قادر أعمل الكوميت' });
+    if (parentSha) {
+      const up = await gh('/repos/' + repo + '/git/refs/heads/' + branch, { method: 'PATCH', body: { sha: ccj.sha, force: false } });
+      if (!up.ok) return res.status(400).json({ ok: false, error: 'مش قادر أحدّث الفرع ' + branch });
+    } else {
+      const mk = await gh('/repos/' + repo + '/git/refs', { method: 'POST', body: { ref: 'refs/heads/' + branch, sha: ccj.sha } });
+      if (!mk.ok) return res.status(400).json({ ok: false, error: 'مش قادر أعمل الفرع ' + branch });
+    }
+    // بنحفظ اسم الريبو بس (مش التوكن) عشان يفضل مكتوب في الشاشة المرة الجاية.
+    await rest('builder_files?on_conflict=project_id,path', {
+      method: 'POST',
+      headers: { Prefer: 'resolution=merge-duplicates,return=minimal' },
+      body: JSON.stringify([{ project_id: id, path: '.builder/github.json', content: JSON.stringify({ repo, branch, at: new Date().toISOString() }), bytes: 0 }]),
+    });
+    await touchProject(id);
+    return res.json({
+      ok: true, repo, branch, files: tree.length, commit: ccj.sha, created: createdRepo,
+      url: 'https://github.com/' + repo + '/commit/' + ccj.sha,
+      honest: createdRepo ? 'الريبو كان مش موجود فعملته خاص ورفعت عليه الملفات.' : 'الملفات اترفعت على الريبو الموجود.',
+    });
+  }
+
   return res.status(400).json({ ok: false, error: 'action غير معروف' });
 }

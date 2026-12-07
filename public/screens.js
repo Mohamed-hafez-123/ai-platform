@@ -66,6 +66,12 @@
     '<div class="filerow"><button type="button" id="pdauto" class="genbtn">🤖 نفّذ الخطة تلقائيًا</button></div>' +
     '<div id="pdautofixBox" class="facts" hidden></div>' +
     '<button type="button" id="pdscaf" class="ghost" hidden>🧱 جهّز ملفات البداية</button>' +
+    '<div class="sty-h">الربط بـGitHub</div>' +
+    '<div class="pbox"><b>ارفع المشروع على GitHub</b>'
+    + '<input id="ghrepo" autocapitalize="off" autocomplete="off" spellcheck="false" placeholder="owner/repo">'
+    + '<input id="ghtok" type="password" autocapitalize="off" autocomplete="off" spellcheck="false" placeholder="GitHub token (بيتطلب كل مرة ومش بيتخزن)">'
+    + '<div id="ghmsg" class="hint"></div>'
+    + '<button type="button" id="ghgo" class="genbtn">⬆️ ارفع المشروع</button></div>' +
     '<div class="sty-h">التحكم في البناء</div>' +
     '<div class="filerow"><button type="button" id="pdpause" class="ghost">⏸ إيقاف مؤقت</button><button type="button" id="pdstop" class="ghost">⏹ إيقاف نهائي</button></div>' +
     '<div id="pdctlMsg" class="hint"></div>' +
@@ -580,6 +586,37 @@
     }
     await projOpen(projCur);
   };
+
+  // الربط بـGitHub: بيرفع ملفات المشروع في كوميت واحد. التوكن بيتطلب كل مرة ومش بيتخزن.
+  const ghgo = $('#ghgo');
+  if (ghgo) ghgo.onclick = async function () {
+    if (!projCur) return;
+    const repoEl = $('#ghrepo'), tokEl = $('#ghtok'), msg = $('#ghmsg');
+    const repo = (repoEl.value || '').trim();
+    const token = (tokEl.value || '').trim();
+    if (!repo || !token) { msg.textContent = 'اكتب اسم الريبو والتوكن الأول.'; return; }
+    ghgo.disabled = true;
+    msg.textContent = 'برفع الملفات على GitHub...';
+    const r = await projApi({ action: 'githubPush', id: projCur, repo: repo, token: token });
+    ghgo.disabled = false;
+    if (!r.body || !r.body.ok) { msg.textContent = (r.body && r.body.error) || 'مش قادر أرفع دلوقتي.'; return; }
+    const v = r.body;
+    tokEl.value = '';
+    try { localStorage.setItem('mansati_gh_repo', v.repo); } catch (e) {}
+    repoEl.value = v.repo;
+    msg.innerHTML = '';
+    const a2 = document.createElement('a');
+    a2.href = v.url; a2.target = '_blank'; a2.rel = 'noopener';
+    a2.textContent = 'اترفع ' + v.files + ' ملف على ' + v.repo + ' (' + v.branch + ') · شوف الكوميت';
+    msg.appendChild(a2);
+    const n2 = document.createElement('div');
+    n2.textContent = v.honest || '';
+    msg.appendChild(n2);
+  };
+  try {
+    const savedRepo = localStorage.getItem('mansati_gh_repo');
+    if (savedRepo && $('#ghrepo')) $('#ghrepo').value = savedRepo;
+  } catch (e) {}
 
   // اختبار الأمان: فحص ملفات المشروع.
   const pdsec = $('#pdsec');
