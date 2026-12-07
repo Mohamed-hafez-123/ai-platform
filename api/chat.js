@@ -141,8 +141,10 @@ export default async function handler(req, res) {
       if (fx && fx.ok) {
         const when = fx.updated ? ' (آخر تحديث للمصدر: ' + fx.updated + ')' : '';
         rateLine = 'سعر الصرف الحقيقي المتاح دلوقتي: 1 ' + fx.baseName + ' = ' + Number(fx.rate.toFixed(4)) + ' ' + fx.targetName + when + '. استخدم الرقم ده بالظبط واذكر وقت التحديث، ومتقربوش بطريقتك.';
-        sources = [{ title: 'أسعار صرف محدثة — ' + fx.base + '/' + fx.target, url: fx.source, published: fx.updated || null, reliability: 1, snippet: rateLine, score: 1 }, ...sources];
-        hits = [{ title: 'أسعار صرف محدثة', src: 'exchangerate-api', published: fx.updated || null, reliability: 1, body: rateLine, url: fx.source }, ...hits];
+        // The rate source answers the question on its own; the articles about the dollar that the
+        // search happened to return are not sources for a price and must not ride along.
+        sources = [{ title: 'أسعار صرف محدثة — ' + fx.base + '/' + fx.target, url: fx.source, published: fx.updated || null, reliability: 1, snippet: rateLine, score: 1 }];
+        hits = [{ title: 'أسعار صرف محدثة', src: 'exchangerate-api', published: fx.updated || null, reliability: 1, body: rateLine, url: fx.source }];
         evidenceNumbers = true;
         try { if (debug) trace.push('fx:' + fx.base + fx.target + ':' + fx.rate.toFixed(3)); } catch {}
       } else if (fx && fx.reason === 'source-down') {
