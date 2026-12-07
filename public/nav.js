@@ -122,3 +122,138 @@
   });
   mo.observe(document.body, { subtree: true, attributes: true, attributeFilter: ['hidden'] });
 })();
+
+// ---- drawer sections + command palette ------------------------------------------------------
+// The sections open and close (the open state is remembered per device) and the palette reaches the
+// tools that actually exist. Tools that are not built yet say so instead of pretending.
+(function () {
+  const $ = s => document.querySelector(s);
+  const KEY = 'drFold';
+  let saved = {};
+  try { saved = JSON.parse(localStorage[KEY] || '{}') || {}; } catch (e) {}
+  document.querySelectorAll('.dr-fold').forEach(function (f) {
+    if (saved[f.id] === '0' || saved[f.id] === '1') f.dataset.open = saved[f.id];
+    const head = f.querySelector('.dr-fold-h');
+    if (!head) return;
+    const sync = () => head.setAttribute('aria-expanded', f.dataset.open === '1' ? 'true' : 'false');
+    sync();
+    head.onclick = function () {
+      f.dataset.open = f.dataset.open === '1' ? '0' : '1';
+      sync();
+      try { saved[f.id] = f.dataset.open; localStorage[KEY] = JSON.stringify(saved); } catch (e) {}
+    };
+  });
+
+  const go = (fn) => { closePal(); try { fn(); } catch (e) {} };
+  const TOOLS = [
+    { t: 'مشاريعي', ic: 'grid', fn: () => window.showView && window.showView('proj') },
+    { t: 'لوحة المشروع', ic: 'grid', fn: () => window.openBoard && window.openBoard('top') },
+    { t: 'لوحة المهام', ic: 'memory', fn: () => window.openBoard && window.openBoard('tasks') },
+    { t: 'مركز النشاط', ic: 'clock', fn: () => window.openBoard && window.openBoard('activity') },
+    { t: 'الوكيل الذكي', ic: 'agent', fn: () => window.__agentOpen && window.__agentOpen() },
+    { t: 'محادثة جديدة', ic: 'chat', fn: () => { const n = $('#new'); if (n) n.click(); window.showView && window.showView('chat'); } },
+    { t: 'المكتبة', ic: 'grid', fn: () => window.showView && window.showView('lib') },
+    { t: 'إنشاء صورة', ic: 'image', fn: () => window.showView && window.showView('img') },
+    { t: 'تحليل ملف', ic: 'file', fn: () => { const f = $('#file'); if (f) f.click(); } },
+    { t: 'كل المزايا', ic: 'home', fn: () => window.showView && window.showView('hub') },
+    { t: 'فاحص المواقع', ic: 'web', soon: 'فاحص المواقع' },
+    { t: 'مختبر الأفكار', ic: 'agent', soon: 'مختبر الأفكار' },
+    { t: 'استوديو الألوان', ic: 'image', soon: 'استوديو الألوان' },
+    { t: 'مصمم الواجهات', ic: 'grid', soon: 'مصمم الواجهات' },
+    { t: 'استوديو الهوية', ic: 'image', soon: 'استوديو الهوية' },
+    { t: 'استوديو العروض', ic: 'file', soon: 'استوديو العروض' },
+    { t: 'استوديو المحتوى', ic: 'file', soon: 'استوديو المحتوى' },
+    { t: 'منسّق الأكواد', ic: 'code', soon: 'منسّق الأكواد' },
+    { t: 'مكتبة الأكواد', ic: 'code', soon: 'مكتبة الأكواد' },
+    { t: 'مختبر API', ic: 'web', soon: 'مختبر API' },
+    { t: 'مولّد QR', ic: 'grid', soon: 'مولّد QR' },
+    { t: 'مكتبة الأصول', ic: 'image', soon: 'مكتبة الأصول' },
+    { t: 'مركز النشر', ic: 'web', soon: 'مركز النشر' },
+    { t: 'استوديو الملاحظات', ic: 'chat', soon: 'استوديو الملاحظات' },
+    { t: 'السبورة', ic: 'grid', soon: 'السبورة' },
+    { t: 'الملخص الذكي', ic: 'memory', soon: 'الملخص الذكي' }
+  ];
+
+  let pal = null, palInput = null, palList = null, palHint = null, projCache = null;
+  function palSay(msg) { if (palHint) palHint.textContent = msg || ''; }
+  function buildPal() {
+    if (pal) return;
+    pal = document.createElement('div');
+    pal.id = 'pal'; pal.className = 'modal'; pal.hidden = true;
+    pal.innerHTML = '<div class="modal-box"><input id="palQ" type="search" placeholder="اكتب اسم أداة أو مشروع..." aria-label="أوامر سريعة">' +
+      '<div id="palList"></div><div class="hint" id="palHint"></div></div>';
+    document.body.append(pal);
+    palInput = pal.querySelector('#palQ');
+    palList = pal.querySelector('#palList');
+    palHint = pal.querySelector('#palHint');
+    pal.onclick = (e) => { if (e.target === pal) closePal(); };
+    palInput.addEventListener('input', () => palRender(palInput.value));
+    palInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') closePal();
+      if (e.key === 'Enter') { const first = palList.querySelector('button'); if (first) first.click(); }
+    });
+  }
+  function palRender(q) {
+    const norm = (t) => String(t || '').replace(/[أإآ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه').toLowerCase();
+    const needle = norm(q).trim();
+    const rows = TOOLS.filter((t) => !needle || norm(t.t).includes(needle));
+    const projects = (projCache || []).filter((p) => !needle || norm(p.name).includes(needle));
+    palList.innerHTML = '';
+    if (!rows.length && !projects.length) { palSay('مفيش نتيجة للبحث ده.'); return; }
+    palSay('');
+    rows.forEach((t) => {
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'dr-item'; b.style.textAlign = 'right';
+      b.innerHTML = '<i data-ic="' + t.ic + '"></i><span></span>';
+      b.querySelector('span').textContent = t.t + (t.soon ? ' · قريبًا' : '');
+      b.onclick = () => { if (t.soon) { palSay('«' + t.soon + '» لسه بتتبني — مش جاهزة بعد.'); return; } go(t.fn); };
+      palList.append(b);
+    });
+    projects.slice(0, 12).forEach((p) => {
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'dr-item'; b.style.textAlign = 'right';
+      b.innerHTML = '<i data-ic="grid"></i><span></span>';
+      b.querySelector('span').textContent = 'مشروع: ' + p.name;
+      b.onclick = () => go(() => window.openProject && window.openProject(p.id));
+      palList.append(b);
+    });
+    if (window.fillIcons) window.fillIcons(palList);
+  }
+  async function openPal() {
+    buildPal();
+    pal.hidden = false;
+    palInput.value = '';
+    palRender('');
+    palInput.focus();
+    if (projCache) return;
+    try {
+      if (!window.authHdr) return;
+      const h = Object.assign({ 'Content-Type': 'application/json' }, await window.authHdr());
+      const r = await fetch(window.apiUrl ? window.apiUrl('/api/builder') : '/api/builder', { method: 'POST', headers: h, body: JSON.stringify({ action: 'list' }) });
+      const j = await r.json().catch(() => ({}));
+      projCache = Array.isArray(j.projects) ? j.projects : [];
+      if (!pal.hidden) palRender(palInput.value);
+    } catch (e) {}
+  }
+  function closePal() { if (pal) pal.hidden = true; }
+  window.openPalette = openPal;
+
+  const quick = $('#drPal');
+  if (quick) quick.onclick = () => { if (window.side) try { side(false); } catch (e) {} openPal(); };
+  document.addEventListener('keydown', (e) => {
+    if ((e.ctrlKey || e.metaKey) && String(e.key).toLowerCase() === 'k') { e.preventDefault(); openPal(); }
+    else if (e.key === 'Escape' && pal && !pal.hidden) closePal();
+  });
+
+  const wire = (id, fn) => { const el = $('#' + id); if (el) el.onclick = fn; };
+  const shut = () => { if (window.side) try { side(false); } catch (e) {} };
+  const soonPal = (name) => { shut(); buildPal(); pal.hidden = false; palRender(''); palSay('«' + name + '» لسه بتتبني — مش جاهزة بعد.'); };
+  wire('drBoard', () => { shut(); window.openBoard && window.openBoard('top'); });
+  wire('drTasks', () => { shut(); window.openBoard && window.openBoard('tasks'); });
+  wire('drAct', () => { shut(); window.openBoard && window.openBoard('activity'); });
+  [['drInspect', 'فاحص المواقع'], ['drIdeas', 'مختبر الأفكار'], ['drColors', 'استوديو الألوان'], ['drUi', 'مصمم الواجهات'],
+   ['drBrand', 'استوديو الهوية'], ['drSlides', 'استوديو العروض'], ['drContent', 'استوديو المحتوى'], ['drFormat', 'منسّق الأكواد'],
+   ['drSnippets', 'مكتبة الأكواد'], ['drApi', 'مختبر API'], ['drQr', 'مولّد QR'], ['drAssets', 'مكتبة الأصول'],
+   ['drDeploy', 'مركز النشر'], ['drFeedback', 'استوديو الملاحظات'], ['drWhiteboard', 'السبورة'], ['drSummary', 'الملخص الذكي']
+  ].forEach(([id, name]) => wire(id, () => soonPal(name)));
+})();

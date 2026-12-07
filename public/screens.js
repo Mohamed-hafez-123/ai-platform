@@ -264,6 +264,20 @@
     const r = await projApi({ action: 'tasksSave', id: projCur, tasks: boardTasks });
     if (!r.body || !r.body.ok) { const ac = $('#pbact'); if (ac) ac.innerHTML = '<div>مش قادر أحفظ المهام دلوقتي.</div>'; }
   }
+  // The drawer and the command palette reach the board through these two hooks.
+  window.openBoard = function (section) {
+    if (!projCur) {
+      view('proj');
+      const m = $('#pmsg'); if (m) m.textContent = 'اختار مشروع من القائمة الأول.';
+      return;
+    }
+    Promise.resolve(boardOpen(projCur)).then(function () {
+      const sel = section === 'tasks' ? '#pbtasks' : section === 'activity' ? '#pbact' : '#pbstat';
+      const el = $(sel); if (el && el.scrollIntoView) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+  };
+  window.openProject = function (id) { view('proj'); return projOpen(id); };
+
   const pdboard = $('#pdboard');
   if (pdboard) pdboard.onclick = function () { if (projCur) boardOpen(projCur); };
 

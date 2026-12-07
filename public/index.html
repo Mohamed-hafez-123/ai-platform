@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css?v=20261205g">
-<link rel="stylesheet" href="theme.css?v=20261205ze">
+<link rel="stylesheet" href="theme.css?v=20261207a">
 <link rel="stylesheet" href="feat.css?v=20261207L">
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="icon" href="/6-favicon.ico" sizes="any">
@@ -30,6 +30,7 @@
     <nav class="dr-menu">
       <button id="new" class="dr-primary" type="button"><i data-ic="chat"></i><span>محادثة جديدة</span></button>
       <label class="dr-search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input id="drSearch" type="search" placeholder="ابحث في محادثاتك" aria-label="ابحث في محادثاتك"></label>
+      <button id="drPal" class="dr-quick" type="button"><i data-ic="web"></i><span>أوامر سريعة</span><b class="dr-kbd" aria-hidden="true">⌘K</b></button>
       <div class="dr-sec"><span>محادثاتك</span><b id="drCount" hidden></b></div>
       <div id="list" class="chat-list open"></div>
       <button id="drHist" class="dr-item dr-more" type="button"><i data-ic="clock"></i><span>كل المحادثات</span><b class="dr-chev" aria-hidden="true">›</b></button>
@@ -40,6 +41,45 @@
       <div class="dr-sec">أدوات</div>
       <button id="drAgent" class="dr-item" type="button"><i data-ic="agent"></i><span>الوكيل الذكي</span></button>
       <button id="drProj" class="dr-item" type="button"><i data-ic="grid"></i><span>مشاريعي</span></button>
+      <div class="dr-fold" id="foldBuild" data-open="1">
+        <button type="button" class="dr-fold-h" aria-expanded="true"><i data-ic="grid"></i><span>بناء المشاريع</span><b class="dr-chev" aria-hidden="true">›</b></button>
+        <div class="dr-fold-b">
+          <button id="drBoard" class="dr-item" type="button"><i data-ic="grid"></i><span>لوحة المشروع</span></button>
+          <button id="drTasks" class="dr-item" type="button"><i data-ic="memory"></i><span>لوحة المهام</span></button>
+          <button id="drAct" class="dr-item" type="button"><i data-ic="clock"></i><span>مركز النشاط</span></button>
+          <button id="drInspect" class="dr-item" type="button"><i data-ic="web"></i><span>فاحص المواقع</span></button>
+        </div>
+      </div>
+      <div class="dr-fold" id="foldStudio" data-open="0">
+        <button type="button" class="dr-fold-h" aria-expanded="false"><i data-ic="image"></i><span>استوديو</span><b class="dr-chev" aria-hidden="true">›</b></button>
+        <div class="dr-fold-b">
+          <button id="drIdeas" class="dr-item" type="button"><i data-ic="agent"></i><span>مختبر الأفكار</span></button>
+          <button id="drColors" class="dr-item" type="button"><i data-ic="image"></i><span>استوديو الألوان</span></button>
+          <button id="drUi" class="dr-item" type="button"><i data-ic="grid"></i><span>مصمم الواجهات</span></button>
+          <button id="drBrand" class="dr-item" type="button"><i data-ic="image"></i><span>استوديو الهوية</span></button>
+          <button id="drSlides" class="dr-item" type="button"><i data-ic="file"></i><span>استوديو العروض</span></button>
+          <button id="drContent" class="dr-item" type="button"><i data-ic="file"></i><span>استوديو المحتوى</span></button>
+        </div>
+      </div>
+      <div class="dr-fold" id="foldDev" data-open="0">
+        <button type="button" class="dr-fold-h" aria-expanded="false"><i data-ic="code"></i><span>أدوات المطوّر</span><b class="dr-chev" aria-hidden="true">›</b></button>
+        <div class="dr-fold-b">
+          <button id="drFormat" class="dr-item" type="button"><i data-ic="code"></i><span>منسّق الأكواد</span></button>
+          <button id="drSnippets" class="dr-item" type="button"><i data-ic="code"></i><span>مكتبة الأكواد</span></button>
+          <button id="drApi" class="dr-item" type="button"><i data-ic="web"></i><span>مختبر API</span></button>
+          <button id="drQr" class="dr-item" type="button"><i data-ic="grid"></i><span>مولّد QR</span></button>
+        </div>
+      </div>
+      <div class="dr-fold" id="foldManage" data-open="0">
+        <button type="button" class="dr-fold-h" aria-expanded="false"><i data-ic="gear"></i><span>إدارة</span><b class="dr-chev" aria-hidden="true">›</b></button>
+        <div class="dr-fold-b">
+          <button id="drAssets" class="dr-item" type="button"><i data-ic="image"></i><span>مكتبة الأصول</span></button>
+          <button id="drDeploy" class="dr-item" type="button"><i data-ic="web"></i><span>مركز النشر</span></button>
+          <button id="drFeedback" class="dr-item" type="button"><i data-ic="chat"></i><span>استوديو الملاحظات</span></button>
+          <button id="drWhiteboard" class="dr-item" type="button"><i data-ic="grid"></i><span>السبورة</span></button>
+          <button id="drSummary" class="dr-item" type="button"><i data-ic="memory"></i><span>الملخص الذكي</span></button>
+        </div>
+      </div>
       <button id="drAll" class="dr-item" type="button"><i data-ic="home"></i><span>كل المزايا</span></button>
     </nav>
     <div class="side-bottom">
@@ -116,8 +156,8 @@ window.apiUrl = function (p) { var b = String(window.API_BASE || "").replace(/\/
 <script src="app.js?v=20261207g"></script>
 <script src="agent.js?v=20261207p"></script>
 <script src="chat-task.js?v=20261205j"></script>
-<script src="nav.js?v=20261208c"></script>
-<script src="screens.js?v=20261207P"></script>
+<script src="nav.js?v=20261207a"></script>
+<script src="screens.js?v=20261207Q"></script>
 <script src="auth.js?v=20261208e"></script>
 <script src="prefs.js?v=20261207b"></script>
 <script src="reply-actions.js?v=20261208c"></script>
