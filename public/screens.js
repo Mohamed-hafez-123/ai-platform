@@ -38,7 +38,7 @@
     '<div class="sty-h">ملفات المشروع</div><div id="pdfiles" class="facts"><div>مفيش ملفات بعد.</div></div>' +
     '<div class="pbox" id="pdfbox" hidden><b id="pdfname">ملف</b><textarea id="pdfedit" rows="10" spellcheck="false"></textarea>' +
     '<button type="button" id="pdfsave" class="genbtn">💾 احفظ الملف</button><div id="pdfmsg" class="hint"></div></div>' +
-    '<div class="pbox"><b>أمر التشغيل</b><textarea id="pdcmd" rows="2">node index.js</textarea></div>' +
+    '<div class="pbox"><b>أمر التشغيل</b><textarea id="pdcmd" rows="2">ls -la</textarea></div>' +
     '<button type="button" id="pdrun" class="genbtn">▶ شغّل الأمر</button><div id="pdout" class="hint"></div>' +
     '<button type="button" id="pdboard" class="ghost">📊 لوحة المشروع</button>' +
     '<div class="sty-h">المعاينة</div>' +
@@ -160,6 +160,7 @@
   let projCur = null;
   async function projOpen(id) {
     projCur = id;
+    try { localStorage.projLast = id; } catch (e) {}
     const r = await projApi({ action: 'get', id: id });
     if (!r.body || !r.body.ok) { const m = $('#pmsg'); if (m) m.textContent = (r.body && r.body.error) || 'مش قادر أفتح المشروع.'; return; }
     const t = $('#pdt'); if (t) t.textContent = r.body.project.name || 'مشروع';
@@ -183,6 +184,13 @@
     // Starter files are only offered while the project is empty: after that they would overwrite
     // whatever the user wrote.
     const sc = $('#pdscaf'); if (sc) sc.hidden = !!(r.body.files && r.body.files.length);
+    // The old default was 'node index.js' while the starter project ships app.js: the first run
+    // failed with MODULE_NOT_FOUND. Use a command that works for what is actually saved.
+    const cmdBox = $('#pdcmd');
+    if (cmdBox) {
+      const paths = (r.body.files || []).map(function (f) { return f.path; });
+      cmdBox.value = paths.indexOf('index.js') >= 0 ? 'node index.js' : (paths.length ? 'ls -la' : 'ls -la');
+    }
     const pv = $('#pdprevBox'); if (pv) { pv.hidden = true; const f = $('#pdprevF'); if (f) f.removeAttribute('srcdoc'); }
     const pm = $('#pdprevMsg'); if (pm) pm.textContent = '';
     const eb = $('#pdfbox'); if (eb) eb.hidden = true;
@@ -267,8 +275,22 @@
   // The drawer and the command palette reach the board through these two hooks.
   window.openBoard = function (section) {
     if (!projCur) {
-      view('proj');
-      const m = $('#pmsg'); if (m) m.textContent = 'اختار مشروع من القائمة الأول.';
+      // Opening the board from the drawer must not land on "مشاريعي" and look broken: reopen the
+      // project the user worked on last, and only fall back to the list when there is none.
+      let last = null;
+      try { last = localStorage.projLast || null; } catch (e) {}
+      if (!last) {
+        view('proj');
+        const m = $('#pmsg'); if (m) m.textContent = 'افتح مشروع من القائمة، وبعدها اللوحة هتفتح على طول.';
+        return;
+      }
+      Promise.resolve(projOpen(last)).then(function () {
+        if (!projCur) return;
+        return boardOpen(projCur);
+      }).then(function () {
+        const sel = section === 'tasks' ? '#pbtasks' : section === 'activity' ? '#pbact' : '#pbstat';
+        const el = $(sel); if (el && el.scrollIntoView) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      });
       return;
     }
     Promise.resolve(boardOpen(projCur)).then(function () {
@@ -357,7 +379,16 @@
     if (!idea) { if (msg) msg.textContent = 'اكتب فكرة المشروع الأول.'; return; }
     pcreateBtn.disabled = true;
     if (msg) msg.textContent = 'بفكر في الخطة...';
-    const r = await projApi({ action: 'create', idea: idea });
+    let r;
+    try {
+      r = await projApi({ action: 'create', idea: idea });
+    } catch (e) {
+      // A thrown request (expired session, offline) used to leave the button dead and the screen
+      // silent: the first press did nothing at all. Say what happened instead.
+      pcreateBtn.disabled = false;
+      if (msg) msg.textContent = 'مش قادر أوصل للسيرفر دلوقتي. جرّب تاني.';
+      return;
+    }
     pcreateBtn.disabled = false;
     if (r.status === 401) { if (msg) msg.textContent = 'سجّل الدخول الأول.'; return; }
     if (!r.body || !r.body.ok) { if (msg) msg.textContent = (r.body && r.body.error) || 'مش قادر أنشئ المشروع دلوقتي.'; return; }

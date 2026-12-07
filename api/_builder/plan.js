@@ -57,7 +57,10 @@ export function plan(idea, opts = {}) {
   if (!text) return { ok: false, error: 'اكتب فكرة المشروع الأول' };
   const kind = classify(text);
   const steps = baseSteps(kind);
-  const title = (opts.name || text).split(/[\n.!؟]/)[0].trim().slice(0, 60) || 'مشروع جديد';
+  const firstLine = (opts.name || text).split(/[\n.!؟]/)[0].trim();
+  // Cutting at exactly 60 characters split words in half in the project list. Cut on a space and
+  // mark the cut with an ellipsis so a shortened name still reads as a name.
+  const title = (firstLine.length > 80 ? firstLine.slice(0, 80).replace(/\s+\S*$/, '') + '…' : firstLine) || 'مشروع جديد';
   return {
     ok: true,
     title,

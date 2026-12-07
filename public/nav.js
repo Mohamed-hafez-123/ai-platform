@@ -239,9 +239,13 @@
   window.openPalette = openPal;
 
   const quick = $('#drPal');
-  if (quick) quick.onclick = () => { if (window.side) try { side(false); } catch (e) {} openPal(); };
+  const closeDrawer = () => { try { if (window.side) window.side(false); } catch (e) {} try { if (typeof side === 'function') side(false); } catch (e) {} };
+  if (quick) quick.onclick = () => { closeDrawer(); openPal(); };
   document.addEventListener('keydown', (e) => {
+    const typing = /^(input|textarea)$/i.test((document.activeElement && document.activeElement.tagName) || '');
     if ((e.ctrlKey || e.metaKey) && String(e.key).toLowerCase() === 'k') { e.preventDefault(); openPal(); }
+    // Chrome keeps Ctrl+K for its own address bar, so "/" is the shortcut that always works here.
+    else if (e.key === '/' && !typing) { e.preventDefault(); openPal(); }
     else if (e.key === 'Escape' && pal && !pal.hidden) closePal();
   });
 
