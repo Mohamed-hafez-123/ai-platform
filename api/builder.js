@@ -13,6 +13,10 @@
 //   POST /api/builder  {action:'scaffold'} -> real starter files for a project (written by code, no model)
 //   POST /api/builder  {action:'preview'}  -> one self-contained document built from the saved files
 //   POST /api/builder  {action:'readFile'} -> the saved text of one file, for editing in the app
+//   POST /api/builder  {action:'newFile'}  -> a new empty file at a safe path
+//   POST /api/builder  {action:'newFolder'}-> a new folder (a row whose path ends with '/')
+//   POST /api/builder  {action:'rename'}   -> rename a file or a whole folder
+//   POST /api/builder  {action:'remove'}   -> delete a file or a whole folder
 //   POST /api/builder  {action:'board'}    -> tasks + activity + counts for the project board
 //   POST /api/builder  {action:'tasksSave'}-> write the project's task list
 //
@@ -76,6 +80,35 @@ export default async function handler(req, res) {
     }
   }
 
+  // ---- safe paths for file management ------------------------------------------------------
+  // The project's files are the user's, but the path is not free text: it goes to the database and
+  // later into a sandbox, so '..', absolute paths and the reserved '.builder/' bookkeeping folder
+  // are refused here, in one place, for every action that writes a path.
+  const cleanPath = (raw) => {
+    let p = String(raw == null ? '' : raw).trim().replace(/\\/g, '/');
+    p = p.replace(/^\/+/, '').replace(/\/+$/, '');
+    if (!p) return { ok: false, error: 'اكتب المسار الأول' };
+    if (p.length > 300) return { ok: false, error: 'المسار طويل أوي' };
+    const parts = p.split('/');
+    for (const seg of parts) {
+      if (!seg) return { ok: false, error: 'فيه / زيادة في المسار' };
+      if (seg === '.' || seg === '..') return { ok: false, error: 'المسار ده مش مسموح' };
+      if (seg === '.builder') return { ok: false, error: 'المسار ده محجوز للنظام' };
+      if (/[<>:"|?*\\\x00-\x1f]/.test(seg)) return { ok: false, error: 'المسار فيه حروف مش مسموحة' };
+      if (seg.length > 80) return { ok: false, error: 'الاسم طويل أوي (80 حرف كتير)' };
+    }
+    return { ok: true, path: parts.join('/') };
+  };
+  const isFolderPath = (p) => String(p || '').endsWith('/');
+  // Every path the project has, in one read: used for collision checks and folder renames.
+  const allPaths = async (id) => {
+    const r = await rest('builder_files?project_id=eq.' + id + '&select=path&order=path');
+    const rows = await r.json().catch(() => null);
+    if (!r.ok || !Array.isArray(rows)) return null;
+    return rows.map(x => String(x.path));
+  };
+  const touchProject = (id) => rest('builder_projects?id=eq.' + id, { method: 'PATCH', body: JSON.stringify({ updated_at: new Date().toISOString() }) });
+
   // ---- projects: every call runs as the caller, so RLS is the isolation, not our code ----
   const raw = String(req.headers.authorization || '');
   const token = raw.slice(7).trim();
@@ -129,7 +162,7 @@ export default async function handler(req, res) {
       path: String(f.path || '').slice(0, 300),
       content: String(f.content ?? '').slice(0, BUILDER_LIMITS.maxFileBytes),
       bytes: Buffer.byteLength(String(f.content ?? ''), 'utf8'),
-    })).filter(f => f.path);
+    })).filter(f => f.path && !String(f.path).startsWith('.builder/') && !isFolderPath(f.path));
     const r = await rest('builder_files?on_conflict=project_id,path', {
       method: 'POST',
       headers: { Prefer: 'resolution=merge-duplicates,return=minimal' },
@@ -189,7 +222,7 @@ export default async function handler(req, res) {
     const files = (await f.json().catch(() => [])) || [];
     const runsRes = await rest('builder_runs?project_id=eq.' + id + '&select=command,status,exit_code,output,started_at,ended_at&order=started_at.desc&limit=20');
     const runs = (await runsRes.json().catch(() => [])) || [];
-    const codeFiles = (Array.isArray(files) ? files : []).filter(x => !String(x.path).startsWith('.builder/'));
+    const codeFiles = (Array.isArray(files) ? files : []).filter(x => !String(x.path).startsWith('.builder/') && !isFolderPath(x.path));
     const activity = [
       ...codeFiles.slice(0, 8).map(x => ({ at: x.updated_at, kind: 'file', text: 'ملف: ' + x.path })),
       ...(Array.isArray(runs) ? runs : []).map(r => ({ at: r.ended_at || r.started_at, kind: 'run', text: (r.status === 'ok' ? '✅ ' : r.status === 'failed' ? '❌ ' : '⏳ ') + r.command + (r.exit_code !== null && r.exit_code !== undefined ? ' · خروج ' + r.exit_code : '') })),
@@ -216,6 +249,117 @@ export default async function handler(req, res) {
     if (!f.ok || !Array.isArray(rows)) return res.status(502).json({ ok: false, error: 'مش قادر أقرا الملف' });
     if (!rows.length) return res.status(404).json({ ok: false, error: 'الملف مش موجود' });
     return res.json({ ok: true, path: rows[0].path, content: rows[0].content || '', bytes: rows[0].bytes || 0 });
+  }
+
+  // ---- file management: create, folder, rename, delete --------------------------------------
+  // All four live in builder_files like every other project file, so the same RLS isolation covers
+  // them and no new table is needed. A folder is a row whose path ends with '/'.
+  if (action === 'newFile') {
+    const id = String(body.id || '');
+    if (!/^[0-9a-f-]{36}$/i.test(id)) return res.status(400).json({ ok: false, error: 'معرّف المشروع غلط' });
+    const cp = cleanPath(body.path);
+    if (!cp.ok) return res.status(400).json({ ok: false, error: cp.error });
+    if (isFolderPath(cp.path)) return res.status(400).json({ ok: false, error: 'المسار ده اسم مجلد' });
+    const paths = await allPaths(id);
+    if (!paths) return res.status(502).json({ ok: false, error: 'مش قادر أقرا ملفات المشروع' });
+    if (paths.indexOf(cp.path) >= 0) return res.status(409).json({ ok: false, error: 'فيه ملف بنفس الاسم ده' });
+    const real = paths.filter(p => !isFolderPath(p));
+    if (real.length >= BUILDER_LIMITS.maxFiles) return res.status(429).json({ ok: false, error: 'وصلت لحد ' + BUILDER_LIMITS.maxFiles + ' ملف في المشروع' });
+    const content = String(body.content == null ? '' : body.content).slice(0, BUILDER_LIMITS.maxFileBytes);
+    const w = await rest('builder_files?on_conflict=project_id,path', {
+      method: 'POST',
+      headers: { Prefer: 'resolution=merge-duplicates,return=minimal' },
+      body: JSON.stringify([{ project_id: id, path: cp.path, content, bytes: Buffer.byteLength(content, 'utf8') }]),
+    });
+    if (!w.ok) return res.status(502).json({ ok: false, error: 'مش قادر أعمل الملف دلوقتي' });
+    await touchProject(id);
+    return res.json({ ok: true, path: cp.path, bytes: Buffer.byteLength(content, 'utf8') });
+  }
+
+  if (action === 'newFolder') {
+    const id = String(body.id || '');
+    if (!/^[0-9a-f-]{36}$/i.test(id)) return res.status(400).json({ ok: false, error: 'معرّف المشروع غلط' });
+    const cp = cleanPath(body.path);
+    if (!cp.ok) return res.status(400).json({ ok: false, error: cp.error });
+    const folder = cp.path + '/';
+    const paths = await allPaths(id);
+    if (!paths) return res.status(502).json({ ok: false, error: 'مش قادر أقرا ملفات المشروع' });
+    if (paths.indexOf(folder) >= 0) return res.status(409).json({ ok: false, error: 'فيه مجلد بنفس الاسم ده' });
+    if (paths.some(p => p === cp.path)) return res.status(409).json({ ok: false, error: 'فيه ملف بنفس الاسم ده' });
+    const w = await rest('builder_files?on_conflict=project_id,path', {
+      method: 'POST',
+      headers: { Prefer: 'resolution=merge-duplicates,return=minimal' },
+      body: JSON.stringify([{ project_id: id, path: folder, content: '', bytes: 0 }]),
+    });
+    if (!w.ok) return res.status(502).json({ ok: false, error: 'مش قادر أعمل المجلد دلوقتي' });
+    await touchProject(id);
+    return res.json({ ok: true, path: folder });
+  }
+
+  if (action === 'rename') {
+    const id = String(body.id || '');
+    if (!/^[0-9a-f-]{36}$/i.test(id)) return res.status(400).json({ ok: false, error: 'معرّف المشروع غلط' });
+    const fromRaw = String(body.from || '').trim().replace(/\\/g, '/');
+    const cp = cleanPath(body.to);
+    if (!cp.ok) return res.status(400).json({ ok: false, error: cp.error });
+    if (!fromRaw) return res.status(400).json({ ok: false, error: 'محتاج المسار القديم' });
+    const from = isFolderPath(fromRaw) ? fromRaw : fromRaw.replace(/\/+$/, '');
+    const paths = await allPaths(id);
+    if (!paths) return res.status(502).json({ ok: false, error: 'مش قادر أقرا ملفات المشروع' });
+    const folder = isFolderPath(from);
+    const source = folder ? paths.filter(p => p === from || p.startsWith(from)) : paths.filter(p => p === from);
+    if (!source.length) return res.status(404).json({ ok: false, error: 'مش لاقي الملف أو المجلد ده' });
+    const target = folder ? cp.path + '/' : cp.path;
+    // The whole subtree moves: each old path maps to the new root plus its own tail.
+    const plan = source.map(p => ({ from: p, to: folder ? target + p.slice(from.length) : target }));
+    const taken = new Set(paths);
+    for (const m of plan) {
+      if (m.from === m.to) continue;
+      if (taken.has(m.to) && source.indexOf(m.to) < 0) return res.status(409).json({ ok: false, error: 'الاسم الجديد مستخدم بالفعل: ' + m.to });
+    }
+    if (!plan.some(m => m.from !== m.to)) return res.json({ ok: true, path: target, moved: 0 });
+    const read = await rest('builder_files?project_id=eq.' + id + '&select=path,content,bytes');
+    const rows = await read.json().catch(() => null);
+    if (!read.ok || !Array.isArray(rows)) return res.status(502).json({ ok: false, error: 'مش قادر أقرا الملفات' });
+    const byPath = new Map(rows.map(r => [String(r.path), r]));
+    const next = plan.filter(m => m.from !== m.to).map(m => {
+      const r = byPath.get(m.from) || { content: '', bytes: 0 };
+      return { project_id: id, path: m.to, content: String(r.content || ''), bytes: Number(r.bytes || 0) };
+    });
+    const w = await rest('builder_files?on_conflict=project_id,path', {
+      method: 'POST',
+      headers: { Prefer: 'resolution=merge-duplicates,return=minimal' },
+      body: JSON.stringify(next),
+    });
+    if (!w.ok) return res.status(502).json({ ok: false, error: 'مش قادر أغيّر الاسم دلوقتي' });
+    // Only after the new rows are safely written do the old ones go.
+    for (const m of plan) {
+      if (m.from === m.to) continue;
+      await rest('builder_files?project_id=eq.' + id + '&path=eq.' + encodeURIComponent(m.from), { method: 'DELETE' });
+    }
+    await touchProject(id);
+    return res.json({ ok: true, from, path: target, moved: next.length });
+  }
+
+  if (action === 'remove') {
+    const id = String(body.id || '');
+    if (!/^[0-9a-f-]{36}$/i.test(id)) return res.status(400).json({ ok: false, error: 'معرّف المشروع غلط' });
+    const raw = String(body.path || '').trim().replace(/\\/g, '/');
+    if (!raw) return res.status(400).json({ ok: false, error: 'محتاج مسار الملف' });
+    const folder = isFolderPath(raw);
+    const path = folder ? raw : raw.replace(/\/+$/, '');
+    // The bookkeeping folder is never deletable, whatever the client sends.
+    if (path === '.builder' || path.startsWith('.builder/')) return res.status(403).json({ ok: false, error: 'المسار ده محجوز للنظام ومينفعش يتمسح' });
+    const paths = await allPaths(id);
+    if (!paths) return res.status(502).json({ ok: false, error: 'مش قادر أقرا ملفات المشروع' });
+    const source = folder ? paths.filter(p => p === path || p.startsWith(path)) : paths.filter(p => p === path);
+    if (!source.length) return res.status(404).json({ ok: false, error: 'مش لاقي الملف ده' });
+    for (const p of source) {
+      const d = await rest('builder_files?project_id=eq.' + id + '&path=eq.' + encodeURIComponent(p), { method: 'DELETE' });
+      if (!d.ok) return res.status(502).json({ ok: false, error: 'مش قادر أمسح دلوقتي' });
+    }
+    await touchProject(id);
+    return res.json({ ok: true, path, removed: source.length });
   }
 
   // Real starter files, so a project has something to show and run the moment it exists.
@@ -246,7 +390,7 @@ export default async function handler(req, res) {
     const f = await rest('builder_files?project_id=eq.' + id + '&select=path,content&order=path&limit=' + BUILDER_LIMITS.maxFiles);
     const files = await f.json().catch(() => null);
     if (!f.ok || !Array.isArray(files)) return res.status(502).json({ ok: false, error: 'مش قادر أقرا ملفات المشروع' });
-    const out = buildPreview(files.filter(x => !String(x.path).startsWith('.builder/')), { entry: body.entry });
+    const out = buildPreview(files.filter(x => !String(x.path).startsWith('.builder/') && !isFolderPath(x.path)), { entry: body.entry });
     if (!out.ok) return res.status(400).json(out);
     return res.json({ ok: true, entry: out.entry, files: out.files, warnings: out.warnings, html: out.html, bytes: Buffer.byteLength(out.html, 'utf8') });
   }
@@ -271,7 +415,7 @@ export default async function handler(req, res) {
       handle = await engine.create({});
       const f = await rest('builder_files?project_id=eq.' + id + '&select=path,content');
       const all = await f.json().catch(() => []);
-      const files = (Array.isArray(all) ? all : []).filter(x => !String(x.path).startsWith('.builder/'));
+      const files = (Array.isArray(all) ? all : []).filter(x => !String(x.path).startsWith('.builder/') && !isFolderPath(x.path));
       if (files.length) await engine.writeFiles(handle, files);
       const run = await engine.runCommand(handle, cmd);
       if (runId) await rest('builder_runs?id=eq.' + runId, { method: 'PATCH', body: JSON.stringify({ status: run.exitCode === 0 ? 'ok' : 'failed', exit_code: run.exitCode, output: run.output.slice(0, 8000), ended_at: new Date().toISOString() }) });

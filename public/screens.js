@@ -35,9 +35,17 @@
     '</div></section>');
   const projDet = mk('<section id="projDetScr" class="view" hidden><div class="vhead">' + back + '<b id="pdt">مشروع</b><span></span></div><div class="vbody">' +
     '<div class="hint" id="pdstat"></div>' +
-    '<div class="sty-h">ملفات المشروع</div><div id="pdfiles" class="facts"><div>مفيش ملفات بعد.</div></div>' +
+    '<div class="sty-h">ملفات المشروع</div>' +
+    '<div class="filerow"><button type="button" id="pdfnew" class="ghost">＋ ملف جديد</button><button type="button" id="pdfmkd" class="ghost">📁 مجلد جديد</button></div>' +
+    '<div class="pbox" id="pdfmk" hidden><b id="pdfmkt">ملف جديد</b><input id="pdfmkp" placeholder="مثال: src/app.js" autocapitalize="off" autocomplete="off" spellcheck="false"><div id="pdfmkm" class="hint"></div>' +
+    '<button type="button" id="pdfmkok" class="genbtn">إنشاء</button><button type="button" id="pdfmkx" class="ghost">إلغاء</button></div>' +
+    '<div id="pdfiles" class="facts"><div>مفيش ملفات بعد.</div></div><div id="pdfilem" class="hint"></div>' +
     '<div class="pbox" id="pdfbox" hidden><b id="pdfname">ملف</b><textarea id="pdfedit" rows="10" spellcheck="false"></textarea>' +
-    '<button type="button" id="pdfsave" class="genbtn">💾 احفظ الملف</button><div id="pdfmsg" class="hint"></div></div>' +
+    '<button type="button" id="pdfsave" class="genbtn">💾 احفظ الملف</button>' +
+    '<div class="filerow"><button type="button" id="pdfren" class="ghost">✏️ إعادة تسمية</button><button type="button" id="pdfdel" class="ghost">🗑 حذف الملف</button></div>' +
+    '<div id="pdfmsg" class="hint"></div></div>' +
+    '<div class="pbox" id="pdfrn" hidden><b>الاسم الجديد</b><input id="pdfrnp" autocapitalize="off" autocomplete="off" spellcheck="false"><div id="pdfrnm" class="hint"></div>' +
+    '<button type="button" id="pdfrnok" class="genbtn">تم</button><button type="button" id="pdfrnx" class="ghost">إلغاء</button></div>' +
     '<div class="pbox"><b>أمر التشغيل</b><textarea id="pdcmd" rows="2">ls -la</textarea></div>' +
     '<button type="button" id="pdrun" class="genbtn">▶ شغّل الأمر</button><div id="pdout" class="hint"></div>' +
     '<button type="button" id="pdboard" class="ghost">📊 لوحة المشروع</button>' +
@@ -170,6 +178,23 @@
       fb.innerHTML = '';
       if (!r.body.files || !r.body.files.length) { fb.innerHTML = '<div>مفيش ملفات محفوظة للمشروع ده لسه.</div>'; }
       else (r.body.files || []).forEach(function (f) {
+        // A folder is a saved row whose path ends with '/': it shows as a folder line with its own
+        // rename and delete, because a folder has no text to edit.
+        if (String(f.path).endsWith('/')) {
+          const row = document.createElement('div');
+          row.className = 'filrow';
+          const lab = document.createElement('span');
+          lab.textContent = '📁 ' + String(f.path).replace(/\/$/, '');
+          const rb = document.createElement('button');
+          rb.type = 'button'; rb.className = 'ghost'; rb.textContent = '✏️'; rb.title = 'إعادة تسمية المجلد';
+          rb.onclick = function () { renOpen(f.path); };
+          const db = document.createElement('button');
+          db.type = 'button'; db.className = 'ghost'; db.textContent = '🗑'; db.title = 'حذف المجلد';
+          db.onclick = function () { fileDel(f.path, 'المجلد'); };
+          row.append(lab, rb, db);
+          fb.appendChild(row);
+          return;
+        }
         // A file row opens the editor: the text shown is the text saved on the server, not a copy.
         const d = document.createElement('button');
         d.type = 'button';
@@ -348,6 +373,83 @@
     await fileOpen(fileCur);
     if (msg) msg.textContent = 'اتحفظ. اضغط «معاينة المشروع» تشوف النتيجة.';
   };
+
+  // ---- file management: new file, new folder, rename, delete --------------------------------
+  // Each one is a server action on builder_files, and the list is rebuilt from the server right
+  // after, so what is on screen is what is saved. The reserved .builder/ folder is refused by the
+  // server, not just hidden here.
+  let mkMode = null;   // 'file' | 'folder'
+  let renFrom = null;  // path being renamed, with '/' at the end when it is a folder
+  function fileMsg(text) { const m = $('#pdfilem'); if (m) m.textContent = text || ''; }
+  function mkOpen(mode, preset) {
+    mkMode = mode;
+    const box = $('#pdfmk'); if (!box) return;
+    box.hidden = false;
+    const t = $('#pdfmkt'); if (t) t.textContent = mode === 'folder' ? 'مجلد جديد' : 'ملف جديد';
+    const i = $('#pdfmkp');
+    if (i) { i.value = preset || ''; i.placeholder = mode === 'folder' ? 'مثال: src' : 'مثال: src/app.js'; try { i.focus(); } catch (e) {} }
+    const m = $('#pdfmkm'); if (m) m.textContent = '';
+  }
+  function mkClose() { const box = $('#pdfmk'); if (box) box.hidden = true; mkMode = null; }
+  const pdfnew = $('#pdfnew'); if (pdfnew) pdfnew.onclick = function () { mkOpen('file'); };
+  const pdfmkd = $('#pdfmkd'); if (pdfmkd) pdfmkd.onclick = function () { mkOpen('folder'); };
+  const pdfmkx = $('#pdfmkx'); if (pdfmkx) pdfmkx.onclick = mkClose;
+  const pdfmkok = $('#pdfmkok');
+  if (pdfmkok) pdfmkok.onclick = async function () {
+    if (!projCur || !mkMode) return;
+    const wasFolder = mkMode === 'folder';
+    const i = $('#pdfmkp'); const m = $('#pdfmkm');
+    const path = i ? i.value.trim() : '';
+    if (!path) { if (m) m.textContent = 'اكتب المسار الأول'; return; }
+    pdfmkok.disabled = true;
+    if (m) m.textContent = 'بجهّز...';
+    const r = await projApi({ action: wasFolder ? 'newFolder' : 'newFile', id: projCur, path: path, content: '' });
+    pdfmkok.disabled = false;
+    if (!r.body || !r.body.ok) { if (m) m.textContent = (r.body && r.body.error) || 'مش قادر أعمل ده دلوقتي'; return; }
+    const made = r.body.path;
+    mkClose();
+    await projOpen(projCur);
+    if (!wasFolder) await fileOpen(made);
+    fileMsg((wasFolder ? 'اتعمل مجلد: ' : 'اتعمل ملف: ') + made);
+  };
+  function renOpen(path) {
+    renFrom = path;
+    const box = $('#pdfrn'); if (!box) return;
+    box.hidden = false;
+    const i = $('#pdfrnp'); if (i) { i.value = String(path).replace(/\/$/, ''); try { i.focus(); } catch (e) {} }
+    const m = $('#pdfrnm'); if (m) m.textContent = '';
+  }
+  function renClose() { const box = $('#pdfrn'); if (box) box.hidden = true; renFrom = null; }
+  const pdfren = $('#pdfren'); if (pdfren) pdfren.onclick = function () { if (fileCur) renOpen(fileCur); };
+  const pdfrnx = $('#pdfrnx'); if (pdfrnx) pdfrnx.onclick = renClose;
+  const pdfrnok = $('#pdfrnok');
+  if (pdfrnok) pdfrnok.onclick = async function () {
+    if (!projCur || !renFrom) return;
+    const wasFile = !String(renFrom).endsWith('/');
+    const i = $('#pdfrnp'); const m = $('#pdfrnm');
+    const to = i ? i.value.trim() : '';
+    if (!to) { if (m) m.textContent = 'اكتب الاسم الجديد'; return; }
+    pdfrnok.disabled = true;
+    if (m) m.textContent = 'بغيّر الاسم...';
+    const r = await projApi({ action: 'rename', id: projCur, from: renFrom, to: to });
+    pdfrnok.disabled = false;
+    if (!r.body || !r.body.ok) { if (m) m.textContent = (r.body && r.body.error) || 'مش قادر أغيّر الاسم'; return; }
+    const made = r.body.path;
+    renClose();
+    await projOpen(projCur);
+    if (wasFile) await fileOpen(made);
+    fileMsg('اتغيّر الاسم لـ: ' + made);
+  };
+  async function fileDel(path, label) {
+    if (!projCur || !path) return;
+    if (!confirm('تحذف ' + label + ' ده نهائي؟\n' + path)) return;
+    const r = await projApi({ action: 'remove', id: projCur, path: path });
+    if (!r.body || !r.body.ok) { fileMsg((r.body && r.body.error) || 'مش قادر أمسح دلوقتي'); return; }
+    if (fileCur && (fileCur === path || fileCur.indexOf(path) === 0)) fileCur = null;
+    await projOpen(projCur);
+    fileMsg('اتمسح: ' + path);
+  }
+  const pdfdel = $('#pdfdel'); if (pdfdel) pdfdel.onclick = function () { if (fileCur) fileDel(fileCur, 'الملف'); };
 
   // ---- live preview -----------------------------------------------------------------------
   // The iframe gets the project's own saved files as one document and runs them for real inside a

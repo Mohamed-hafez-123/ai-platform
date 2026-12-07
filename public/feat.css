@@ -181,3 +181,10 @@ html{--kb:0px}
 #pdscaf{margin-top:8px}
 /* label above the follow-up suggestions, so they are not mistaken for a second reply */
 .follow-lab{margin:10px 0 0;font-size:12px}
+/* project file management: same ghost/genbtn buttons, laid out in a row */
+.filerow{display:flex;gap:8px;margin:8px 0}
+.filerow .ghost{width:auto;flex:1;padding:9px 12px}
+.filerow .genbtn{margin:0}
+.filrow{display:flex;align-items:center;gap:8px;justify-content:space-between;padding:2px 0}
+.filrow .ghost{width:auto;padding:6px 10px;font-size:14px}
+.pbox input{border:0;background:none;font:inherit;color:var(--text);outline:none;padding:6px 0;min-width:0}
