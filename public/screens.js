@@ -35,8 +35,11 @@
     '</div></section>');
   const projDet = mk('<section id="projDetScr" class="view" hidden><div class="vhead">' + back + '<b id="pdt">مشروع</b><span></span></div><div class="vbody">' +
     '<div class="hint" id="pdstat"></div>' +
-    '<div class="sty-h">خطة المشروع</div>' +
-    '<div class="pbox"><textarea id="pdplan" rows="6" spellcheck="false"></textarea></div>' +
+    '<div class="sty-h">وضع المشروع</div>' +
+    '<div class="filerow"><button type="button" id="pdguided" class="ghost">🧭 موجّه</button><button type="button" id="pdstand" class="ghost">🧱 مستقل</button></div>' +
+    '<div id="pdmodeMsg" class="hint"></div>' +
+    '<div class="sty-h" id="pdplanH">خطة المشروع</div>' +
+    '<div class="pbox" id="pdplanBox"><textarea id="pdplan" rows="6" spellcheck="false"></textarea></div>' +
     '<div class="filerow"><button type="button" id="pdplansave" class="ghost">💾 احفظ الخطة</button></div>' +
     '<div id="pdplanMsg" class="hint">كل سطر خطوة. لو حطيت « — » بعد العنوان، اللي بعده يعتبر معيار الإنجاز.</div>' +
     '<div class="sty-h">ملفات المشروع</div>' +
@@ -164,6 +167,23 @@
     const j = await r.json().catch(() => ({}));
     return { status: r.status, body: j };
   }
+  // Guided shows the plan and the step-by-step sections; standalone hides them and leaves the files,
+  // the machine and the preview. The server stores the choice, so it comes back on any device.
+  let projMode = 'guided';
+  function projModeSet(mode) {
+    projMode = mode === 'standalone' ? 'standalone' : 'guided';
+    const g = $('#pdguided'), st = $('#pdstand'), msg = $('#pdmodeMsg');
+    const planH = $('#pdplanH'), planBox = $('#pdplanBox'), planSave = $('#pdplansave');
+    const planMsg = $('#pdplanMsg');
+    const standalone = projMode === 'standalone';
+    if (g) g.classList.toggle('on', !standalone);
+    if (st) st.classList.toggle('on', standalone);
+    [planH, planBox, planSave, planMsg].forEach(function (el) { if (el) el.hidden = standalone; });
+    if (msg) msg.textContent = standalone
+      ? 'وضع مستقل: الملفات والماكينة والمعاينة بس — الخطة والخطوات مخفية.'
+      : 'وضع موجّه: الخطة والخطوات ولوحة المشروع بتمشي معاك.';
+  }
+
   // Build state shown on the project screen: 'active' runs, 'paused' waits, 'stopped' is final.
   let projState = 'active';
   function projCtl(state) {
@@ -255,6 +275,7 @@
     // whatever the user wrote.
     const sc = $('#pdscaf'); if (sc) sc.hidden = !!(r.body.files && r.body.files.length);
     projCtl(r.body.control || 'active');
+    projModeSet(r.body.mode || 'guided');
     // The plan textarea shows the plan that is really saved for this project (edited or generated).
     const pl = $('#pdplan');
     if (pl) {
@@ -586,6 +607,20 @@
       row.appendChild(t); row.appendChild(b); box.appendChild(row);
     });
   }
+  async function modeSave(mode) {
+    if (!projCur) return;
+    const msg = $('#pdmodeMsg');
+    if (msg) msg.textContent = 'بحفظ الوضع...';
+    const r = await projApi({ action: 'modeSave', id: projCur, mode: mode });
+    if (!r.body || !r.body.ok) { if (msg) msg.textContent = (r.body && r.body.error) || 'مش قادر أحفظ الوضع.'; return; }
+    projModeSet(r.body.mode);
+    const m2 = $('#pdmodeMsg'); if (m2) m2.textContent = r.body.message || '';
+  }
+  const pdguided = $('#pdguided');
+  if (pdguided) pdguided.onclick = function () { if (projMode !== 'guided') modeSave('guided'); };
+  const pdstand = $('#pdstand');
+  if (pdstand) pdstand.onclick = function () { if (projMode !== 'standalone') modeSave('standalone'); };
+
   const pdplansave = $('#pdplansave');
   if (pdplansave) pdplansave.onclick = async function () {
     if (!projCur) return;

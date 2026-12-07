@@ -24,6 +24,7 @@
 //   POST /api/builder  {action:'versionList'}   -> the snapshots kept for a project
 //   POST /api/builder  {action:'versionRestore'}-> put a snapshot's files back
 //   POST /api/builder  {action:'planSave'} -> the user's own edited plan steps
+//   POST /api/builder  {action:'modeSave'} -> guided or standalone mode for a project
 //
 // Every database call uses the CALLER'S token, so row level security decides what is visible.
 // The service key is never used here: a bug in this file must not be able to read another user's
@@ -212,6 +213,23 @@ export default async function handler(req, res) {
     body: JSON.stringify([{ project_id: id, path: PLAN_PATH, content: JSON.stringify({ steps: steps.slice(0, 40), at: new Date().toISOString() }), bytes: 0 }]),
   });
 
+  // ---- guided or standalone ---------------------------------------------------------------
+  // Guided: the plan, the steps and the board walk the user through. Standalone: the files, the
+  // machine and the preview only, for someone who already knows what they are doing. The choice is
+  // stored with the project, so it is the same on every device.
+  const MODE_PATH = '.builder/mode.json';
+  const readMode = async (id) => {
+    const r = await rest('builder_files?project_id=eq.' + id + '&path=eq.' + encodeURIComponent(MODE_PATH) + '&select=content');
+    const rows = await r.json().catch(() => null);
+    if (!r.ok || !Array.isArray(rows) || !rows.length) return 'guided';
+    try { const j = JSON.parse(rows[0].content || '{}'); return j.mode === 'standalone' ? 'standalone' : 'guided'; } catch { return 'guided'; }
+  };
+  const writeMode = (id, mode) => rest('builder_files?on_conflict=project_id,path', {
+    method: 'POST',
+    headers: { Prefer: 'resolution=merge-duplicates,return=minimal' },
+    body: JSON.stringify([{ project_id: id, path: MODE_PATH, content: JSON.stringify({ mode, at: new Date().toISOString() }), bytes: 0 }]),
+  });
+
   // ---- projects: every call runs as the caller, so RLS is the isolation, not our code ----
   const raw = String(req.headers.authorization || '');
   const token = raw.slice(7).trim();
@@ -256,7 +274,8 @@ export default async function handler(req, res) {
     const custom = await readPlan(id);
     const gen = plan(rows[0].idea, { name: rows[0].name });
     const steps = custom || (gen.steps || []).map(x => ({ title: String(x.title || '').slice(0, 200), doneWhen: String(x.doneWhen || '').slice(0, 200) }));
-    return res.json({ ok: true, project: rows[0], files: mine, control: ctl.build, controlAt: ctl.at, plan: { steps, custom: !!custom } });
+    const mode = await readMode(id);
+    return res.json({ ok: true, project: rows[0], files: mine, control: ctl.build, controlAt: ctl.at, plan: { steps, custom: !!custom }, mode });
   }
 
   if (action === 'saveFiles') {
@@ -470,6 +489,17 @@ export default async function handler(req, res) {
     }
     await touchProject(id);
     return res.json({ ok: true, path, removed: source.length });
+  }
+
+  if (action === 'modeSave') {
+    const id = String(body.id || '');
+    const mode = String(body.mode || '');
+    if (!/^[0-9a-f-]{36}$/i.test(id)) return res.status(400).json({ ok: false, error: 'معرّف المشروع غلط' });
+    if (!['guided', 'standalone'].includes(mode)) return res.status(400).json({ ok: false, error: 'وضع غير معروف' });
+    const w = await writeMode(id, mode);
+    if (!w.ok) return res.status(502).json({ ok: false, error: 'مش قادر أحفظ الوضع دلوقتي' });
+    await touchProject(id);
+    return res.json({ ok: true, mode, message: mode === 'guided' ? 'الوضع الموجّه: الخطة والخطوات واللوحة بتمشي معاك.' : 'الوضع المستقل: الملفات والماكينة والمعاينة بس، من غير خطوات موجّهة.' });
   }
 
   if (action === 'planSave') {
