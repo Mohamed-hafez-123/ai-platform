@@ -692,7 +692,7 @@
     const m = $('#pdfrnm'); if (m) m.textContent = '';
   }
   function renClose() { const box = $('#pdfrn'); if (box) box.hidden = true; renFrom = null; }
-  const pdfren = $('#pdfren'); if (pdfren) pdfren.onclick = function () { if (fileCur) renOpen(fileCur); };
+  const pdfren = $('#pdfren'); if (pdfren) pdfren.onclick = function () { if (!fileCur) { fileMsg('افتح ملف الأول وبعدها غيّر اسمه.'); return; } renOpen(fileCur); };
   const pdfrnx = $('#pdfrnx'); if (pdfrnx) pdfrnx.onclick = renClose;
   const pdfrnok = $('#pdfrnok');
   if (pdfrnok) pdfrnok.onclick = async function () {
@@ -707,9 +707,20 @@
     }
     pdfrnok.disabled = true;
     if (m) m.textContent = 'بغيّر الاسم...';
+    // الكتابة على السيرفر بتاخد ثانية أو اتنين: الصف بيتغيّر على طول عشان الضغطة تبان، والقايمة بتترجع من السيرفر بعدها.
+    const listEl = $('#pdfiles');
+    if (listEl) {
+      const tail = String(renFrom).replace(/\/$/, '');
+      const row0 = [...listEl.children].find(function (e) { return e.textContent.indexOf(tail) > -1; });
+      if (row0) row0.textContent = to + ' · بغيّر الاسم...';
+    }
     const r = await projApi({ action: 'rename', id: projCur, from: renFrom, to: to });
     pdfrnok.disabled = false;
-    if (!r.body || !r.body.ok) { if (m) m.textContent = (r.body && r.body.error) || 'مش قادر أغيّر الاسم'; return; }
+    if (!r.body || !r.body.ok) {
+      if (m) m.textContent = (r.body && r.body.error) || 'مش قادر أغيّر الاسم';
+      await projOpen(projCur);
+      return;
+    }
     const made = r.body.path;
     renClose();
     await projOpen(projCur);

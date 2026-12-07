@@ -60,6 +60,8 @@ $('#theme').onclick = flip; $('#theme2').onclick = flip;
 
 // sidebar (mobile)
 const side = (open) => { $('#side').classList.toggle('open', open); $('#scrim').classList.toggle('show', open); };
+// عرضها على window كمان: كل الشاشات اللي بتفتح من القايمة بتنادي side(false)، ولو مش على window مش بتقفل القايمة.
+window.side = side;
 $('#menu').onclick = () => side(true); $('#scrim').onclick = () => side(false);
 
 
