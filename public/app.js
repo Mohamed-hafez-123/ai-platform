@@ -461,7 +461,9 @@ async function send(opts) {
           while ((i = buf.indexOf('\n')) >= 0) {
             const line = buf.slice(0, i); buf = buf.slice(i + 1); if (!line.trim()) continue;
             let o; try { o = JSON.parse(line); } catch { continue; }
-            if (o.t === 'd') { if (stale()) continue; m.content += o.v; paint(); } else if (o.t === 'end') m.sources = o.sources || []; else if (o.t === 'err') err = o.v;
+            if (o.t === 'd') { if (stale()) continue; m.content += o.v; paint(); }
+            else if (o.t === 'r') { if (stale()) continue; m.content = ''; paint(); }   // the server is retrying: start the bubble clean
+            else if (o.t === 'end') m.sources = o.sources || []; else if (o.t === 'err') err = o.v;
           }
         }
         m.searched = !!webOn;

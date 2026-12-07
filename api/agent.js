@@ -144,7 +144,13 @@ async function runStep(body) {
   } else {
     user = `الهدف العام: ${clip(goal, 800)}\nالمطلوب في هذه الخطوة: ${clip(step.title, 80)} - ${clip(step.input, 300)}\n\nنتائج الخطوات السابقة:\n${context(prior, srcs)}`;
   }
-  const text = await ask([{ role: 'system', content: SYS }, { role: 'user', content: user }], false, trace, { budgetMs: BUDGET_MS, maxTokens: tool === 'report' ? 2200 : 1400 });
+  // A provider that answers "busy" for a second is not a failed task: try again before giving up,
+  // and say so in the trace so the step explains itself.
+  let text = '';
+  for (let attempt = 0; attempt < 3 && !text; attempt++) {
+    if (attempt) { trace.push('retry:' + attempt); await new Promise(r => setTimeout(r, attempt * 900)); }
+    text = await ask([{ role: 'system', content: SYS }, { role: 'user', content: user }], false, trace, { budgetMs: BUDGET_MS, maxTokens: tool === 'report' ? 2200 : 1400 });
+  }
   if (!text) return done({ ok: false, error: 'الخدمة مشغولة دلوقتي. جرب إعادة المحاولة بعد دقيقة.' });
   // A report must not cite a source number that does not exist: keep only citations with a real source.
   const out = tool === 'report' ? keepCitations(text, srcs.length) : text;

@@ -193,7 +193,9 @@ export default async function handler(req, res) {
     // Some vision providers cannot stream: retry the same request without streaming before giving up.
     if (!full) {
       const alt = await ask(msgs, hasImage, trace, { route: doSearch ? 'research' : '' });
-      if (alt) { full = alt; push(sentHead ? alt : cleanAnswer(alt)); }
+      // If part of the first answer already reached the bubble, tell the client to clear it: pushing
+      // the retry on top of the half-written text showed the reply twice and cut mid-word.
+      if (alt) { if (shown) { w({ t: 'r' }); shown = ''; } full = alt; push(sentHead ? alt : cleanAnswer(alt)); }
     }
     if (!full) w({ t: 'err', v: hasImage ? 'تحليل الصور مش متاح دلوقتي. جرب بعد دقيقة.' : BUSY_MSG });
     else if (!shown.trim()) w({ t: 'd', v: EMPTY_ANSWER });   // the whole answer was a search-status line

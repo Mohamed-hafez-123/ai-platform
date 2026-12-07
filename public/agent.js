@@ -11,6 +11,8 @@
 
   function fresh() { return { phase: 'input', goal: '', fileName: '', fileText: '', plan: null, steps: [], error: '', usedMs: 0, llm: 0, report: '', sources: [], id: 0 }; }
   const saveHist = () => { try { localStorage.agentTasks = JSON.stringify(hist.slice(0, 15)); } catch {} };
+  // A different account on the same device must not see the previous person's agent tasks.
+  window.addEventListener('instinct:wipe', () => { hist = []; try { localStorage.removeItem('agentTasks'); } catch (e) {} try { render(); } catch (e) {} });
   const root = () => document.getElementById('agMain');
   // Send the signed-in user's token: without it the server bills every agent call as a guest
   // (10/day) and tells a signed-in user to create an account he already has.

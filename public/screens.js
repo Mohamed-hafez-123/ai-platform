@@ -50,8 +50,8 @@
   // Project board: progress, tasks and a real activity log, all from one server call.
   const board = mk('<section id="pbScr" class="view" hidden><div class="vhead">' + back + '<b id="pbt">لوحة المشروع</b><span class="vic">📊</span></div><div class="vbody">' +
     '<div id="pbstat" class="facts"><div>بجيب بيانات المشروع...</div></div>' +
-    '<div class="sty-h">المهام</div><div id="pbtasks" class="facts"><div>مفيش مهام بعد.</div></div>' +
-    '<div class="sty-h">النشاط</div><div id="pbact" class="facts"><div>مفيش نشاط بعد.</div></div>' +
+    '<div class="sty-h" id="pbtasksH">المهام</div><div id="pbtasks" class="facts"><div>مفيش مهام بعد.</div></div>' +
+    '<div class="sty-h" id="pbactH">النشاط</div><div id="pbact" class="facts"><div>مفيش نشاط بعد.</div></div>' +
     '</div></section>');
   const tabs = mk('<nav id="tabs" hidden><button type="button" data-t="home" class="on"><i data-ic="home"></i>الرئيسية</button><button type="button" data-t="chat"><i data-ic="chat"></i>المحادثات</button><button type="button" data-t="lib"><i data-ic="grid"></i>المكتبة</button><button type="button" data-t="set"><i data-ic="gear"></i>الإعدادات</button></nav>');
   main.append(hub, img, lib, proj, projDet, board, tabs);
@@ -215,8 +215,17 @@
   const TASK_STEPS = ['new', 'doing', 'done'];
   const TASK_AR = { new: 'جديدة', doing: 'قيد التنفيذ', done: 'مكتملة' };
   let boardTasks = [];
-  async function boardOpen(id) {
-    const t = $('#pbt'); if (t) t.textContent = 'لوحة المشروع';
+  // section: 'top' (everything), 'tasks' (the board on its task list), 'activity' (only the log).
+  // The drawer has three entries and each one has to look like what it says.
+  async function boardOpen(id, section) {
+    const mode = section === 'tasks' || section === 'activity' ? section : 'top';
+    const show = (sel, on) => { const el = $(sel); if (el) el.hidden = !on; };
+    show('#pbstat', mode === 'top');
+    show('#pbtasksH', mode !== 'activity');
+    show('#pbtasks', mode !== 'activity');
+    show('#pbactH', mode !== 'tasks');
+    show('#pbact', mode !== 'tasks');
+    const t = $('#pbt'); if (t) t.textContent = mode === 'activity' ? 'مركز النشاط' : mode === 'tasks' ? 'لوحة المهام' : 'لوحة المشروع';
     const st = $('#pbstat'); if (st) st.innerHTML = '<div>بجيب بيانات المشروع...</div>';
     const r = await projApi({ action: 'board', id: id });
     if (!r.body || !r.body.ok) { if (st) st.innerHTML = '<div>' + ((r.body && r.body.error) || 'مش قادر أجيب بيانات اللوحة') + '</div>'; view('pb'); return; }
@@ -294,17 +303,11 @@
         return projOpen(id);
       }).then(function () {
         if (!projCur) return;
-        return boardOpen(projCur);
-      }).then(function () {
-        const sel = section === 'tasks' ? '#pbtasks' : section === 'activity' ? '#pbact' : '#pbstat';
-        const el = $(sel); if (el && el.scrollIntoView) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        return boardOpen(projCur, section);
       });
       return;
     }
-    Promise.resolve(boardOpen(projCur)).then(function () {
-      const sel = section === 'tasks' ? '#pbtasks' : section === 'activity' ? '#pbact' : '#pbstat';
-      const el = $(sel); if (el && el.scrollIntoView) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    });
+    Promise.resolve(boardOpen(projCur, section));
   };
   window.openProject = function (id) { view('proj'); return projOpen(id); };
 

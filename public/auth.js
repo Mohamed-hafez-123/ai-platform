@@ -229,7 +229,17 @@
     } finally { pulling = false; }
     push();
   }
-  function reset() { chats = []; localStorage.mem = '[]'; localStorage.removeItem('userName'); newChat(); render(); }
+  // Everything this device keeps about the person who was signed in. A second account on the same
+  // browser used to inherit the first account's chats, memory and agent task history, because the
+  // local copy was merged into whatever account signed in next.
+  function wipeLocal() {
+    try {
+      ['chats', 'mem', 'userName', 'curId', 'chatsDel', 'chatsClearedAt', 'agentTasks', 'projLast'].forEach(k => localStorage.removeItem(k));
+      localStorage.mem = '[]';
+    } catch (e) {}
+    try { window.dispatchEvent(new Event('instinct:wipe')); } catch (e) {}
+  }
+  function reset() { chats = []; wipeLocal(); newChat(); render(); }
   function boot() {
     if (!window.supabase) return;
     sb = window.supabase.createClient(SB_URL, SB_KEY, { auth: { persistSession: true, detectSessionInUrl: true, flowType: 'pkce' } });
@@ -239,7 +249,15 @@
     window.authHdr = async () => { try { const { data } = await sb.auth.getSession(); const t = data && data.session && data.session.access_token; return t ? { Authorization: 'Bearer ' + t } : {}; } catch { return {}; } };
     sb.auth.onAuthStateChange((ev, session) => {
       const was = user; user = session ? session.user : null; ui();
-      if (user && (!was || was.id !== user.id)) setTimeout(pull, 0);
+      if (user && (!was || was.id !== user.id)) {
+        // Whose data is on this device? If it belongs to another account, drop it before merging:
+        // a different person signing in must never see the previous account's history.
+        let owner = '';
+        try { owner = localStorage.dataOwner || ''; } catch (e) {}
+        if (owner && owner !== user.id) { chats = []; wipeLocal(); }
+        try { localStorage.dataOwner = user.id; } catch (e) {}
+        setTimeout(pull, 0);
+      }
       if (!user && was && ev === 'SIGNED_OUT') reset();
     });
   }
