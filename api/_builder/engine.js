@@ -37,7 +37,8 @@ const vercelSandbox = {
   name: 'vercel-sandbox',
   async create(project) {
     const mod = await import('@vercel/sandbox').catch(() => null);
-    if (!mod || typeof mod.Sandbox !== 'object') throw new Error('engine-unavailable: @vercel/sandbox');
+    // Sandbox is a class (typeof 'function') in v4 and an object in some builds: accept both.
+    if (!mod || !mod.Sandbox) throw new Error('engine-unavailable: @vercel/sandbox');
     const handle = await mod.Sandbox.create({
       runtime: 'node22',
       timeout: BUILDER_LIMITS.maxSessionMinutes * 60 * 1000,
@@ -112,5 +113,6 @@ export async function engineReady(name = DEFAULT_ENGINE) {
   if (name === 'disabled') return { ready: false, reason: 'engine-disabled' };
   const mod = await import('@vercel/sandbox').catch(() => null);
   if (!mod) return { ready: false, reason: 'package-missing' };
+  if (!mod.Sandbox) return { ready: false, reason: 'no-sandbox-export' };
   return { ready: true, reason: 'ok' };
 }
