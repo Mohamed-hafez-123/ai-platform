@@ -1,0 +1,81 @@
+// Project Builder — the planner. Pure logic, no I/O, no network: give it an idea and it returns a
+// plan object. Keeping it pure means it can be tested and trusted on its own, and a model outage
+// cannot leave a half-written project behind.
+//
+// What a plan is:
+//   {
+//     title, kind, stack: {frontend, backend, data, runtime}, steps: [{id, title, files, doneWhen}],
+//     risks: [..], openQuestions: [..], estimate: {files, minutes}
+//   }
+// The planner never claims a step is done. Execution marks steps done, one at a time, with a real
+// result behind it.
+
+const has = (t, words) => words.some(w => t.includes(w));
+
+// Which shape of project the idea is. This decides the stack, and the stack is deliberately small:
+// every extra piece is something that can break on a free runtime.
+export function classify(idea) {
+  const t = String(idea || '').toLowerCase();
+  if (has(t, ['متجر', 'shop', 'store', 'ecommerce', 'cart', 'سلة'])) return 'storefront';
+  if (has(t, ['لوحة تحكم', 'dashboard', 'admin', 'تقارير', 'report', 'charts'])) return 'dashboard';
+  if (has(t, ['بوت', 'bot', 'chatbot', 'شات', 'مساعد'])) return 'assistant';
+  if (has(t, ['لعبة', 'game', 'quiz', 'اختبار'])) return 'game';
+  if (has(t, ['مدونة', 'blog', 'مقالات', 'موقع تعريفي', 'landing', 'صفحة هبوط'])) return 'content';
+  if (has(t, ['أداة', 'tool', 'حاسبة', 'calculator', 'converter', 'مولد'])) return 'tool';
+  return 'webapp';
+}
+
+const STACKS = {
+  webapp:     { frontend: 'html+css+js', backend: 'node-http', data: 'sqlite-wasm', runtime: 'node22' },
+  storefront: { frontend: 'html+css+js', backend: 'node-http', data: 'sqlite-wasm', runtime: 'node22' },
+  dashboard:  { frontend: 'html+css+js', backend: 'node-http', data: 'sqlite-wasm', runtime: 'node22' },
+  assistant:  { frontend: 'html+css+js', backend: 'node-http', data: 'json-file',   runtime: 'node22' },
+  game:       { frontend: 'html+css+js', backend: 'none',      data: 'none',        runtime: 'node22' },
+  content:    { frontend: 'html+css+js', backend: 'none',      data: 'none',        runtime: 'node22' },
+  tool:       { frontend: 'html+css+js', backend: 'none',      data: 'none',        runtime: 'node22' },
+};
+
+// The steps are the same shape for every kind on purpose: the executor only knows how to do these,
+// so a plan can never ask for a step the engine cannot actually carry out.
+function baseSteps(kind) {
+  const s = [
+    { id: 'scaffold', title: 'هيكل المشروع وملف التشغيل', files: ['package.json', 'index.html'], doneWhen: 'npm start يفتح صفحة' },
+    { id: 'ui', title: 'الواجهة الأساسية', files: ['index.html', 'style.css', 'app.js'], doneWhen: 'الصفحة بتعرض المحتوى على الموبايل' },
+    { id: 'logic', title: 'منطق الاستخدام الأساسي', files: ['app.js'], doneWhen: 'الوظيفة الأساسية بتشتغل من غير أخطاء في الكونسول' },
+  ];
+  if (kind === 'storefront') s.push({ id: 'cart', title: 'السلة وإتمام الطلب', files: ['cart.js'], doneWhen: 'إضافة منتج للسلة وحساب الإجمالي' });
+  if (kind === 'dashboard') s.push({ id: 'charts', title: 'الرسوم والتقارير', files: ['charts.js'], doneWhen: 'رسم بياني حقيقي من البيانات' });
+  if (kind === 'assistant') s.push({ id: 'chat', title: 'المحادثة والذاكرة', files: ['chat.js'], doneWhen: 'رسالة بترجع رد ويتخزن في التاريخ' });
+  if (kind === 'game') s.push({ id: 'play', title: 'اللعب والنقاط', files: ['game.js'], doneWhen: 'جولة كاملة بتخلص بنتيجة' });
+  s.push({ id: 'test', title: 'اختبار تلقائي', files: ['test.mjs'], doneWhen: 'npm test بيعدي' });
+  s.push({ id: 'readme', title: 'شرح التشغيل', files: ['README.md'], doneWhen: 'خطوات التشغيل مكتوبة وبتشتغل زي ما هي مكتوبة' });
+  return s;
+}
+
+export function plan(idea, opts = {}) {
+  const text = String(idea || '').trim();
+  if (!text) return { ok: false, error: 'اكتب فكرة المشروع الأول' };
+  const kind = classify(text);
+  const steps = baseSteps(kind);
+  const title = (opts.name || text).split(/[\n.!؟]/)[0].trim().slice(0, 60) || 'مشروع جديد';
+  return {
+    ok: true,
+    title,
+    kind,
+    idea: text.slice(0, 2000),
+    stack: STACKS[kind],
+    steps: steps.map((s, i) => ({ ...s, order: i + 1 })),
+    risks: kind === 'storefront' ? ['الدفع الحقيقي محتاج مزود مدفوع، فهيتعمل كتجربة بدون دفع'] : [],
+    openQuestions: text.length < 25 ? ['إيه أهم حاجة في المشروع من وجهة نظرك؟'] : [],
+    estimate: { files: steps.reduce((n, s) => n + s.files.length, 0), minutes: 3 + steps.length },
+    // What this plan deliberately does NOT promise: it is a plan, not a build.
+    honest: 'الخطة دي مقترح تنفيذ، مش دليل إن حاجة اشتغلت. كل خطوة بتتحسب منفذة لما يبقى ليها نتيجة فعلية.',
+  };
+}
+
+// Per-user daily ceiling on real builds. One person must not burn the shared monthly allowance.
+export function canBuildToday(usedToday, limit = 40) {
+  const n = Number(usedToday) || 0;
+  const cap = Number(limit) || 40;
+  return { allowed: n < cap, used: n, left: Math.max(0, cap - n), cap };
+}
