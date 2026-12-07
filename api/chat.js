@@ -29,6 +29,19 @@ export default async function handler(req, res) {
   let msgs = messages.slice(-20).map(m => ({ role: m.role === 'assistant' ? 'assistant' : 'user', content: String(m.content || '').slice(0, 8000) }));
   let sources = [];
   let searched = false;
+  // A link the answer never cites is not a source for it, and a wrong link is worse than none: the
+  // reply's own [n] markers decide which sources are shown. A live rate is the answer itself, so it
+  // always stays. Nothing cited means no sources block at all.
+  const shownSources = (text) => {
+    if (!sources.length) return [];
+    if (sources.length === 1 && /أسعار صرف/.test(String(sources[0].title || ''))) return sources;
+    const cited = new Set();
+    String(text || '').replace(/\[(\d{1,2}(?:\s*[,،]\s*\d{1,2})*)\]/g, (m, inner) => {
+      String(inner).split(/\s*[,،]\s*/).forEach(d => { const n = Number(d); if (n >= 1 && n <= sources.length) cited.add(n); });
+      return m;
+    });
+    return sources.filter((_, i) => cited.has(i + 1));
+  };
   const ownIds = new Set();
   const trackIngest = r => { try { for (const s of (r && r.saved) || []) if (s && s.doc_id) ownIds.add(s.doc_id); } catch {} };
   const smallTalk = q => { const t = String(q || '').trim(); if (!t || t.length > 40) return false; const words = t.replace(/[!.,؟?،]/g, ' ').split(/\s+/).filter(Boolean); if (!words.length || words.length > 4) return false; const G = new Set(['اهلا','أهلا','اهلين','السلام','عليكم','ورحمة','الله','وبركاته','سلام','هاي','هلا','صباح','مساء','الخير','شكرا','شكرًا','متشكر','تسلم','تمام','ازيك','إزيك','عامل','ايه','يا','استاذ','hi','hello','hey','thanks','thank','you','ok','okay','good','morning','evening','كيفك','كيف','حالك','اخبارك','أخبارك','بخير','الحمد','الحمدلله','عاملة','عاملين','يومك','ماشي','طيب','اكيد','أكيد','بالتوفيق','تصبح','وحشتني']); return words.every(w => G.has(w.toLowerCase())); };
@@ -116,7 +129,14 @@ export default async function handler(req, res) {
       const terms = topicTerms(q);
       if (/[\u0600-\u06ff]/.test(q)) { try { const enq = await englishTopic(q); if (enq) terms.push(...topicTerms(enq)); } catch {} }
       if (terms.length) {
-        const strong = hits.filter(h => h.src === 'arxiv' || h.src === 'rss' || terms.some(w => topicKey(h.title).includes(w)));
+        // One shared common word is not a topic: a question with three or more terms needs a page to
+        // match at least two of them, so "مين رئيس مصر الحالي؟" stops pulling "النادي الأهلي (مصر)".
+        const need = terms.length >= 3 ? 2 : 1;
+        const strong = hits.filter(h => {
+          if (h.src === 'arxiv' || h.src === 'rss') return true;
+          const key = topicKey(h.title);
+          return terms.filter(w => key.includes(w)).length >= need;
+        });
         hits = strong;
         if (!hits.length) trace.push('sources:dropped-irrelevant');
       }
@@ -232,7 +252,7 @@ export default async function handler(req, res) {
     }
     if (!full) w({ t: 'err', v: hasImage ? 'تحليل الصور مش متاح دلوقتي. جرب بعد دقيقة.' : BUSY_MSG });
     else if (!shown.trim()) w({ t: 'd', v: EMPTY_ANSWER });   // the whole answer was a search-status line
-    if (full) w({ t: 'end', sources: sources.map(({ extract, ...r }) => r) });
+    if (full) w({ t: 'end', sources: shownSources(full).map(({ extract, ...r }) => r) });
     if (debug) w({ t: 'trace', v: trace });
     return res.end();
   }
@@ -245,5 +265,5 @@ export default async function handler(req, res) {
     const keep = inner.split(/\s*[,،]\s*/).map(Number).filter(n => n >= 1 && n <= maxCite);
     return keep.length ? '[' + keep.join(', ') + ']' : '';
   }));
-  res.json({ reply: safe.trim() ? safe : EMPTY_ANSWER, sources: sources.map(({ extract, ...r }) => r), ...(debug ? { trace } : {}) });
+  res.json({ reply: safe.trim() ? safe : EMPTY_ANSWER, sources: shownSources(safe).map(({ extract, ...r }) => r), ...(debug ? { trace } : {}) });
 }
