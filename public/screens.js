@@ -96,6 +96,8 @@
   };
 
   const views = { hub, img, lib, proj, projDet, pb: board };
+  // Later files (tools.js) add their own screen without editing this map.
+  window.registerView = (k, el) => { views[k] = el; };
   let style = '';
   function view(n) {
     Object.entries(views).forEach(([k, el]) => el.hidden = k !== n);
