@@ -26,8 +26,15 @@
     '<div id="ires" class="ires" hidden><img id="iout" alt="الصورة المولّدة"><div class="iact"><button type="button" id="isave">⬇ تحميل</button><button type="button" id="ishare">⤴ مشاركة</button><button type="button" id="izoom">⛶</button></div></div>' +
     '</div></section>');
   const lib = mk('<section id="libScr" class="view" hidden><div class="vhead">' + back + '<b>المكتبة</b><span></span></div><div class="vbody"><p class="hint">كل الصور التي أنشأتها في المحادثات.</p><div id="gal" class="gal"></div></div></section>');
+  // Project Builder: one screen, built from the same pieces as the rest of the app (vhead, pbox,
+  // genbtn, hint, facts) so it looks like the same product, not a second one.
+  const proj = mk('<section id="projScr" class="view" hidden><div class="vhead">' + back + '<b>مشاريعي</b><span class="vic">🧩</span></div><div class="vbody">' +
+    '<div class="pbox"><b>فكرة المشروع</b><textarea id="pidea" rows="3" placeholder="مثال: موقع صغير لبيع الكتب المستعملة، المستخدم يضيف كتاب للسلة ويشتري"></textarea></div>' +
+    '<button type="button" id="pcreate" class="genbtn">✨ إنشاء المشروع</button><div id="pmsg" class="hint"></div>' +
+    '<div class="sty-h">مشاريعك</div><div id="plist" class="facts"><div>مفيش مشاريع لسه.</div></div>' +
+    '</div></section>');
   const tabs = mk('<nav id="tabs" hidden><button type="button" data-t="home" class="on"><i data-ic="home"></i>الرئيسية</button><button type="button" data-t="chat"><i data-ic="chat"></i>المحادثات</button><button type="button" data-t="lib"><i data-ic="grid"></i>المكتبة</button><button type="button" data-t="set"><i data-ic="gear"></i>الإعدادات</button></nav>');
-  main.append(hub, img, lib, tabs);
+  main.append(hub, img, lib, proj, tabs);
   // suggestion chips live in the hub now (the home screen is clean like the mockup)
   if (window.fillIcons) fillIcons();
   const chipBox = $('#chips'); if (chipBox) { chipBox.hidden = false; chipBox.classList.add('hubchips'); hub.querySelector('.vbody').append(chipBox); }
@@ -59,7 +66,7 @@
     save(); render(); zoom.hidden = true; zref = null; gallery();
   };
 
-  const views = { hub, img, lib };
+  const views = { hub, img, lib, proj };
   let style = '';
   function view(n) {
     Object.entries(views).forEach(([k, el]) => el.hidden = k !== n);
@@ -67,6 +74,7 @@
     document.body.classList.toggle('tabs-on', !tabs.hidden);
     tabs.querySelectorAll('button').forEach(b => b.classList.toggle('on', (b.dataset.t === 'home' && n === 'hub') || (b.dataset.t === 'lib' && n === 'lib')));
     if (n === 'lib') gallery();
+    if (n === 'proj') projRender();
     if (window.side) try { side(false); } catch {}
   }
   window.showView = view;
@@ -92,6 +100,69 @@
   const shut = () => { try { side(false); } catch (e) {} };
   // Drawer rows are static in index.html now; fall back to creating them on older markup.
   const wire = (sel, fn) => { const el = $(sel); if (!el) return false; el.onclick = () => { shut(); fn(); }; return true; };
+  // ---- Project Builder screen -------------------------------------------------------------
+  // It never claims a build happened: creating a project returns a plan, and every line below is
+  // something the server actually returned.
+  async function projApi(payload) {
+    const h = { 'Content-Type': 'application/json', ...(window.authHdr ? await window.authHdr() : {}) };
+    const r = await fetch(window.apiUrl ? window.apiUrl('/api/builder') : '/api/builder', { method: 'POST', headers: h, body: JSON.stringify(payload) });
+    const j = await r.json().catch(() => ({}));
+    return { status: r.status, body: j };
+  }
+  function projRenderList(projects) {
+    const box = $('#plist'); if (!box) return;
+    if (!projects || !projects.length) { box.innerHTML = '<div>مفيش مشاريع لسه. اكتب فكرة فوق وابدأ.</div>'; return; }
+    box.innerHTML = '';
+    projects.forEach(function (p) {
+      const row = document.createElement('div');
+      row.textContent = (p.name || 'مشروع') + ' · ' + (p.status === 'planned' ? 'مخطط' : (p.status || ''));
+      box.appendChild(row);
+    });
+  }
+  async function projRender() {
+    const msg = $('#pmsg'); if (msg) msg.textContent = 'بجيب مشاريعك...';
+    const r = await projApi({ action: 'list' });
+    if (r.status === 401) { if (msg) msg.textContent = 'سجّل الدخول الأول عشان تشوف مشاريعك.'; return; }
+    if (!r.body || !r.body.ok) { if (msg) msg.textContent = (r.body && r.body.error) || 'مش قادر أجيب المشاريع دلوقتي.'; return; }
+    if (msg) msg.textContent = r.body.count ? ('عندك ' + r.body.count + ' مشروع.') : '';
+    projRenderList(r.body.projects);
+  }
+  const pcreateBtn = $('#pcreate');
+  if (pcreateBtn) pcreateBtn.onclick = async function () {
+    const idea = ($('#pidea') && $('#pidea').value || '').trim();
+    const msg = $('#pmsg');
+    if (!idea) { if (msg) msg.textContent = 'اكتب فكرة المشروع الأول.'; return; }
+    pcreateBtn.disabled = true;
+    if (msg) msg.textContent = 'بفكر في الخطة...';
+    const r = await projApi({ action: 'create', idea: idea });
+    pcreateBtn.disabled = false;
+    if (r.status === 401) { if (msg) msg.textContent = 'سجّل الدخول الأول.'; return; }
+    if (!r.body || !r.body.ok) { if (msg) msg.textContent = (r.body && r.body.error) || 'مش قادر أنشئ المشروع دلوقتي.'; return; }
+    const plan = r.body.plan || {};
+    if (msg) msg.innerHTML = '';
+    if (msg) {
+      const b = document.createElement('div');
+      b.textContent = 'خطة ' + (r.body.project && r.body.project.name || '') + ' (' + (plan.steps ? plan.steps.length : 0) + ' خطوة):';
+      msg.appendChild(b);
+      (plan.steps || []).forEach(function (st) {
+        const d = document.createElement('div');
+        d.textContent = st.order + '. ' + st.title + ' — ' + st.doneWhen;
+        msg.appendChild(d);
+      });
+      const note = document.createElement('div');
+      note.textContent = plan.honest || '';
+      msg.appendChild(note);
+    }
+    if ($('#pidea')) $('#pidea').value = '';
+    projRender();
+  };
+  if (!wire('#drProj', () => view('proj'))) {
+    const dp = document.createElement('button'); dp.type = 'button'; dp.className = 'dr-item'; dp.id = 'drProj';
+    dp.innerHTML = '<i data-ic="grid"></i><span>مشاريعي</span>';
+    dp.onclick = () => { try { shut(); } catch (e) {} view('proj'); };
+    if (sett) sett.before(dp);
+  }
+
   if (!wire('#drAll', () => view('hub'))) {
     const dh = document.createElement('button'); dh.type = 'button'; dh.className = 'dr-item'; dh.innerHTML = '<i data-ic="grid"></i><span>كل المزايا</span>';
     dh.onclick = () => view('hub');
