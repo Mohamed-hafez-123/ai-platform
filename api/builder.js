@@ -1179,6 +1179,103 @@ export default async function handler(req, res) {
     });
   }
 
+  // الصفوف الحقيقية: بتتقرا وتتكتب في builder_db_rows، والحماية بتاعة RLS هي اللي بتعزل المستخدمين.
+  const DB_NEED = 'قاعدة بيانات المشروع لسه محتاجة تنفيذ الـSQL الأول.';
+  const dbTableId = async (id, name) => {
+    const r = await rest('builder_db_tables?project_id=eq.' + id + '&name=eq.' + encodeURIComponent(String(name)) + '&select=id,name,columns');
+    const rows = await r.json().catch(() => null);
+    if (!r.ok) return { err: DB_NEED };
+    if (!Array.isArray(rows) || !rows[0]) return { err: 'مفيش جدول بالاسم ده في المشروع' };
+    return { table: rows[0] };
+  };
+  const dbCleanData = (columns, data) => {
+    const out = {};
+    const cols = Array.isArray(columns) ? columns : [];
+    cols.forEach(function (c) {
+      const k = String(c && c.name || '');
+      if (!k) return;
+      if (!Object.prototype.hasOwnProperty.call(data || {}, k)) return;
+      let v = data[k];
+      const ty = String(c.type || 'text');
+      if (/^(int|integer|bigint)$/.test(ty)) { const n = parseInt(v, 10); out[k] = isNaN(n) ? null : n; return; }
+      if (/^(numeric|decimal|float|real|number)$/.test(ty)) { const n = parseFloat(v); out[k] = isNaN(n) ? null : n; return; }
+      if (/^(bool|boolean)$/.test(ty)) { out[k] = (v === true || v === 'true' || v === 1 || v === '1'); return; }
+      out[k] = String(v == null ? '' : v).slice(0, 2000);
+    });
+    return out;
+  };
+
+  if (action === 'dbTables') {
+    const id = String(body.id || '');
+    if (!/^[0-9a-f-]{36}$/i.test(id)) return res.status(400).json({ ok: false, error: 'معرّف المشروع غلط' });
+    const r = await rest('builder_db_tables?project_id=eq.' + id + '&select=id,name,columns&order=name');
+    const rows = await r.json().catch(() => null);
+    if (!r.ok || !Array.isArray(rows)) return res.status(503).json({ ok: false, needSql: true, error: DB_NEED });
+    const out = [];
+    for (const t2 of rows) {
+      const c = await rest('builder_db_rows?table_id=eq.' + t2.id + '&select=id', { headers: { Prefer: 'count=exact', Range: '0-0' } });
+      const total = Number(String(c.headers.get('content-range') || '').split('/')[1] || 0);
+      out.push({ id: t2.id, name: t2.name, columns: t2.columns || [], rows: isNaN(total) ? 0 : total });
+    }
+    return res.json({ ok: true, tables: out });
+  }
+
+  if (action === 'dbRows') {
+    const id = String(body.id || '');
+    if (!/^[0-9a-f-]{36}$/i.test(id)) return res.status(400).json({ ok: false, error: 'معرّف المشروع غلط' });
+    const found = await dbTableId(id, body.table);
+    if (found.err) return res.status(400).json({ ok: false, error: found.err });
+    const r = await rest('builder_db_rows?table_id=eq.' + found.table.id + '&select=id,data,created_at&order=created_at.desc&limit=100');
+    const rows = await r.json().catch(() => null);
+    if (!r.ok || !Array.isArray(rows)) return res.status(503).json({ ok: false, needSql: true, error: DB_NEED });
+    return res.json({ ok: true, table: found.table.name, columns: found.table.columns || [], rows });
+  }
+
+  if (action === 'dbRowAdd') {
+    const id = String(body.id || '');
+    if (!/^[0-9a-f-]{36}$/i.test(id)) return res.status(400).json({ ok: false, error: 'معرّف المشروع غلط' });
+    const found = await dbTableId(id, body.table);
+    if (found.err) return res.status(400).json({ ok: false, error: found.err });
+    const data = dbCleanData(found.table.columns, body.data);
+    if (!Object.keys(data).length) return res.status(400).json({ ok: false, error: 'مفيش بيانات تتخزن' });
+    const r = await rest('builder_db_rows', {
+      method: 'POST',
+      headers: { Prefer: 'return=representation' },
+      body: JSON.stringify([{ project_id: id, table_id: found.table.id, user_id: user.id, data }]),
+    });
+    const rows = await r.json().catch(() => null);
+    if (!r.ok) return res.status(503).json({ ok: false, needSql: true, error: 'مش قادر أخزّن الصف: ' + String((rows && rows.message) || r.status) });
+    return res.json({ ok: true, row: Array.isArray(rows) ? rows[0] : null });
+  }
+
+  if (action === 'dbRowUpdate') {
+    const id = String(body.id || '');
+    const rowId = String(body.rowId || '');
+    if (!/^[0-9a-f-]{36}$/i.test(id) || !/^[0-9a-f-]{36}$/i.test(rowId)) return res.status(400).json({ ok: false, error: 'معرّف غلط' });
+    const found = await dbTableId(id, body.table);
+    if (found.err) return res.status(400).json({ ok: false, error: found.err });
+    const data = dbCleanData(found.table.columns, body.data);
+    const r = await rest('builder_db_rows?id=eq.' + rowId + '&table_id=eq.' + found.table.id, {
+      method: 'PATCH',
+      headers: { Prefer: 'return=representation' },
+      body: JSON.stringify({ data }),
+    });
+    const rows = await r.json().catch(() => null);
+    if (!r.ok) return res.status(503).json({ ok: false, needSql: true, error: 'مش قادر أعدّل الصف' });
+    return res.json({ ok: true, row: Array.isArray(rows) ? rows[0] : null });
+  }
+
+  if (action === 'dbRowDelete') {
+    const id = String(body.id || '');
+    const rowId = String(body.rowId || '');
+    if (!/^[0-9a-f-]{36}$/i.test(id) || !/^[0-9a-f-]{36}$/i.test(rowId)) return res.status(400).json({ ok: false, error: 'معرّف غلط' });
+    const found = await dbTableId(id, body.table);
+    if (found.err) return res.status(400).json({ ok: false, error: found.err });
+    const r = await rest('builder_db_rows?id=eq.' + rowId + '&table_id=eq.' + found.table.id, { method: 'DELETE' });
+    if (!r.ok) return res.status(503).json({ ok: false, needSql: true, error: 'مش قادر أمسح الصف' });
+    return res.json({ ok: true, deleted: 1 });
+  }
+
   // مصمم تسجيل الدخول: بيكتب ملفات دخول جاهزة (صفحة + كود + شرح) بنفس اختيار المستخدم.
   // ده كود بداية حقيقي في المشروع — مش سيرفر مصادقة شغال، والشرح بيقول كده بصراحة.
   if (action === 'authGen') {
@@ -1278,9 +1375,27 @@ export default async function handler(req, res) {
     });
     if (!w.ok) return res.status(502).json({ ok: false, error: 'مش قادر أحفظ الجداول دلوقتي' });
     await touchProject(id);
+    // لو جدول القاعدة اتنفّذ، بنظبّط تعريفات الجداول الحقيقية على اللي المستخدم كتبه.
+    let dbReady = false;
+    const ups = await rest('builder_db_tables?on_conflict=project_id,name', {
+      method: 'POST',
+      headers: { Prefer: 'resolution=merge-duplicates,return=minimal' },
+      body: JSON.stringify(capped.map(tb => ({ project_id: id, user_id: user.id, name: tb.name, columns: tb.columns }))),
+    });
+    if (ups.ok) {
+      dbReady = true;
+      const cur = await rest('builder_db_tables?project_id=eq.' + id + '&select=id,name');
+      const curRows = await cur.json().catch(() => []);
+      const keep = new Set(capped.map(tb => tb.name));
+      for (const t2 of (Array.isArray(curRows) ? curRows : [])) {
+        if (!keep.has(String(t2.name))) await rest('builder_db_tables?id=eq.' + t2.id, { method: 'DELETE' });
+      }
+    }
     return res.json({
-      ok: true, tables: capped.length, file: 'db/schema.sql', sql,
-      honest: 'الـSQL اتكتب في ملف المشروع للمراجعة — التطبيق مش بينفّذه على قاعدة بياناتك.',
+      ok: true, tables: capped.length, file: 'db/schema.sql', sql, dbReady,
+      honest: dbReady
+        ? 'الـSQL اتكتب في ملف المشروع، والجداول بقت مربوطة بقاعدة البيانات: الصفوف هتتخزن فعلًا.'
+        : 'الـSQL اتكتب في ملف المشروع للمراجعة. قاعدة البيانات لسه محتاجة تنفيذ الـSQL قبل ما الصفوف تتخزن.',
     });
   }
 

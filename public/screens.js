@@ -112,6 +112,10 @@
     + '<textarea id="dbschema" rows="4" spellcheck="false" autocapitalize="off" autocomplete="off" placeholder="notes: id uuid pk, title text"></textarea>'
     + '<div class="filerow"><button type="button" id="dbsave" class="genbtn">🗄 احفظ واعمل SQL</button><button type="button" id="dbget" class="ghost">📥 هات المحفوظ</button></div>'
     + '<div id="dbmsg" class="hint"></div></div>' +
+    '<div id="dbTablesBox" class="facts" hidden></div>' +
+    '<div id="dbRowsBox" class="facts" hidden></div>' +
+    '<div class="pbox" id="dbAddBox" hidden><b id="dbAddTitle">صف جديد</b><div id="dbAddFields"></div>' +
+    '<button type="button" id="dbAddGo" class="genbtn">➕ احفظ الصف</button><div id="dbAddMsg" class="hint"></div></div>' +
     '<div class="filerow"><button type="button" id="pdest" class="ghost">📐 تقدير الحجم</button></div>' +
     '<div id="pdestBox" class="facts" hidden></div>' +
     '<div class="sty-h">الربط بـGitHub</div>' +
@@ -727,6 +731,156 @@
     msg.appendChild(n);
   };
 
+  // الصفوف الحقيقية: الجداول والصفوف بتيجي من قاعدة البيانات، مش من ملفات.
+  let dbOpen = null;   // اسم الجدول المفتوح
+  let dbEdit = null;   // الصف اللي بنعدّله
+  function dbSay(text) { const m = $('#dbmsg'); if (m) m.textContent = text || ''; }
+  function dbFields(columns, values) {
+    const box = $('#dbAddFields');
+    if (!box) return;
+    box.innerHTML = '';
+    (columns || []).forEach(function (c) {
+      if (c.pk) return;  // المفتاح بيتولد في القاعدة
+      const wrap = document.createElement('div');
+      const lab = document.createElement('div');
+      lab.className = 'hint';
+      lab.textContent = c.name + ' · ' + c.type;
+      const inp = document.createElement('input');
+      inp.id = 'dbf-' + c.name;
+      inp.autocomplete = 'off';
+      inp.spellcheck = false;
+      if (values && Object.prototype.hasOwnProperty.call(values, c.name)) inp.value = values[c.name] == null ? '' : String(values[c.name]);
+      wrap.appendChild(lab);
+      wrap.appendChild(inp);
+      box.appendChild(wrap);
+    });
+  }
+  function dbCollect() {
+    const data = {};
+    document.querySelectorAll('#dbAddFields input').forEach(function (el) {
+      data[el.id.replace('dbf-', '')] = el.value;
+    });
+    return data;
+  }
+  async function dbRowsLoad(name, columns) {
+    dbOpen = name;
+    dbEdit = null;
+    const box = $('#dbRowsBox');
+    const addBox = $('#dbAddBox');
+    const r = await projApi({ action: 'dbRows', id: projCur, table: name });
+    if (!box) return;
+    box.hidden = false;
+    box.innerHTML = '';
+    if (!r.body || !r.body.ok) {
+      box.textContent = (r.body && r.body.error) || 'مش قادر أجيب الصفوف.';
+      if (addBox) addBox.hidden = true;
+      return;
+    }
+    const cols = r.body.columns || columns || [];
+    const rows = r.body.rows || [];
+    const head = document.createElement('div');
+    head.className = 'fh';
+    head.textContent = 'جدول ' + name + ' · ' + rows.length + ' صف';
+    box.appendChild(head);
+    if (!rows.length) {
+      const d = document.createElement('div');
+      d.textContent = 'مفيش صفوف لسه. أضف أول صف من تحت.';
+      box.appendChild(d);
+    }
+    rows.forEach(function (row) {
+      const line = document.createElement('div');
+      line.className = 'filrowx';
+      const txt = document.createElement('span');
+      const parts = cols.filter(function (c) { return !c.pk; }).map(function (c) {
+        const v = row.data && Object.prototype.hasOwnProperty.call(row.data, c.name) ? row.data[c.name] : '';
+        return c.name + ': ' + v;
+      });
+      txt.textContent = parts.join(' · ').slice(0, 120);
+      const ed = document.createElement('button');
+      ed.type = 'button';
+      ed.className = 'ghost';
+      ed.textContent = '✏️';
+      ed.onclick = function () {
+        dbEdit = row;
+        const t = $('#dbAddTitle'); if (t) t.textContent = 'تعديل صف في ' + name;
+        const ab = $('#dbAddBox'); if (ab) ab.hidden = false;
+        dbFields(cols, row.data || {});
+        const m = $('#dbAddMsg'); if (m) m.textContent = '';
+      };
+      const del = document.createElement('button');
+      del.type = 'button';
+      del.className = 'ghost';
+      del.textContent = '🗑';
+      del.onclick = async function () {
+        if (!confirm('تحذف الصف ده من قاعدة البيانات؟')) return;
+        del.disabled = true;
+        const rr = await projApi({ action: 'dbRowDelete', id: projCur, table: name, rowId: row.id });
+        del.disabled = false;
+        if (!rr.body || !rr.body.ok) { dbSay((rr.body && rr.body.error) || 'مش قادر أمسح الصف'); return; }
+        await dbRowsLoad(name, cols);
+      };
+      line.appendChild(txt);
+      line.appendChild(ed);
+      line.appendChild(del);
+      box.appendChild(line);
+    });
+    if (addBox) addBox.hidden = false;
+    const t2 = $('#dbAddTitle'); if (t2) t2.textContent = 'صف جديد في ' + name;
+    dbFields(cols, null);
+  }
+  async function dbTablesLoad() {
+    if (!projCur) return;
+    const box = $('#dbTablesBox');
+    if (!box) return;
+    const r = await projApi({ action: 'dbTables', id: projCur });
+    box.hidden = false;
+    box.innerHTML = '';
+    if (!r.body || !r.body.ok) {
+      const d = document.createElement('div');
+      d.textContent = (r.body && r.body.error) || 'مش قادر أجيب جداول قاعدة البيانات.';
+      box.appendChild(d);
+      return;
+    }
+    const list = r.body.tables || [];
+    if (!list.length) {
+      box.innerHTML = '<div>مفيش جداول مربوطة. اكتب الجداول فوق واضغط «احفظ واعمل SQL».</div>';
+      return;
+    }
+    const head = document.createElement('div');
+    head.className = 'fh';
+    head.textContent = 'جداول قاعدة البيانات';
+    box.appendChild(head);
+    list.forEach(function (t) {
+      const row = document.createElement('div');
+      row.className = 'filrowx';
+      const s2 = document.createElement('span');
+      s2.textContent = t.name + ' · ' + t.rows + ' صف';
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'ghost';
+      b.textContent = 'افتح';
+      b.onclick = function () { dbRowsLoad(t.name, t.columns); };
+      row.appendChild(s2);
+      row.appendChild(b);
+      box.appendChild(row);
+    });
+  }
+  const dbAddGo = $('#dbAddGo');
+  if (dbAddGo) dbAddGo.onclick = async function () {
+    if (!projCur || !dbOpen) return;
+    const msg = $('#dbAddMsg');
+    const data = dbCollect();
+    dbAddGo.disabled = true;
+    if (msg) msg.textContent = 'بحفظ في قاعدة البيانات...';
+    const r = dbEdit
+      ? await projApi({ action: 'dbRowUpdate', id: projCur, table: dbOpen, rowId: dbEdit.id, data: data })
+      : await projApi({ action: 'dbRowAdd', id: projCur, table: dbOpen, data: data });
+    dbAddGo.disabled = false;
+    if (!r.body || !r.body.ok) { if (msg) msg.textContent = (r.body && r.body.error) || 'مش قادر أحفظ الصف.'; return; }
+    if (msg) msg.textContent = dbEdit ? 'اتعدّل الصف.' : 'اتضاف الصف في قاعدة البيانات.';
+    await dbRowsLoad(dbOpen, null);
+  };
+
   // تقييم الجودة: بنود بتتقاس على ملفات المشروع.
   const pdqual = $('#pdqual');
   if (pdqual) pdqual.onclick = async function () {
@@ -870,6 +1024,7 @@
     n.className = 'hint';
     n.textContent = v.honest || '';
     msg.appendChild(n);
+    if (v.dbReady) dbTablesLoad();
   };
   const dbget = $('#dbget');
   if (dbget) dbget.onclick = async function () {
