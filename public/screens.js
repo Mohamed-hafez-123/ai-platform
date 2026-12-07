@@ -66,6 +66,12 @@
     '<div class="filerow"><button type="button" id="pdauto" class="genbtn">🤖 نفّذ الخطة تلقائيًا</button></div>' +
     '<div id="pdautofixBox" class="facts" hidden></div>' +
     '<button type="button" id="pdscaf" class="ghost" hidden>🧱 جهّز ملفات البداية</button>' +
+    '<div class="sty-h">فاحص المواقع</div>' +
+    '<div class="pbox"><b>افحص صفحة</b>'
+    + '<div class="hint">بيفحص صفحة واحدة من برّه: الحالة، السرعة، العنوان، الموبايل، الصور من غير alt.</div>'
+    + '<input id="scurl" autocapitalize="off" autocomplete="off" spellcheck="false" placeholder="example.com">'
+    + '<button type="button" id="scgo" class="genbtn">🔎 افحص الصفحة</button>'
+    + '<div id="scmsg" class="hint"></div></div>' +
     '<div class="sty-h">استوديو العروض</div>' +
     '<div class="pbox"><b>اعمل عرض</b>'
     + '<div class="hint">سطر عنوان، وبعده السطور. أي سطر بينتهي بنقطتين (:) يبدأ شريحة جديدة.</div>'
@@ -618,6 +624,41 @@
       box.appendChild(n);
     }
     await projOpen(projCur);
+  };
+
+  // فاحص المواقع: بيبعت العنوان للسيرفر اللي بيجيب الصفحة ويرجّع أرقامها.
+  const scgo = $('#scgo');
+  if (scgo) scgo.onclick = async function () {
+    const msg = $('#scmsg');
+    const url = ($('#scurl').value || '').trim();
+    if (!url) { msg.textContent = 'اكتب عنوان الموقع الأول.'; return; }
+    scgo.disabled = true;
+    msg.textContent = 'بفحص الصفحة...';
+    const r = await projApi({ action: 'siteCheck', url: url });
+    scgo.disabled = false;
+    if (!r.body || !r.body.ok) { msg.textContent = (r.body && r.body.error) || 'مش قادر أفحص دلوقتي.'; return; }
+    const v = r.body;
+    msg.innerHTML = '';
+    const rows3 = [
+      ['العنوان', v.url],
+      ['الحالة', v.status],
+      ['الوقت', v.ms + ' مللي ثانية'],
+      ['الحجم', v.bytes + ' بايت'],
+      ['HTTPS', v.https ? 'أيوه' : 'لأ'],
+      ['عنوان الصفحة', v.title || '—'],
+      ['meta viewport (موبايل)', v.viewport ? 'موجود' : 'ناقص'],
+      ['h1', v.h1],
+      ['صور من غير alt', v.noAlt + ' من ' + v.images],
+    ];
+    rows3.forEach(function (row) {
+      const d = document.createElement('div');
+      d.textContent = row[0] + ': ' + row[1];
+      msg.appendChild(d);
+    });
+    const n = document.createElement('div');
+    n.className = 'hint';
+    n.textContent = v.honest || '';
+    msg.appendChild(n);
   };
 
   // استوديو العروض: عنوان + سطور → عرض HTML في المشروع.

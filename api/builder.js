@@ -913,6 +913,70 @@ export default async function handler(req, res) {
     }
   }
 
+  // فاحص المواقع: بيجيب صفحة واحدة من برّه ويرجّع أرقام حقيقية عنها.
+  // حماية: http/https بس، ومنع العناوين الداخلية، وحد أقصى للحجم والوقت.
+  if (action === 'siteCheck') {
+    const rawUrl = String(body.url || '').trim();
+    if (!rawUrl) return res.status(400).json({ ok: false, error: 'اكتب عنوان الموقع' });
+    const withProto = /^https?:\/\//i.test(rawUrl) ? rawUrl : 'https://' + rawUrl;
+    let target;
+    try { target = new URL(withProto); } catch (e) { return res.status(400).json({ ok: false, error: 'العنوان مش صح' }); }
+    if (target.protocol !== 'http:' && target.protocol !== 'https:') return res.status(400).json({ ok: false, error: 'لازم يكون http أو https' });
+    const host = target.hostname.toLowerCase();
+    const isPrivate = host === 'localhost' || host.endsWith('.local') || /^127\./.test(host) || /^10\./.test(host) || /^192\.168\./.test(host) || /^169\.254\./.test(host) || /^172\.(1[6-9]|2\d|3[01])\./.test(host) || host === '0.0.0.0' || host === '[::1]';
+    if (isPrivate) return res.status(400).json({ ok: false, error: 'العنوان ده داخلي ومش مسموح فحصه' });
+    const t0 = Date.now();
+    let res2 = null;
+    let hops = 0;
+    let cur = target.toString();
+    while (hops < 4) {
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), 8000);
+      try {
+        res2 = await fetch(cur, { redirect: 'manual', signal: ctrl.signal, headers: { 'User-Agent': 'mansati-site-check' } });
+      } catch (e) {
+        clearTimeout(timer);
+        return res.status(400).json({ ok: false, error: 'الموقع مردّش في الوقت المسموح' });
+      }
+      clearTimeout(timer);
+      const loc = res2.headers.get('location');
+      if (res2.status >= 300 && res2.status < 400 && loc && hops < 3) {
+        let next;
+        try { next = new URL(loc, cur); } catch (e) { break; }
+        const nh = next.hostname.toLowerCase();
+        if (next.protocol !== 'http:' && next.protocol !== 'https:') break;
+        if (nh === 'localhost' || /^127\./.test(nh) || /^10\./.test(nh) || /^192\.168\./.test(nh) || /^169\.254\./.test(nh) || /^172\.(1[6-9]|2\d|3[01])\./.test(nh)) break;
+        cur = next.toString();
+        hops += 1;
+        continue;
+      }
+      break;
+    }
+    const ms = Date.now() - t0;
+    let text = '';
+    try {
+      const buf = await res2.arrayBuffer();
+      const sliced = buf.byteLength > 200000 ? buf.slice(0, 200000) : buf;
+      text = Buffer.from(sliced).toString('utf8');
+    } catch (e) { text = ''; }
+    const titleM = text.match(/<title[^>]*>([\s\S]{0,200}?)<\/title>/i);
+    const imgs = text.match(/<img\b[^>]*>/gi) || [];
+    const noAlt = imgs.filter(t2 => !/\balt\s*=/.test(t2)).length;
+    const h1 = (text.match(/<h1\b/gi) || []).length;
+    return res.json({
+      ok: true,
+      url: cur,
+      status: res2.status,
+      ms,
+      bytes: Buffer.byteLength(text, 'utf8'),
+      https: cur.indexOf('https:') === 0,
+      title: titleM ? String(titleM[1]).replace(/\s+/g, ' ').trim().slice(0, 120) : '',
+      viewport: /name=["']viewport["']/i.test(text),
+      h1, images: imgs.length, noAlt,
+      honest: 'ده فحص لصفحة واحدة زي ما السيرفر شافها — مش فحص كامل للموقع ولا للمتصفح.',
+    });
+  }
+
   // استوديو العروض: عنوان + سطور، وبيتكتب عرض حقيقي (HTML) بيتنقل بالكيبورد واللمس.
   if (action === 'slidesGen') {
     const id = String(body.id || '');
