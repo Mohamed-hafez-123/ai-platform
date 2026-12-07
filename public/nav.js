@@ -163,7 +163,7 @@
     { t: 'استوديو الهوية', ic: 'image', soon: 'استوديو الهوية' },
     { t: 'استوديو العروض', ic: 'file', soon: 'استوديو العروض' },
     { t: 'استوديو المحتوى', ic: 'file', soon: 'استوديو المحتوى' },
-    { t: 'منسّق الأكواد', ic: 'code', soon: 'منسّق الأكواد' },
+    { t: 'منسّق الأكواد', ic: 'code', fn: () => window.openTool && window.openTool('fmt') },
     { t: 'مكتبة الأكواد', ic: 'code', soon: 'مكتبة الأكواد' },
     { t: 'مختبر API', ic: 'web', soon: 'مختبر API' },
     { t: 'مولّد QR', ic: 'grid', fn: () => window.openTool && window.openTool('qr') },

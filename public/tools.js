@@ -269,6 +269,122 @@
     },
   };
 
+  // ---- 4) منسّق الأكواد ---------------------------------------------------------------------
+  // JSON is done properly (parse + rebuild, so it either formats or says what is wrong). JS, CSS and
+  // HTML get a real re-indent, and the screen says plainly that it is an indenter, not a full
+  // formatter: pretending otherwise would be the shell of a tool.
+  TOOLS.fmt = {
+    body: function () {
+      return '<div class="sty-h">النوع</div><div class="filerow" id="fmKind">' +
+        '<button type="button" class="ghost on" data-k="json">JSON</button>' +
+        '<button type="button" class="ghost" data-k="js">JS</button>' +
+        '<button type="button" class="ghost" data-k="css">CSS</button>' +
+        '<button type="button" class="ghost" data-k="html">HTML</button></div>' +
+        '<div class="pbox"><b>الكود</b><textarea id="fmIn" rows="10" spellcheck="false" placeholder="{&quot;a&quot;:1}"></textarea></div>' +
+        '<div class="filerow"><button type="button" id="fmGo" class="genbtn">🪄 نسّق</button><button type="button" id="fmMin" class="ghost">صغّر</button></div>' +
+        '<div class="filerow"><button type="button" id="fmCopy" class="ghost">📋 انسخ النتيجة</button><button type="button" id="fmDl" class="ghost">⬇ نزّل الملف</button></div>' +
+        '<div id="fmMsg" class="hint"></div>' +
+        '<div class="pbox" id="fmOutBox" hidden><b>النتيجة</b><textarea id="fmOut" rows="12" spellcheck="false" readonly></textarea></div>';
+    },
+    bind: function () {
+      let kind = 'json';
+      const row = $('#fmKind');
+      if (row) row.querySelectorAll('button').forEach((b) => {
+        b.onclick = function () {
+          kind = b.dataset.k;
+          row.querySelectorAll('button').forEach((x) => x.classList.toggle('on', x === b));
+        };
+      });
+      const show = (text) => {
+        const box = $('#fmOutBox'), out = $('#fmOut');
+        out.value = text; box.hidden = false;
+      };
+      const run = (minify) => {
+        const src = $('#fmIn').value || '';
+        if (!src.trim()) { say('#fmMsg', 'الصق الكود الأول.'); return; }
+        try {
+          if (kind === 'json') {
+            const val = JSON.parse(src);
+            show(JSON.stringify(val, null, minify ? 0 : 2));
+            say('#fmMsg', 'JSON سليم.');
+            return;
+          }
+          const text = minify ? minifyCode(src, kind) : indentCode(src, kind);
+          show(text);
+          say('#fmMsg', 'تنسيق بسيط (مسافات بس)، مش منسّق كامل.');
+        } catch (e) {
+          say('#fmMsg', kind === 'json' ? ('JSON فيه خطأ: ' + String(e.message || e).slice(0, 160)) : ('مش قادر أنسّق: ' + String(e.message || e).slice(0, 120)));
+        }
+      };
+      const go = $('#fmGo'); if (go) go.onclick = () => run(false);
+      const mn = $('#fmMin'); if (mn) mn.onclick = () => run(true);
+      const cp = $('#fmCopy');
+      if (cp) cp.onclick = async function () {
+        const out = $('#fmOut').value;
+        if (!out) { say('#fmMsg', 'مفيش نتيجة تنسخها.'); return; }
+        say('#fmMsg', (await copy(out)) ? 'اتنسخت.' : 'مش قادر أنسخ.');
+      };
+      const dl = $('#fmDl');
+      if (dl) dl.onclick = function () {
+        const out = $('#fmOut').value;
+        if (!out) { say('#fmMsg', 'مفيش نتيجة تنزّلها.'); return; }
+        const ext = { json: 'json', js: 'js', css: 'css', html: 'html' }[kind] || 'txt';
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(new Blob([out], { type: 'text/plain;charset=utf-8' }));
+        a.download = 'formatted.' + ext;
+        document.body.append(a); a.click();
+        setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
+      };
+    },
+  };
+
+  // A simple, predictable re-indent: enough to read a paste, and honest about its limits.
+  function indentCode(src, kind) {
+    const text = String(src).replace(/\r\n/g, '\n');
+    if (kind === 'css') {
+      let out = '', depth = 0;
+      text.split(/([{}])/).forEach(function (part) {
+        const t = part.trim();
+        if (t === '}') depth = Math.max(0, depth - 1);
+        if (t) out += '  '.repeat(depth) + t + '\n';
+        if (t === '{') depth++;
+      });
+      return out.replace(/\n{2,}/g, '\n').trim();
+    }
+    if (kind === 'html') {
+      let depth = 0;
+      return text.replace(/>\s*</g, '>\n<').split('\n').map(function (line) {
+        const t = line.trim();
+        if (!t) return '';
+        if (/^<\//.test(t)) depth = Math.max(0, depth - 1);
+        const s = '  '.repeat(depth) + t;
+        if (/^<[^!?/][^>]*[^/]>$/.test(t) && !/<\//.test(t)) depth++;
+        return s;
+      }).filter(Boolean).join('\n');
+    }
+    // JS: indent by braces, keep strings untouched by only looking at the line ends.
+    let depth = 0;
+    return text.split('\n').map(function (line) {
+      const t = line.trim();
+      if (!t) return '';
+      const startsClose = /^[}\])]/.test(t);
+      if (startsClose) depth = Math.max(0, depth - 1);
+      const s = '  '.repeat(depth) + t;
+      const opens = (t.match(/[{[(]/g) || []).length;
+      const closes = (t.match(/[}\])]/g) || []).length;
+      depth = Math.max(0, depth + opens - closes + (startsClose ? 1 : 0));
+      return s;
+    }).filter(Boolean).join('\n');
+  }
+
+  function minifyCode(src, kind) {
+    const text = String(src).replace(/\r\n/g, '\n');
+    if (kind === 'css') return text.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\s*([{}:;,])\s*/g, '$1').replace(/;}/g, '}').trim();
+    if (kind === 'html') return text.replace(/>\s+</g, '><').replace(/\s{2,}/g, ' ').trim();
+    // JS: a careful strip that keeps line breaks, because dropping them breaks return statements.
+    return text.split('\n').map((l) => l.trim()).filter(Boolean).map((l) => l.replace(/\s{2,}/g, ' ')).join('\n');
+  }
+
   // ---- screen + router ----------------------------------------------------------------------
   const scr = mk('<section id="toolScr" class="view" hidden><div class="vhead">' +
     '<button type="button" class="icon vback" id="tBack" aria-label="رجوع">›</button>' +
