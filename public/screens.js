@@ -30,7 +30,7 @@
   // genbtn, hint, facts) so it looks like the same product, not a second one.
   const proj = mk('<section id="projScr" class="view" hidden><div class="vhead">' + back + '<b>مشاريعي</b><span class="vic">🧩</span></div><div class="vbody">' +
     '<div class="pbox"><b>فكرة المشروع</b><textarea id="pidea" rows="3" placeholder="مثال: موقع صغير لبيع الكتب المستعملة، المستخدم يضيف كتاب للسلة ويشتري"></textarea></div>' +
-    '<button type="button" id="pcreate" class="genbtn">✨ إنشاء المشروع</button><div id="pmsg" class="hint"></div><div id="pplan" class="hint"></div>' +
+    '<button type="button" id="pcreate" class="genbtn">✨ إنشاء المشروع</button><div id="pmsg" class="hint"></div>' +
     '<div class="pbox" id="pclar" hidden><b>أسئلة سريعة قبل البناء</b><div id="pclarQ" class="facts"></div><div id="pclarNote" class="hint"></div>' +
     '<div class="filerow"><button type="button" id="pclarmake" class="genbtn">كمّل الإنشاء</button><button type="button" id="pclarskip" class="ghost">تخطي الأسئلة</button></div></div>' +
     '<div class="sty-h">مشاريعك</div><div id="plist" class="facts"><div>مفيش مشاريع لسه.</div></div>' +
@@ -60,13 +60,9 @@
     '<div class="pbox" id="pdfrn" hidden><b id="pdfrnt">إعادة تسمية</b><input id="pdfrnp" autocapitalize="off" autocomplete="off" spellcheck="false"><div id="pdfrnm" class="hint"></div>' +
     '<button type="button" id="pdfrnok" class="genbtn">تم</button>' +
     '<div class="filerow"><button type="button" id="pdfrnx" class="ghost">إلغاء</button><button type="button" id="pdfrndel" class="ghost">🗑 حذف</button></div></div>' +
-    '<div class="pbox"><b>أمر التشغيل</b><textarea id="pdcmd" rows="2">ls -la</textarea></div>' +
-    '<button type="button" id="pdrun" class="genbtn">▶ شغّل الأمر</button><div id="pdout" class="hint"></div>' +
     '<button type="button" id="pdboard" class="ghost">📊 لوحة المشروع</button>' +
     // الأداتان كانتا في «كل المزايا» بس: بقى لهما زرار جوه المشروع نفسه، لأنهم بيشتغلوا على ملفاته.
-    '<div class="filerow"><button type="button" id="pdtests" class="ghost">🧪 الاختبارات</button><button type="button" id="pdexport" class="ghost">📦 التصدير</button></div>' +
-    '<div class="sty-h">المعاينة</div>' +
-    '<button type="button" id="pdprev" class="genbtn">🔄 معاينة المشروع</button>' +
+    '<div class="filerow"><button type="button" id="pdtests" class="ghost">🧪 الاختبارات</button></div>' +
     '<button type="button" id="pdscaf" class="ghost" hidden>🧱 جهّز ملفات البداية</button>' +
     '<div class="sty-h">التحكم في البناء</div>' +
     '<div class="filerow"><button type="button" id="pdpause" class="ghost">⏸ إيقاف مؤقت</button><button type="button" id="pdstop" class="ghost">⏹ إيقاف نهائي</button></div>' +
@@ -75,13 +71,11 @@
     '<div class="filerow"><button type="button" id="pdver" class="ghost">💾 احفظ نسخة</button></div>' +
     '<div id="pdverList" class="facts"><div>مفيش نسخ محفوظة بعد.</div></div>' +
     '<div id="pdverMsg" class="hint"></div>' +
-    '<div id="pdprevMsg" class="hint"></div>' +
-    '<div id="pdprevBox" hidden><iframe id="pdprevF" title="معاينة المشروع" sandbox="allow-scripts allow-forms allow-modals allow-popups"></iframe></div>' +
     '</div></section>');
   // Project board: progress, tasks and a real activity log, all from one server call.
   const board = mk('<section id="pbScr" class="view" hidden><div class="vhead">' + back + '<b id="pbt">لوحة المشروع</b><span class="vic">📊</span></div><div class="vbody">' +
     '<div id="pbstat" class="facts"><div>بجيب بيانات المشروع...</div></div>' +
-    '<div class="filerow"><button type="button" id="pbtests" class="ghost">🧪 الاختبارات</button><button type="button" id="pbexport" class="ghost">📦 التصدير</button></div>' +
+    '<div class="filerow"><button type="button" id="pbtests" class="ghost">🧪 الاختبارات</button></div>' +
     '<div class="sty-h" id="pbtasksH">المهام</div><div id="pbtasks" class="facts"><div>مفيش مهام بعد.</div></div>' +
     '<div class="sty-h" id="pbactH">النشاط</div><div id="pbact" class="facts"><div>مفيش نشاط بعد.</div></div>' +
     '</div></section>');
@@ -149,7 +143,6 @@
       { t: 'لوحة المهام', ic: 'memory', row: 'drTasks' },
       { t: 'مركز النشاط', ic: 'clock', row: 'drAct' },
       { t: 'الاختبارات الآلية', ic: 'code', tool: 'tests' },
-      { t: 'التصدير والتوثيق', ic: 'file', tool: 'export', hide: true },
       { t: 'محرر الكود', ic: 'code', row: 'drProj', note: 'داخل المشروع' },
       { t: 'استوديو الملاحظات', ic: 'chat', row: 'drProj', note: 'داخل المشروع' },
     ] },
@@ -540,8 +533,6 @@
 
   const pbtests = $('#pbtests');
   if (pbtests) pbtests.onclick = function () { if (window.openTool) window.openTool('tests'); };
-  const pbexport = $('#pbexport');
-  if (pbexport) pbexport.onclick = function () { if (window.openTool) window.openTool('export'); };
 
   const pdboard = $('#pdboard');
   if (pdboard) pdboard.onclick = function () { if (projCur) boardOpen(projCur); };
@@ -878,8 +869,6 @@
 
   const pdtests = $('#pdtests');
   if (pdtests) pdtests.onclick = function () { if (window.openTool) window.openTool('tests'); };
-  const pdexport = $('#pdexport');
-  if (pdexport) pdexport.onclick = function () { if (window.openTool) window.openTool('export'); };
 
   const pdver = $('#pdver');
   if (pdver) pdver.onclick = async function () {
@@ -939,24 +928,9 @@
     pcreateBtn.disabled = false;
     if (r.status === 401) { if (msg) msg.textContent = 'سجّل الدخول الأول.'; return; }
     if (!r.body || !r.body.ok) { if (msg) msg.textContent = (r.body && r.body.error) || 'مش قادر أنشئ المشروع دلوقتي.'; return; }
-    const plan = r.body.plan || {};
-    // The plan gets its own box: the status line above it keeps showing the project count, so the
-    // plan is never wiped by a refresh.
-    const pb = $('#pplan');
-    if (pb) {
-      pb.innerHTML = '';
-      const b = document.createElement('div');
-      b.textContent = 'خطة ' + (r.body.project && r.body.project.name || '') + ' (' + (plan.steps ? plan.steps.length : 0) + ' خطوة):';
-      pb.appendChild(b);
-      (plan.steps || []).forEach(function (st) {
-        const d = document.createElement('div');
-        d.textContent = st.order + '. ' + st.title + ' — ' + st.doneWhen;
-        pb.appendChild(d);
-      });
-      const note = document.createElement('div');
-      note.textContent = plan.honest || '';
-      pb.appendChild(note);
-    }
+    // الخطة التلقائية اتشالت من الواجهة بطلب محمد. المشروع بيتعمل عادي، والخطة بتتقرأ وتتعدل
+    // من شاشة المشروع نفسها (الخطة القابلة للتعديل) — مفيش عرض تلقائي هنا.
+    if (msg) msg.textContent = 'اتعمل المشروع: ' + ((r.body.project && r.body.project.name) || '');
     if ($('#pidea')) $('#pidea').value = '';
     projRender();
   }

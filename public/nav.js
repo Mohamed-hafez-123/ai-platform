@@ -169,7 +169,7 @@
     { t: 'مختبر API', ic: 'web', soon: 'مختبر API' },
     { t: 'مولّد QR', ic: 'grid', fn: () => window.openTool && window.openTool('qr') },
     { t: 'مكتبة الأصول', ic: 'image', soon: 'مكتبة الأصول' },
-    { t: 'التصدير والتوثيق', ic: 'file', fn: () => window.openTool && window.openTool('export') },
+
     { t: 'الاختبارات الآلية', ic: 'code', fn: () => window.openTool && window.openTool('tests') },
     { t: 'مركز النشر', ic: 'web', soon: 'مركز النشر' },
     { t: 'استوديو الملاحظات', ic: 'chat', soon: 'استوديو الملاحظات' },
@@ -177,84 +177,24 @@
     { t: 'الملخص الذكي', ic: 'memory', fn: () => window.openTool && window.openTool('sum') }
   ];
 
-  let pal = null, palInput = null, palList = null, palHint = null, projCache = null;
-  function palSay(msg) { if (palHint) palHint.textContent = msg || ''; }
-  function buildPal() {
-    if (pal) return;
-    pal = document.createElement('div');
-    pal.id = 'pal'; pal.className = 'modal'; pal.hidden = true;
-    pal.innerHTML = '<div class="modal-box"><input id="palQ" type="search" placeholder="اكتب اسم أداة أو مشروع..." aria-label="أوامر سريعة">' +
-      '<div id="palList"></div><div class="hint" id="palHint"></div></div>';
-    document.body.append(pal);
-    palInput = pal.querySelector('#palQ');
-    palList = pal.querySelector('#palList');
-    palHint = pal.querySelector('#palHint');
-    pal.onclick = (e) => { if (e.target === pal) closePal(); };
-    palInput.addEventListener('input', () => palRender(palInput.value));
-    palInput.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape') closePal();
-      if (e.key === 'Enter') { const first = palList.querySelector('button'); if (first) first.click(); }
-    });
-  }
-  function palRender(q) {
-    const norm = (t) => String(t || '').replace(/[أإآ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه').toLowerCase();
-    const needle = norm(q).trim();
-    const rows = TOOLS.filter((t) => !needle || norm(t.t).includes(needle));
-    const projects = (projCache || []).filter((p) => !needle || norm(p.name).includes(needle));
-    palList.innerHTML = '';
-    if (!rows.length && !projects.length) { palSay('مفيش نتيجة للبحث ده.'); return; }
-    palSay('');
-    rows.forEach((t) => {
-      const b = document.createElement('button');
-      b.type = 'button'; b.className = 'dr-item'; b.style.textAlign = 'right';
-      b.innerHTML = '<i data-ic="' + t.ic + '"></i><span></span>';
-      b.querySelector('span').textContent = t.t + (t.soon ? ' · قريبًا' : '');
-      b.onclick = () => { if (t.soon) { palSay('«' + t.soon + '» لسه بتتبني — مش جاهزة بعد.'); return; } go(t.fn); };
-      palList.append(b);
-    });
-    projects.slice(0, 12).forEach((p) => {
-      const b = document.createElement('button');
-      b.type = 'button'; b.className = 'dr-item'; b.style.textAlign = 'right';
-      b.innerHTML = '<i data-ic="grid"></i><span></span>';
-      b.querySelector('span').textContent = 'مشروع: ' + p.name;
-      b.onclick = () => go(() => window.openProject && window.openProject(p.id));
-      palList.append(b);
-    });
-    if (window.fillIcons) window.fillIcons(palList);
-  }
-  async function openPal() {
-    buildPal();
-    pal.hidden = false;
-    palInput.value = '';
-    palRender('');
-    palInput.focus();
-    if (projCache) return;
-    try {
-      if (!window.authHdr) return;
-      const h = Object.assign({ 'Content-Type': 'application/json' }, await window.authHdr());
-      const r = await fetch(window.apiUrl ? window.apiUrl('/api/builder') : '/api/builder', { method: 'POST', headers: h, body: JSON.stringify({ action: 'list' }) });
-      const j = await r.json().catch(() => ({}));
-      projCache = Array.isArray(j.projects) ? j.projects : [];
-      if (!pal.hidden) palRender(palInput.value);
-    } catch (e) {}
-  }
-  function closePal() { if (pal) pal.hidden = true; }
-  window.openPalette = openPal;
-
-  const quick = $('#drPal');
-  const closeDrawer = () => { try { if (window.side) window.side(false); } catch (e) {} try { if (typeof side === 'function') side(false); } catch (e) {} };
-  if (quick) quick.onclick = () => { closeDrawer(); openPal(); };
-  document.addEventListener('keydown', (e) => {
-    const typing = /^(input|textarea)$/i.test((document.activeElement && document.activeElement.tagName) || '');
-    if ((e.ctrlKey || e.metaKey) && String(e.key).toLowerCase() === 'k') { e.preventDefault(); openPal(); }
-    // Chrome keeps Ctrl+K for its own address bar, so "/" is the shortcut that always works here.
-    else if (e.key === '/' && !typing) { e.preventDefault(); openPal(); }
-    else if (e.key === 'Escape' && pal && !pal.hidden) closePal();
-  });
-
   const wire = (id, fn) => { const el = $('#' + id); if (el) el.onclick = fn; };
   const shut = () => { if (window.side) try { side(false); } catch (e) {} };
-  const soonPal = (name) => { shut(); buildPal(); pal.hidden = false; palRender(''); palSay('«' + name + '» لسه بتتبني — مش جاهزة بعد.'); };
+  // رسالة قصيرة بدل نافذة الأوامر القديمة: بتظهر تحت وتختفي لوحدها، ومفيش أي شاشة زيادة.
+  let noticeEl = null, noticeT = null;
+  function notice(msg) {
+    shut();
+    if (!noticeEl) {
+      noticeEl = document.createElement('div');
+      noticeEl.id = 'noticeBox';
+      noticeEl.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);bottom:86px;z-index:9999;max-width:min(92vw,420px);padding:10px 14px;border-radius:14px;background:#1b1b22;border:1px solid #33333d;color:#fff;font-size:14px;line-height:1.5;text-align:center;box-shadow:0 8px 24px rgba(0,0,0,.35)';
+      document.body.appendChild(noticeEl);
+    }
+    noticeEl.textContent = msg;
+    noticeEl.hidden = false;
+    clearTimeout(noticeT);
+    noticeT = setTimeout(function () { if (noticeEl) noticeEl.hidden = true; }, 2600);
+  }
+  const soonPal = (name) => notice('«' + name + '» لسه بتتبني — مش جاهزة بعد.');
   wire('drBoard', () => { shut(); window.openBoard && window.openBoard('top'); });
   wire('drTasks', () => { shut(); window.openBoard && window.openBoard('tasks'); });
   wire('drAct', () => { shut(); window.openBoard && window.openBoard('activity'); });
@@ -269,7 +209,7 @@
   wire('drQr', openToolRow('qr'));
   wire('drSummary', openToolRow('sum'));
   // الملاحظات بتتعمل جوه المشروع نفسه، فالصف بيقول مكانها بدل ما يقول «لسه بتتبني».
-  wire('drFeedback', () => { shut(); buildPal(); pal.hidden = false; palRender(''); palSay('استوديو الملاحظات جوه المشروع: افتح مشروعك من «مشاريعي» وهتلاقي قسم «الملاحظات».'); });
+  wire('drFeedback', () => notice('استوديو الملاحظات جوه المشروع: افتح مشروعك من «مشاريعي» وهتلاقي قسم «الملاحظات».'));
   [['drInspect', 'فاحص المواقع'], ['drUi', 'مصمم الواجهات'],
    ['drBrand', 'استوديو الهوية'], ['drSlides', 'استوديو العروض'], ['drApi', 'مختبر API']
   ].forEach(([id, name]) => wire(id, () => soonPal(name)));
