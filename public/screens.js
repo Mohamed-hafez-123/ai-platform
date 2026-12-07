@@ -613,8 +613,11 @@
     d.textContent = 'اتحفظ ' + v.tables + ' جدول، والـSQL اتكتب في ' + v.file;
     msg.appendChild(d);
     const pre = document.createElement('pre');
+    pre.dir = 'ltr';
     pre.style.whiteSpace = 'pre-wrap';
     pre.style.fontSize = '12px';
+    pre.style.textAlign = 'left';
+    pre.style.direction = 'ltr';
     pre.textContent = v.sql;
     msg.appendChild(pre);
     const n = document.createElement('div');
