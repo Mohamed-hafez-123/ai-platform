@@ -194,3 +194,7 @@ html{--kb:0px}
 .sw-c{height:34px;border-radius:8px;display:block}
 .sw b{font-size:12px;font-weight:600}
 .sw small{opacity:.7;font-size:11px}
+/* QR: the canvas is the image, white ground so any scanner reads it */
+.qrw{display:flex;justify-content:center;padding:12px 0}
+#qrCv{width:min(78vw,260px);height:auto;border-radius:12px;background:#fff}
+.filerow .ghost.on{border-color:#8f7bff}

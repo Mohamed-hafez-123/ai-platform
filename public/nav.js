@@ -166,7 +166,7 @@
     { t: 'منسّق الأكواد', ic: 'code', soon: 'منسّق الأكواد' },
     { t: 'مكتبة الأكواد', ic: 'code', soon: 'مكتبة الأكواد' },
     { t: 'مختبر API', ic: 'web', soon: 'مختبر API' },
-    { t: 'مولّد QR', ic: 'grid', soon: 'مولّد QR' },
+    { t: 'مولّد QR', ic: 'grid', fn: () => window.openTool && window.openTool('qr') },
     { t: 'مكتبة الأصول', ic: 'image', soon: 'مكتبة الأصول' },
     { t: 'مركز النشر', ic: 'web', soon: 'مركز النشر' },
     { t: 'استوديو الملاحظات', ic: 'chat', soon: 'استوديو الملاحظات' },

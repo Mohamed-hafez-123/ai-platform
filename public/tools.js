@@ -204,6 +204,71 @@
     },
   };
 
+  // ---- 3) مولّد QR --------------------------------------------------------------------------
+  // The encoder is vendored (MIT, Kazuhiko Arase) and runs here: the text never leaves the device.
+  TOOLS.qr = {
+    body: function () {
+      return '<div class="pbox"><b>النص أو الرابط</b><textarea id="qrText" rows="3" placeholder="https://example.com أو أي نص"></textarea></div>' +
+        '<div class="sty-h">الحجم</div><div class="filerow" id="qrSize">' +
+        '<button type="button" class="ghost on" data-sz="256">256</button><button type="button" class="ghost" data-sz="512">512</button><button type="button" class="ghost" data-sz="1024">1024</button></div>' +
+        '<button type="button" id="qrGo" class="genbtn">▦ ولّد الكود</button><div id="qrMsg" class="hint"></div>' +
+        '<div id="qrBox" hidden><div class="qrw"><canvas id="qrCv" width="256" height="256"></canvas></div>' +
+        '<button type="button" id="qrDl" class="ghost">⬇ نزّل الصورة PNG</button></div>';
+    },
+    bind: function () {
+      let size = 256;
+      const row = $('#qrSize');
+      if (row) row.querySelectorAll('button').forEach((b) => {
+        b.onclick = function () {
+          size = Number(b.dataset.sz) || 256;
+          row.querySelectorAll('button').forEach((x) => x.classList.toggle('on', x === b));
+        };
+      });
+      const go = $('#qrGo');
+      if (!go) return;
+      go.onclick = function () {
+        const text = ($('#qrText').value || '').trim();
+        const cv = $('#qrCv');
+        const box = $('#qrBox');
+        if (!text) { say('#qrMsg', 'اكتب النص أو الرابط الأول.'); box.hidden = true; return; }
+        if (typeof window.qrcode !== 'function') { say('#qrMsg', 'المولّد مش محمّل، حدّث الصفحة وجرب تاني.'); return; }
+        try {
+          const qr = window.qrcode(0, 'M');
+          qr.addData(text);
+          qr.make();
+          const n = qr.getModuleCount();
+          const quiet = 4;
+          const total = n + quiet * 2;
+          const px = Math.max(2, Math.floor(size / total));
+          const dim = px * total;
+          cv.width = dim; cv.height = dim;
+          const ctx = cv.getContext('2d');
+          ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, dim, dim);
+          ctx.fillStyle = '#000';
+          for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (qr.isDark(r, c)) ctx.fillRect((c + quiet) * px, (r + quiet) * px, px, px);
+          box.hidden = false;
+          say('#qrMsg', n + '×' + n + ' وحدة · ' + dim + ' بكسل');
+        } catch (e) {
+          say('#qrMsg', 'النص طويل أوي على كود واحد. قصّره وجرب تاني.');
+          box.hidden = true;
+        }
+      };
+      const dl = $('#qrDl');
+      if (dl) dl.onclick = function () {
+        const cv = $('#qrCv');
+        if (!cv || !cv.width) return;
+        cv.toBlob(function (blob) {
+          if (!blob) return;
+          const a = document.createElement('a');
+          a.href = URL.createObjectURL(blob);
+          a.download = 'qr-' + Date.now() + '.png';
+          document.body.append(a); a.click();
+          setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
+        }, 'image/png');
+      };
+    },
+  };
+
   // ---- screen + router ----------------------------------------------------------------------
   const scr = mk('<section id="toolScr" class="view" hidden><div class="vhead">' +
     '<button type="button" class="icon vback" id="tBack" aria-label="رجوع">›</button>' +
