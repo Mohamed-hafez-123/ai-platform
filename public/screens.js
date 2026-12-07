@@ -86,7 +86,7 @@
     save(); render(); zoom.hidden = true; zref = null; gallery();
   };
 
-  const views = { hub, img, lib, proj, projDet };
+  const views = { hub, img, lib, proj, projDet, pb: board };
   let style = '';
   function view(n) {
     Object.entries(views).forEach(([k, el]) => el.hidden = k !== n);

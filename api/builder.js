@@ -179,7 +179,8 @@ export default async function handler(req, res) {
     const project = pjRows[0];
     // Tasks start as the plan's own steps, so the board is never an empty shell.
     let tasks = await readTasks(id);
-    const seeded = !tasks;
+    // An empty list is treated like a missing one: the board always starts from the project's own plan.
+    const seeded = !tasks || !tasks.length;
     if (seeded) {
       const p = plan(project.idea, { name: project.name });
       tasks = (p.steps || []).map((st, i) => ({ id: 's' + i, title: String(st.title || '').slice(0, 200), status: 'new' }));
