@@ -66,6 +66,13 @@
     '<div class="filerow"><button type="button" id="pdauto" class="genbtn">🤖 نفّذ الخطة تلقائيًا</button></div>' +
     '<div id="pdautofixBox" class="facts" hidden></div>' +
     '<button type="button" id="pdscaf" class="ghost" hidden>🧱 جهّز ملفات البداية</button>' +
+    '<div class="sty-h">استوديو العروض</div>' +
+    '<div class="pbox"><b>اعمل عرض</b>'
+    + '<div class="hint">سطر عنوان، وبعده السطور. أي سطر بينتهي بنقطتين (:) يبدأ شريحة جديدة.</div>'
+    + '<input id="sltitle" autocapitalize="off" autocomplete="off" spellcheck="false" placeholder="عنوان العرض">'
+    + '<textarea id="sllines" rows="4" spellcheck="false" placeholder="مقدمة:\nمشروع بيبيع كتب\nليه احنا:\nسعر أقل"></textarea>'
+    + '<button type="button" id="slgo" class="genbtn">🎬 اعمل العرض</button>'
+    + '<div id="slmsg" class="hint"></div></div>' +
     '<div class="sty-h">استوديو الهوية</div>' +
     '<div class="pbox"><b>هوية المشروع</b>'
     + '<div class="hint">اسم + لون + خط، ويتكتب theme/brand.css في المشروع.</div>'
@@ -611,6 +618,30 @@
       box.appendChild(n);
     }
     await projOpen(projCur);
+  };
+
+  // استوديو العروض: عنوان + سطور → عرض HTML في المشروع.
+  const slgo = $('#slgo');
+  if (slgo) slgo.onclick = async function () {
+    if (!projCur) return;
+    const msg = $('#slmsg');
+    const title = ($('#sltitle').value || '').trim();
+    const lines = ($('#sllines').value || '').trim();
+    if (!lines) { msg.textContent = 'اكتب سطور العرض الأول.'; return; }
+    slgo.disabled = true;
+    msg.textContent = 'بجهّز العرض...';
+    const r = await projApi({ action: 'slidesGen', id: projCur, title: title, lines: lines });
+    slgo.disabled = false;
+    if (!r.body || !r.body.ok) { msg.textContent = (r.body && r.body.error) || 'مش قادر أعمل العرض دلوقتي.'; return; }
+    const v = r.body;
+    msg.innerHTML = '';
+    const d = document.createElement('div');
+    d.textContent = 'اتعمل عرض ' + v.slides + ' شريحة في ' + v.path + ' (' + v.bytes + ' بايت)';
+    msg.appendChild(d);
+    const n = document.createElement('div');
+    n.className = 'hint';
+    n.textContent = v.honest || '';
+    msg.appendChild(n);
   };
 
   // استوديو الهوية: اسم + لون + خط → ملف هوية في المشروع.

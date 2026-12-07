@@ -913,6 +913,39 @@ export default async function handler(req, res) {
     }
   }
 
+  // استوديو العروض: عنوان + سطور، وبيتكتب عرض حقيقي (HTML) بيتنقل بالكيبورد واللمس.
+  if (action === 'slidesGen') {
+    const id = String(body.id || '');
+    if (!/^[0-9a-f-]{36}$/i.test(id)) return res.status(400).json({ ok: false, error: 'معرّف المشروع غلط' });
+    const title = String(body.title || '').trim().slice(0, 80) || 'عرض بدون عنوان';
+    const raw = String(body.lines || '').slice(0, 2000);
+    const lines = raw.split('\n').map(x => x.trim()).filter(Boolean).slice(0, 20);
+    if (!lines.length) return res.status(400).json({ ok: false, error: 'اكتب سطر واحد على الأقل للعرض' });
+    const slides = [{ h: title, items: [] }];
+    lines.forEach(function (l) {
+      if (l.slice(-1) === ':' || l.slice(-1) === '：') slides.push({ h: l.replace(/[:：]$/, ''), items: [] });
+      else slides[slides.length - 1].items.push(l);
+    });
+    const sections = slides.map(function (sl, i) {
+      const head = '<h2>' + sl.h.replace(/[<>&]/g, '') + '</h2>';
+      const list = sl.items.length ? '<ul>' + sl.items.map(function (it) { return '<li>' + it.replace(/[<>&]/g, '') + '</li>'; }).join('') + '</ul>' : '';
+      return '<section class="slide' + (i === 0 ? ' on' : '') + '">' + head + list + '</section>';
+    }).join('\n');
+    const html = '<!doctype html>\n<html lang="ar" dir="rtl">\n<head>\n<meta charset="utf-8">\n<meta name="viewport" content="width=device-width, initial-scale=1">\n<title>' + title.replace(/[<>&]/g, '') + '</title>\n<style>\n*{box-sizing:border-box}\nbody{margin:0;background:#0d0b1c;color:#f2f3ff;font-family:system-ui,sans-serif}\n.slide{display:none;min-height:100vh;padding:32px 22px;align-items:center;justify-content:center;flex-direction:column;gap:16px;text-align:center}\n.slide.on{display:flex}\nh2{font-size:26px;margin:0}\nul{margin:0;padding-inline-start:22px;text-align:start;color:#c9cdf0;font-size:18px;line-height:2}\n.bar{position:fixed;inset-inline:0;bottom:0;display:flex;justify-content:space-between;padding:12px 18px;background:#151230;font-size:14px}\nbutton{background:#7c5cff;color:#fff;border:0;border-radius:10px;padding:10px 16px;font-size:15px}\n</style>\n</head>\n<body>\n' + sections + '\n<div class="bar"><button id="prev">السابق</button><span id="pos">1 / ' + slides.length + '</span><button id="next">التالي</button></div>\n<script>\nvar all = [].slice.call(document.querySelectorAll(".slide")), i = 0;\nfunction show(n) { i = Math.max(0, Math.min(all.length - 1, n)); all.forEach(function (s, k) { s.className = "slide" + (k === i ? " on" : ""); }); document.getElementById("pos").textContent = (i + 1) + " / " + all.length; }\ndocument.getElementById("next").onclick = function () { show(i + 1); };\ndocument.getElementById("prev").onclick = function () { show(i - 1); };\ndocument.addEventListener("keydown", function (e) { if (e.key === "ArrowLeft") show(i + 1); if (e.key === "ArrowRight") show(i - 1); });\ndocument.addEventListener("click", function (e) { if (e.target.closest(".bar")) return; show(i + 1); });\n</script>\n</body>\n</html>\n';
+    const path = 'slides/deck.html';
+    const w6 = await rest('builder_files?on_conflict=project_id,path', {
+      method: 'POST',
+      headers: { Prefer: 'resolution=merge-duplicates,return=minimal' },
+      body: JSON.stringify([{ project_id: id, path, content: html, bytes: Buffer.byteLength(html, 'utf8') }]),
+    });
+    if (!w6.ok) return res.status(502).json({ ok: false, error: 'مش قادر أكتب العرض دلوقتي' });
+    await touchProject(id);
+    return res.json({
+      ok: true, slides: slides.length, path, bytes: Buffer.byteLength(html, 'utf8'),
+      honest: 'العرض صفحة HTML واحدة بتتنقل بالسهم أو باللمس — مش ملف PowerPoint.',
+    });
+  }
+
   // استوديو الهوية: اسم + لون + خط، ويتكتب ملف هوية حقيقي (CSS variables) في المشروع.
   if (action === 'brandGen') {
     const id = String(body.id || '');
