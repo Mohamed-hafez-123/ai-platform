@@ -104,7 +104,7 @@ The agent CANNOT send emails/messages, publish, edit or delete the user's files,
 async function runStep(body) {
   const { goal = '', step = {}, results = [], fileText = '' } = body;
   const tool = TOOLS[step.tool] ? step.tool : null;
-  if (!tool) return { ok: false, error: 'أداة غير معروفة' };
+  if (!tool) return { ok: false, error: 'أداة غير معروفة', status: 400 };
   const t0 = Date.now();
   const trace = [];
   const done = (o) => { log({ action: 'step', tool, ok: o.ok, ms: Date.now() - t0, trace }); return o; };
@@ -113,7 +113,7 @@ async function runStep(body) {
   if (tool === 'search') {
     // An empty search used to come back as a real answer about whatever Wikipedia ranked first
     // (measured 2026-12-07: no input at all returned Bloom's taxonomy). Refuse it instead.
-    if (!String(step.input || goal || '').trim()) return { ok: false, error: 'اكتب اللي عايز تبحث عنه الأول' };
+    if (!String(step.input || goal || '').trim()) return { ok: false, error: 'اكتب اللي عايز تبحث عنه الأول', status: 400 };
     const raw = clip(step.input || goal, 200);
     const STOP = /^(عن|في|من|على|و|أو|او|ثم|مع|إلى|الى|هو|هي|ما|ماذا|كيف|لماذا|أحدث|احدث|أفضل|افضل|معلومات|مميزات|عيوب|ومميزاتها|وعيوبها|مميزاتها|عيوبها|ابحث|بحث|تقرير|ملخص|لخص|اكتب|شرح|اشرح|حول|خلال|كوكب|the|of|and|about|pros|cons|advantages|disadvantages|what|how|why)$/i;
     const clean = w => w.replace(/[^\p{L}\p{N}-]/gu, '');
@@ -163,7 +163,7 @@ export default async function handler(req, res) {
   if (!(await quota(req, res, 'agent'))) return;
   try {
     if (body.action === 'plan') return res.json(await plan(body));
-    if (body.action === 'step') return res.json(await runStep(body));
+    if (body.action === 'step') { const r = await runStep(body); return res.status(r.status || 200).json(r); }
     return res.status(400).json({ ok: false, error: 'bad action' });
   } catch (e) {
     log({ action: body.action, ok: false, err: String(e?.message || e).slice(0, 100) });
