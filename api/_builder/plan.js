@@ -119,7 +119,8 @@ export function clarify(idea) {
 export function architecture(idea, files) {
   const kind = classify(idea);
   const stack = STACKS[kind];
-  const paths = (files || []).map(f => String((f && f.path) || f)).filter(Boolean);
+  // ملفات .builder/ دفتر حسابات النظام، مش جزء من معمارية المشروع اللي بيشوفها المستخدم.
+  const paths = (files || []).map(f => String((f && f.path) || f)).filter(p => p && !p.startsWith('.builder/'));
   const layers = [
     { name: 'الواجهة', files: paths.filter(p => /\.(html|css)$/.test(p)), why: 'الصفحة والستايل: اللي المستخدم بيشوفه' },
     { name: 'المنطق', files: paths.filter(p => /\.js$/.test(p)), why: 'كود التشغيل' },
