@@ -921,6 +921,9 @@
       box.hidden = false;
     }
     if (fix) fix.hidden = !(v.fixed && !v.applied);
+    if (!v.applied && !v.fixed && (v.issues || []).length) {
+      if (msg) msg.textContent = 'فيه لون مش مقروء ومحتاج تختار لون أغمق بنفسك: ' + v.issues.join(' · ');
+    }
     if (msg) msg.textContent = v.applied ? 'اتحدّث التصميم في المشروع.' : '';
     if (v.applied) await projOpen(projCur);
   }

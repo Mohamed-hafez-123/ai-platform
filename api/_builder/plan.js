@@ -329,7 +329,7 @@ export function designReview(tokens) {
   let accent = c.accent;
   let changed = false;
   if (checks[2].ratio !== null && checks[2].ratio < 4.5) {
-    for (let i = 1; i <= 40; i++) {
+    for (let i = 1; i <= 95; i++) {
       const trial = darken(c.accent, i / 100);
       const r = contrast('#ffffff', trial);
       if (r !== null && r >= 4.5) { accent = trial; changed = true; break; }
