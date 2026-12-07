@@ -158,7 +158,7 @@
     { t: 'كل المزايا', ic: 'home', fn: () => window.showView && window.showView('hub') },
     { t: 'فاحص المواقع', ic: 'web', soon: 'فاحص المواقع' },
     { t: 'مختبر الأفكار', ic: 'agent', fn: () => window.openTool && window.openTool('idea') },
-    { t: 'استوديو الألوان', ic: 'image', soon: 'استوديو الألوان' },
+    { t: 'استوديو الألوان', ic: 'image', fn: () => window.openTool && window.openTool('color') },
     { t: 'مصمم الواجهات', ic: 'grid', soon: 'مصمم الواجهات' },
     { t: 'استوديو الهوية', ic: 'image', soon: 'استوديو الهوية' },
     { t: 'استوديو العروض', ic: 'file', soon: 'استوديو العروض' },

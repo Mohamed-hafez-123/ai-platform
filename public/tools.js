@@ -108,6 +108,102 @@
     return out.filter((c) => c.name).slice(0, 5);
   }
 
+  // ---- 2) استوديو الألوان -------------------------------------------------------------------
+  // All in the browser: pick a colour, get usable shades, matching colours and a real contrast
+  // check against white and black text. No service, no key, nothing to go down.
+  const hex2rgb = (h) => {
+    let x = String(h || '').trim().replace('#', '');
+    if (x.length === 3) x = x.split('').map((c) => c + c).join('');
+    if (!/^[0-9a-f]{6}$/i.test(x)) return null;
+    return [parseInt(x.slice(0, 2), 16), parseInt(x.slice(2, 4), 16), parseInt(x.slice(4, 6), 16)];
+  };
+  const rgb2hex = (r) => '#' + r.map((v) => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, '0')).join('').toUpperCase();
+  const mix = (rgb, target, amount) => rgb.map((v, i) => v + (target[i] - v) * amount);
+  const lum = (rgb) => {
+    const a = rgb.map((v) => { const c = v / 255; return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); });
+    return 0.2126 * a[0] + 0.7152 * a[1] + 0.0722 * a[2];
+  };
+  const contrast = (a, b) => { const l1 = lum(a), l2 = lum(b); return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05); };
+  const rgb2hsl = (rgb) => {
+    const [r, g, b] = rgb.map((v) => v / 255);
+    const mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn;
+    let h = 0;
+    if (d) {
+      if (mx === r) h = ((g - b) / d) % 6;
+      else if (mx === g) h = (b - r) / d + 2;
+      else h = (r - g) / d + 4;
+      h *= 60; if (h < 0) h += 360;
+    }
+    const l = (mx + mn) / 2;
+    const s = d ? d / (1 - Math.abs(2 * l - 1)) : 0;
+    return [h, s, l];
+  };
+  const hsl2rgb = (h, s, l) => {
+    const c = (1 - Math.abs(2 * l - 1)) * s;
+    const x = c * (1 - Math.abs(((h / 60) % 2) - 1));
+    const m = l - c / 2;
+    let rgb;
+    if (h < 60) rgb = [c, x, 0]; else if (h < 120) rgb = [x, c, 0]; else if (h < 180) rgb = [0, c, x];
+    else if (h < 240) rgb = [0, x, c]; else if (h < 300) rgb = [x, 0, c]; else rgb = [c, 0, x];
+    return rgb.map((v) => (v + m) * 255);
+  };
+  const swatch = (hex, label) => '<button type="button" class="sw" data-hex="' + hex + '">' +
+    '<span class="sw-c" style="background:' + hex + '"></span><b>' + hex + '</b><small>' + esc(label || '') + '</small></button>';
+
+  TOOLS.color = {
+    body: function () {
+      return '<div class="pbox"><b>اللون الأساسي (HEX)</b><input id="csHex" value="#7C3AED" autocapitalize="off" autocomplete="off" spellcheck="false">' +
+        '<div class="swrow" id="csPre">' + ['#7C3AED', '#4F7BFF', '#16A34A', '#DC2626', '#F59E0B', '#0EA5E9', '#111827'].map((h) => '<button type="button" class="swdot" data-hex="' + h + '" style="background:' + h + '"></button>').join('') + '</div></div>' +
+        '<button type="button" id="csGo" class="genbtn">🎨 ولّد اللوحة</button><div id="csMsg" class="hint"></div>' +
+        '<div id="csOut"></div>';
+    },
+    bind: function () {
+      const go = $('#csGo');
+      const pre = $('#csPre');
+      if (pre) pre.querySelectorAll('.swdot').forEach((b) => { b.onclick = function () { const h = $('#csHex'); if (h) h.value = b.dataset.hex; render(); }; });
+      if (go) go.onclick = render;
+      function render() {
+        const raw = ($('#csHex').value || '').trim();
+        const base = hex2rgb(raw);
+        const out = $('#csOut');
+        if (!base) { say('#csMsg', 'اكتب لون صح بالشكل ده: #7C3AED'); out.innerHTML = ''; return; }
+        say('#csMsg', '');
+        const hex = rgb2hex(base);
+        const hsl = rgb2hsl(base); const h = hsl[0], s = hsl[1];
+        const white = [255, 255, 255], black = [0, 0, 0];
+        const shades = [0.9, 0.75, 0.6, 0.45, 0.3, 0.15].map((a) => rgb2hex(mix(base, white, a)));
+        shades.push(hex);
+        [0.12, 0.24, 0.36, 0.5, 0.65].forEach((a) => shades.push(rgb2hex(mix(base, black, a))));
+        const mates = [
+          ['مكمّل', rgb2hex(hsl2rgb((h + 180) % 360, s, 0.5))],
+          ['مكمّل فاتح', rgb2hex(hsl2rgb((h + 180) % 360, s, 0.7))],
+          ['مجاور', rgb2hex(hsl2rgb((h + 30) % 360, s, 0.5))],
+          ['مجاور تاني', rgb2hex(hsl2rgb((h + 330) % 360, s, 0.5))],
+          ['ثلاثي', rgb2hex(hsl2rgb((h + 120) % 360, s, 0.5))],
+          ['ثلاثي تاني', rgb2hex(hsl2rgb((h + 240) % 360, s, 0.5))],
+        ];
+        const cw = contrast(base, white), cb = contrast(base, black);
+        const rate = (c) => (c >= 7 ? 'AAA' : c >= 4.5 ? 'AA' : c >= 3 ? 'كبير بس' : 'ضعيف');
+        out.innerHTML =
+          '<div class="sty-h">درجات اللون</div><div class="swgrid">' + shades.map((x) => swatch(x)).join('') + '</div>' +
+          '<div class="sty-h">ألوان متناسقة</div><div class="swgrid">' + mates.map((m) => swatch(m[1], m[0])).join('') + '</div>' +
+          '<div class="sty-h">تباين النص</div><div class="facts">' +
+          '<div>نص أبيض على اللون ده: ' + cw.toFixed(2) + ':1 — ' + rate(cw) + '</div>' +
+          '<div>نص أسود على اللون ده: ' + cb.toFixed(2) + ':1 — ' + rate(cb) + '</div>' +
+          '<div>الأنسب: ' + (cw >= cb ? 'نص أبيض' : 'نص أسود') + '</div></div>' +
+          '<div class="hint">دوس على أي لون ينسخ الكود.</div>';
+        out.querySelectorAll('.sw').forEach((b) => {
+          b.onclick = async function () {
+            const ok = await copy(b.dataset.hex);
+            const msg = $('#csMsg');
+            if (msg) msg.textContent = ok ? ('اتنسخ ' + b.dataset.hex) : 'مش قادر أنسخ';
+          };
+        });
+      }
+      render();
+    },
+  };
+
   // ---- screen + router ----------------------------------------------------------------------
   const scr = mk('<section id="toolScr" class="view" hidden><div class="vhead">' +
     '<button type="button" class="icon vback" id="tBack" aria-label="رجوع">›</button>' +

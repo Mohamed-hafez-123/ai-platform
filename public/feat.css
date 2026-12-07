@@ -186,3 +186,11 @@ html{--kb:0px}
 .filerow .ghost{width:auto;flex:1;padding:9px 12px}
 .filerow .genbtn{margin:0}
 .pbox input{border:0;background:none;font:inherit;color:var(--text);outline:none;padding:6px 0;min-width:0}
+/* colour studio: swatches are plain buttons, colours come from the palette itself */
+.swrow{display:flex;gap:8px;margin-top:6px}
+.swdot{width:28px;height:28px;border-radius:50%;border:1px solid var(--line);padding:0}
+.swgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:8px}
+.sw{display:flex;flex-direction:column;align-items:stretch;gap:4px;padding:6px;border:1px solid var(--line);border-radius:var(--r-sm);background:none;color:var(--text);font-size:12px}
+.sw-c{height:34px;border-radius:8px;display:block}
+.sw b{font-size:12px;font-weight:600}
+.sw small{opacity:.7;font-size:11px}
