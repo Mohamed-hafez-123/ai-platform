@@ -220,7 +220,8 @@ html{--kb:0px}
 .edmain{position:relative;flex:1;min-width:0}
 .edhl,.edin{margin:0;padding:10px;font:12px/1.55 ui-monospace,SFMono-Regular,Menlo,monospace;white-space:pre;overflow:auto;tab-size:2}
 .edhl{position:absolute;inset:0;pointer-events:none;color:var(--text)}
-.edin{position:relative;width:100%;height:42vh;min-height:200px;background:transparent;color:transparent;caret-color:var(--text);border:0;outline:none;resize:vertical}
+.edin{position:relative;width:100%;height:42vh;min-height:200px;background:transparent!important;color:transparent!important;caret-color:var(--text);border:0;outline:none;resize:vertical;white-space:pre;overflow:auto}
+.edin::selection{background:rgba(143,123,255,.35)}
 .tk-cmt{color:rgba(255,255,255,.34);font-style:italic}
 .tk-str{color:rgba(255,255,255,.82)}
 .tk-kw{color:#8f7bff;font-weight:600}

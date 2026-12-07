@@ -117,6 +117,8 @@
     const ta = document.createElement('textarea');
     ta.className = 'edin';
     ta.spellcheck = false;
+    // بلا لفّ أسطر: التلوين تحت الكلام لازم يمشي في نفس السطور بالظبط
+    ta.setAttribute('wrap', 'off');
     ta.setAttribute('autocapitalize', 'off');
     ta.setAttribute('autocomplete', 'off');
     ta.setAttribute('autocorrect', 'off');
