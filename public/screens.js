@@ -67,6 +67,10 @@
     '<div class="sty-h">التحكم في البناء</div>' +
     '<div class="filerow"><button type="button" id="pdpause" class="ghost">⏸ إيقاف مؤقت</button><button type="button" id="pdstop" class="ghost">⏹ إيقاف نهائي</button></div>' +
     '<div id="pdctlMsg" class="hint"></div>' +
+    '<div class="sty-h">معمارية المشروع</div>' +
+    '<div class="filerow"><button type="button" id="pdarch" class="ghost">🏗 اعرض المعمارية</button></div>' +
+    '<div id="pdarchBox" class="facts" hidden></div>' +
+    '<div id="pdarchMsg" class="hint"></div>' +
     '<div class="sty-h">النسخ المحفوظة</div>' +
     '<div class="filerow"><button type="button" id="pdver" class="ghost">💾 احفظ نسخة</button></div>' +
     '<div id="pdverList" class="facts"><div>مفيش نسخ محفوظة بعد.</div></div>' +
@@ -868,6 +872,46 @@
 
   const pdtests = $('#pdtests');
   if (pdtests) pdtests.onclick = function () { if (window.openTool) window.openTool('tests'); };
+
+  // معمارية المشروع: الطبقات والقرارات من ملفات المشروع نفسها.
+  const pdarch = $('#pdarch');
+  if (pdarch) pdarch.onclick = async function () {
+    if (!projCur) return;
+    const box = $('#pdarchBox'), msg = $('#pdarchMsg');
+    pdarch.disabled = true;
+    if (msg) msg.textContent = 'بقرا ملفات المشروع...';
+    const r = await projApi({ action: 'arch', id: projCur });
+    pdarch.disabled = false;
+    if (!r.body || !r.body.ok) { if (msg) msg.textContent = (r.body && r.body.error) || 'مش قادر أطلع المعمارية دلوقتي.'; return; }
+    const a = r.body;
+    if (box) {
+      box.innerHTML = '';
+      const head = document.createElement('div');
+      head.className = 'fh';
+      head.textContent = 'النوع: ' + (a.kind || '') + ' · الواجهة ' + (a.stack && a.stack.frontend || '') + ' · الخلفية ' + (a.stack && a.stack.backend || '');
+      box.appendChild(head);
+      (a.layers || []).forEach(function (l) {
+        const d = document.createElement('div');
+        d.textContent = '• ' + l.name + ': ' + l.files.join(', ') + ' — ' + l.why;
+        box.appendChild(d);
+      });
+      (a.decisions || []).forEach(function (d0) {
+        const d = document.createElement('div');
+        d.textContent = '• قرار ' + d0.topic + ': ' + d0.choice + ' — ' + d0.why;
+        box.appendChild(d);
+      });
+      (a.gaps || []).forEach(function (g) {
+        const d = document.createElement('div');
+        d.textContent = '• ' + g;
+        box.appendChild(d);
+      });
+      const h = document.createElement('div');
+      h.textContent = a.honest || '';
+      box.appendChild(h);
+      box.hidden = false;
+    }
+    if (msg) msg.textContent = '';
+  };
 
   const pdver = $('#pdver');
   if (pdver) pdver.onclick = async function () {

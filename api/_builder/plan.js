@@ -113,3 +113,35 @@ export function clarify(idea) {
     note: 'الإجابات بتتضاف لفكرة المشروع قبل ما الخطة تتولد، عشان الخطوات تطلع على مقاس استخدامك.',
   };
 }
+
+// معمارية المشروع: وصف حقيقي للي موجود في المشروع دلوقتي — الطبقات بملفاتها، والقرارات وأسبابها.
+// مش وعد بمعمارية مثالية، ومش بيقول إن حاجة اشتغلت.
+export function architecture(idea, files) {
+  const kind = classify(idea);
+  const stack = STACKS[kind];
+  const paths = (files || []).map(f => String((f && f.path) || f)).filter(Boolean);
+  const layers = [
+    { name: 'الواجهة', files: paths.filter(p => /\.(html|css)$/.test(p)), why: 'الصفحة والستايل: اللي المستخدم بيشوفه' },
+    { name: 'المنطق', files: paths.filter(p => /\.js$/.test(p)), why: 'كود التشغيل' },
+    { name: 'البيانات', files: paths.filter(p => /\.(json|db|sqlite|csv)$/.test(p)), why: 'اللي بيتخزن بين الجلسات' },
+    { name: 'التشغيل والتوثيق', files: paths.filter(p => /^(package\.json|README\.md)$/.test(p) || /^test\./.test(p)), why: 'أوامر التشغيل والاختبار' },
+  ].filter(l => l.files.length);
+  const decisions = [
+    { topic: 'الواجهة', choice: stack.frontend, why: 'ملفات ثابتة بتشتغل على أي استضافة مجانية' },
+    { topic: 'الخلفية', choice: stack.backend, why: stack.backend === 'none' ? 'المشروع مش محتاج سيرفر' : 'سيرفر صغير من غير قاعدة بيانات خارجية' },
+    { topic: 'البيانات', choice: stack.data, why: 'تخزين محلي بسيط بدل خدمة مدفوعة' },
+  ];
+  const missing = ['الواجهة', 'المنطق'].filter(function (name) {
+    const l = layers.find(x => x.name === name);
+    return !l || !l.files.length;
+  });
+  return {
+    ok: true,
+    kind,
+    stack,
+    layers,
+    decisions,
+    gaps: paths.length ? missing.map(n => 'مفيش ملفات لطبقة «' + n + '» بعد') : ['المشروع لسه من غير ملفات: المعمارية دي مقترح لحد ما الملفات تتولد'],
+    honest: 'المعمارية دي وصف للي موجود فعلاً في المشروع، مش خطة للي ناقص ومش دليل إن حاجة اشتغلت.',
+  };
+}

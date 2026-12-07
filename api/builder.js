@@ -32,7 +32,7 @@
 // project.
 import { cors } from './_lib.js';
 import { getEngine, engineReady, BUILDER_LIMITS } from './_builder/engine.js';
-import { plan, clarify, canBuildToday } from './_builder/plan.js';
+import { plan, clarify, architecture, canBuildToday } from './_builder/plan.js';
 import { buildPreview, scaffold } from './_builder/preview.js';
 
 const SB_URL = process.env.SUPABASE_URL || 'https://giulbepopzghtzvqaudt.supabase.co';
@@ -70,6 +70,19 @@ export default async function handler(req, res) {
   if (action === 'clarify') {
     const c = clarify(body.idea);
     return res.status(c.ok ? 200 : 400).json(c);
+  }
+
+  // معمارية المشروع: الطبقات والقرارات من ملفات المشروع الحقيقية.
+  if (action === 'arch') {
+    const id = String(body.id || '');
+    if (!/^[0-9a-f-]{36}$/i.test(id)) return res.status(400).json({ ok: false, error: 'معرّف المشروع غلط' });
+    const pr = await rest('builder_projects?id=eq.' + id + '&select=id,idea,engine&limit=1');
+    const prows = await pr.json().catch(() => null);
+    if (!pr.ok || !Array.isArray(prows) || !prows[0]) return res.status(404).json({ ok: false, error: 'مش لاقي المشروع ده' });
+    const fr = await rest('builder_files?project_id=eq.' + id + '&select=path&order=path');
+    const frows = await fr.json().catch(() => null);
+    if (!fr.ok || !Array.isArray(frows)) return res.status(502).json({ ok: false, error: 'مش قادر أقرا ملفات المشروع' });
+    return res.json(architecture(prows[0].idea, frows));
   }
 
   if (action === 'plan') {
