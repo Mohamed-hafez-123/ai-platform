@@ -925,7 +925,11 @@
       if (msg) msg.textContent = 'فيه لون مش مقروء ومحتاج تختار لون أغمق بنفسك: ' + v.issues.join(' · ');
     }
     if (msg) msg.textContent = v.applied ? 'اتحدّث التصميم في المشروع.' : '';
-    if (v.applied) await projOpen(projCur);
+    if (v.applied) {
+      await projOpen(projCur);
+      // بعد الإصلاح بنعيد الفحص، عشان اللي على الشاشة يبقى الحالة الجديدة مش القديمة.
+      return revRun(false);
+    }
   }
   const pdrev = $('#pdrev');
   if (pdrev) pdrev.onclick = function () { revRun(false); };
