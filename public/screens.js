@@ -30,7 +30,7 @@
   // genbtn, hint, facts) so it looks like the same product, not a second one.
   const proj = mk('<section id="projScr" class="view" hidden><div class="vhead">' + back + '<b>مشاريعي</b><span class="vic">🧩</span></div><div class="vbody">' +
     '<div class="pbox"><b>فكرة المشروع</b><textarea id="pidea" rows="3" placeholder="مثال: موقع صغير لبيع الكتب المستعملة، المستخدم يضيف كتاب للسلة ويشتري"></textarea></div>' +
-    '<button type="button" id="pcreate" class="genbtn">✨ إنشاء المشروع</button><div id="pmsg" class="hint"></div>' +
+    '<button type="button" id="pcreate" class="genbtn">✨ إنشاء المشروع</button><div id="pmsg" class="hint"></div><div id="pplan" class="hint"></div>' +
     '<div class="sty-h">مشاريعك</div><div id="plist" class="facts"><div>مفيش مشاريع لسه.</div></div>' +
     '</div></section>');
   const tabs = mk('<nav id="tabs" hidden><button type="button" data-t="home" class="on"><i data-ic="home"></i>الرئيسية</button><button type="button" data-t="chat"><i data-ic="chat"></i>المحادثات</button><button type="button" data-t="lib"><i data-ic="grid"></i>المكتبة</button><button type="button" data-t="set"><i data-ic="gear"></i>الإعدادات</button></nav>');
@@ -139,19 +139,22 @@
     if (r.status === 401) { if (msg) msg.textContent = 'سجّل الدخول الأول.'; return; }
     if (!r.body || !r.body.ok) { if (msg) msg.textContent = (r.body && r.body.error) || 'مش قادر أنشئ المشروع دلوقتي.'; return; }
     const plan = r.body.plan || {};
-    if (msg) msg.innerHTML = '';
-    if (msg) {
+    // The plan gets its own box: the status line above it keeps showing the project count, so the
+    // plan is never wiped by a refresh.
+    const pb = $('#pplan');
+    if (pb) {
+      pb.innerHTML = '';
       const b = document.createElement('div');
       b.textContent = 'خطة ' + (r.body.project && r.body.project.name || '') + ' (' + (plan.steps ? plan.steps.length : 0) + ' خطوة):';
-      msg.appendChild(b);
+      pb.appendChild(b);
       (plan.steps || []).forEach(function (st) {
         const d = document.createElement('div');
         d.textContent = st.order + '. ' + st.title + ' — ' + st.doneWhen;
-        msg.appendChild(d);
+        pb.appendChild(d);
       });
       const note = document.createElement('div');
       note.textContent = plan.honest || '';
-      msg.appendChild(note);
+      pb.appendChild(note);
     }
     if ($('#pidea')) $('#pidea').value = '';
     projRender();
