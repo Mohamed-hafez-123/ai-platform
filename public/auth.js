@@ -157,7 +157,9 @@
   async function push() {
     if (!user || pulling) return;
     try {
-      let chatsJ = JSON.parse(JSON.stringify(chats.slice(0, 150), strip));
+      // The local list can still hold a chat this device deleted (a stale tab keeps it in memory),
+      // so drop the remembered deletions from both sides before merging.
+      let chatsJ = goneFilter(JSON.parse(JSON.stringify(chats.slice(0, 150), strip)));
       let mem = []; try { mem = JSON.parse(localStorage.mem || '[]'); } catch {}
       try {
         const { data: cur } = await sb.from('user_data').select('chats,memory').eq('user_id', user.id).maybeSingle();
