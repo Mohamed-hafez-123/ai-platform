@@ -383,11 +383,17 @@ async function send(opts) {
   cur.msgs.push(userMsg); busy = true; sendAt = Date.now(); setSendBtn(true); abortCtl = new AbortController();
   const reqId = uid(); cur.req = reqId;   // this conversation is now waiting on this request only
   render();
-  const useImg = imgOn || (!imageData && imgDetect(t));
+  // A photo the user attached plus a sentence that asks for a change is an EDIT, not a question
+  // about the photo: it goes to the same endpoint with the picture, so the model changes the real
+  // image instead of describing it. Everything else with a photo stays a normal chat analysis.
+  const editImg = !!(imageData && editIntent(t));
+  const useImg = !editImg && (imgOn || (!imageData && imgDetect(t)));
   try {
-    if (!useImg && !imageData && !(opts && opts.noTask) && window.taskDetect && window.taskDetect(t) && await window.taskStart(t)) { busy = false; abortCtl = null; setSendBtn(false); save(); render(); return; }
-    if (useImg) {
-      const r = await post('/api/image', { prompt: t });
+    if (!useImg && !editImg && !imageData && !(opts && opts.noTask) && window.taskDetect && window.taskDetect(t) && await window.taskStart(t)) { busy = false; abortCtl = null; setSendBtn(false); save(); render(); return; }
+    if (useImg || editImg) {
+      const body = { prompt: t };
+      if (editImg) { try { body.image = await shrinkForEdit(imageData); } catch { body.image = imageData; } }
+      const r = await post('/api/image', body);
       if (window.__setUsage) window.__setUsage(r.__left, r.__limit);
       let good = '';
       if (r.data) {
@@ -399,6 +405,9 @@ async function send(opts) {
         if (good) break;
       }
       cur.msgs.push(good ? { role: 'assistant', img: good } : { role: 'assistant', content: r.error || 'تعذر توليد الصورة دلوقتي. جرب تاني بعد شوية.' });
+      // An edit result becomes the picture the next instruction works on, so "وبعدين خليها ليل"
+      // edits the picture you just got instead of starting again from the original.
+      if (editImg && good) { imageData = good; fileName = 'نسخة معدّلة'; const c2 = $('#filechip'); if (c2) { c2.hidden = false; c2.innerHTML = '🖼 نسخة معدّلة <button type="button">✕</button>'; c2.querySelector('button').onclick = () => { imageData = ''; c2.hidden = true; }; } }
       imgOn = false; if ($('#img')) $('#img').classList.remove('on'); // back to normal chat after one image
     } else {
       const m = { id: uid(), role: 'assistant', content: '', sources: [], ts: Date.now(), answers: userMsg.id }; let started = false;
@@ -610,6 +619,25 @@ document.addEventListener('click', e => {
 });
 
 // Chat routes plain image requests to image generation automatically (the ð¨ button still works). No model call.
+// Does the sentence ask for a change to the attached picture? "شيل الراجل من الصورة" is an edit;
+// "إيه ده؟" is a question about it and must stay analysis. Only consulted when a photo is attached.
+function editIntent(t) {
+  const s = String(t || '').trim();
+  if (!s || s.length > 400) return false;
+  if (/^(ايه|إيه|اي|إي|هو|هي)\s+(ده|دي|دا)/.test(s)) return false;
+  return /(عدّل|عدل|غيّر|تغيير|شيل|احذف|امسح|إزالة|ازالة|ضيف|أضف|اضف|حط|خلي|خلّي|حول|حوّل|لون|خلفي|وضح|حسّن|حسن|جود|ريتوش|فلتر|ستايل|بدّل|بدل|كبّر|كبر|صغّر|صغر|زوّد|زود|قلّل|قلل|اعملها|قص|اقص|قصها|دمج|اطمس|احجب|بلور|رخّم)/.test(s)
+    || /\b(remove|delete|change|replace|edit|make it|add|turn|restyle|upscale|blur|crop|extend)\b/i.test(s);
+}
+// FLUX.2 [klein] refuses any input image 512px or larger, so the browser sends 500px on the long side.
+async function shrinkForEdit(dataUrl) {
+  const im = new Image(); im.src = dataUrl; await im.decode();
+  const k = Math.min(1, 500 / Math.max(im.width, im.height));
+  const c = document.createElement('canvas');
+  c.width = Math.max(1, Math.round(im.width * k)); c.height = Math.max(1, Math.round(im.height * k));
+  c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
+  return c.toDataURL('image/jpeg', 0.92);
+}
+
 function imgDetect(t) {
   if (t.length > 400) return false;
   return /(^|\s)(ارسم|ارسمي|ارسملي|ارسم لي|صمم لي صورة|صممي صورة)(\s|$)/.test(t)
