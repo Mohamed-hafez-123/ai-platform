@@ -33,8 +33,14 @@
     '<button type="button" id="pcreate" class="genbtn">✨ إنشاء المشروع</button><div id="pmsg" class="hint"></div><div id="pplan" class="hint"></div>' +
     '<div class="sty-h">مشاريعك</div><div id="plist" class="facts"><div>مفيش مشاريع لسه.</div></div>' +
     '</div></section>');
+  const projDet = mk('<section id="projDetScr" class="view" hidden><div class="vhead">' + back + '<b id="pdt">مشروع</b><span></span></div><div class="vbody">' +
+    '<div class="hint" id="pdstat"></div>' +
+    '<div class="sty-h">ملفات المشروع</div><div id="pdfiles" class="facts"><div>مفيش ملفات بعد.</div></div>' +
+    '<div class="pbox"><b>أمر التشغيل</b><textarea id="pdcmd" rows="2">node index.js</textarea></div>' +
+    '<button type="button" id="pdrun" class="genbtn">▶ شغّل الأمر</button><div id="pdout" class="hint"></div>' +
+    '</div></section>');
   const tabs = mk('<nav id="tabs" hidden><button type="button" data-t="home" class="on"><i data-ic="home"></i>الرئيسية</button><button type="button" data-t="chat"><i data-ic="chat"></i>المحادثات</button><button type="button" data-t="lib"><i data-ic="grid"></i>المكتبة</button><button type="button" data-t="set"><i data-ic="gear"></i>الإعدادات</button></nav>');
-  main.append(hub, img, lib, proj, tabs);
+  main.append(hub, img, lib, proj, projDet, tabs);
   // suggestion chips live in the hub now (the home screen is clean like the mockup)
   if (window.fillIcons) fillIcons();
   const chipBox = $('#chips'); if (chipBox) { chipBox.hidden = false; chipBox.classList.add('hubchips'); hub.querySelector('.vbody').append(chipBox); }
@@ -66,7 +72,7 @@
     save(); render(); zoom.hidden = true; zref = null; gallery();
   };
 
-  const views = { hub, img, lib, proj };
+  const views = { hub, img, lib, proj, projDet };
   let style = '';
   function view(n) {
     Object.entries(views).forEach(([k, el]) => el.hidden = k !== n);
@@ -78,7 +84,11 @@
     if (window.side) try { side(false); } catch {}
   }
   window.showView = view;
-  document.querySelectorAll('.vback').forEach(b => b.onclick = () => view('chat'));
+  document.querySelectorAll('.vback').forEach(b => b.onclick = () => {
+    // From a project's detail page, back goes to the projects list, not all the way to chat.
+    if (b.closest('#projDetScr')) return view('proj');
+    view('chat');
+  });
   const click = id => { const e = $(id); if (e) e.click(); };
   hub.querySelectorAll('[data-go]').forEach(b => b.onclick = () => {
     const g = b.dataset.go;
@@ -114,8 +124,12 @@
     if (!projects || !projects.length) { box.innerHTML = '<div>مفيش مشاريع لسه. اكتب فكرة فوق وابدأ.</div>'; return; }
     box.innerHTML = '';
     projects.forEach(function (p) {
-      const row = document.createElement('div');
+      const row = document.createElement('button');
+      row.type = 'button';
+      row.className = 'dr-item';
+      row.style.textAlign = 'right';
       row.textContent = (p.name || 'مشروع') + ' · ' + (p.status === 'planned' ? 'مخطط' : (p.status || ''));
+      row.onclick = function () { projOpen(p.id); };
       box.appendChild(row);
     });
   }
@@ -127,6 +141,43 @@
     if (msg) msg.textContent = r.body.count ? ('عندك ' + r.body.count + ' مشروع.') : '';
     projRenderList(r.body.projects);
   }
+  // Opening a project shows what is really saved for it (files from the database, nothing invented),
+  // and running a command returns the machine's own output or the real error.
+  let projCur = null;
+  async function projOpen(id) {
+    projCur = id;
+    const r = await projApi({ action: 'get', id: id });
+    if (!r.body || !r.body.ok) { const m = $('#pmsg'); if (m) m.textContent = (r.body && r.body.error) || 'مش قادر أفتح المشروع.'; return; }
+    const t = $('#pdt'); if (t) t.textContent = r.body.project.name || 'مشروع';
+    const st = $('#pdstat'); if (st) st.textContent = 'الحالة: ' + (r.body.project.status || '') + ' · النوع: ' + (r.body.project.engine || '');
+    const fb = $('#pdfiles');
+    if (fb) {
+      fb.innerHTML = '';
+      if (!r.body.files || !r.body.files.length) { fb.innerHTML = '<div>مفيش ملفات محفوظة للمشروع ده لسه.</div>'; }
+      else (r.body.files || []).forEach(function (f) {
+        const d = document.createElement('div');
+        d.textContent = f.path + ' · ' + (f.bytes || 0) + ' بايت';
+        fb.appendChild(d);
+      });
+    }
+    const out = $('#pdout'); if (out) out.textContent = '';
+    view('projDet');
+  }
+  const pdrun = $('#pdrun');
+  if (pdrun) pdrun.onclick = async function () {
+    if (!projCur) return;
+    const cmd = ($('#pdcmd') && $('#pdcmd').value || '').trim();
+    const out = $('#pdout');
+    if (!cmd) { if (out) out.textContent = 'اكتب الأمر الأول.'; return; }
+    pdrun.disabled = true;
+    if (out) out.textContent = 'بشغّل جوه ماكينة معزولة...';
+    const r = await projApi({ action: 'run', id: projCur, command: cmd });
+    pdrun.disabled = false;
+    if (!r.body || !r.body.ok) { if (out) out.textContent = (r.body && r.body.error) || 'التشغيل فشل.'; return; }
+    const run = r.body.run || {};
+    if (out) out.textContent = 'الخروج: ' + run.exitCode + ' · ' + run.ms + 'ms · متبقي ' + r.body.left + ' أمر النهاردة\n' + (run.output || '(مفيش ناتج)');
+  };
+
   const pcreateBtn = $('#pcreate');
   if (pcreateBtn) pcreateBtn.onclick = async function () {
     const idea = ($('#pidea') && $('#pidea').value || '').trim();
