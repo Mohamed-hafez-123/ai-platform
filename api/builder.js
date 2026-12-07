@@ -1142,16 +1142,14 @@ export default async function handler(req, res) {
     });
   }
 
-  // تقييم الجودة: كل بند بيقيس حاجة في ملفات المشروع نفسها، والنقطة نسبة البنود اللي عدّت.
-  if (action === 'quality') {
-    const id = String(body.id || '');
-    if (!/^[0-9a-f-]{36}$/i.test(id)) return res.status(400).json({ ok: false, error: 'معرّف المشروع غلط' });
-    const files = (await codeFiles(id)) || [];
-    if (!files.length) return res.status(400).json({ ok: false, error: 'مفيش ملفات في المشروع ده' });
-    const html = files.filter(f => /\.html?$/i.test(f.path));
-    const js = files.filter(f => /\.(js|mjs)$/i.test(f.path));
-    const css = files.filter(f => /\.css$/i.test(f.path));
-    const all = files.map(f => String(f.content == null ? '' : f.content));
+  // تقييم الجودة: بنود بتتقاس على ملفات المشروع نفسه (نفس الدالة بتستخدمها أداة الجودة ووكيل المراجع).
+  const qualityScore = (files) => {
+    const list = Array.isArray(files) ? files : [];
+    if (!list.length) return { ok: false, error: 'مفيش ملفات في المشروع ده' };
+    const html = list.filter(f => /\.html?$/i.test(f.path));
+    const js = list.filter(f => /\.(js|mjs)$/i.test(f.path));
+    const css = list.filter(f => /\.css$/i.test(f.path));
+    const all = list.map(f => String(f.content == null ? '' : f.content));
     const joined = all.join('\n');
     const bytes = all.reduce((n, c) => n + Buffer.byteLength(c, 'utf8'), 0);
     const checks = [];
@@ -1169,14 +1167,22 @@ export default async function handler(req, res) {
     add(!/TODO|FIXME/.test(joined), 'مفيش TODO أو FIXME سايبة في الكود', '');
     add(!/console\.log\(/.test(joined), 'مفيش console.log سايبة', '');
     add(!/(api[_-]?key|secret|password)\s*[:=]\s*['"][^'"]{8,}/i.test(joined), 'مفيش مفاتيح أو كلمات سر مكتوبة في الكود', '');
-    add(files.length >= 3, 'المشروع فيه 3 ملفات أو أكتر', files.length + ' ملف');
+    add(list.length >= 3, 'المشروع فيه 3 ملفات أو أكتر', list.length + ' ملف');
     add(bytes > 0 && bytes < 400000, 'حجم المشروع معقول', Math.round(bytes / 1024) + ' كيلوبايت');
     const passed = checks.filter(c => c.ok).length;
-    const score = Math.round((passed / checks.length) * 100);
-    return res.json({
-      ok: true, score, passed, total: checks.length, checks,
+    return {
+      ok: true, score: Math.round((passed / checks.length) * 100), passed, total: checks.length, checks,
       honest: 'كل بند هنا اتقاس على ملفات المشروع نفسها. مش تقييم لموديل ولا رأي في التصميم.',
-    });
+    };
+  };
+
+  if (action === 'quality') {
+    const id = String(body.id || '');
+    if (!/^[0-9a-f-]{36}$/i.test(id)) return res.status(400).json({ ok: false, error: 'معرّف المشروع غلط' });
+    const files = (await codeFiles(id)) || [];
+    const q = qualityScore(files);
+    if (!q.ok) return res.status(400).json(q);
+    return res.json(q);
   }
 
   // الصفوف الحقيقية: بتتقرا وتتكتب في builder_db_rows، والحماية بتاعة RLS هي اللي بتعزل المستخدمين.
@@ -1278,6 +1284,167 @@ export default async function handler(req, res) {
 
   // مصمم تسجيل الدخول: بيكتب ملفات دخول جاهزة (صفحة + كود + شرح) بنفس اختيار المستخدم.
   // ده كود بداية حقيقي في المشروع — مش سيرفر مصادقة شغال، والشرح بيقول كده بصراحة.
+  // ---- الوكلاء المتخصصون: كل وكيل بيشغّل أداة حقيقية على ملفات المشروع ويسجّل نتيجته في اللوحة ----
+  // مفيش موديل ولا مفتاح في المسار ده: كل وكيل بيشتغل على الملفات المحفوظة فعلًا وبس.
+  const AGENT_NAMES = {
+    pm: 'مدير المشروع', research: 'وكيل البحث', arch: 'المعماري', design: 'المصمم', dev: 'المطوّر',
+    db: 'قاعدة البيانات', tester: 'المختبر', security: 'الأمان', perf: 'الأداء', reviewer: 'المراجع',
+  };
+  // فحص الملفات: نفس الحاجات اللي بتتقاس في تبويب الاختبارات، بس على السيرفر.
+  const fileChecks = (files) => {
+    const out = [];
+    const paths = new Set(files.map(f => String(f.path)));
+    files.forEach(function (f) {
+      const code = String(f.content == null ? '' : f.content);
+      const name = String(f.path);
+      if (!code.trim()) { out.push({ ok: false, file: name, what: 'الملف فاضي' }); return; }
+      if (/\.json$/i.test(name)) {
+        try { JSON.parse(code); out.push({ ok: true, file: name, what: 'JSON سليم' }); }
+        catch (e) { out.push({ ok: false, file: name, what: 'JSON فيه خطأ: ' + String((e && e.message) || e).slice(0, 80) }); }
+      }
+      if (/\.(js|mjs)$/i.test(name)) {
+        try { new Function(code); out.push({ ok: true, file: name, what: 'الجافاسكريبت بيتقرا صح' }); }
+        catch (e) { out.push({ ok: false, file: name, what: 'خطأ في الجافاسكريبت: ' + String((e && e.message) || e).slice(0, 80) }); }
+      }
+      if (/\.css$/i.test(name)) {
+        const open = (code.match(/{/g) || []).length, close = (code.match(/}/g) || []).length;
+        out.push(open === close ? { ok: true, file: name, what: 'الأقواس متوازنة' } : { ok: false, file: name, what: 'أقواس مش متوازنة (' + open + ' فتح، ' + close + ' قفل)' });
+      }
+      if (/\.html?$/i.test(name)) {
+        const refs = (code.match(/(?:src|href)=["'](?!https?:|mailto:|tel:|#|data:)([^"']+)["']/gi) || [])
+          .map(x => x.replace(/^(?:src|href)=["']/i, '').replace(/["']$/, '').replace(/^\.\//, '').split('?')[0].split('#')[0]);
+        const missing = refs.filter(r => r && !paths.has(r) && !r.endsWith('/'));
+        if (missing.length) out.push({ ok: false, file: name, what: 'بيشاور على ملفات مش موجودة: ' + missing.slice(0, 4).join(', ') });
+        else out.push({ ok: true, file: name, what: refs.length ? 'كل الملفات اللي بيشاور عليها موجودة' : 'مفيش ملفات محلية بيشاور عليها' });
+      }
+    });
+    return out;
+  };
+
+  if (action === 'agentRun') {
+    const id = String(body.id || '');
+    if (!/^[0-9a-f-]{36}$/i.test(id)) return res.status(400).json({ ok: false, error: 'معرّف المشروع غلط' });
+    const role = String(body.role || '');
+    if (!AGENT_NAMES[role]) return res.status(400).json({ ok: false, error: 'وكيل مش معروف' });
+    const name = AGENT_NAMES[role];
+    if (role === 'research') {
+      return res.json({
+        ok: false, unsupported: true, role, name,
+        why: 'الوكيل ده محتاج بحث خارجي أو موديل، والخطة من غير موديل ومفتاح. مش هيطلع حاجة حقيقية من ملفات المشروع لوحده، فسايبه بدل ما يطلع كلام عام.',
+      });
+    }
+    const pj = await rest('builder_projects?id=eq.' + id + '&select=id,name,idea&limit=1');
+    const pjRows = await pj.json().catch(() => null);
+    if (!pj.ok || !Array.isArray(pjRows) || !pjRows[0]) return res.status(404).json({ ok: false, error: 'المشروع مش موجود' });
+    const project = pjRows[0];
+    const files = (await codeFiles(id)) || [];
+    const lines = [];
+    let title = '';
+    let added = 0;
+
+    if (role === 'arch') {
+      const a = architecture(project.idea, files);
+      a.layers.forEach(l => lines.push('طبقة «' + l.name + '»: ' + l.files.length + ' ملف — ' + l.files.slice(0, 4).join(', ')));
+      (a.gaps || []).forEach(g => lines.push('فجوة: ' + g));
+      title = 'وكيل المعماري: ' + a.layers.length + ' طبقات، ' + (a.gaps || []).length + ' فجوة';
+    } else if (role === 'design') {
+      const tk = await rest('builder_files?project_id=eq.' + id + '&path=eq.' + encodeURIComponent('design/tokens.json') + '&select=content&limit=1');
+      const trows = await tk.json().catch(() => null);
+      if (!tk.ok || !Array.isArray(trows) || !trows[0]) {
+        return res.json({ ok: false, role, name, why: 'مفيش ملف تصميم في المشروع (design/tokens.json). اضغط «ولّد التصميم» الأول، وبعدها شغّل الوكيل.' });
+      }
+      let tokens = null;
+      try { tokens = JSON.parse(trows[0].content || '{}'); } catch { tokens = null; }
+      const rev = designReview(tokens);
+      if (!rev.ok) return res.json({ ok: false, role, name, why: rev.error || 'مش قادر أقرا ملف التصميم' });
+      rev.checks.forEach(c => lines.push(c.name + ': تباين ' + c.ratio.toFixed(2) + ' (الحد ' + c.min + ') ' + (c.ratio >= c.min ? '✅' : '❌')));
+      (rev.issues || []).forEach(x => lines.push('ملاحظة: ' + (x.name || '') + ' — ' + (x.why || '')));
+      title = 'وكيل المصمم: ' + rev.checks.filter(c => c.ratio >= c.min).length + ' من ' + rev.checks.length + ' فحص تباين سليم';
+    } else if (role === 'dev') {
+      const fix = autofix(files);
+      (fix.applied || []).forEach(x => lines.push('اتصلّح: ' + (typeof x === 'string' ? x : (x.what || x.path || ''))));
+      if (!fix.files || !fix.files.length) lines.push(fix.honest || 'مفيش حاجة ليها إصلاح واحد صح في الملفات دي.');
+      else {
+        const rowsW = fix.files.map(f => ({ project_id: id, path: f.path, content: f.content, bytes: Buffer.byteLength(f.content, 'utf8') }));
+        const w = await rest('builder_files?on_conflict=project_id,path', {
+          method: 'POST', headers: { Prefer: 'resolution=merge-duplicates,return=minimal' }, body: JSON.stringify(rowsW),
+        });
+        if (!w.ok) return res.status(502).json({ ok: false, error: 'مش قادر أكتب الإصلاحات دلوقتي' });
+        await touchProject(id);
+        lines.push('اتكتبوا في المشروع: ' + rowsW.map(r => r.path).join(', '));
+      }
+      title = 'وكيل المطوّر: ' + ((fix.applied || []).length) + ' إصلاح اتطبّق';
+    } else if (role === 'db') {
+      const sc = await rest('builder_files?project_id=eq.' + id + '&path=eq.' + encodeURIComponent('db/schema.sql') + '&select=content&limit=1');
+      const srows = await sc.json().catch(() => null);
+      const schema = (sc.ok && Array.isArray(srows) && srows[0]) ? String(srows[0].content || '') : '';
+      const created = (schema.match(/create\s+table[^\(]*\(/gi) || []).length;
+      lines.push(schema ? 'ملف db/schema.sql فيه ' + created + ' جدول مكتوب.' : 'مفيش ملف db/schema.sql في المشروع لسه.');
+      const tb = await rest('builder_db_tables?project_id=eq.' + id + '&select=id,name,columns&limit=20');
+      const trows2 = await tb.json().catch(() => null);
+      if (!tb.ok) lines.push(DB_NEED);
+      else if (!Array.isArray(trows2) || !trows2.length) lines.push('مفيش جداول مربوطة بقاعدة البيانات. اكتب الجداول في «قاعدة البيانات» واحفظ.');
+      else {
+        for (const t2 of trows2) {
+          const cnt = await rest('builder_db_rows?table_id=eq.' + t2.id + '&select=id&limit=1000');
+          const crows = await cnt.json().catch(() => null);
+          const n = Array.isArray(crows) ? crows.length : 0;
+          lines.push('جدول ' + t2.name + ': ' + (Array.isArray(t2.columns) ? t2.columns.length : 0) + ' عمود، ' + n + ' صف في القاعدة');
+        }
+      }
+      title = 'وكيل قاعدة البيانات: ' + ((Array.isArray(trows2) ? trows2.length : 0)) + ' جدول مربوط';
+    } else if (role === 'tester') {
+      const res2 = fileChecks(files);
+      if (!res2.length) return res.json({ ok: false, role, name, why: 'المشروع مفيهوش ملفات تتفحص.' });
+      res2.forEach(r => lines.push((r.ok ? '✅ ' : '❌ ') + r.file + ' — ' + r.what));
+      const bad = res2.filter(r => !r.ok).length;
+      title = 'وكيل المختبر: ' + (res2.length - bad) + ' فحص نجح، ' + bad + ' فشل';
+    } else if (role === 'security') {
+      const s = security(files);
+      if (!s.ok) return res.json({ ok: false, role, name, why: s.error || 'مش قادر أفحص' });
+      (s.findings || []).forEach(f => lines.push(f.level + ' — ' + f.file + ':' + f.line + ' — ' + f.what));
+      if (!(s.findings || []).length) lines.push('مفيش أي نمط خطر معروف في الملفات دي.');
+      title = 'وكيل الأمان: ' + s.counts.danger + ' خطر، ' + s.counts.warn + ' تحذير (تقييم ' + s.score + ')';
+    } else if (role === 'perf') {
+      const p = perf(files);
+      if (!p.ok) return res.json({ ok: false, role, name, why: p.error || 'مش قادر أقيس' });
+      lines.push('الحجم الكلي: ' + p.counts.kb + ' كيلوبايت في ' + p.counts.files + ' ملف');
+      if (p.counts.biggest) lines.push('أكبر ملف: ' + p.counts.biggest.path + ' (' + Math.round(p.counts.biggest.bytes / 1024) + ' كيلوبايت)');
+      lines.push('صور من غير alt: ' + p.counts.imgNoAlt + ' · ملفات خارجية: ' + p.counts.external + ' · ستايل مباشر: ' + p.counts.inlineStyles);
+      (p.findings || []).forEach(x => lines.push('ملاحظة: ' + x));
+      title = 'وكيل الأداء: تقييم ' + p.score + ' (' + p.counts.kb + ' كيلوبايت)';
+    } else if (role === 'reviewer') {
+      const q = qualityScore(files);
+      if (!q.ok) return res.json({ ok: false, role, name, why: q.error || 'مش قادر أراجع' });
+      q.checks.forEach(c => lines.push((c.ok ? '✅ ' : '❌ ') + c.label + (c.detail ? ' — ' + c.detail : '')));
+      title = 'وكيل المراجع: ' + q.passed + ' من ' + q.total + ' (تقييم ' + q.score + ')';
+    } else if (role === 'pm') {
+      const gaps = [];
+      files.forEach(function (f) {
+        const code = String(f.content || '');
+        const todos = (code.match(/\b(TODO|FIXME)\b[^\n]{0,80}/g) || []);
+        todos.slice(0, 6).forEach(t => gaps.push({ title: String(f.path) + ': ' + t.replace(/\s+/g, ' ').slice(0, 120) }));
+      });
+      fileChecks(files).filter(r => !r.ok).forEach(r => gaps.push({ title: 'إصلاح ' + r.file + ': ' + r.what }));
+      if (!gaps.length) return res.json({ ok: true, role, name, title: 'وكيل مدير المشروع: مفيش فجوات', lines: ['مفيش TODO/FIXME ولا فحص فاشل في الملفات دي — مفيش مهام جديدة تتحط.'], added: 0 });
+      const tasks = (await readTasks(id)) || [];
+      const have = new Set(tasks.map(t => String(t.title || '')));
+      const fresh = gaps.filter(g => !have.has(g.title)).slice(0, 20);
+      fresh.forEach(function (g, i) { tasks.push({ id: 'ag' + Date.now().toString(36) + i, title: g.title.slice(0, 200), status: 'new' }); });
+      const w = await writeTasks(id, tasks);
+      if (!w.ok) return res.status(502).json({ ok: false, error: 'مش قادر أحفظ المهام' });
+      added = fresh.length;
+      fresh.forEach(g => lines.push('مهمة جديدة: ' + g.title));
+      title = 'وكيل مدير المشروع: ' + added + ' مهمة جديدة في اللوحة';
+    }
+
+    // النتيجة بتتسجّل في لوحة المشروع كصف مكتمل، فتبقى موجودة بعد ما تقفل الصفحة.
+    const tasks = (await readTasks(id)) || [];
+    tasks.push({ id: 'run-' + role + '-' + Date.now().toString(36), title: title.slice(0, 200), status: 'done' });
+    await writeTasks(id, tasks);
+    return res.json({ ok: true, role, name, title, lines: lines.slice(0, 40), added, tasks: tasks.length });
+  }
+
   if (action === 'authGen') {
     const id = String(body.id || '');
     if (!/^[0-9a-f-]{36}$/i.test(id)) return res.status(400).json({ ok: false, error: 'معرّف المشروع غلط' });

@@ -555,39 +555,60 @@
   };
 
   // ---- 8) الوكلاء المتخصصون ------------------------------------------------------------------
-  // Each role opens a chat already carrying that role's instructions. The screen says exactly that:
-  // these are role presets, not processes that run on their own.
-  const ROLES = [
-    { k: 'data', n: 'محلل بيانات', ic: '📊', d: 'يقرأ جدول أو أرقام ويطلع منها الخلاصة والأخطاء.',
-      p: 'أنت محلل بيانات. لما أديك أرقام أو جدول، اطلع أهم 3 استنتاجات، واذكر أي مشكلة في البيانات (قيم ناقصة أو متضاربة)، ومتخترعش أرقام مش موجودة.' },
-    { k: 'writer', n: 'كاتب محتوى', ic: '✍️', d: 'يكتب بوست أو كابشن أو إيميل بنبرة تحددها.',
-      p: 'أنت كاتب محتوى بالعربي المصري. اسألني عن الشكل والنبرة لو مش واضحين، وبعدها اكتب النص جاهز للنسخ من غير مقدمات.' },
-    { k: 'code', n: 'مراجع كود', ic: '🧑‍💻', d: 'يراجع الكود ويقول الأخطاء والتحسينات المهمة.',
-      p: 'أنت مراجع كود. راجع الكود اللي هبعتلك، واذكر الأخطاء الحقيقية الأول، وبعدها تحسينات مختصرة، ومتكتبش الكود كله تاني إلا لو الفرق مهم.' },
-    { k: 'plan', n: 'مخطط مشاريع', ic: '🗂️', d: 'يحول فكرة لمهام ومراحل بمواعيد واقعية.',
-      p: 'أنت مخطط مشاريع. حوّل الفكرة لمهام صغيرة مرتبة بمراحل، وكل مهمة في سطر واحد، وقول أنهي مهمة تبدأ بيها وليه.' },
-    { k: 'study', n: 'مدرّس', ic: '📚', d: 'يشرح أي موضوع بمستوى يناسبك وبأمثلة.',
-      p: 'أنت مدرّس. اشرح الموضوع ببساطة وبأمثلة من الحياة، واسألني سؤال صغير في الآخر تتأكد إني فهمت.' },
-    { k: 'market', n: 'مساعد تسويق', ic: '📣', d: 'يقترح رسائل تسويقية وقنوات مناسبة.',
-      p: 'أنت مساعد تسويق. اقترح رسائل وقنوات مناسبة للمشروع اللي هقوله، ومتخترعش أرقام سوق أو نتائج مضمونة.' },
+  // كل وكيل بيشغّل أداة حقيقية على ملفات المشروع (نفس الأدوات اللي في التبويبات التانية) وبيسجّل
+  // نتيجته في لوحة المشروع. الوكيل اللي محتاج موديل مكتوب عليه كده بصراحة بدل ما يطلع كلام عام.
+  const AGENTS = [
+    { k: 'pm', n: 'مدير المشروع', ic: '🗂️', d: 'بيلاقي TODO وروابط مكسورة وفحوصات فاشلة في المشروع ويحوّلها مهام في اللوحة.' },
+    { k: 'research', n: 'وكيل البحث', ic: '🔎', d: 'محتاج بحث خارجي أو موديل — مش شغال من غير مفتاح.', off: true },
+    { k: 'arch', n: 'المعماري', ic: '🏗️', d: 'بيقرا ملفات المشروع ويطلع الطبقات والفجوات.' },
+    { k: 'design', n: 'المصمم', ic: '🎨', d: 'بيقيس تباين الألوان في design/tokens.json.' },
+    { k: 'dev', n: 'المطوّر', ic: '🧑‍💻', d: 'بيصلّح الأخطاء اللي ليها حل واحد صح وبيكتبها في الملفات.' },
+    { k: 'db', n: 'قاعدة البيانات', ic: '🗄️', d: 'جداول المشروع وأعمدتها وعدد صفوفها من القاعدة نفسها.' },
+    { k: 'tester', n: 'المختبر', ic: '🧪', d: 'بيفحص الملفات: JSON وJS وCSS وHTML والروابط المحلية.' },
+    { k: 'security', n: 'الأمان', ic: '🔒', d: 'أسرار مكتوبة في الكود، eval، innerHTML بمتغير، وروابط http.' },
+    { k: 'perf', n: 'الأداء', ic: '⚡', d: 'أحجام الملفات والصور والملفات الخارجية والستايل المباشر.' },
+    { k: 'reviewer', n: 'المراجع', ic: '✅', d: 'تقييم جودة على بنود مقاسة من الملفات.' },
   ];
   TOOLS.agents = {
     body: function () {
-      return '<div class="hint">كل وكيل بيفتحلك محادثة ومعاها تعليمات الدور. مفيش وكيل بيشتغل لوحده من غيرك.</div>' +
-        '<div id="agList">' + ROLES.map((r) => '<div class="pbox"><b>' + r.ic + ' ' + esc(r.n) + '</b><div class="hint">' + esc(r.d) + '</div>' +
-          '<button type="button" class="ghost" data-k="' + r.k + '">ابدأ مع ' + esc(r.n) + '</button></div>').join('') + '</div>';
+      return '<div class="hint">كل وكيل بيشتغل على آخر مشروع فتحته، بأدوات حقيقية على ملفاته، ونتيجته بتتسجّل في لوحة المشروع. مفيش موديل ولا مفتاح في المسار ده.</div>' +
+        '<div id="agList">' + AGENTS.map((r) => '<div class="pbox"><b>' + r.ic + ' ' + esc(r.n) + '</b><div class="hint">' + esc(r.d) + '</div>' +
+          (r.off
+            ? '<div class="hint">⛔ مش شغال من غير موديل</div>'
+            : '<button type="button" class="genbtn" data-r="' + r.k + '">▶ شغّله على المشروع</button>') +
+          '<div class="hint" id="agm-' + r.k + '"></div><div id="ago-' + r.k + '"></div></div>').join('') + '</div>';
     },
     bind: function () {
-      document.querySelectorAll('#agList [data-k]').forEach((b) => {
-        b.onclick = function () {
-          const r = ROLES.find((x) => x.k === b.dataset.k);
-          if (!r) return;
-          if (window.showView) window.showView('chat');
-          const q = document.querySelector('#q');
-          if (q) {
-            q.value = r.p + '\n\nمهمتي: ';
-            q.dispatchEvent(new Event('input', { bubbles: true }));
-            try { q.focus(); } catch (e) {}
+      const api = async (payload) => {
+        const h = { 'Content-Type': 'application/json', ...(window.authHdr ? await window.authHdr() : {}) };
+        const r = await fetch(window.apiUrl ? window.apiUrl('/api/builder') : '/api/builder', { method: 'POST', headers: h, body: JSON.stringify(payload) });
+        return { status: r.status, body: await r.json().catch(() => ({})) };
+      };
+      document.querySelectorAll('#agList [data-r]').forEach((b) => {
+        b.onclick = async function () {
+          let pid = null;
+          try { pid = localStorage.projLast || null; } catch (e) {}
+          const msg = document.getElementById('agm-' + b.dataset.r);
+          const out = document.getElementById('ago-' + b.dataset.r);
+          if (!pid) { if (msg) msg.textContent = 'افتح مشروع الأول من «مشاريعي».'; return; }
+          b.disabled = true;
+          if (msg) msg.textContent = 'بيشتغل على ملفات المشروع...';
+          if (out) out.innerHTML = '';
+          let r;
+          try { r = await api({ action: 'agentRun', id: pid, role: b.dataset.r }); }
+          catch (e) { b.disabled = false; if (msg) msg.textContent = 'مش قادر أوصل للسيرفر.'; return; }
+          b.disabled = false;
+          const v = r.body || {};
+          if (!v.ok) { if (msg) msg.textContent = v.why || v.error || 'الوكيل مش قادر يشتغل دلوقتي.'; return; }
+          if (msg) msg.textContent = 'خلص: ' + (v.title || '');
+          if (out) {
+            out.innerHTML = '';
+            (v.lines || []).forEach((t) => {
+              const d = document.createElement('div');
+              d.className = 'hint';
+              d.textContent = t;
+              out.appendChild(d);
+            });
           }
         };
       });
