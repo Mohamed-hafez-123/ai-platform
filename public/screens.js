@@ -1116,16 +1116,17 @@
       try { el.scrollIntoView({ block: 'start' }); } catch (e) {}
       return true;
     };
-    if (!projCur) {
+    let pid = projCur;
+    if (!pid) {
       const r = await projApi({ action: 'list' });
       const list = (r.body && r.body.projects) || [];
       if (!list.length) { toast('اعمل مشروع الأول من «مشاريعي» وبعدها ارجع للأداة دي.'); return; }
-      window.openProject(list[0].id);
-      await new Promise(function (res) { setTimeout(res, 1400); });
-    } else {
-      if (window.showView) window.showView('proj');
-      await new Promise(function (res) { setTimeout(res, 350); });
+      pid = list[0].id;
     }
+    // openProject() is what actually puts the project screen on top; view('proj') alone leaves the
+    // projects list showing, which made the jump look like nothing happened.
+    await window.openProject(pid);
+    await new Promise(function (res) { setTimeout(res, 900); });
     jump();
   };
 
