@@ -170,6 +170,7 @@
     { t: 'مولّد QR', ic: 'grid', fn: () => window.openTool && window.openTool('qr') },
     { t: 'مكتبة الأصول', ic: 'image', soon: 'مكتبة الأصول' },
     { t: 'التصدير والتوثيق', ic: 'file', fn: () => window.openTool && window.openTool('export') },
+    { t: 'الاختبارات الآلية', ic: 'code', fn: () => window.openTool && window.openTool('tests') },
     { t: 'مركز النشر', ic: 'web', soon: 'مركز النشر' },
     { t: 'استوديو الملاحظات', ic: 'chat', soon: 'استوديو الملاحظات' },
     { t: 'السبورة', ic: 'grid', soon: 'السبورة' },

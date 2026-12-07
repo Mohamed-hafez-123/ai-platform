@@ -28,6 +28,7 @@
     content: ['استوديو المحتوى', '✍️'],
     agents: ['الوكلاء المتخصصون', '🤖'],
     export: ['التصدير والتوثيق', '📦'],
+    tests: ['الاختبارات الآلية', '🧪'],
   };
 
   const TOOLS = {};
@@ -699,6 +700,107 @@
       };
     },
   };
+
+  // ---- 10) الاختبارات الآلية ------------------------------------------------------------------
+  // Real checks on the project's own saved files, run here: JSON parses, JS compiles (compiled, not
+  // executed), CSS braces balance, HTML tags close, local links point at files that exist, and the
+  // preview actually builds. Every line is a check that ran, not a promise that it would pass.
+  TOOLS.tests = {
+    body: function () {
+      return '<div class="hint">بيشتغل على آخر مشروع فتحته، وبيختبر الملفات المحفوظة فعلًا.</div>' +
+        '<button type="button" id="tsGo" class="genbtn">🧪 شغّل الاختبارات</button>' +
+        '<div id="tsMsg" class="hint"></div><div id="tsOut"></div>';
+    },
+    bind: function () {
+      const api = async (payload) => {
+        const h = { 'Content-Type': 'application/json', ...(window.authHdr ? await window.authHdr() : {}) };
+        const r = await fetch(window.apiUrl ? window.apiUrl('/api/builder') : '/api/builder', { method: 'POST', headers: h, body: JSON.stringify(payload) });
+        return { status: r.status, body: await r.json().catch(() => ({})) };
+      };
+      const go = $('#tsGo');
+      if (!go) return;
+      go.onclick = async function () {
+        let pid = null; try { pid = localStorage.projLast || null; } catch (e) {}
+        if (!pid) { say('#tsMsg', 'افتح مشروع الأول من «مشاريعي».'); return; }
+        go.disabled = true; say('#tsMsg', 'بختبر...');
+        const out = $('#tsOut'); out.innerHTML = '';
+        const res = [];
+        const r = await api({ action: 'get', id: pid });
+        if (!r.body || !r.body.ok) { go.disabled = false; say('#tsMsg', (r.body && r.body.error) || 'مش قادر أجيب الملفات.'); return; }
+        const files = (r.body.files || []).filter((f) => !String(f.path).endsWith('/'));
+        if (!files.length) { go.disabled = false; say('#tsMsg', 'المشروع مفيهوش ملفات تختبرها.'); return; }
+        const paths = new Set(files.map((f) => f.path));
+        const contents = {};
+        for (const f of files) {
+          const one = await api({ action: 'readFile', id: pid, path: f.path });
+          contents[f.path] = (one.body && one.body.ok) ? String(one.body.content || '') : '';
+        }
+        files.forEach(function (f) {
+          const code = contents[f.path];
+          const name = f.path;
+          if (!code.trim()) res.push({ ok: false, file: name, what: 'الملف فاضي' });
+          if (/\.json$/i.test(name)) {
+            try { JSON.parse(code); res.push({ ok: true, file: name, what: 'JSON سليم' }); }
+            catch (e) { res.push({ ok: false, file: name, what: 'JSON فيه خطأ: ' + String(e.message || e).slice(0, 80) }); }
+          }
+          if (/\.(js|mjs)$/i.test(name)) {
+            try { new Function(code); res.push({ ok: true, file: name, what: 'الجافاسكريبت بيتقرا صح' }); }
+            catch (e) { res.push({ ok: false, file: name, what: 'خطأ في الجافاسكريبت: ' + String(e.message || e).slice(0, 80) }); }
+          }
+          if (/\.css$/i.test(name)) {
+            const open = (code.match(/{/g) || []).length, close = (code.match(/}/g) || []).length;
+            res.push(open === close ? { ok: true, file: name, what: 'الأقواس متوازنة' } : { ok: false, file: name, what: 'أقواس مش متوازنة (' + open + ' فتح، ' + close + ' قفل)' });
+          }
+          if (/\.html?$/i.test(name)) {
+            const bad = htmlUnclosed(code);
+            res.push(bad.length ? { ok: false, file: name, what: 'وسم مش مقفول: ' + bad.slice(0, 3).join(', ') } : { ok: true, file: name, what: 'كل الوسوم مقفولة' });
+            const refs = localRefs(code).filter((x) => !paths.has(x.replace(/^\.\//, '')));
+            if (refs.length) res.push({ ok: false, file: name, what: 'بيشاور على ملفات مش موجودة: ' + refs.slice(0, 4).join(', ') });
+            else if (localRefs(code).length) res.push({ ok: true, file: name, what: 'كل الملفات اللي بيشاور عليها موجودة' });
+          }
+        });
+        const pv = await api({ action: 'preview', id: pid });
+        res.push(pv.body && pv.body.ok
+          ? { ok: true, file: 'المعاينة', what: 'بتتبني من ' + pv.body.entry + ' (' + pv.body.files + ' ملف)' }
+          : { ok: false, file: 'المعاينة', what: (pv.body && pv.body.error) || 'مش بتتبني' });
+        const pass = res.filter((x) => x.ok).length, fail = res.length - pass;
+        say('#tsMsg', pass + ' نجح · ' + fail + ' فشل');
+        out.appendChild(mk('<div class="facts"><div>' + (fail ? '⚠️ فيه ' + fail + ' مشكلة محتاجة تتصلح' : '✅ كل الاختبارات نجحت') + '</div></div>'));
+        res.forEach(function (x) {
+          out.appendChild(mk('<div class="pbox"><b>' + (x.ok ? '✅ ' : '❌ ') + esc(x.file) + '</b><div class="hint">' + esc(x.what) + '</div></div>'));
+        });
+        go.disabled = false;
+      };
+    },
+  };
+
+  const VOID_TAGS = new Set(['area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input', 'link', 'meta', 'param', 'source', 'track', 'wbr']);
+  function htmlUnclosed(code) {
+    const stack = [];
+    const re = /<\/?([a-zA-Z][a-zA-Z0-9-]*)\b[^>]*?(\/?)>/g;
+    let m;
+    const body = String(code).replace(/<!--[\s\S]*?-->/g, '');
+    while ((m = re.exec(body))) {
+      const tag = m[1].toLowerCase();
+      if (VOID_TAGS.has(tag) || m[2] === '/') continue;
+      if (m[0].charAt(1) === '/') {
+        const at = stack.lastIndexOf(tag);
+        if (at >= 0) stack.length = at; else stack.push('/' + tag);
+      } else stack.push(tag);
+    }
+    return stack.filter((t) => t.charAt(0) !== '/');
+  }
+  function localRefs(code) {
+    const out = [];
+    const re = /(?:src|href)\s*=\s*["']([^"'#?]+)["']/gi;
+    let m;
+    while ((m = re.exec(String(code)))) {
+      const v = m[1].trim();
+      if (!v || /^(https?:|\/\/|mailto:|tel:|data:|javascript:|#)/i.test(v)) continue;
+      out.push(v);
+    }
+    return out;
+  }
 
   // ---- screen + router ----------------------------------------------------------------------
   const scr = mk('<section id="toolScr" class="view" hidden><div class="vhead">' +
