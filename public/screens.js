@@ -80,8 +80,10 @@
     '<div class="sty-h" id="pbtasksH">المهام</div><div id="pbtasks" class="facts"><div>مفيش مهام بعد.</div></div>' +
     '<div class="sty-h" id="pbactH">النشاط</div><div id="pbact" class="facts"><div>مفيش نشاط بعد.</div></div>' +
     '</div></section>');
+  // كل المزايا: كل الأدوات والمزايا في شاشة واحدة مجموعات، عشان القايمة الجانبية تفضل قصيرة.
+  const allScr = mk('<section id="allScr" class="view" hidden><div class="vhead">' + back + '<b>كل المزايا</b><span></span></div><div class="vbody"><div id="allBody"></div></div></section>');
   const tabs = mk('<nav id="tabs" hidden><button type="button" data-t="home" class="on"><i data-ic="home"></i>الرئيسية</button><button type="button" data-t="chat"><i data-ic="chat"></i>المحادثات</button><button type="button" data-t="lib"><i data-ic="grid"></i>المكتبة</button><button type="button" data-t="set"><i data-ic="gear"></i>الإعدادات</button></nav>');
-  main.append(hub, img, lib, proj, projDet, board, tabs);
+  main.append(hub, img, lib, proj, projDet, board, allScr, tabs);
   // suggestion chips live in the hub now (the home screen is clean like the mockup)
   if (window.fillIcons) fillIcons();
   const chipBox = $('#chips'); if (chipBox) { chipBox.hidden = false; chipBox.classList.add('hubchips'); hub.querySelector('.vbody').append(chipBox); }
@@ -113,7 +115,7 @@
     save(); render(); zoom.hidden = true; zref = null; gallery();
   };
 
-  const views = { hub, img, lib, proj, projDet, pb: board };
+  const views = { hub, img, lib, proj, projDet, pb: board, all: allScr };
   // Later files (tools.js) add their own screen without editing this map.
   window.registerView = (k, el) => { views[k] = el; };
   let style = '';
@@ -126,6 +128,88 @@
     if (n === 'proj') projRender();
     if (window.side) try { side(false); } catch {}
   }
+  // كل ميزة موجودة في مكان واحد: المجموعات زي ما هي، وكل كارت بينفّذ نفس اللي كان الصف القديم
+  // بينفّذه (نفس الأزرار المخفية أو نفس الأداة)، فمفيش وظيفة اتشالت.
+  const ALL_FEATURES = [
+    { g: 'المحادثة والتحليل', items: [
+      { t: 'الوكيل الذكي', ic: 'agent', row: 'drAgent' },
+      { t: 'تحليل ملف', ic: 'file', row: 'drFile' },
+      { t: 'الملخص الذكي', ic: 'memory', tool: 'sum' },
+      { t: 'المكتبة', ic: 'grid', row: 'drLib' },
+      { t: 'محادثة جديدة', ic: 'chat', row: 'new' },
+    ] },
+    { g: 'المشاريع', items: [
+      { t: 'مشاريعي', ic: 'grid', row: 'drProj' },
+      { t: 'لوحة المشروع', ic: 'grid', row: 'drBoard' },
+      { t: 'لوحة المهام', ic: 'memory', row: 'drTasks' },
+      { t: 'مركز النشاط', ic: 'clock', row: 'drAct' },
+      { t: 'الاختبارات الآلية', ic: 'code', tool: 'tests' },
+      { t: 'التصدير والتوثيق', ic: 'file', tool: 'export' },
+      { t: 'محرر الكود', ic: 'code', row: 'drProj', note: 'داخل المشروع' },
+      { t: 'استوديو الملاحظات', ic: 'chat', row: 'drProj', note: 'داخل المشروع' },
+    ] },
+    { g: 'الإبداع', items: [
+      { t: 'مختبر الأفكار', ic: 'agent', tool: 'idea' },
+      { t: 'استوديو الألوان', ic: 'image', tool: 'color' },
+      { t: 'استوديو المحتوى', ic: 'file', tool: 'content' },
+      { t: 'إنشاء صورة', ic: 'image', row: 'drImg' },
+    ] },
+    { g: 'أدوات المطوّر', items: [
+      { t: 'منسّق الأكواد', ic: 'code', tool: 'fmt' },
+      { t: 'مكتبة الأكواد', ic: 'code', tool: 'snip' },
+      { t: 'مولّد QR', ic: 'grid', tool: 'qr' },
+      { t: 'الوكلاء المتخصصون', ic: 'agent', tool: 'agents' },
+      { t: 'مختبر API', ic: 'web', soon: true },
+    ] },
+    { g: 'إدارة', items: [
+      { t: 'فاحص المواقع', ic: 'web', soon: true },
+      { t: 'مكتبة الأصول', ic: 'image', soon: true },
+      { t: 'مركز النشر', ic: 'web', soon: true },
+      { t: 'السبورة', ic: 'grid', soon: true },
+      { t: 'مصمم الواجهات', ic: 'grid', soon: true },
+      { t: 'استوديو الهوية', ic: 'image', soon: true },
+      { t: 'استوديو العروض', ic: 'file', soon: true },
+    ] },
+  ];
+  function allRender() {
+    const box = $('#allBody'); if (!box) return;
+    box.innerHTML = '';
+    ALL_FEATURES.forEach(function (grp) {
+      const h = document.createElement('div');
+      h.className = 'sty-h';
+      h.textContent = grp.g;
+      box.appendChild(h);
+      const grid = document.createElement('div');
+      grid.className = 'allgrid';
+      grp.items.forEach(function (it) {
+        const c = document.createElement('button');
+        c.type = 'button';
+        c.className = 'allcard' + (it.soon ? ' soon' : '');
+        const ic = document.createElement('i');
+        ic.setAttribute('data-ic', it.ic || 'grid');
+        const t = document.createElement('b');
+        t.textContent = it.t;
+        c.appendChild(ic);
+        c.appendChild(t);
+        if (it.soon || it.note) {
+          const sm = document.createElement('small');
+          sm.textContent = it.soon ? 'قريبًا' : it.note;
+          c.appendChild(sm);
+        }
+        c.onclick = function () {
+          if (it.soon) return;
+          if (it.tool && window.openTool) { try { side(false); } catch (e) {} return window.openTool(it.tool); }
+          const row = it.row ? document.getElementById(it.row) : null;
+          if (row) row.click();
+        };
+        grid.appendChild(c);
+      });
+      box.appendChild(grid);
+    });
+    if (window.fillIcons) fillIcons();
+  }
+  window.openAllFeatures = function () { allRender(); view('all'); };
+
   window.showView = view;
   document.querySelectorAll('.vback').forEach(b => b.onclick = () => {
     // From a project's detail page, back goes to the projects list, not all the way to chat.
@@ -845,7 +929,7 @@
     if (sett) sett.before(dp);
   }
 
-  if (!wire('#drAll', () => view('hub'))) {
+  if (!wire('#drAll', () => window.openAllFeatures())) {
     const dh = document.createElement('button'); dh.type = 'button'; dh.className = 'dr-item'; dh.innerHTML = '<i data-ic="grid"></i><span>كل المزايا</span>';
     dh.onclick = () => view('hub');
     if (sett) sett.before(dh);
