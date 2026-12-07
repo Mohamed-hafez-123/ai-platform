@@ -818,6 +818,7 @@
         del.disabled = false;
         if (!rr.body || !rr.body.ok) { dbSay((rr.body && rr.body.error) || 'مش قادر أمسح الصف'); return; }
         await dbRowsLoad(name, cols);
+        dbTablesLoad();
       };
       line.appendChild(txt);
       line.appendChild(ed);
