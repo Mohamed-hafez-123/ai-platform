@@ -5,7 +5,7 @@
   const TOOL_LABEL = { search: 'بحث على الإنترنت', analyze_file: 'تحليل الملف', analyze: 'تحليل وتلخيص', write_code: 'كتابة كود', report: 'تقرير' };
   // search costs one model request too (it asks the model for short queries), so the counter must see it.
   const LLM_TOOLS = ['search', 'analyze_file', 'analyze', 'write_code', 'report'];
-  let hist = JSON.parse(localStorage.agentTasks || '[]');
+  let hist = (() => { try { const v = JSON.parse(localStorage.agentTasks || '[]'); return Array.isArray(v) ? v : []; } catch { return []; } })();
   let S = fresh();
   let ctl = null, stopFlag = false, running = false;
 

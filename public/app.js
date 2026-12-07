@@ -26,7 +26,12 @@ if (devId) {
   };
 }
 
-let chats = JSON.parse(localStorage.chats || '[]');
+// A half-written or corrupted value here used to throw at parse time and kill the whole app
+// (window.App never defined, chat dead). Read it defensively and keep the bad copy aside.
+let chats = (() => {
+  try { const v = JSON.parse(localStorage.chats || '[]'); return Array.isArray(v) ? v : []; }
+  catch { try { localStorage.chats_bad = localStorage.chats; localStorage.removeItem('chats'); } catch {} return []; }
+})();
 // Old saved chats have no ids or times; give them both so ordering and reply binding work.
 // (Inline ids here: uid() is declared further down and is not initialised yet at this point.)
 chats.forEach(c => { (c.msgs || []).forEach((m, i) => {
