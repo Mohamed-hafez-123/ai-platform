@@ -79,6 +79,7 @@
   // Project board: progress, tasks and a real activity log, all from one server call.
   const board = mk('<section id="pbScr" class="view" hidden><div class="vhead">' + back + '<b id="pbt">لوحة المشروع</b><span class="vic">📊</span></div><div class="vbody">' +
     '<div id="pbstat" class="facts"><div>بجيب بيانات المشروع...</div></div>' +
+    '<div class="filerow"><button type="button" id="pbtests" class="ghost">🧪 الاختبارات</button><button type="button" id="pbexport" class="ghost">📦 التصدير</button></div>' +
     '<div class="sty-h" id="pbtasksH">المهام</div><div id="pbtasks" class="facts"><div>مفيش مهام بعد.</div></div>' +
     '<div class="sty-h" id="pbactH">النشاط</div><div id="pbact" class="facts"><div>مفيش نشاط بعد.</div></div>' +
     '</div></section>');
@@ -165,9 +166,6 @@
     ] },
     { g: 'إدارة', items: [
       { t: 'فاحص المواقع', ic: 'web', soon: true },
-      { t: 'مكتبة الأصول', ic: 'image', soon: true },
-      { t: 'مركز النشر', ic: 'web', soon: true },
-      { t: 'السبورة', ic: 'grid', soon: true },
       { t: 'مصمم الواجهات', ic: 'grid', soon: true },
       { t: 'استوديو الهوية', ic: 'image', soon: true },
       { t: 'استوديو العروض', ic: 'file', soon: true },
@@ -537,6 +535,11 @@
   };
   window.openProject = function (id) { view('proj'); return projOpen(id); };
 
+  const pbtests = $('#pbtests');
+  if (pbtests) pbtests.onclick = function () { if (window.openTool) window.openTool('tests'); };
+  const pbexport = $('#pbexport');
+  if (pbexport) pbexport.onclick = function () { if (window.openTool) window.openTool('export'); };
+
   const pdboard = $('#pdboard');
   if (pdboard) pdboard.onclick = function () { if (projCur) boardOpen(projCur); };
 
@@ -696,8 +699,12 @@
     if (!projCur || !renFrom) return;
     const wasFile = !String(renFrom).endsWith('/');
     const i = $('#pdfrnp'); const m = $('#pdfrnm');
-    const to = i ? i.value.trim() : '';
+    let to = i ? i.value.trim() : '';
     if (!to) { if (m) m.textContent = 'اكتب الاسم الجديد'; return; }
+    // الاسم لوحده معناه نفس المجلد: الملف اللي في src/ لو اتعمله rename لـ app.js يفضل في src/.
+    if (wasFile && String(renFrom).indexOf('/') > -1 && to.indexOf('/') < 0) {
+      to = String(renFrom).slice(0, String(renFrom).lastIndexOf('/') + 1) + to;
+    }
     pdfrnok.disabled = true;
     if (m) m.textContent = 'بغيّر الاسم...';
     const r = await projApi({ action: 'rename', id: projCur, from: renFrom, to: to });
@@ -782,7 +789,19 @@
       const b = document.createElement('button');
       b.type = 'button'; b.className = 'ghost'; b.textContent = '↩ استرجاع';
       b.onclick = async function () {
-        if (!confirm('ترجع المشروع للنسخة دي؟ أي ملف اتضاف بعدها هيتشال.')) return;
+        // تأكيد جوه الصفحة: أول ضغطة بتسلّح الزرار، والتانية بتنفّذ. مفيش استرجاع من غير ضغطتين.
+        if (b.dataset.arm !== '1') {
+          b.dataset.arm = '1';
+          b.textContent = 'متأكد؟ اضغط تاني';
+          b.classList.add('arm');
+          const mm = $('#pdverMsg');
+          if (mm) mm.textContent = 'الاسترجاع هيرجّع ملفات النسخة دي وهيشيل أي ملف اتضاف بعدها. اضغط «متأكد؟ اضغط تاني» لو عايز.';
+          setTimeout(function () {
+            if (b.dataset.arm === '1') { b.dataset.arm = ''; b.textContent = '↩ استرجاع'; b.classList.remove('arm'); }
+          }, 8000);
+          return;
+        }
+        b.dataset.arm = ''; b.classList.remove('arm'); b.textContent = '↩ استرجاع';
         const msg = $('#pdverMsg');
         b.disabled = true;
         if (msg) msg.textContent = 'برجع الملفات...';
