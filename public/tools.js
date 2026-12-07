@@ -810,12 +810,23 @@
   const host = document.querySelector('main') || document.body;
   host.appendChild(scr);
   if (window.registerView) window.registerView('tool', scr);
+  // من أين فُتحت الأداة: من اللوحة أو من شاشة المشروع ترجع لهما، ومن أي مكان تاني ترجع للمحادثة.
+  let cameFrom = 'chat';
   const backBtn = scr.querySelector('#tBack');
-  if (backBtn) backBtn.onclick = function () { if (window.showView) window.showView('chat'); };
+  if (backBtn) backBtn.onclick = function () {
+    if (!window.showView) return;
+    const target = cameFrom;
+    cameFrom = 'chat';
+    window.showView(target === 'chat' ? 'chat' : target);
+  };
 
   window.openTool = function (id) {
     const t = TOOLS[id];
     if (!t) return false;
+    try {
+      const pb = document.getElementById('pbScr'), pd = document.getElementById('projDetScr'), pr = document.getElementById('projScr');
+      cameFrom = (pb && !pb.hidden) ? 'pb' : (pd && !pd.hidden) ? 'projDet' : (pr && !pr.hidden) ? 'proj' : 'chat';
+    } catch (e) { cameFrom = 'chat'; }
     const title = TITLES[id] || ['أداة', '✨'];
     const tt = scr.querySelector('#tTitle'); if (tt) tt.textContent = title[0];
     const ti = scr.querySelector('#tIc'); if (ti) ti.textContent = title[1];
