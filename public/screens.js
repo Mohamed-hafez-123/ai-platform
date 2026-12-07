@@ -56,6 +56,10 @@
     '<div class="sty-h">التحكم في البناء</div>' +
     '<div class="filerow"><button type="button" id="pdpause" class="ghost">⏸ إيقاف مؤقت</button><button type="button" id="pdstop" class="ghost">⏹ إيقاف نهائي</button></div>' +
     '<div id="pdctlMsg" class="hint"></div>' +
+    '<div class="sty-h">النسخ المحفوظة</div>' +
+    '<div class="filerow"><button type="button" id="pdver" class="ghost">💾 احفظ نسخة</button></div>' +
+    '<div id="pdverList" class="facts"><div>مفيش نسخ محفوظة بعد.</div></div>' +
+    '<div id="pdverMsg" class="hint"></div>' +
     '<div id="pdprevMsg" class="hint"></div>' +
     '<div id="pdprevBox" hidden><iframe id="pdprevF" title="معاينة المشروع" sandbox="allow-scripts allow-forms allow-modals allow-popups"></iframe></div>' +
     '</div></section>');
@@ -247,6 +251,7 @@
     // whatever the user wrote.
     const sc = $('#pdscaf'); if (sc) sc.hidden = !!(r.body.files && r.body.files.length);
     projCtl(r.body.control || 'active');
+    verLoad();
     const sc2 = $('#pdscaf'); if (sc2 && projState !== 'active') sc2.disabled = true;
     // The old default was 'node index.js' while the starter project ships app.js: the first run
     // failed with MODULE_NOT_FOUND. Use a command that works for what is actually saved.
@@ -535,6 +540,51 @@
     pdscaf.hidden = true;
     await projOpen(projCur);
     if (msg) msg.textContent = 'اتكتب ' + r.body.written + ' ملف. اضغط «معاينة المشروع».';
+  };
+
+  // Saved versions: the list and every row come from the server, and a restore is a real write.
+  async function verLoad() {
+    const box = $('#pdverList'); if (!box || !projCur) return;
+    box.innerHTML = '<div>بجيب النسخ...</div>';
+    const r = await projApi({ action: 'versionList', id: projCur });
+    if (!r.body || !r.body.ok) { box.innerHTML = '<div>' + ((r.body && r.body.error) || 'مش قادر أجيب النسخ') + '</div>'; return; }
+    const vs = r.body.versions || [];
+    box.innerHTML = '';
+    if (!vs.length) { box.innerHTML = '<div>مفيش نسخ محفوظة بعد. اضغط «احفظ نسخة» قبل أي تعديل كبير.</div>'; return; }
+    vs.forEach(function (v) {
+      const row = document.createElement('div');
+      row.className = 'filrowx';
+      const t = document.createElement('span');
+      const when = v.at ? String(v.at).replace('T', ' ').slice(0, 16) : '';
+      t.textContent = when + ' · ' + (v.note || 'نسخة') + ' · ' + (v.files || 0) + ' ملف';
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'ghost'; b.textContent = '↩ استرجاع';
+      b.onclick = async function () {
+        if (!confirm('ترجع المشروع للنسخة دي؟ أي ملف اتضاف بعدها هيتشال.')) return;
+        const msg = $('#pdverMsg');
+        b.disabled = true;
+        if (msg) msg.textContent = 'برجع الملفات...';
+        const rr = await projApi({ action: 'versionRestore', id: projCur, version: v.v });
+        b.disabled = false;
+        if (!rr.body || !rr.body.ok) { if (msg) msg.textContent = (rr.body && rr.body.error) || 'مش قادر أرجع النسخة.'; return; }
+        const line = 'رجع ' + rr.body.restored + ' ملف' + (rr.body.removed ? (' · اتشال ' + rr.body.removed + ' ملف') : '') + '.';
+        await projOpen(projCur);
+        const m2 = $('#pdverMsg'); if (m2) m2.textContent = line;
+      };
+      row.appendChild(t); row.appendChild(b); box.appendChild(row);
+    });
+  }
+  const pdver = $('#pdver');
+  if (pdver) pdver.onclick = async function () {
+    if (!projCur) return;
+    const msg = $('#pdverMsg');
+    pdver.disabled = true;
+    if (msg) msg.textContent = 'بحفظ نسخة من الملفات...';
+    const r = await projApi({ action: 'versionSave', id: projCur, note: 'نسخة يدوية' });
+    pdver.disabled = false;
+    if (!r.body || !r.body.ok) { if (msg) msg.textContent = (r.body && r.body.error) || 'مش قادر أحفظ نسخة.'; return; }
+    await verLoad();
+    const m2 = $('#pdverMsg'); if (m2) m2.textContent = 'اتحفظت نسخة فيها ' + ((r.body.version && r.body.version.files) || 0) + ' ملف.';
   };
 
   const pdpause = $('#pdpause');

@@ -20,6 +20,9 @@
 //   POST /api/builder  {action:'board'}    -> tasks + activity + counts for the project board
 //   POST /api/builder  {action:'tasksSave'}-> write the project's task list
 //   POST /api/builder  {action:'control'}  -> pause / resume / stop a project's build steps
+//   POST /api/builder  {action:'versionSave'}   -> a snapshot of the project's saved files
+//   POST /api/builder  {action:'versionList'}   -> the snapshots kept for a project
+//   POST /api/builder  {action:'versionRestore'}-> put a snapshot's files back
 //
 // Every database call uses the CALLER'S token, so row level security decides what is visible.
 // The service key is never used here: a bug in this file must not be able to read another user's
@@ -135,6 +138,57 @@ export default async function handler(req, res) {
     if (st.build === 'paused') return { status: 409, body: { ok: false, control: 'paused', error: 'المشروع متوقف مؤقتًا. اضغط «استكمال» وبعدها جرّب تاني.' } };
     if (st.build === 'stopped') return { status: 409, body: { ok: false, control: 'stopped', error: 'المشروع متوقف نهائيًا. ابدأ مشروع جديد لو عايز تكمل.' } };
     return null;
+  };
+
+  // ---- versions -------------------------------------------------------------------------------
+  // A version is a snapshot of the project's real saved files, stored in the reserved '.builder/'
+  // folder: the newest ten are kept. Restoring writes those files back and removes the ones that
+  // were added after the snapshot, and a snapshot is taken first, so a restore can be undone.
+  const VER_INDEX = '.builder/versions.json';
+  const VER_DIR = '.builder/versions/';
+  const MAX_VERSIONS = 10;
+  const readVerIndex = async (id) => {
+    const r = await rest('builder_files?project_id=eq.' + id + '&path=eq.' + encodeURIComponent(VER_INDEX) + '&select=content');
+    const rows = await r.json().catch(() => null);
+    if (!r.ok || !Array.isArray(rows) || !rows.length) return [];
+    try { const j = JSON.parse(rows[0].content || '{}'); return Array.isArray(j.items) ? j.items : []; } catch { return []; }
+  };
+  const writeVerIndex = (id, items) => rest('builder_files?on_conflict=project_id,path', {
+    method: 'POST',
+    headers: { Prefer: 'resolution=merge-duplicates,return=minimal' },
+    body: JSON.stringify([{ project_id: id, path: VER_INDEX, content: JSON.stringify({ items: items.slice(0, MAX_VERSIONS) }), bytes: 0 }]),
+  });
+  const codeFiles = async (id) => {
+    const f = await rest('builder_files?project_id=eq.' + id + '&select=path,content&order=path&limit=' + BUILDER_LIMITS.maxFiles);
+    const rows = await f.json().catch(() => null);
+    if (!f.ok || !Array.isArray(rows)) return null;
+    return rows.filter(x => !String(x.path).startsWith('.builder/') && !isFolderPath(x.path));
+  };
+  const snapshot = async (id, note) => {
+    const files = await codeFiles(id);
+    if (!files) return { ok: false, error: 'مش قادر أقرا ملفات المشروع' };
+    const map = {};
+    files.forEach(f => { map[f.path] = String(f.content ?? ''); });
+    const at = new Date().toISOString();
+    const body = JSON.stringify({ at, note: String(note || '').slice(0, 120), files: map });
+    const bytes = Buffer.byteLength(body, 'utf8');
+    if (bytes > 900000) return { ok: false, error: 'المشروع كبير أوي على نسخة محفوظة (أكبر من 900 كيلوبايت).' };
+    const v = 'v' + Date.now();
+    const w = await rest('builder_files?on_conflict=project_id,path', {
+      method: 'POST',
+      headers: { Prefer: 'resolution=merge-duplicates,return=minimal' },
+      body: JSON.stringify([{ project_id: id, path: VER_DIR + v + '.json', content: body, bytes }]),
+    });
+    if (!w.ok) return { ok: false, error: 'مش قادر أحفظ النسخة دلوقتي' };
+    const items = await readVerIndex(id);
+    const entry = { v, at, note: String(note || '').slice(0, 120), files: files.length, bytes };
+    const next = [entry, ...items.filter(x => x && x.v !== v)].slice(0, MAX_VERSIONS);
+    // Only the newest ten are kept: the ones that fall off are deleted, not just hidden.
+    for (const d of [entry, ...items].slice(MAX_VERSIONS)) {
+      if (d && d.v && d.v !== v) await rest('builder_files?project_id=eq.' + id + '&path=eq.' + encodeURIComponent(VER_DIR + d.v + '.json'), { method: 'DELETE' });
+    }
+    await writeVerIndex(id, next);
+    return { ok: true, version: entry };
   };
 
   // ---- projects: every call runs as the caller, so RLS is the isolation, not our code ----
@@ -391,6 +445,56 @@ export default async function handler(req, res) {
     return res.json({ ok: true, path, removed: source.length });
   }
 
+  if (action === 'versionSave') {
+    const id = String(body.id || '');
+    if (!/^[0-9a-f-]{36}$/i.test(id)) return res.status(400).json({ ok: false, error: 'معرّف المشروع غلط' });
+    const s2 = await snapshot(id, body.note || 'نسخة يدوية');
+    if (!s2.ok) return res.status(400).json({ ok: false, error: s2.error });
+    await touchProject(id);
+    return res.json({ ok: true, version: s2.version, count: (await readVerIndex(id)).length });
+  }
+
+  if (action === 'versionList') {
+    const id = String(body.id || '');
+    if (!/^[0-9a-f-]{36}$/i.test(id)) return res.status(400).json({ ok: false, error: 'معرّف المشروع غلط' });
+    const items = await readVerIndex(id);
+    return res.json({ ok: true, versions: items, max: MAX_VERSIONS });
+  }
+
+  if (action === 'versionRestore') {
+    const id = String(body.id || '');
+    const v = String(body.version || '');
+    if (!/^[0-9a-f-]{36}$/i.test(id)) return res.status(400).json({ ok: false, error: 'معرّف المشروع غلط' });
+    if (!/^v[0-9]{6,}$/.test(v)) return res.status(400).json({ ok: false, error: 'النسخة غلط' });
+    const r = await rest('builder_files?project_id=eq.' + id + '&path=eq.' + encodeURIComponent(VER_DIR + v + '.json') + '&select=content');
+    const rows = await r.json().catch(() => null);
+    if (!r.ok || !Array.isArray(rows) || !rows.length) return res.status(404).json({ ok: false, error: 'النسخة دي مش موجودة' });
+    let snap;
+    try { snap = JSON.parse(rows[0].content || '{}'); } catch { return res.status(400).json({ ok: false, error: 'النسخة دي تالفة' }); }
+    const map = snap && snap.files && typeof snap.files === 'object' ? snap.files : {};
+    const paths = Object.keys(map);
+    if (!paths.length) return res.status(400).json({ ok: false, error: 'النسخة دي مفيهاش ملفات' });
+    // What is there now is snapshotted first, so this restore can itself be undone.
+    await snapshot(id, 'قبل الاسترجاع');
+    const rowsW = paths.map(p2 => ({
+      project_id: id,
+      path: String(p2).slice(0, 300),
+      content: String(map[p2] ?? '').slice(0, BUILDER_LIMITS.maxFileBytes),
+      bytes: Buffer.byteLength(String(map[p2] ?? ''), 'utf8'),
+    }));
+    const w = await rest('builder_files?on_conflict=project_id,path', {
+      method: 'POST',
+      headers: { Prefer: 'resolution=merge-duplicates,return=minimal' },
+      body: JSON.stringify(rowsW),
+    });
+    if (!w.ok) return res.status(502).json({ ok: false, error: 'مش قادر أرجع الملفات دلوقتي' });
+    const now = await codeFiles(id);
+    const extra = (now || []).filter(x => !(String(x.path) in map)).map(x => String(x.path));
+    for (const p2 of extra) await rest('builder_files?project_id=eq.' + id + '&path=eq.' + encodeURIComponent(p2), { method: 'DELETE' });
+    await touchProject(id);
+    return res.json({ ok: true, restored: rowsW.length, removed: extra.length, at: snap.at || null, note: snap.note || '' });
+  }
+
   // Pause, resume, stop. Nothing here touches the saved files: it only decides whether build steps
   // are allowed to run, and the answer is stored with the project.
   if (action === 'control') {
@@ -420,6 +524,8 @@ export default async function handler(req, res) {
     if (!/^[0-9a-f-]{36}$/i.test(id)) return res.status(400).json({ ok: false, error: 'معرّف المشروع غلط' });
     const blockedS = await blockBuild(id);
     if (blockedS) return res.status(blockedS.status).json(blockedS.body);
+    const beforeS = await codeFiles(id);
+    if (beforeS && beforeS.length) await snapshot(id, 'قبل ملفات البداية');
     const pj = await rest('builder_projects?id=eq.' + id + '&select=*');
     const pjRows = await pj.json().catch(() => null);
     if (!pj.ok || !Array.isArray(pjRows) || !pjRows[0]) return res.status(404).json({ ok: false, error: 'المشروع مش موجود' });
