@@ -62,7 +62,7 @@
     '<div class="filerow"><button type="button" id="pdfrnx" class="ghost">إلغاء</button><button type="button" id="pdfrndel" class="ghost">🗑 حذف</button></div></div>' +
     '<button type="button" id="pdboard" class="ghost">📊 لوحة المشروع</button>' +
     // الأداتان كانتا في «كل المزايا» بس: بقى لهما زرار جوه المشروع نفسه، لأنهم بيشتغلوا على ملفاته.
-    '<div class="filerow"><button type="button" id="pdtests" class="ghost">🧪 الاختبارات</button><button type="button" id="pdautofix" class="ghost">🛠 أصلح الأخطاء</button></div>' +
+    '<div class="filerow"><button type="button" id="pdtests" class="ghost">🧪 الاختبارات</button><button type="button" id="pdautofix" class="ghost">🛠 أصلح الأخطاء</button><button type="button" id="pdperf" class="ghost">⚡ اختبار الأداء</button></div>' +
     '<div id="pdautofixBox" class="facts" hidden></div>' +
     '<button type="button" id="pdscaf" class="ghost" hidden>🧱 جهّز ملفات البداية</button>' +
     '<div class="sty-h">التحكم في البناء</div>' +
@@ -550,6 +550,37 @@
 
   const pbtests = $('#pbtests');
   if (pbtests) pbtests.onclick = function () { if (window.openTool) window.openTool('tests'); };
+
+  // اختبار الأداء: أرقام من ملفات المشروع.
+  const pdperf = $('#pdperf');
+  if (pdperf) pdperf.onclick = async function () {
+    if (!projCur) return;
+    const box = $('#pdautofixBox');
+    pdperf.disabled = true;
+    const r = await projApi({ action: 'perf', id: projCur });
+    pdperf.disabled = false;
+    if (!r.body || !r.body.ok) { if (box) { box.hidden = false; box.textContent = (r.body && r.body.error) || 'مش قادر أقيس الأداء دلوقتي.'; } return; }
+    const v = r.body, c = v.counts || {};
+    if (box) {
+      box.innerHTML = '';
+      const h = document.createElement('div');
+      h.className = 'fh';
+      h.textContent = 'التقييم: ' + v.score + '/100 · ' + c.files + ' ملف · ' + c.kb + ' كيلوبايت';
+      box.appendChild(h);
+      const b = document.createElement('div');
+      b.textContent = 'أكبر ملف: ' + ((c.biggest && c.biggest.path) || '-') + ' (' + Math.round(((c.biggest && c.biggest.bytes) || 0) / 1024 * 10) / 10 + ' كيلوبايت)';
+      box.appendChild(b);
+      (v.findings || []).forEach(function (f) {
+        const d = document.createElement('div');
+        d.textContent = '• ' + f;
+        box.appendChild(d);
+      });
+      const n = document.createElement('div');
+      n.textContent = v.honest || '';
+      box.appendChild(n);
+      box.hidden = false;
+    }
+  };
 
   // إصلاح الأخطاء تلقائيًا: بيصلّح اللي ليه حل واحد صحيح بس.
   const pdautofix = $('#pdautofix');

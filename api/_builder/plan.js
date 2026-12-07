@@ -418,3 +418,37 @@ export function autofix(files) {
     honest: applied.length ? 'دي إصلاحات ليها حل واحد صحيح. أي خطأ تاني محتاج قرار منك، فمش بيتلمس.' : 'مفيش حاجة من اللي ليه إصلاح تلقائي في المشروع ده.',
   };
 }
+
+// اختبار الأداء: قياسات حقيقية على ملفات المشروع — الحجم، وأكبر ملف، والصور اللي من غير alt،
+// والملفات الخارجية اللي الصفحة بتستدعيها، والستايل المباشر. مفيش قياس شبكة هنا، وده مكتوب بصراحة.
+export function perf(files) {
+  const list = (files || []).map(f => ({ path: String(f.path || ''), content: String(f.content || '') }));
+  if (!list.length) return { ok: false, error: 'مفيش ملفات في المشروع لسه' };
+  const sizes = list.map(f => ({ path: f.path, bytes: Buffer.byteLength(f.content, 'utf8') }));
+  const total = sizes.reduce((n, f) => n + f.bytes, 0);
+  const biggest = sizes.slice().sort((a, b) => b.bytes - a.bytes)[0];
+  const heavy = sizes.filter(f => f.bytes > 100 * 1024);
+  let imgNoAlt = 0, external = 0, inlineStyles = 0;
+  list.forEach(function (f) {
+    if (!/\.html$/i.test(f.path)) return;
+    const imgs = f.content.match(/<img\b[^>]*>/gi) || [];
+    imgs.forEach(function (t) { if (!/\balt=/i.test(t)) imgNoAlt++; });
+    external += (f.content.match(/(?:src|href)="https?:\/\//gi) || []).length;
+    inlineStyles += (f.content.match(/\bstyle="/gi) || []).length;
+  });
+  const findings = [];
+  let score = 100;
+  if (total > 500 * 1024) { findings.push('حجم المشروع ' + Math.round(total / 1024) + ' كيلوبايت: كبير على أول تحميل'); score -= 20; }
+  if (heavy.length) { findings.push(heavy.length + ' ملف أكبر من 100 كيلوبايت: ' + heavy.map(f => f.path).join(', ')); score -= 10 * Math.min(3, heavy.length); }
+  if (imgNoAlt) { findings.push(imgNoAlt + ' صورة من غير alt: بتأثر على السرعة وإمكانية الوصول'); score -= Math.min(10, imgNoAlt * 2); }
+  if (external > 6) { findings.push(external + ' ملف خارجي: كل واحد طلب شبكة زيادة'); score -= Math.min(15, (external - 6) * 3); }
+  if (inlineStyles > 20) { findings.push(inlineStyles + ' ستايل مباشر: أصعب في الصيانة وبيبطّأ الرسم'); score -= 5; }
+  if (!findings.length) findings.push('مفيش حاجة واضحة بتأثر على السرعة في الملفات دي');
+  return {
+    ok: true,
+    score: Math.max(0, Math.min(100, score)),
+    counts: { files: list.length, bytes: total, kb: Math.round(total / 1024), biggest: biggest, heavy: heavy.length, imgNoAlt: imgNoAlt, external: external, inlineStyles: inlineStyles },
+    findings: findings,
+    honest: 'القياسات دي من محتوى ملفات المشروع نفسه (حجم ووسوم)، مش سرعة تحميل مقاسة من الشبكة.',
+  };
+}
