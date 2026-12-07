@@ -38,7 +38,11 @@
     '<div class="sty-h">وضع المشروع</div>' +
     '<div class="filerow"><button type="button" id="pdguided" class="ghost">🧭 موجّه</button><button type="button" id="pdstand" class="ghost">🧱 مستقل</button></div>' +
     '<div id="pdmodeMsg" class="hint"></div>' +
-    '<div class="sty-h" id="pdplanH">خطة المشروع</div>' +
+    '<div class="sty-h">الملاحظات</div>' +
+    '<div class="pbox"><textarea id="pdnote" rows="2" placeholder="ملاحظة على المشروع..."></textarea></div>' +
+    '<div class="filerow"><button type="button" id="pdnoteadd" class="ghost">＋ أضف ملاحظة</button></div>' +
+    '<div id="pdnotes" class="facts"><div>مفيش ملاحظات.</div></div>' +
+    '<div id="pdnoteMsg" class="hint"></div>' +    '<div class="sty-h" id="pdplanH">خطة المشروع</div>' +
     '<div class="pbox" id="pdplanBox"><textarea id="pdplan" rows="6" spellcheck="false"></textarea></div>' +
     '<div class="filerow"><button type="button" id="pdplansave" class="ghost">💾 احفظ الخطة</button></div>' +
     '<div id="pdplanMsg" class="hint">كل سطر خطوة. لو حطيت « — » بعد العنوان، اللي بعده يعتبر معيار الإنجاز.</div>' +
@@ -167,6 +171,33 @@
     const j = await r.json().catch(() => ({}));
     return { status: r.status, body: j };
   }
+  // Feedback notes: each row is a note the user wrote, and «حوّلها لمهمة» writes it into the
+  // project's real task list, so the board shows it.
+  function notesRender(notes) {
+    const box = $('#pdnotes'); if (!box) return;
+    box.innerHTML = '';
+    if (!notes || !notes.length) { box.innerHTML = '<div>مفيش ملاحظات.</div>'; return; }
+    notes.forEach(function (n) {
+      const row = document.createElement('div');
+      row.className = 'filrowx';
+      const t = document.createElement('span');
+      t.textContent = (n.done ? '✅ ' : '') + String(n.text || '').slice(0, 80);
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'ghost'; b.textContent = 'حوّلها لمهمة';
+      b.disabled = !!n.done;
+      b.onclick = async function () {
+        const msg = $('#pdnoteMsg');
+        b.disabled = true;
+        if (msg) msg.textContent = 'بحوّلها لمهمة...';
+        const r = await projApi({ action: 'noteToTask', id: projCur, note: n.id });
+        if (!r.body || !r.body.ok) { if (msg) msg.textContent = (r.body && r.body.error) || 'مش قادر أحوّلها.'; return; }
+        notesRender(r.body.notes);
+        const m2 = $('#pdnoteMsg'); if (m2) m2.textContent = 'اتضافت مهمة في لوحة المشروع.';
+      };
+      row.appendChild(t); row.appendChild(b); box.appendChild(row);
+    });
+  }
+
   // Guided shows the plan and the step-by-step sections; standalone hides them and leaves the files,
   // the machine and the preview. The server stores the choice, so it comes back on any device.
   let projMode = 'guided';
@@ -276,6 +307,7 @@
     const sc = $('#pdscaf'); if (sc) sc.hidden = !!(r.body.files && r.body.files.length);
     projCtl(r.body.control || 'active');
     projModeSet(r.body.mode || 'guided');
+    notesRender(r.body.notes || []);
     // The plan textarea shows the plan that is really saved for this project (edited or generated).
     const pl = $('#pdplan');
     if (pl) {
@@ -607,6 +639,21 @@
       row.appendChild(t); row.appendChild(b); box.appendChild(row);
     });
   }
+  const pdnoteadd = $('#pdnoteadd');
+  if (pdnoteadd) pdnoteadd.onclick = async function () {
+    if (!projCur) return;
+    const box = $('#pdnote'), msg = $('#pdnoteMsg');
+    const text = ((box && box.value) || '').trim();
+    if (!text) { if (msg) msg.textContent = 'اكتب الملاحظة الأول.'; return; }
+    pdnoteadd.disabled = true;
+    const r = await projApi({ action: 'noteAdd', id: projCur, text: text });
+    pdnoteadd.disabled = false;
+    if (!r.body || !r.body.ok) { if (msg) msg.textContent = (r.body && r.body.error) || 'مش قادر أحفظ الملاحظة.'; return; }
+    if (box) box.value = '';
+    notesRender(r.body.notes);
+    const m2 = $('#pdnoteMsg'); if (m2) m2.textContent = 'اتحفظت الملاحظة.';
+  };
+
   async function modeSave(mode) {
     if (!projCur) return;
     const msg = $('#pdmodeMsg');

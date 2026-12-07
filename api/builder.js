@@ -25,6 +25,7 @@
 //   POST /api/builder  {action:'versionRestore'}-> put a snapshot's files back
 //   POST /api/builder  {action:'planSave'} -> the user's own edited plan steps
 //   POST /api/builder  {action:'modeSave'} -> guided or standalone mode for a project
+//   POST /api/builder  {action:'noteAdd'|'noteDel'|'noteToTask'} -> feedback notes on a project
 //
 // Every database call uses the CALLER'S token, so row level security decides what is visible.
 // The service key is never used here: a bug in this file must not be able to read another user's
@@ -213,6 +214,22 @@ export default async function handler(req, res) {
     body: JSON.stringify([{ project_id: id, path: PLAN_PATH, content: JSON.stringify({ steps: steps.slice(0, 40), at: new Date().toISOString() }), bytes: 0 }]),
   });
 
+  // ---- feedback notes ---------------------------------------------------------------------
+  // A note is a remark the user writes about their own project. It lives in the reserved folder
+  // until they turn it into a task, which writes it into the project's real task list.
+  const NOTES_PATH = '.builder/notes.json';
+  const readNotes = async (id) => {
+    const r = await rest('builder_files?project_id=eq.' + id + '&path=eq.' + encodeURIComponent(NOTES_PATH) + '&select=content');
+    const rows = await r.json().catch(() => null);
+    if (!r.ok || !Array.isArray(rows) || !rows.length) return [];
+    try { const j = JSON.parse(rows[0].content || '{}'); return Array.isArray(j.notes) ? j.notes : []; } catch { return []; }
+  };
+  const writeNotes = (id, notes) => rest('builder_files?on_conflict=project_id,path', {
+    method: 'POST',
+    headers: { Prefer: 'resolution=merge-duplicates,return=minimal' },
+    body: JSON.stringify([{ project_id: id, path: NOTES_PATH, content: JSON.stringify({ notes: notes.slice(0, 50) }), bytes: 0 }]),
+  });
+
   // ---- guided or standalone ---------------------------------------------------------------
   // Guided: the plan, the steps and the board walk the user through. Standalone: the files, the
   // machine and the preview only, for someone who already knows what they are doing. The choice is
@@ -275,7 +292,8 @@ export default async function handler(req, res) {
     const gen = plan(rows[0].idea, { name: rows[0].name });
     const steps = custom || (gen.steps || []).map(x => ({ title: String(x.title || '').slice(0, 200), doneWhen: String(x.doneWhen || '').slice(0, 200) }));
     const mode = await readMode(id);
-    return res.json({ ok: true, project: rows[0], files: mine, control: ctl.build, controlAt: ctl.at, plan: { steps, custom: !!custom }, mode });
+    const notes = await readNotes(id);
+    return res.json({ ok: true, project: rows[0], files: mine, control: ctl.build, controlAt: ctl.at, plan: { steps, custom: !!custom }, mode, notes });
   }
 
   if (action === 'saveFiles') {
@@ -489,6 +507,50 @@ export default async function handler(req, res) {
     }
     await touchProject(id);
     return res.json({ ok: true, path, removed: source.length });
+  }
+
+  if (action === 'noteAdd') {
+    const id = String(body.id || '');
+    if (!/^[0-9a-f-]{36}$/i.test(id)) return res.status(400).json({ ok: false, error: 'معرّف المشروع غلط' });
+    const text = String(body.text || '').trim().slice(0, 500);
+    if (!text) return res.status(400).json({ ok: false, error: 'اكتب الملاحظة الأول' });
+    const notes = await readNotes(id);
+    const note = { id: 'n' + Date.now(), text, at: new Date().toISOString(), done: false };
+    const next = [note, ...notes].slice(0, 50);
+    const w = await writeNotes(id, next);
+    if (!w.ok) return res.status(502).json({ ok: false, error: 'مش قادر أحفظ الملاحظة دلوقتي' });
+    await touchProject(id);
+    return res.json({ ok: true, note, notes: next });
+  }
+
+  if (action === 'noteDel') {
+    const id = String(body.id || '');
+    const nid = String(body.note || '');
+    if (!/^[0-9a-f-]{36}$/i.test(id)) return res.status(400).json({ ok: false, error: 'معرّف المشروع غلط' });
+    const notes = await readNotes(id);
+    const next = notes.filter(n => n && n.id !== nid);
+    if (next.length === notes.length) return res.status(404).json({ ok: false, error: 'الملاحظة دي مش موجودة' });
+    const w = await writeNotes(id, next);
+    if (!w.ok) return res.status(502).json({ ok: false, error: 'مش قادر أمسح الملاحظة دلوقتي' });
+    return res.json({ ok: true, notes: next });
+  }
+
+  // Turning a note into a task is a real write to the same task list the board reads.
+  if (action === 'noteToTask') {
+    const id = String(body.id || '');
+    const nid = String(body.note || '');
+    if (!/^[0-9a-f-]{36}$/i.test(id)) return res.status(400).json({ ok: false, error: 'معرّف المشروع غلط' });
+    const notes = await readNotes(id);
+    const note = notes.find(n => n && n.id === nid);
+    if (!note) return res.status(404).json({ ok: false, error: 'الملاحظة دي مش موجودة' });
+    const tasks = (await readTasks(id)) || [];
+    const task = { id: 't' + Date.now(), title: String(note.text || '').slice(0, 200), status: 'new' };
+    const w = await writeTasks(id, [...tasks, task]);
+    if (!w.ok) return res.status(502).json({ ok: false, error: 'مش قادر أضيف المهمة دلوقتي' });
+    const nextNotes = notes.map(n => (n && n.id === nid ? { ...n, done: true } : n));
+    await writeNotes(id, nextNotes);
+    await touchProject(id);
+    return res.json({ ok: true, task, tasks: tasks.length + 1, notes: nextNotes });
   }
 
   if (action === 'modeSave') {
