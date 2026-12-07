@@ -66,6 +66,12 @@
     '<div class="filerow"><button type="button" id="pdauto" class="genbtn">🤖 نفّذ الخطة تلقائيًا</button></div>' +
     '<div id="pdautofixBox" class="facts" hidden></div>' +
     '<button type="button" id="pdscaf" class="ghost" hidden>🧱 جهّز ملفات البداية</button>' +
+    '<div class="sty-h">مصمم الواجهات</div>' +
+    '<div class="pbox"><b>اعمل صفحة كاملة</b>'
+    + '<div class="hint">بيكتب صفحة HTML كاملة (موبايل أولًا) في مجلد pages.</div>'
+    + '<div class="filerow"><button type="button" id="uihome" class="ghost">الرئيسية</button><button type="button" id="uilist" class="ghost">قائمة</button></div>'
+    + '<div class="filerow"><button type="button" id="uidash" class="ghost">لوحة تحكم</button><button type="button" id="uidet" class="ghost">تفاصيل</button></div>'
+    + '<div id="uimsg" class="hint"></div></div>' +
     '<div class="sty-h">تسجيل الدخول</div>' +
     '<div class="pbox"><b>جهّز ملفات الدخول</b>'
     + '<div class="hint">بيكتب كود بداية حقيقي في المشروع (صفحة + كود + شرح) — مش خدمة مصادقة شغالة.</div>'
@@ -599,6 +605,34 @@
     }
     await projOpen(projCur);
   };
+
+  // مصمم الواجهات: بيكتب صفحة كاملة جوه المشروع.
+  const uiMake = async function (kind, btn) {
+    if (!projCur) return;
+    const msg = $('#uimsg');
+    btn.disabled = true;
+    msg.textContent = 'بكتب الصفحة...';
+    const r = await projApi({ action: 'uiGen', id: projCur, kind: kind });
+    btn.disabled = false;
+    if (!r.body || !r.body.ok) { msg.textContent = (r.body && r.body.error) || 'مش قادر أكتب الصفحة دلوقتي.'; return; }
+    const v = r.body;
+    msg.innerHTML = '';
+    const d = document.createElement('div');
+    d.textContent = 'اتكتبت «' + v.label + '» في ' + v.path + ' (' + v.bytes + ' بايت)';
+    msg.appendChild(d);
+    const n = document.createElement('div');
+    n.className = 'hint';
+    n.textContent = v.honest || '';
+    msg.appendChild(n);
+  };
+  const uihome = $('#uihome');
+  if (uihome) uihome.onclick = function () { uiMake('home', uihome); };
+  const uilist = $('#uilist');
+  if (uilist) uilist.onclick = function () { uiMake('list', uilist); };
+  const uidash = $('#uidash');
+  if (uidash) uidash.onclick = function () { uiMake('dashboard', uidash); };
+  const uidet = $('#uidet');
+  if (uidet) uidet.onclick = function () { uiMake('details', uidet); };
 
   // تسجيل الدخول: بيولّد ملفات دخول في المشروع بالطريقة اللي المستخدم يختارها.
   const authMake = async function (method, btn) {

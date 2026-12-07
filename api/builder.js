@@ -913,6 +913,49 @@ export default async function handler(req, res) {
     }
   }
 
+  // مصمم الواجهات: بيكتب صفحة كاملة حقيقية (HTML/CSS) في المشروع حسب نوعها.
+  if (action === 'uiGen') {
+    const id = String(body.id || '');
+    if (!/^[0-9a-f-]{36}$/i.test(id)) return res.status(400).json({ ok: false, error: 'معرّف المشروع غلط' });
+    const kinds = {
+      home: 'الصفحة الرئيسية',
+      list: 'صفحة قائمة',
+      dashboard: 'لوحة تحكم',
+      details: 'صفحة تفاصيل',
+    };
+    const kind = kinds[String(body.kind || '')] ? String(body.kind) : 'home';
+    const title = kinds[kind];
+    const head = '<!doctype html>\n<html lang="ar" dir="rtl">\n<head>\n<meta charset="utf-8">\n<meta name="viewport" content="width=device-width, initial-scale=1">\n<title>' + title + '</title>\n<style>\n:root{--bg:#0f1020;--card:#1b1c33;--line:#2c2d4d;--txt:#eef0ff;--mut:#a9adcf;--acc:#7c5cff}\n*{box-sizing:border-box}\nbody{margin:0;background:var(--bg);color:var(--txt);font-family:system-ui,sans-serif;line-height:1.7}\nheader{display:flex;align-items:center;justify-content:space-between;padding:14px 18px;border-bottom:1px solid var(--line)}\nheader b{font-size:18px}\nnav a{color:var(--mut);text-decoration:none;margin-inline-start:14px;font-size:14px}\nmain{padding:18px;display:grid;gap:14px}\nh1{font-size:22px;margin:0}\np{color:var(--mut);margin:0}\n.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px}\n.grid{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}\n.btn{display:inline-block;background:var(--acc);color:#fff;border:0;border-radius:10px;padding:12px 18px;font-size:16px;text-decoration:none}\ninput,select{width:100%;padding:12px;border-radius:10px;border:1px solid var(--line);background:#0f1020;color:var(--txt);margin:6px 0}\ntable{width:100%;border-collapse:collapse;font-size:14px}\nth,td{text-align:start;padding:10px;border-bottom:1px solid var(--line)}\nfooter{padding:18px;color:var(--mut);font-size:13px;text-align:center}\n</style>\n</head>\n<body>\n<header><b>اسم المشروع</b><nav><a href="./home.html">الرئيسية</a><a href="./list.html">القائمة</a><a href="./dashboard.html">لوحة التحكم</a></nav></header>\n<main>\n';
+    let bodyHtml = '';
+    if (kind === 'home') {
+      bodyHtml = '<section class="card"><h1>ابدأ من هنا</h1><p>سطر واحد يقول للناس إيه اللي بيعمله مشروعك.</p><a class="btn" href="./list.html">ابدأ</a></section>\n'
+        + '<section class="grid"><div class="card"><b>سهل</b><p>خطوتين وتوصل.</p></div><div class="card"><b>سريع</b><p>بيشتغل على الموبايل.</p></div><div class="card"><b>واضح</b><p>مفيش زحمة.</p></div></section>\n';
+    } else if (kind === 'list') {
+      bodyHtml = '<h1>القائمة</h1>\n<div class="card"><input id="q" placeholder="ابحث..."></div>\n<div class="grid">'
+        + ['العنصر الأول', 'العنصر التاني', 'العنصر التالت', 'العنصر الرابع'].map(function (t) {
+          return '<div class="card"><b>' + t + '</b><p>وصف قصير للعنصر.</p><a class="btn" href="./details.html">شوف</a></div>';
+        }).join('') + '</div>\n';
+    } else if (kind === 'dashboard') {
+      bodyHtml = '<h1>لوحة التحكم</h1>\n<section class="grid"><div class="card"><b>12</b><p>عنصر</p></div><div class="card"><b>3</b><p>مهام</p></div><div class="card"><b>87%</b><p>إنجاز</p></div></section>\n'
+        + '<section class="card"><b>آخر الحركة</b><table><thead><tr><th>العنصر</th><th>الحالة</th></tr></thead><tbody><tr><td>العنصر الأول</td><td>خلص</td></tr><tr><td>العنصر التاني</td><td>شغال</td></tr></tbody></table></section>\n';
+    } else {
+      bodyHtml = '<h1>تفاصيل العنصر</h1>\n<section class="card"><p>الوصف الكامل للعنصر هنا.</p><table><tbody><tr><td>الحالة</td><td>متاح</td></tr><tr><td>التاريخ</td><td>—</td></tr></tbody></table><a class="btn" href="./list.html">رجوع للقائمة</a></section>\n';
+    }
+    const page = head + bodyHtml + '</main>\n<footer>اتعمل بـمنصتي الذكية</footer>\n</body>\n</html>\n';
+    const path = 'pages/' + kind + '.html';
+    const w3 = await rest('builder_files?on_conflict=project_id,path', {
+      method: 'POST',
+      headers: { Prefer: 'resolution=merge-duplicates,return=minimal' },
+      body: JSON.stringify([{ project_id: id, path, content: page, bytes: Buffer.byteLength(page, 'utf8') }]),
+    });
+    if (!w3.ok) return res.status(502).json({ ok: false, error: 'مش قادر أكتب الصفحة دلوقتي' });
+    await touchProject(id);
+    return res.json({
+      ok: true, kind, label: title, path, bytes: Buffer.byteLength(page, 'utf8'),
+      honest: 'الصفحة كاملة وشغالة كـHTML، والمحتوى نص مؤقت تغيّره من محرر الكود.',
+    });
+  }
+
   // مصمم تسجيل الدخول: بيكتب ملفات دخول جاهزة (صفحة + كود + شرح) بنفس اختيار المستخدم.
   // ده كود بداية حقيقي في المشروع — مش سيرفر مصادقة شغال، والشرح بيقول كده بصراحة.
   if (action === 'authGen') {
