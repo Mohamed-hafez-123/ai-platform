@@ -74,7 +74,7 @@
   act('#drSet', () => open('#setModal')); act('#drHelp', () => open('#helpModal')); act('#drAbout', () => open('#aboutModal'));
   document.querySelectorAll('.modal .mclose').forEach(b => b.onclick = () => b.closest('.modal').hidden = true);
   ['#setModal', '#helpModal', '#aboutModal'].forEach(id => { const e = $(id); e.onclick = ev => { if (ev.target === e) e.hidden = true; }; });
-  act('#clrChats', () => { if (confirm('مسح كل المحادثات؟')) { chats = []; newChat(); $('#setModal').hidden = true; } });
+  act('#clrChats', () => { if (confirm('مسح كل المحادثات؟')) { if (window.markChatsCleared) window.markChatsCleared(); chats = []; newChat(); $('#setModal').hidden = true; } });
   // placeholder reset when image mode is turned off
   act('#img', () => setTimeout(() => { $('#q').placeholder = $('#img').classList.contains('on') ? 'صف الصورة التي تريد إنشاءها...' : 'اسأل أي حاجة...'; }, 50));
   // ---- drawer: real counts and a real search over the saved conversations ----

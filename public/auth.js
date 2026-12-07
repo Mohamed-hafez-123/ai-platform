@@ -139,12 +139,43 @@
   };
 
   const strip = (k, v) => (typeof v === 'string' && v.startsWith('data:') && v.length > 4000) ? '' : v;
+  // A second tab (or a second device) used to write its own list over the stored one, so a chat
+  // created elsewhere disappeared: measured 2026-12-07, a guest chat vanished from Supabase minutes
+  // after it was saved because a stale tab pushed its older list. Deletions are remembered so the
+  // merge below cannot bring a deleted chat back.
+  const delIds = () => { try { const v = JSON.parse(localStorage.chatsDel || '[]'); return Array.isArray(v) ? v : []; } catch { return []; } };
+  window.markChatDeleted = ids => { try { const s = new Set(delIds()); [].concat(ids).forEach(i => { if (i != null) s.add(String(i)); }); localStorage.chatsDel = JSON.stringify([...s].slice(-200)); } catch {} };
+  window.markChatsCleared = () => { try { localStorage.chatsClearedAt = String(Date.now()); localStorage.chatsDel = '[]'; } catch {} };
+  const goneFilter = list => {
+    const gone = new Set(delIds()); const clearedAt = Number(localStorage.chatsClearedAt || 0);
+    return (list || []).filter(c => c && c.id != null && !gone.has(String(c.id)) && Number(c.id) > clearedAt);
+  };
   async function push() {
     if (!user || pulling) return;
     try {
-      const chatsJ = JSON.parse(JSON.stringify(chats.slice(0, 150), strip));
+      let chatsJ = JSON.parse(JSON.stringify(chats.slice(0, 150), strip));
       let mem = []; try { mem = JSON.parse(localStorage.mem || '[]'); } catch {}
-      const { error } = await sb.from('user_data').upsert({ user_id: user.id, chats: chatsJ, memory: mem, updated_at: new Date().toISOString() });
+      try {
+        const { data: cur } = await sb.from('user_data').select('chats,memory').eq('user_id', user.id).maybeSingle();
+        if (cur && Array.isArray(cur.chats)) {
+          const byId = new Map();
+          for (const c of goneFilter(cur.chats)) byId.set(String(c.id), c);
+          for (const c of chatsJ) {
+            const k = String(c.id), prev = byId.get(k);
+            if (!prev || (c.msgs || []).length >= (prev.msgs || []).length) byId.set(k, c);
+          }
+          chatsJ = [...byId.values()].sort((a, b) => b.id - a.id).slice(0, 150);
+          const srvMem = Array.isArray(cur.memory) ? cur.memory : [];
+          mem = srvMem.concat(mem.filter(x => !srvMem.includes(x))).slice(0, 20);
+        }
+      } catch (e) { console.warn('sync merge', (e && e.message) || e); }
+      let error = null;
+      for (let i = 0; i < 2; i++) {
+        const r = await sb.from('user_data').upsert({ user_id: user.id, chats: chatsJ, memory: mem, updated_at: new Date().toISOString() });
+        error = r.error;
+        if (!error) break;
+        await new Promise(res => setTimeout(res, 700));
+      }
       if (error) console.warn('sync push', error.message);
     } catch (e) { console.warn('sync push', e); }
   }
@@ -157,7 +188,7 @@
       // Keep empty chats in the merge: dropping them made a brand-new chat (or the one being
       // started) disappear and the view jump to another conversation.
       const local = chats.filter(c => c && Array.isArray(c.msgs));
-      let rc = (data && data.chats) || [], rm = (data && data.memory) || [];
+      let rc = goneFilter((data && data.chats) || []), rm = (data && data.memory) || [];
       // Merge per chat instead of letting the server copy win blindly: a device that was offline
       // can hold a longer version of the same chat, and the old merge threw it away.
       const byId = new Map();

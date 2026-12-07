@@ -58,6 +58,7 @@
       d.querySelector('.del').onclick = e => {
         e.stopPropagation();
         if (!confirm('تحذف المحادثة «' + label.slice(0, 40) + '»؟ مش هينفع ترجعها.')) return;
+        if (window.markChatDeleted) window.markChatDeleted(c.id);
         const chats = A().chats().filter(x => x !== c); A().setChats(chats);
         if (A().cur() === c) { const n = chats[0]; if (n) A().openChat(n); else A().newChat(); } else { A().save(); A().render(); }
       };
@@ -121,7 +122,7 @@
         row('🔗 مشاركة المحادثة', () => shareChat(c)),
         row('🧾 ملخص المحادثة', () => summarize(c)),
         row('▶️ كمّل من حيث وقفت', () => recap(c)),
-        row('🗑 حذف المحادثة', () => { if (!confirm('تحذف المحادثة؟ مش هينفع ترجعها.')) return; A().setChats(A().chats().filter(x => x !== c)); if (A().cur() === c) A().newChat(); else { A().save(); A().render(); } document.getElementById('chatMenu').remove(); }, true),
+        row('🗑 حذف المحادثة', () => { if (!confirm('تحذف المحادثة؟ مش هينفع ترجعها.')) return; if (window.markChatDeleted) window.markChatDeleted(c.id); A().setChats(A().chats().filter(x => x !== c)); if (A().cur() === c) A().newChat(); else { A().save(); A().render(); } document.getElementById('chatMenu').remove(); }, true),
       );
     }
     function rename(c) {

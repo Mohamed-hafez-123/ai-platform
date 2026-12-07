@@ -178,6 +178,7 @@ function renderList() {
     d.querySelector('.del').onclick = e => {
       e.stopPropagation();
       if (!confirm('تحذف المحادثة «' + label.slice(0, 40) + '»؟ مش هينفع ترجعها.')) return;
+      if (window.markChatDeleted) window.markChatDeleted(c.id);
       chats = chats.filter(x => x !== c); if (cur === c) cur = chats[0] || null; if (!cur) newChat(); else { save(); render(); }
     };
     l.append(d);
