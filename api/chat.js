@@ -16,7 +16,7 @@ export const config = { maxDuration: 60, api: { bodyParser: { sizeLimit: '4mb' }
 export default async function handler(req, res) {
   if (!cors(req, res)) return;
   if (req.method !== 'POST') return res.status(405).json({ error: 'POST only' });
-  const { messages = [], useSearch = false, fileText = '', image = '', debug = false, stream = false, memory = [], persona = '', style = '', mode = '', focus = false, feedback = [] } = req.body || {};
+  const { messages = [], useSearch = false, fileText = '', image = '', debug = false, stream = false, memory = [], persona = '', style = '', mode = '', focus = false, feedback = [], tool = false } = req.body || {};
   // An empty request used to buy a full model call and a counter tick. Nothing to answer means
   // nothing to spend: answer it here, before the limiter and before the model.
   const hasText = Array.isArray(messages) && messages.some(m => String((m && m.content) || '').trim());
@@ -184,7 +184,9 @@ export default async function handler(req, res) {
     }
   }
   // Curriculum questions are answered from the official structure index, with the book-text caveat.
-  const curr = curriculumContext(lastQ);
+  // A tool screen sends its own full instruction: the school-book context is for a student's question
+  // and hijacked the README generator, which came back with a page of a textbook.
+  const curr = tool ? null : curriculumContext(lastQ);
   try { if (debug) trace.push('curr:' + (curr ? (curr.hits || 0) + 'hits:' + ((String(curr.system || '').includes('مقتطفات') ? 'pages' : 'nopages')) : 'none')); } catch {}
   if (curr && curr.ask && !fileText) {
     // Missing grade/subject/lesson: ask for it instead of guessing a curriculum.

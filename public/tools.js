@@ -61,7 +61,7 @@
           const h = { 'Content-Type': 'application/json', ...(window.authHdr ? await window.authHdr() : {}) };
           const r = await fetch(window.apiUrl ? window.apiUrl('/api/chat') : '/api/chat', {
             method: 'POST', headers: h,
-            body: JSON.stringify({ messages: [{ role: 'user', content: prompt }], persona: '', style: '' }),
+            body: JSON.stringify({ messages: [{ role: 'user', content: prompt }], tool: true, persona: '', style: '' }),
           });
           const j = await r.json().catch(() => ({}));
           go.disabled = false;
@@ -481,7 +481,7 @@
           'قواعد: كل نقطة سطر واحد يبدأ بـ«- »، من غير مقدمة ولا خاتمة ولا كلام عن نفسك، وممنوع تخترع أي معلومة مش موجودة في النص. لو النص فيه أرقام أو أسماء مهمة اذكرها في النقطة بتاعتها.\n\nالنص:\n' + text.slice(0, 6000);
         try {
           const h = { 'Content-Type': 'application/json', ...(window.authHdr ? await window.authHdr() : {}) };
-          const r = await fetch(window.apiUrl ? window.apiUrl('/api/chat') : '/api/chat', { method: 'POST', headers: h, body: JSON.stringify({ messages: [{ role: 'user', content: prompt }] }) });
+          const r = await fetch(window.apiUrl ? window.apiUrl('/api/chat') : '/api/chat', { method: 'POST', headers: h, body: JSON.stringify({ messages: [{ role: 'user', content: prompt }], tool: true }) });
           const j = await r.json().catch(() => ({}));
           go.disabled = false;
           if (!r.ok || !j.reply) { say('#smMsg', j.error || 'مش قادر ألخّص دلوقتي، جرب تاني.'); return; }
@@ -537,7 +537,7 @@
           '\nاكتب بالعربي المصري الواضح، من غير حشو ولا كلام عن نفسك، ومن غير أي شرح قبل النص أو بعده. متخترعش أرقام أو أسماء مش موجودة في الموضوع.';
         try {
           const h = { 'Content-Type': 'application/json', ...(window.authHdr ? await window.authHdr() : {}) };
-          const r = await fetch(window.apiUrl ? window.apiUrl('/api/chat') : '/api/chat', { method: 'POST', headers: h, body: JSON.stringify({ messages: [{ role: 'user', content: prompt }] }) });
+          const r = await fetch(window.apiUrl ? window.apiUrl('/api/chat') : '/api/chat', { method: 'POST', headers: h, body: JSON.stringify({ messages: [{ role: 'user', content: prompt }], tool: true }) });
           const j = await r.json().catch(() => ({}));
           go.disabled = false;
           if (!r.ok || !j.reply) { say('#cnMsg', j.error || 'مش قادر أكتب دلوقتي، جرب تاني.'); return; }
@@ -669,7 +669,7 @@
           'قواعد: ماركداون نضيف، من غير كلام عن نفسك، ومتخترعش أي حاجة مش في الملفات، ولو حاجة مش واضحة قول «غير واضح من الملفات».\n\n' + parts.join('\n\n').slice(0, 9000);
         try {
           const h = { 'Content-Type': 'application/json', ...(window.authHdr ? await window.authHdr() : {}) };
-          const r = await fetch(window.apiUrl ? window.apiUrl('/api/chat') : '/api/chat', { method: 'POST', headers: h, body: JSON.stringify({ messages: [{ role: 'user', content: prompt }] }) });
+          const r = await fetch(window.apiUrl ? window.apiUrl('/api/chat') : '/api/chat', { method: 'POST', headers: h, body: JSON.stringify({ messages: [{ role: 'user', content: prompt }], tool: true }) });
           const j = await r.json().catch(() => ({}));
           gen.disabled = false;
           if (!r.ok || !j.reply) { say('#exDocMsg', j.error || 'مش قادر أكتب README دلوقتي.'); return; }
