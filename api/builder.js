@@ -32,7 +32,7 @@
 // project.
 import { cors } from './_lib.js';
 import { getEngine, engineReady, BUILDER_LIMITS } from './_builder/engine.js';
-import { plan, clarify, architecture, designKit, componentsKit, designReview, canBuildToday } from './_builder/plan.js';
+import { plan, clarify, architecture, designKit, componentsKit, designReview, autofix, canBuildToday } from './_builder/plan.js';
 import { buildPreview, scaffold } from './_builder/preview.js';
 
 const SB_URL = process.env.SUPABASE_URL || 'https://giulbepopzghtzvqaudt.supabase.co';
@@ -294,6 +294,30 @@ export default async function handler(req, res) {
     if (!w.ok) return res.status(502).json({ ok: false, error: 'مش قادر أكتب ملفات المكوّنات دلوقتي' });
     await touchProject(id);
     return res.json({ ok: true, components: kit.components, written: rowsW.map(function (r) { return r.path; }), honest: kit.honest });
+  }
+
+  // إصلاح الأخطاء تلقائيًا: بيصلّح الحاجات اللي ليها حل واحد صحيح ويكتبها في المشروع.
+  if (action === 'autofix') {
+    const id = String(body.id || '');
+    if (!/^[0-9a-f-]{36}$/i.test(id)) return res.status(400).json({ ok: false, error: 'معرّف المشروع غلط' });
+    const own = await rest('builder_projects?id=eq.' + id + '&select=id&limit=1');
+    const orows = await own.json().catch(() => null);
+    if (!own.ok || !Array.isArray(orows) || !orows[0]) return res.status(404).json({ ok: false, error: 'مش لاقي المشروع ده' });
+    const files = await codeFiles(id);
+    if (!files) return res.status(502).json({ ok: false, error: 'مش قادر أقرا ملفات المشروع' });
+    const fix = autofix(files);
+    if (!fix.files.length) return res.json({ ok: true, applied: [], written: [], honest: fix.honest });
+    const rowsW = fix.files.map(function (f) {
+      return { project_id: id, path: f.path, content: f.content, bytes: Buffer.byteLength(f.content, 'utf8') };
+    });
+    const w = await rest('builder_files?on_conflict=project_id,path', {
+      method: 'POST',
+      headers: { Prefer: 'resolution=merge-duplicates,return=minimal' },
+      body: JSON.stringify(rowsW),
+    });
+    if (!w.ok) return res.status(502).json({ ok: false, error: 'مش قادر أكتب الإصلاحات دلوقتي' });
+    await touchProject(id);
+    return res.json({ ok: true, applied: fix.applied, written: rowsW.map(function (r) { return r.path; }), honest: fix.honest });
   }
 
   // مراجعة التصميم: تباين حقيقي + إصلاح اللون الأساسي لو مش مقروء.

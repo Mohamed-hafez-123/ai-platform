@@ -343,3 +343,68 @@ export function designReview(tokens) {
     honest: 'التباين محسوب بالأرقام على ألوان التصميم المحفوظة في المشروع، مش تقدير.',
   };
 }
+
+// إصلاح الأخطاء تلقائيًا: بس الحاجات اللي ليها إصلاح واحد صحيح ومفيش فيها تخمين —
+// viewport ناقص، dir/lang ناقص، وملف مربوط في HTML ومش موجود. أي حاجة تانية بتتساب وتتقال.
+export function autofix(files) {
+  const list = (files || []).map(f => ({ path: String(f.path || ''), content: String(f.content || '') }));
+  const paths = new Set(list.map(f => f.path));
+  const applied = [];
+  const skipped = [];
+  const add = [];
+  const dirOf = (p) => (p.indexOf('/') > -1 ? p.slice(0, p.lastIndexOf('/') + 1) : '');
+  list.forEach(function (f) {
+    if (!/\.html$/i.test(f.path)) return;
+    let c = f.content;
+    let changed = false;
+    const head = c.indexOf('<head');
+    if (head > -1 && c.indexOf('name="viewport"') < 0) {
+      const close = c.indexOf('>', head);
+      if (close > -1) {
+        c = c.slice(0, close + 1) + '\n  <meta name="viewport" content="width=device-width, initial-scale=1">' + c.slice(close + 1);
+        applied.push({ file: f.path, fix: 'اتضاف meta viewport' });
+        changed = true;
+      }
+    }
+    const htmlTag = c.match(/<html([^>]*)>/i);
+    if (htmlTag && !/dir=/i.test(htmlTag[1])) {
+      const attrs = htmlTag[1].trim();
+      const langOk = /lang=/i.test(attrs);
+      const next = '<html ' + attrs + (langOk ? '' : ' lang="ar"') + ' dir="rtl">';
+      c = c.replace(htmlTag[0], next);
+      applied.push({ file: f.path, fix: 'اتضاف dir="rtl"' + (langOk ? '' : ' و lang="ar"') });
+      changed = true;
+    }
+    // ملفات مربوطة في الصفحة ومش موجودة في المشروع
+    const links = [];
+    const reLink = /<link[^>]+href="([^"]+\.css)"/gi;
+    const reScript = /<script[^>]+src="([^"]+\.js)"/gi;
+    let m;
+    while ((m = reLink.exec(c)) !== null) links.push(m[1]);
+    while ((m = reScript.exec(c)) !== null) links.push(m[1]);
+    links.forEach(function (href) {
+      if (/^(https?:)?\/\//.test(href) || href.startsWith('data:')) return;
+      const target = (href.startsWith('/') ? href.slice(1) : dirOf(f.path) + href).replace(/^\.\//, '');
+      if (paths.has(target)) return;
+      const isCss = /\.css$/i.test(target);
+      add.push({
+        path: target,
+        content: isCss ? '/* ' + target + ': ملف فاضي اتعمل تلقائيًا لأن الصفحة بتستدعيه. */\n' : '// ' + target + ': ملف فاضي اتعمل تلقائيًا لأن الصفحة بتستدعيه.\n',
+      });
+      paths.add(target);
+      applied.push({ file: target, fix: 'اتعمل ملف ناقص كانت الصفحة بتستدعيه' });
+    });
+    if (changed) f.content = c;
+  });
+  const changedFiles = list.filter(function (f) {
+    const before = (files || []).find(x => String(x.path) === f.path);
+    return before && String(before.content || '') !== f.content;
+  });
+  return {
+    ok: true,
+    applied,
+    skipped,
+    files: changedFiles.concat(add),
+    honest: applied.length ? 'دي إصلاحات ليها حل واحد صحيح. أي خطأ تاني محتاج قرار منك، فمش بيتلمس.' : 'مفيش حاجة من اللي ليه إصلاح تلقائي في المشروع ده.',
+  };
+}

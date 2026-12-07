@@ -62,7 +62,8 @@
     '<div class="filerow"><button type="button" id="pdfrnx" class="ghost">إلغاء</button><button type="button" id="pdfrndel" class="ghost">🗑 حذف</button></div></div>' +
     '<button type="button" id="pdboard" class="ghost">📊 لوحة المشروع</button>' +
     // الأداتان كانتا في «كل المزايا» بس: بقى لهما زرار جوه المشروع نفسه، لأنهم بيشتغلوا على ملفاته.
-    '<div class="filerow"><button type="button" id="pdtests" class="ghost">🧪 الاختبارات</button></div>' +
+    '<div class="filerow"><button type="button" id="pdtests" class="ghost">🧪 الاختبارات</button><button type="button" id="pdautofix" class="ghost">🛠 أصلح الأخطاء</button></div>' +
+    '<div id="pdautofixBox" class="facts" hidden></div>' +
     '<button type="button" id="pdscaf" class="ghost" hidden>🧱 جهّز ملفات البداية</button>' +
     '<div class="sty-h">التحكم في البناء</div>' +
     '<div class="filerow"><button type="button" id="pdpause" class="ghost">⏸ إيقاف مؤقت</button><button type="button" id="pdstop" class="ghost">⏹ إيقاف نهائي</button></div>' +
@@ -549,6 +550,35 @@
 
   const pbtests = $('#pbtests');
   if (pbtests) pbtests.onclick = function () { if (window.openTool) window.openTool('tests'); };
+
+  // إصلاح الأخطاء تلقائيًا: بيصلّح اللي ليه حل واحد صحيح بس.
+  const pdautofix = $('#pdautofix');
+  if (pdautofix) pdautofix.onclick = async function () {
+    if (!projCur) return;
+    const box = $('#pdautofixBox');
+    pdautofix.disabled = true;
+    const r = await projApi({ action: 'autofix', id: projCur });
+    pdautofix.disabled = false;
+    if (!r.body || !r.body.ok) { if (box) { box.hidden = false; box.textContent = (r.body && r.body.error) || 'مش قادر أصلّح دلوقتي.'; } return; }
+    const v = r.body;
+    if (box) {
+      box.innerHTML = '';
+      const h = document.createElement('div');
+      h.className = 'fh';
+      h.textContent = (v.applied || []).length ? ('اتصلّح ' + v.applied.length + ' حاجة:') : 'مفيش حاجة محتاجة إصلاح تلقائي';
+      box.appendChild(h);
+      (v.applied || []).forEach(function (a) {
+        const d = document.createElement('div');
+        d.textContent = '• ' + a.file + ' — ' + a.fix;
+        box.appendChild(d);
+      });
+      const n = document.createElement('div');
+      n.textContent = v.honest || '';
+      box.appendChild(n);
+      box.hidden = false;
+    }
+    await projOpen(projCur);
+  };
 
   const pdboard = $('#pdboard');
   if (pdboard) pdboard.onclick = function () { if (projCur) boardOpen(projCur); };
