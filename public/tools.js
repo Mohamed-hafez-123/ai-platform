@@ -157,7 +157,7 @@
 
   TOOLS.color = {
     body: function () {
-      return '<div class="pbox"><b>اللون الأساسي (HEX)</b><input id="csHex" value="#7C3AED" autocapitalize="off" autocomplete="off" spellcheck="false">' +
+      return '<div class="pbox"><b>اللون الأساسي (HEX)</b><input id="csHex" dir="ltr" style="text-align:left" value="#7C3AED" autocapitalize="off" autocomplete="off" spellcheck="false">' +
         '<div class="swrow" id="csPre">' + ['#7C3AED', '#4F7BFF', '#16A34A', '#DC2626', '#F59E0B', '#0EA5E9', '#111827'].map((h) => '<button type="button" class="swdot" data-hex="' + h + '" style="background:' + h + '"></button>').join('') + '</div></div>' +
         '<button type="button" id="csGo" class="genbtn">🎨 ولّد اللوحة</button><div id="csMsg" class="hint"></div>' +
         '<div id="csOut"></div>';
@@ -174,6 +174,9 @@
         if (!base) { say('#csMsg', 'اكتب لون صح بالشكل ده: #7C3AED'); out.innerHTML = ''; return; }
         say('#csMsg', '');
         const hex = rgb2hex(base);
+        // اللي اتولد هو ده اللي يفضل مكتوب في الخانة، عشان الخانة ما تدّعيش لون تاني.
+        const field = $('#csHex');
+        if (field && field.value.trim().toUpperCase() !== hex) field.value = hex;
         const hsl = rgb2hsl(base); const h = hsl[0], s = hsl[1];
         const white = [255, 255, 255], black = [0, 0, 0];
         const shades = [0.9, 0.75, 0.6, 0.45, 0.3, 0.15].map((a) => rgb2hex(mix(base, white, a)));

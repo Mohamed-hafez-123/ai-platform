@@ -157,16 +157,16 @@
     { t: 'تحليل ملف', ic: 'file', fn: () => { const f = $('#file'); if (f) f.click(); } },
     { t: 'الوكلاء المتخصصون', ic: 'agent', fn: () => window.openTool && window.openTool('agents') },
     { t: 'كل المزايا', ic: 'home', fn: () => window.showView && window.showView('hub') },
-    { t: 'فاحص المواقع', ic: 'web', soon: 'فاحص المواقع' },
+    { t: 'فاحص المواقع', ic: 'web', fn: () => window.openProjSection && window.openProjSection('inspect') },
     { t: 'مختبر الأفكار', ic: 'agent', fn: () => window.openTool && window.openTool('idea') },
     { t: 'استوديو الألوان', ic: 'image', fn: () => window.openTool && window.openTool('color') },
-    { t: 'مصمم الواجهات', ic: 'grid', soon: 'مصمم الواجهات' },
-    { t: 'استوديو الهوية', ic: 'image', soon: 'استوديو الهوية' },
-    { t: 'استوديو العروض', ic: 'file', soon: 'استوديو العروض' },
+    { t: 'مصمم الواجهات', ic: 'grid', fn: () => window.openProjSection && window.openProjSection('ui') },
+    { t: 'استوديو الهوية', ic: 'image', fn: () => window.openProjSection && window.openProjSection('brand') },
+    { t: 'استوديو العروض', ic: 'file', fn: () => window.openProjSection && window.openProjSection('slides') },
     { t: 'استوديو المحتوى', ic: 'file', fn: () => window.openTool && window.openTool('content') },
     { t: 'منسّق الأكواد', ic: 'code', fn: () => window.openTool && window.openTool('fmt') },
     { t: 'مكتبة الأكواد', ic: 'code', fn: () => window.openTool && window.openTool('snip') },
-    { t: 'مختبر API', ic: 'web', soon: 'مختبر API' },
+    { t: 'مختبر API', ic: 'web', fn: () => window.openProjSection && window.openProjSection('api') },
     { t: 'مولّد QR', ic: 'grid', fn: () => window.openTool && window.openTool('qr') },
     { t: 'مكتبة الأصول', ic: 'image', soon: 'مكتبة الأصول' },
 
@@ -213,7 +213,11 @@
   // there. Before this they said «لسه بتتبني» while the section was working inside the project.
   [['drInspect', 'inspect'], ['drUi', 'ui'], ['drBrand', 'brand'],
    ['drSlides', 'slides'], ['drApi', 'api']
-  ].forEach(([id, sec]) => wire(id, () => { shut(); if (window.openProjSection) window.openProjSection(sec); }));
+  ].forEach(([id, sec]) => wire(id, () => {
+    shut();
+    if (window.openProjSection) return window.openProjSection(sec);
+    notice('افتح مشروعك من «مشاريعي» الأول، وبعدها هتلاقي القسم ده جواه.');
+  }));
 })();
 
 // Drawer scroll hint: «بناء المشاريع» and «مشاريعي» sit below the fold on a phone, so a thin line

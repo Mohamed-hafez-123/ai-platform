@@ -1142,6 +1142,43 @@ export default async function handler(req, res) {
     });
   }
 
+  // تقييم الجودة: كل بند بيقيس حاجة في ملفات المشروع نفسها، والنقطة نسبة البنود اللي عدّت.
+  if (action === 'quality') {
+    const id = String(body.id || '');
+    if (!/^[0-9a-f-]{36}$/i.test(id)) return res.status(400).json({ ok: false, error: 'معرّف المشروع غلط' });
+    const files = (await codeFiles(id)) || [];
+    if (!files.length) return res.status(400).json({ ok: false, error: 'مفيش ملفات في المشروع ده' });
+    const html = files.filter(f => /\.html?$/i.test(f.path));
+    const js = files.filter(f => /\.(js|mjs)$/i.test(f.path));
+    const css = files.filter(f => /\.css$/i.test(f.path));
+    const all = files.map(f => String(f.content == null ? '' : f.content));
+    const joined = all.join('\n');
+    const bytes = all.reduce((n, c) => n + Buffer.byteLength(c, 'utf8'), 0);
+    const checks = [];
+    const add = (ok, label, detail) => checks.push({ ok: !!ok, label, detail: detail || '' });
+    add(html.length > 0, 'فيه صفحات HTML', html.length + ' صفحة');
+    const vp = html.filter(f => /name=["']viewport["']/i.test(String(f.content || '')));
+    add(html.length > 0 && vp.length === html.length, 'كل الصفحات فيها viewport للموبايل', vp.length + ' من ' + html.length);
+    add(/lang=["']ar["']/i.test(joined), 'اللغة محددة في الصفحة (lang)', '');
+    add(/<title[^>]*>\s*\S/i.test(joined), 'الصفحة ليها عنوان', '');
+    const imgs = joined.match(/<img\b[^>]*>/gi) || [];
+    const noAlt = imgs.filter(t2 => !/\balt\s*=/.test(t2)).length;
+    add(noAlt === 0, 'كل الصور فيها alt', imgs.length ? (noAlt + ' من ' + imgs.length + ' من غير alt') : 'مفيش صور');
+    add(js.length > 0, 'فيه كود JavaScript', js.length + ' ملف');
+    add(css.length > 0, 'فيه ملف تنسيق CSS', css.length + ' ملف');
+    add(!/TODO|FIXME/.test(joined), 'مفيش TODO أو FIXME سايبة في الكود', '');
+    add(!/console\.log\(/.test(joined), 'مفيش console.log سايبة', '');
+    add(!/(api[_-]?key|secret|password)\s*[:=]\s*['"][^'"]{8,}/i.test(joined), 'مفيش مفاتيح أو كلمات سر مكتوبة في الكود', '');
+    add(files.length >= 3, 'المشروع فيه 3 ملفات أو أكتر', files.length + ' ملف');
+    add(bytes > 0 && bytes < 400000, 'حجم المشروع معقول', Math.round(bytes / 1024) + ' كيلوبايت');
+    const passed = checks.filter(c => c.ok).length;
+    const score = Math.round((passed / checks.length) * 100);
+    return res.json({
+      ok: true, score, passed, total: checks.length, checks,
+      honest: 'كل بند هنا اتقاس على ملفات المشروع نفسها. مش تقييم لموديل ولا رأي في التصميم.',
+    });
+  }
+
   // مصمم تسجيل الدخول: بيكتب ملفات دخول جاهزة (صفحة + كود + شرح) بنفس اختيار المستخدم.
   // ده كود بداية حقيقي في المشروع — مش سيرفر مصادقة شغال، والشرح بيقول كده بصراحة.
   if (action === 'authGen') {

@@ -65,6 +65,8 @@
     '<div class="filerow"><button type="button" id="pdtests" class="ghost">🧪 الاختبارات</button><button type="button" id="pdautofix" class="ghost">🛠 أصلح الأخطاء</button><button type="button" id="pdperf" class="ghost">⚡ اختبار الأداء</button><button type="button" id="pdsec" class="ghost">🔒 اختبار الأمان</button></div>' +
     '<div class="filerow"><button type="button" id="pdauto" class="genbtn">🤖 نفّذ الخطة تلقائيًا</button></div>' +
     '<div id="pdautofixBox" class="facts" hidden></div>' +
+    '<div class="filerow"><button type="button" id="pdqual" class="ghost">🎯 تقييم الجودة</button></div>' +
+    '<div id="pdqualBox" class="facts" hidden></div>' +
     '<button type="button" id="pdscaf" class="ghost" hidden>🧱 جهّز ملفات البداية</button>' +
     '<div class="sty-h" id="sec-api">مختبر الـAPI</div>' +
     '<div class="pbox"><b>ابعت طلب</b>'
@@ -228,13 +230,13 @@
       { t: 'مكتبة الأكواد', ic: 'code', tool: 'snip' },
       { t: 'مولّد QR', ic: 'grid', tool: 'qr' },
       { t: 'الوكلاء المتخصصون', ic: 'agent', tool: 'agents' },
-      { t: 'مختبر API', ic: 'web', soon: true },
+      { t: 'مختبر API', ic: 'web', sec: 'api' },
     ] },
     { g: 'إدارة', items: [
-      { t: 'فاحص المواقع', ic: 'web', soon: true },
-      { t: 'مصمم الواجهات', ic: 'grid', soon: true },
-      { t: 'استوديو الهوية', ic: 'image', soon: true },
-      { t: 'استوديو العروض', ic: 'file', soon: true },
+      { t: 'فاحص المواقع', ic: 'web', sec: 'inspect' },
+      { t: 'مصمم الواجهات', ic: 'grid', sec: 'ui' },
+      { t: 'استوديو الهوية', ic: 'image', sec: 'brand' },
+      { t: 'استوديو العروض', ic: 'file', sec: 'slides' },
     ] },
   ];
   function allRender() {
@@ -265,6 +267,7 @@
         }
         c.onclick = function () {
           if (it.soon) return;
+          if (it.sec) { try { side(false); } catch (e) {} if (window.openProjSection) return window.openProjSection(it.sec); return; }
           if (it.tool && window.openTool) { try { side(false); } catch (e) {} return window.openTool(it.tool); }
           const row = it.row ? document.getElementById(it.row) : null;
           if (row) row.click();
@@ -722,6 +725,35 @@
     n.className = 'hint';
     n.textContent = v.honest || '';
     msg.appendChild(n);
+  };
+
+  // تقييم الجودة: بنود بتتقاس على ملفات المشروع.
+  const pdqual = $('#pdqual');
+  if (pdqual) pdqual.onclick = async function () {
+    if (!projCur) return;
+    const box = $('#pdqualBox');
+    pdqual.disabled = true;
+    if (box) { box.hidden = false; box.textContent = 'بقيس الجودة...'; }
+    const r = await projApi({ action: 'quality', id: projCur });
+    pdqual.disabled = false;
+    if (!r.body || !r.body.ok) { if (box) box.textContent = (r.body && r.body.error) || 'مش قادر أقيس دلوقتي.'; return; }
+    const v = r.body;
+    if (box) {
+      box.innerHTML = '';
+      const h = document.createElement('div');
+      h.className = 'fh';
+      h.textContent = 'الجودة: ' + v.score + '/100 · عدّى ' + v.passed + ' من ' + v.total;
+      box.appendChild(h);
+      (v.checks || []).forEach(function (c) {
+        const d = document.createElement('div');
+        d.textContent = (c.ok ? '✅ ' : '⛔ ') + c.label + (c.detail ? ' — ' + c.detail : '');
+        box.appendChild(d);
+      });
+      const n = document.createElement('div');
+      n.className = 'hint';
+      n.textContent = v.honest || '';
+      box.appendChild(n);
+    }
   };
 
   // استوديو الهوية: اسم + لون + خط → ملف هوية في المشروع.
