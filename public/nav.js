@@ -264,3 +264,23 @@
    ['drDeploy', 'مركز النشر'], ['drFeedback', 'استوديو الملاحظات'], ['drWhiteboard', 'السبورة'], ['drSummary', 'الملخص الذكي']
   ].forEach(([id, name]) => wire(id, () => soonPal(name)));
 })();
+
+// Drawer scroll hint: «بناء المشاريع» and «مشاريعي» sit below the fold on a phone, so a thin line
+// under the last visible row says there is more. It disappears once the list is at its end.
+(function drawerMore() {
+  const menu = document.querySelector('.dr-menu');
+  if (!menu) return;
+  let ln = document.getElementById('drMore');
+  if (!ln) {
+    ln = document.createElement('div');
+    ln.id = 'drMore';
+    ln.setAttribute('aria-hidden', 'true');
+    menu.appendChild(ln);
+  }
+  const upd = () => { ln.hidden = menu.scrollTop + menu.clientHeight >= menu.scrollHeight - 4; };
+  menu.addEventListener('scroll', upd, { passive: true });
+  window.addEventListener('resize', upd);
+  const side = document.getElementById('side');
+  if (side && window.MutationObserver) new MutationObserver(upd).observe(side, { attributes: true, attributeFilter: ['class', 'hidden'] });
+  upd();
+})();

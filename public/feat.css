@@ -203,3 +203,8 @@ html{--kb:0px}
 /* export list: one row per file, name on the right, download on the left */
 .filrowx{display:flex;align-items:center;gap:8px;justify-content:space-between;padding:3px 0}
 .filrowx .ghost{width:auto;padding:5px 10px;font-size:13px}
+
+/* The drawer is taller than a phone screen: a thin line under the last visible row says there is
+   more below, in the same line colour as the rest of the UI, and it goes away at the end. */
+#drMore{position:sticky;bottom:0;height:2px;margin:4px 10px 0;border-radius:2px;background:var(--line);pointer-events:none;flex:0 0 auto}
+#drMore[hidden]{display:none}
