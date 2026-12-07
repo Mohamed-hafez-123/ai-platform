@@ -1283,34 +1283,112 @@ export default async function handler(req, res) {
     if (!/^[0-9a-f-]{36}$/i.test(id)) return res.status(400).json({ ok: false, error: 'معرّف المشروع غلط' });
     const method = ['password', 'magic', 'google'].indexOf(String(body.method || 'password')) > -1 ? String(body.method) : 'password';
     const labels = { password: 'بريد وكلمة سر', magic: 'رابط سحري بالإيميل', google: 'الدخول بجوجل' };
-    const html = '<!doctype html>\n<html lang="ar" dir="rtl">\n<head>\n<meta charset="utf-8">\n<meta name="viewport" content="width=device-width, initial-scale=1">\n<title>تسجيل الدخول</title>\n<style>\nbody{font-family:system-ui,sans-serif;background:#0e0b1f;color:#fff;display:grid;place-items:center;min-height:100vh;margin:0}\nform{background:#1a1533;padding:24px;border-radius:16px;width:min(92vw,340px)}\ninput{width:100%;padding:12px;margin:8px 0;border-radius:10px;border:1px solid #3a3160;background:#0e0b1f;color:#fff}\nbutton{width:100%;padding:12px;border:0;border-radius:10px;background:#7c5cff;color:#fff;font-size:16px;margin-top:8px}\n#msg{min-height:20px;font-size:14px;color:#ffb4b4}\n</style>\n</head>\n<body>\n<form id="loginForm">\n<h2>تسجيل الدخول</h2>\n<div id="msg"></div>\n<input id="email" type="email" placeholder="الإيميل" required>\n' +
-      (method === 'password' ? '<input id="password" type="password" placeholder="كلمة السر" required>\n' : '') +
-      '<button type="submit">' + labels[method] + '</button>\n</form>\n<script src="./auth.js"></script>\n</body>\n</html>\n';
-    const js = '// كود الدخول — الطريقة: ' + labels[method] + '\n' +
-      '// TODO: حط عنوان الـAPI بتاعك هنا (مثال: https://your-project.supabase.co)\n' +
-      'const API_BASE = "https://your-project.example.com";\n' +
-      'const form = document.getElementById("loginForm");\n' +
-      'const msg = document.getElementById("msg");\n' +
-      'form.addEventListener("submit", async function (e) {\n' +
-      '  e.preventDefault();\n' +
-      '  msg.textContent = "";\n' +
-      '  const email = document.getElementById("email").value.trim();\n' +
-      (method === 'password'
-        ? '  const password = document.getElementById("password").value;\n  const res = await fetch(API_BASE + "/auth/v1/token?grant_type=password", {\n    method: "POST",\n    headers: { "Content-Type": "application/json", apikey: window.PUBLIC_KEY || "" },\n    body: JSON.stringify({ email: email, password: password }),\n  });\n'
-        : method === 'magic'
-        ? '  const res = await fetch(API_BASE + "/auth/v1/otp", {\n    method: "POST",\n    headers: { "Content-Type": "application/json", apikey: window.PUBLIC_KEY || "" },\n    body: JSON.stringify({ email: email, create_user: true }),\n  });\n'
-        : '  // جوجل: لازم تسجّل التطبيق عند جوجل وتحط client_id هنا\n  const clientId = "YOUR_GOOGLE_CLIENT_ID";\n  const redirect = encodeURIComponent(location.origin + "/auth/callback.html");\n  location.href = "https://accounts.google.com/o/oauth2/v2/auth?client_id=" + clientId + "&redirect_uri=" + redirect + "&response_type=token&scope=openid%20email%20profile";\n  return;\n') +
-      '  if (!res.ok) { msg.textContent = "الدخول فشل. اتأكد من الإيميل والبيانات."; return; }\n' +
-      '  const data = await res.json();\n' +
-      '  localStorage.setItem("session", JSON.stringify(data));\n' +
-      '  location.href = "/";\n' +
-      '});\n' +
-      '// ملاحظة: الكود ده واجهة فقط — لازم خدمة مصادقة حقيقية وراه.\n';
-    const readme = '# تسجيل الدخول\n\nالطريقة المختارة: **' + labels[method] + '**\n\n## الملفات\n- `auth/login.html` — صفحة الدخول.\n- `auth/auth.js` — كود الاتصال بخدمة المصادقة.\n\n## اللي ناقص عليك\n1. اعمل مشروع مصادقة (مثال: Supabase) وخد `URL` و`anon key`.\n2. حط الـURL في `API_BASE` جوه `auth/auth.js`، والـanon key في `window.PUBLIC_KEY` قبل تحميل الملف.\n3. شغّل ملف الـSQL اللي في `db/schema.sql` على قاعدة بياناتك (بعد ما تراجعه).\n4. اختبر الدخول بنفسك على بيئتك.\n\n> الملفات دي كود بداية، مش خدمة مصادقة شغالة. مفيش أي مفتاح سري متخزن جوه المشروع.\n';
+    const SB_URL = process.env.SUPABASE_URL || 'https://giulbepopzghtzvqaudt.supabase.co';
+    const SB_KEY = process.env.SUPABASE_ANON_KEY || 'sb_publishable_oLJMfrkc2P1Qsz5JC9KSJg_yCDpyAlr';
+    const LIB = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js';
+    const CSS = 'body{font-family:system-ui,-apple-system,"Segoe UI",sans-serif;background:#0e0b1f;color:#fff;display:grid;place-items:center;min-height:100vh;margin:0;padding:16px;box-sizing:border-box}'
+      + '.card{background:#1a1533;padding:22px;border-radius:16px;width:min(100%,360px);box-sizing:border-box;box-shadow:0 10px 30px rgba(0,0,0,.35)}'
+      + 'h1{font-size:20px;margin:0 0 12px}input{width:100%;padding:12px;margin:8px 0;border-radius:10px;border:1px solid #3a3160;background:#0e0b1f;color:#fff;box-sizing:border-box;font-size:16px}'
+      + 'button{width:100%;padding:12px;border:0;border-radius:10px;background:#7c5cff;color:#fff;font-size:16px;margin-top:8px;cursor:pointer}'
+      + 'button.alt{background:#2a2347;border:1px solid #3a3160}button.link{background:transparent;color:#b9a9ff;font-size:14px}'
+      + '.msg{min-height:20px;font-size:14px;color:#ffb4b4;margin:4px 0}.note{font-size:12px;color:#8c84b8;margin:14px 0 0;line-height:1.6}'
+      + 'a{color:#b9a9ff}';
+    const passField = method === 'password' ? '<input id="password" type="password" placeholder="كلمة السر" autocomplete="current-password" required>' : '';
+    const formBlock = method === 'google' ? '' :
+      '<form id="loginForm"><input id="email" type="email" placeholder="الإيميل" autocomplete="email" required>' + passField +
+      '<button type="submit">' + (method === 'password' ? 'دخول' : 'ابعتلي رابط الدخول') + '</button></form>';
+    const extraBlock = method === 'password'
+      ? '<button id="signup" type="button" class="link">مستخدم جديد؟ اعمل حساب</button>'
+      : (method === 'google' ? '<button id="google" type="button">الدخول بجوجل</button>' : '');
+    const html = '<!doctype html>\n<html lang="ar" dir="rtl">\n<head>\n<meta charset="utf-8">\n'
+      + '<meta name="viewport" content="width=device-width, initial-scale=1">\n<title>تسجيل الدخول</title>\n'
+      + '<style>' + CSS + '</style>\n</head>\n<body>\n<main class="card">\n<h1>تسجيل الدخول</h1>\n'
+      + '<div id="msg" class="msg"></div>\n' + formBlock + extraBlock + '\n'
+      + '<p class="note">الدخول على نفس قاعدة منصتي الذكية — الحساب واحد على المنصة وكل التطبيقات.</p>\n'
+      + '</main>\n<script src="' + LIB + '"></script>\n<script src="./auth.js"></script>\n</body>\n</html>\n';
+    const js = '// دخول حقيقي على قاعدة منصتي الذكية (Supabase Auth) — نفس المشروع، بدون أي مفتاح سري.\n'
+      + '// المفتاح اللي تحت عام بالتصميم وبيتحط في الواجهة؛ الحماية الفعلية بتيجي من RLS على جداولك.\n'
+      + 'const SB_URL = "' + SB_URL + '";\n'
+      + 'const SB_KEY = "' + SB_KEY + '";\n'
+      + 'const METHOD = "' + method + '";\n'
+      + 'const ACCOUNT = "/auth/account.html";\n'
+      + 'const sb = window.supabase.createClient(SB_URL, SB_KEY, { auth: { persistSession: true, detectSessionInUrl: true } });\n'
+      + 'const $ = function (s) { return document.querySelector(s); };\n'
+      + 'const msg = $("#msg");\n'
+      + 'function say(t) { if (msg) msg.textContent = t || ""; }\n'
+      + 'function go() { location.href = ACCOUNT; }\n'
+      + 'function backTo() { return location.origin + ACCOUNT; }\n'
+      + 'sb.auth.getSession().then(function (r) { if (r && r.data && r.data.session) go(); });\n'
+      + 'const form = $("#loginForm");\n'
+      + 'if (form) form.addEventListener("submit", async function (e) {\n'
+      + '  e.preventDefault();\n'
+      + '  const email = ($("#email").value || "").trim();\n'
+      + '  if (!email) { say("اكتب الإيميل."); return; }\n'
+      + '  say("بندخل...");\n'
+      + '  if (METHOD === "password") {\n'
+      + '    const r = await sb.auth.signInWithPassword({ email: email, password: $("#password").value || "" });\n'
+      + '    if (r.error) { say("الدخول فشل: " + r.error.message); return; }\n'
+      + '    go(); return;\n'
+      + '  }\n'
+      + '  const r2 = await sb.auth.signInWithOtp({ email: email, options: { emailRedirectTo: backTo() } });\n'
+      + '  if (r2.error) { say("مش قادر أبعت الرابط: " + r2.error.message); return; }\n'
+      + '  say("بعتنا رابط دخول على إيميلك. افتحه من نفس الجهاز.");\n'
+      + '});\n'
+      + 'const signup = $("#signup");\n'
+      + 'if (signup) signup.addEventListener("click", async function () {\n'
+      + '  const email = ($("#email").value || "").trim();\n'
+      + '  const password = $("#password").value || "";\n'
+      + '  if (!email || !password) { say("اكتب الإيميل وكلمة السر الأول."); return; }\n'
+      + '  say("بنعمل الحساب...");\n'
+      + '  const r = await sb.auth.signUp({ email: email, password: password, options: { emailRedirectTo: backTo() } });\n'
+      + '  if (r.error) { say("مش قادر أعمل الحساب: " + r.error.message); return; }\n'
+      + '  if (r.data && r.data.session) { go(); return; }\n'
+      + '  say("اتعمل الحساب. لو التفعيل بالإيميل شغال، افتح رسالة التأكيد الأول وبعدها ادخل.");\n'
+      + '});\n'
+      + 'const google = $("#google");\n'
+      + 'if (google) google.addEventListener("click", async function () {\n'
+      + '  const r = await sb.auth.signInWithOAuth({ provider: "google", options: { redirectTo: backTo() } });\n'
+      + '  if (r.error) say("مش قادر أفتح جوجل: " + r.error.message);\n'
+      + '});\n';
+    const account = '<!doctype html>\n<html lang="ar" dir="rtl">\n<head>\n<meta charset="utf-8">\n'
+      + '<meta name="viewport" content="width=device-width, initial-scale=1">\n<title>حسابي</title>\n'
+      + '<style>' + CSS + '</style>\n</head>\n<body>\n<main class="card">\n<h1>حسابي</h1>\n'
+      + '<div class="msg" id="msg">بنتأكد من الدخول...</div>\n'
+      + '<p class="note" id="who"></p>\n'
+      + '<button id="out" type="button" class="alt">تسجيل الخروج</button>\n'
+      + '<p class="note"><a href="../">رجوع للموقع</a></p>\n'
+      + '</main>\n<script src="' + LIB + '"></script>\n<script>\n'
+      + 'const SB_URL = "' + SB_URL + '";\nconst SB_KEY = "' + SB_KEY + '";\n'
+      + 'const sb = window.supabase.createClient(SB_URL, SB_KEY, { auth: { persistSession: true, detectSessionInUrl: true } });\n'
+      + 'const msg = document.getElementById("msg");\n'
+      + 'sb.auth.getSession().then(function (r) {\n'
+      + '  const s = r && r.data ? r.data.session : null;\n'
+      + '  if (!s) { msg.textContent = "مش داخل. بنوديك لصفحة الدخول..."; location.href = "./login.html"; return; }\n'
+      + '  msg.textContent = "انت داخل فعلًا على قاعدة المنصة.";\n'
+      + '  document.getElementById("who").textContent = "الإيميل: " + (s.user && s.user.email ? s.user.email : "—");\n'
+      + '});\n'
+      + 'document.getElementById("out").addEventListener("click", async function () {\n'
+      + '  await sb.auth.signOut();\n'
+      + '  location.href = "./login.html";\n'
+      + '});\n'
+      + '</script>\n</body>\n</html>\n';
+    const readme = '# تسجيل الدخول\n\nالطريقة المختارة: **' + labels[method] + '**\n\n'
+      + '## الملفات\n- `auth/login.html` — صفحة الدخول.\n- `auth/auth.js` — كود الدخول (Supabase Auth حقيقي).\n'
+      + '- `auth/account.html` — صفحة بتتأكد إن فيه جلسة دخول، وبتعرض الإيميل وفيها خروج.\n\n'
+      + '## إيه اللي شغال فعلًا\n'
+      + '- الدخول بيروح على نفس مشروع قاعدة منصتي الذكية (Supabase)، بنفس الحسابات. مفيش مشروع ولا مفتاح جديد.\n'
+      + '- الجلسة بتتخزن في المتصفح، و`account.html` بتقراها من القاعدة.\n\n'
+      + '## حاجات لازم تعرفها\n'
+      + '1. **الحسابات مشتركة**: أي حد بيدخل هنا بيبقى مستخدم في نفس المشروع اللي عليه المنصة. مفيش عزل بين التطبيقات على مستوى الحساب.\n'
+      + '2. **الحماية بالـRLS**: المفتاح اللي في `auth.js` عام بالتصميم (بيتحط في الواجهة). أي جدول بتقرا/تكتب منه لازم تكون عليه سياسة RLS على `auth.uid()` وإلا البيانات مكشوفة.\n'
+      + '3. **الإيميلات**: التأكيد والرابط السحري بيتبعتوا من Supabase، وعليهم حد على الخطة المجانية. لو محتاج كميات كبيرة اربط SMTP.\n'
+      + '4. **جوجل**: لازم تضيف دومين التطبيق في Redirect URLs في إعدادات Supabase، وإلا جوجل هيرجّع خطأ.\n'
+      + '5. أي حد بيعمل حساب بيبقى مستخدم حقيقي في المشروع — تقدر تحذفه من لوحة Supabase.\n';
     const rows4 = [
-      { project_id: id, path: '.builder/auth.json', content: JSON.stringify({ method, at: new Date().toISOString() }), bytes: 0 },
+      { project_id: id, path: '.builder/auth.json', content: JSON.stringify({ method, at: new Date().toISOString(), provider: 'supabase-same-project' }), bytes: 0 },
       { project_id: id, path: 'auth/login.html', content: html, bytes: Buffer.byteLength(html, 'utf8') },
       { project_id: id, path: 'auth/auth.js', content: js, bytes: Buffer.byteLength(js, 'utf8') },
+      { project_id: id, path: 'auth/account.html', content: account, bytes: Buffer.byteLength(account, 'utf8') },
       { project_id: id, path: 'auth/README.md', content: readme, bytes: Buffer.byteLength(readme, 'utf8') },
     ];
     const w2 = await rest('builder_files?on_conflict=project_id,path', {
@@ -1322,8 +1400,9 @@ export default async function handler(req, res) {
     await touchProject(id);
     return res.json({
       ok: true, method, label: labels[method],
-      files: ['auth/login.html', 'auth/auth.js', 'auth/README.md'],
-      honest: 'دي ملفات دخول جاهزة في المشروع (واجهة + كود + شرح). مش خدمة مصادقة شغالة، ومفيش مفاتيح سرية جواها.',
+      files: ['auth/login.html', 'auth/auth.js', 'auth/account.html', 'auth/README.md'],
+      provider: 'supabase-same-project',
+      honest: 'دخول حقيقي على نفس قاعدة المنصة (Supabase Auth) — مفيش مشروع ولا مفتاح جديد. الحسابات مشتركة مع المنصة، والحماية بالـRLS على جداولك.',
     });
   }
 

@@ -103,7 +103,7 @@
     + '<div id="uimsg" class="hint"></div></div>' +
     '<div class="sty-h">تسجيل الدخول</div>' +
     '<div class="pbox"><b>جهّز ملفات الدخول</b>'
-    + '<div class="hint">بيكتب كود بداية حقيقي في المشروع (صفحة + كود + شرح) — مش خدمة مصادقة شغالة.</div>'
+    + '<div class="hint">دخول حقيقي على نفس قاعدة المنصة (Supabase Auth) — صفحة + كود + صفحة حساب. مفيش مشروع ولا مفتاح جديد.</div>'
     + '<div class="filerow"><button type="button" id="authpw" class="ghost">بريد وكلمة سر</button><button type="button" id="authmg" class="ghost">رابط سحري</button><button type="button" id="authgg" class="ghost">جوجل</button></div>'
     + '<div id="authmsg" class="hint"></div></div>' +
     '<div class="sty-h">قاعدة البيانات</div>' +
