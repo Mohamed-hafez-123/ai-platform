@@ -454,6 +454,11 @@
       if (!last || last.role !== 'assistant' || last.limit || last.pending || last.follow || last.fuTried || last.failed) return;
       if (document.body.classList.contains('limit-hit')) return;   // no model calls once the daily limit is gone
       if (!last.content || String(last.content).length < 60) return;
+      // A restored suggestions message is a short list and nothing else. Before it is parsed it looks
+      // like an ordinary answer, so a reload asked for suggestions again and the chat grew a second
+      // identical block. Recognise it here, the same way parseSuggestions does.
+      const rawLines = String(last.content).split('\n').map(x => x.trim()).filter(Boolean);
+      if (rawLines.length && rawLines.length <= 3 && rawLines.every(x => x.length < 90)) return;
       last.fuTried = true;
       clearTimeout(autoTimer);
       autoTimer = setTimeout(() => { if (!busyModes.size) runReply('suggest', { index: cur.msgs.length - 1, question: questionFor(cur, cur.msgs.length - 1), answer: String(last.content) }); }, 600);
