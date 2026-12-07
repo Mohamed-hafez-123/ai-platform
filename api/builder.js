@@ -5,6 +5,15 @@
 //   GET  /api/builder                      -> engine readiness + limits (signed-in)
 //   POST /api/builder  {action:'plan'}     -> a plan object for an idea (pure logic, no model call)
 //   POST /api/builder  {action:'selftest'} -> one real tiny run inside the isolated machine
+//   POST /api/builder  {action:'create'}   -> plan + a project row owned by the caller
+//   POST /api/builder  {action:'list'}     -> the caller's projects (RLS does the isolation)
+//   POST /api/builder  {action:'get'}      -> one project + its saved files
+//   POST /api/builder  {action:'saveFiles'}-> write/overwrite files for a project
+//   POST /api/builder  {action:'run'}      -> one real command inside the project's sandbox
+//
+// Every database call uses the CALLER'S token, so row level security decides what is visible.
+// The service key is never used here: a bug in this file must not be able to read another user's
+// project.
 import { cors } from './_lib.js';
 import { getEngine, engineReady, BUILDER_LIMITS } from './_builder/engine.js';
 import { plan, canBuildToday } from './_builder/plan.js';
@@ -56,6 +65,101 @@ export default async function handler(req, res) {
       return res.json({ ok: true, engine: engine.name, written: w.written, run, readBack: files.length, firstLine: (files[0] && files[0].content || '').slice(0, 60) });
     } catch (e) {
       return res.status(503).json({ ok: false, engine: engine.name, error: String((e && e.message) || e).slice(0, 300) });
+    } finally {
+      if (handle) { try { await engine.stop(handle); } catch {} }
+    }
+  }
+
+  // ---- projects: every call runs as the caller, so RLS is the isolation, not our code ----
+  const raw = String(req.headers.authorization || '');
+  const token = raw.slice(7).trim();
+  const rest = (path, init = {}) => fetch(SB_URL + '/rest/v1/' + path, {
+    ...init,
+    headers: { 'Content-Type': 'application/json', apikey: SB_ANON, Authorization: 'Bearer ' + token, ...(init.headers || {}) },
+    signal: AbortSignal.timeout(8000),
+  });
+
+  if (action === 'create') {
+    const p = plan(body.idea, { name: body.name });
+    if (!p.ok) return res.status(400).json(p);
+    const r = await rest('builder_projects', {
+      method: 'POST',
+      headers: { Prefer: 'return=representation' },
+      body: JSON.stringify({ user_id: user.id, name: p.title, idea: p.idea, status: 'planned' }),
+    });
+    const rows = await r.json().catch(() => null);
+    if (!r.ok || !Array.isArray(rows) || !rows[0]) return res.status(502).json({ ok: false, error: 'مش قادر أحفظ المشروع دلوقتي' });
+    return res.json({ ok: true, project: rows[0], plan: p });
+  }
+
+  if (action === 'list') {
+    const r = await rest('builder_projects?select=id,name,status,engine,updated_at&order=updated_at.desc&limit=50');
+    const rows = await r.json().catch(() => null);
+    if (!r.ok || !Array.isArray(rows)) return res.status(502).json({ ok: false, error: 'مش قادر أجيب مشاريعك دلوقتي' });
+    return res.json({ ok: true, projects: rows, count: rows.length });
+  }
+
+  if (action === 'get') {
+    const id = String(body.id || '');
+    if (!/^[0-9a-f-]{36}$/i.test(id)) return res.status(400).json({ ok: false, error: 'معرّف المشروع غلط' });
+    const r = await rest('builder_projects?id=eq.' + id + '&select=*');
+    const rows = await r.json().catch(() => null);
+    if (!r.ok || !Array.isArray(rows)) return res.status(502).json({ ok: false, error: 'مش قادر أقرا المشروع' });
+    if (!rows.length) return res.status(404).json({ ok: false, error: 'المشروع مش موجود' });
+    const f = await rest('builder_files?project_id=eq.' + id + '&select=path,bytes,updated_at&order=path');
+    const files = await f.json().catch(() => []);
+    return res.json({ ok: true, project: rows[0], files: Array.isArray(files) ? files : [] });
+  }
+
+  if (action === 'saveFiles') {
+    const id = String(body.id || '');
+    const files = Array.isArray(body.files) ? body.files.slice(0, BUILDER_LIMITS.maxFiles) : [];
+    if (!/^[0-9a-f-]{36}$/i.test(id)) return res.status(400).json({ ok: false, error: 'معرّف المشروع غلط' });
+    if (!files.length) return res.status(400).json({ ok: false, error: 'مفيش ملفات' });
+    const rows = files.map(f => ({
+      project_id: id,
+      path: String(f.path || '').slice(0, 300),
+      content: String(f.content ?? '').slice(0, BUILDER_LIMITS.maxFileBytes),
+      bytes: Buffer.byteLength(String(f.content ?? ''), 'utf8'),
+    })).filter(f => f.path);
+    const r = await rest('builder_files?on_conflict=project_id,path', {
+      method: 'POST',
+      headers: { Prefer: 'resolution=merge-duplicates,return=minimal' },
+      body: JSON.stringify(rows),
+    });
+    if (!r.ok) return res.status(502).json({ ok: false, error: 'مش قادر أحفظ الملفات دلوقتي' });
+    await rest('builder_projects?id=eq.' + id, { method: 'PATCH', body: JSON.stringify({ updated_at: new Date().toISOString() }) });
+    return res.json({ ok: true, saved: rows.length });
+  }
+
+  if (action === 'run') {
+    const id = String(body.id || '');
+    const cmd = String(body.command || '').slice(0, 2000);
+    if (!/^[0-9a-f-]{36}$/i.test(id)) return res.status(400).json({ ok: false, error: 'معرّف المشروع غلط' });
+    if (!cmd) return res.status(400).json({ ok: false, error: 'اكتب الأمر اللي عايز تشغله' });
+    // Per-user daily ceiling, counted from the caller's own runs today (UTC, same reset as models).
+    const dayStart = new Date().toISOString().slice(0, 10) + 'T00:00:00Z';
+    const c = await rest('builder_runs?user_id=eq.' + user.id + '&started_at=gte.' + dayStart + '&select=id', { headers: { Prefer: 'count=exact', Range: '0-0' } });
+    const total = Number(String(c.headers.get('content-range') || '').split('/')[1] || 0);
+    const gate = canBuildToday(total, BUILDER_LIMITS.dailyRuns);
+    if (!gate.allowed) return res.status(429).json({ ok: false, quota: true, error: 'وصلت لحد التشغيل النهاردة (' + gate.cap + ' أمر). بيرجع بكرة.', ...gate });
+    const ins = await rest('builder_runs', { method: 'POST', headers: { Prefer: 'return=representation' }, body: JSON.stringify({ project_id: id, user_id: user.id, command: cmd, status: 'running' }) });
+    const insRows = await ins.json().catch(() => null);
+    const runId = Array.isArray(insRows) && insRows[0] ? insRows[0].id : null;
+    const engine = getEngine();
+    let handle = null;
+    try {
+      handle = await engine.create({});
+      const f = await rest('builder_files?project_id=eq.' + id + '&select=path,content');
+      const files = await f.json().catch(() => []);
+      if (Array.isArray(files) && files.length) await engine.writeFiles(handle, files);
+      const run = await engine.runCommand(handle, cmd);
+      if (runId) await rest('builder_runs?id=eq.' + runId, { method: 'PATCH', body: JSON.stringify({ status: run.exitCode === 0 ? 'ok' : 'failed', exit_code: run.exitCode, output: run.output.slice(0, 8000), ended_at: new Date().toISOString() }) });
+      return res.json({ ok: true, run, files: Array.isArray(files) ? files.length : 0, left: gate.left - 1 });
+    } catch (e) {
+      const msg = String((e && e.message) || e).slice(0, 300);
+      if (runId) await rest('builder_runs?id=eq.' + runId, { method: 'PATCH', body: JSON.stringify({ status: 'failed', output: msg, ended_at: new Date().toISOString() }) });
+      return res.status(503).json({ ok: false, error: 'التشغيل فشل: ' + msg });
     } finally {
       if (handle) { try { await engine.stop(handle); } catch {} }
     }
