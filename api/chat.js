@@ -129,7 +129,10 @@ export default async function handler(req, res) {
     // encyclopaedia article. If the evidence carries no number at all, say so instead of dressing
     // the sources up as an answer.
     const wantsNumber = /(سعر|أسعار|اسعار|بكام|دولار|يورو|ريال|دينار|جنيه|النهاردة|النهارده|دلوقتي|حاليا|حالياً|price|rate|today)/i.test(lastQ);
-    const evidenceNumbers = sources.some(s2 => /\d/.test(String(s2.extract || s2.text || s2.body || '')));
+    // Digits alone are not a live rate: an encyclopaedia article about the dollar contains plenty of
+    // numbers and none of them is today's price. What matters is whether any source is a rate source.
+    const liveRateSource = sources.some(s2 => /(xe\.com|investing\.com|tradingview|bloomberg|reuters|forex|exchange-?rate|currency|rates?|البنك المركزي|cbe\.org|investing)/i.test(String((s2.url || '') + ' ' + (s2.title || ''))));
+    const evidenceNumbers = liveRateSource;
     if (wantsNumber && !evidenceNumbers) {
       msgs = [{ role: 'system', content: 'السؤال بيطلب رقم حالي (سعر أو قيمة النهاردة)، والأدلة اللي معاك مفيهاش أي رقم محدّث. لازم تقول بصراحة في أول سطر إنك مش لاقي رقم محدّث دلوقتي من مصدر حي، وتوضح إن المصادر المتاحة تعريفية مش أسعار. ممنوع تمامًا تخترع رقم، وممنوع تعرض المصادر كأنها إجابة، وممنوع تعتمد على ذاكرتك في سعر متغيّر.' }, ...msgs];
     }
