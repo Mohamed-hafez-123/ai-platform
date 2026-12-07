@@ -23,6 +23,7 @@
 //   POST /api/builder  {action:'versionSave'}   -> a snapshot of the project's saved files
 //   POST /api/builder  {action:'versionList'}   -> the snapshots kept for a project
 //   POST /api/builder  {action:'versionRestore'}-> put a snapshot's files back
+//   POST /api/builder  {action:'planSave'} -> the user's own edited plan steps
 //
 // Every database call uses the CALLER'S token, so row level security decides what is visible.
 // The service key is never used here: a bug in this file must not be able to read another user's
@@ -232,7 +233,10 @@ export default async function handler(req, res) {
     // The builder's own bookkeeping (.builder/) is never part of the user's file list.
     const mine = (Array.isArray(files) ? files : []).filter(x => !String(x.path).startsWith('.builder/'));
     const ctl = await readState(id);
-    return res.json({ ok: true, project: rows[0], files: mine, control: ctl.build, controlAt: ctl.at });
+    const custom = await readPlan(id);
+    const gen = plan(rows[0].idea, { name: rows[0].name });
+    const steps = custom || (gen.steps || []).map(x => ({ title: String(x.title || '').slice(0, 200), doneWhen: String(x.doneWhen || '').slice(0, 200) }));
+    return res.json({ ok: true, project: rows[0], files: mine, control: ctl.build, controlAt: ctl.at, plan: { steps, custom: !!custom } });
   }
 
   if (action === 'saveFiles') {
@@ -298,8 +302,11 @@ export default async function handler(req, res) {
     // An empty list is treated like a missing one: the board always starts from the project's own plan.
     const seeded = !tasks || !tasks.length;
     if (seeded) {
+      // The user's edited plan wins over the generated one, so the board matches what they wrote.
+      const custom = await readPlan(id);
       const p = plan(project.idea, { name: project.name });
-      tasks = (p.steps || []).map((st, i) => ({ id: 's' + i, title: String(st.title || '').slice(0, 200), status: 'new' }));
+      const src = custom && custom.length ? custom : (p.steps || []);
+      tasks = src.map((st, i) => ({ id: 's' + i, title: String(st.title || '').slice(0, 200), status: 'new' }));
     }
     const f = await rest('builder_files?project_id=eq.' + id + '&select=path,bytes,updated_at&order=updated_at.desc&limit=200');
     const files = (await f.json().catch(() => [])) || [];
@@ -445,6 +452,18 @@ export default async function handler(req, res) {
     return res.json({ ok: true, path, removed: source.length });
   }
 
+  if (action === 'planSave') {
+    const id = String(body.id || '');
+    if (!/^[0-9a-f-]{36}$/i.test(id)) return res.status(400).json({ ok: false, error: 'معرّف المشروع غلط' });
+    const raw = Array.isArray(body.steps) ? body.steps.slice(0, 40) : [];
+    const steps = raw.map(x => ({ title: String((x && x.title) || '').trim().slice(0, 200), doneWhen: String((x && x.doneWhen) || '').trim().slice(0, 200) })).filter(x => x.title);
+    if (!steps.length) return res.status(400).json({ ok: false, error: 'الخطة محتاجة خطوة واحدة على الأقل' });
+    const w = await writePlan(id, steps);
+    if (!w.ok) return res.status(502).json({ ok: false, error: 'مش قادر أحفظ الخطة دلوقتي' });
+    await touchProject(id);
+    return res.json({ ok: true, steps, count: steps.length });
+  }
+
   if (action === 'versionSave') {
     const id = String(body.id || '');
     if (!/^[0-9a-f-]{36}$/i.test(id)) return res.status(400).json({ ok: false, error: 'معرّف المشروع غلط' });
@@ -495,7 +514,27 @@ export default async function handler(req, res) {
     return res.json({ ok: true, restored: rowsW.length, removed: extra.length, at: snap.at || null, note: snap.note || '' });
   }
 
-  // Pause, resume, stop. Nothing here touches the saved files: it only decides whether build steps
+  // ---- the plan the user can edit -------------------------------------------------------------
+  // The plan starts as the one generated from the idea, but the user's edits are the truth once they
+  // save them: they live in the project's reserved folder and the board builds its tasks from them.
+  const PLAN_PATH = '.builder/plan.json';
+  const readPlan = async (id) => {
+    const r = await rest('builder_files?project_id=eq.' + id + '&path=eq.' + encodeURIComponent(PLAN_PATH) + '&select=content');
+    const rows = await r.json().catch(() => null);
+    if (!r.ok || !Array.isArray(rows) || !rows.length) return null;
+    try {
+      const j = JSON.parse(rows[0].content || '{}');
+      if (!Array.isArray(j.steps) || !j.steps.length) return null;
+      return j.steps.filter(x => x && String(x.title || '').trim()).map(x => ({ title: String(x.title).slice(0, 200), doneWhen: String(x.doneWhen || '').slice(0, 200) }));
+    } catch { return null; }
+  };
+  const writePlan = (id, steps) => rest('builder_files?on_conflict=project_id,path', {
+    method: 'POST',
+    headers: { Prefer: 'resolution=merge-duplicates,return=minimal' },
+    body: JSON.stringify([{ project_id: id, path: PLAN_PATH, content: JSON.stringify({ steps: steps.slice(0, 40), at: new Date().toISOString() }), bytes: 0 }]),
+  });
+
+  // Pause, resume, stop. Nothing here touches the saved files  // Pause, resume, stop. Nothing here touches the saved files: it only decides whether build steps
   // are allowed to run, and the answer is stored with the project.
   if (action === 'control') {
     const id = String(body.id || '');

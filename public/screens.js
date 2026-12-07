@@ -35,6 +35,10 @@
     '</div></section>');
   const projDet = mk('<section id="projDetScr" class="view" hidden><div class="vhead">' + back + '<b id="pdt">مشروع</b><span></span></div><div class="vbody">' +
     '<div class="hint" id="pdstat"></div>' +
+    '<div class="sty-h">خطة المشروع</div>' +
+    '<div class="pbox"><textarea id="pdplan" rows="6" spellcheck="false"></textarea></div>' +
+    '<div class="filerow"><button type="button" id="pdplansave" class="ghost">💾 احفظ الخطة</button></div>' +
+    '<div id="pdplanMsg" class="hint">كل سطر خطوة. لو حطيت « — » بعد العنوان، اللي بعده يعتبر معيار الإنجاز.</div>' +
     '<div class="sty-h">ملفات المشروع</div>' +
     '<div class="filerow"><button type="button" id="pdfnew" class="ghost">＋ ملف جديد</button><button type="button" id="pdfmkd" class="ghost">📁 مجلد جديد</button></div>' +
     '<div class="pbox" id="pdfmk" hidden><b id="pdfmkt">ملف جديد</b><input id="pdfmkp" placeholder="مثال: src/app.js" autocapitalize="off" autocomplete="off" spellcheck="false"><div id="pdfmkm" class="hint"></div>' +
@@ -251,6 +255,14 @@
     // whatever the user wrote.
     const sc = $('#pdscaf'); if (sc) sc.hidden = !!(r.body.files && r.body.files.length);
     projCtl(r.body.control || 'active');
+    // The plan textarea shows the plan that is really saved for this project (edited or generated).
+    const pl = $('#pdplan');
+    if (pl) {
+      const st2 = (r.body.plan && r.body.plan.steps) || [];
+      pl.value = st2.map(function (x) { return x.doneWhen ? (x.title + ' — ' + x.doneWhen) : x.title; }).join('\n');
+      const pm2 = $('#pdplanMsg');
+      if (pm2) pm2.textContent = (r.body.plan && r.body.plan.custom ? 'خطتك المحفوظة' : 'خطة مقترحة من الفكرة') + ' · كل سطر خطوة. لو حطيت « — » بعد العنوان، اللي بعده معيار الإنجاز.';
+    }
     verLoad();
     const sc2 = $('#pdscaf'); if (sc2 && projState !== 'active') sc2.disabled = true;
     // The old default was 'node index.js' while the starter project ships app.js: the first run
@@ -574,6 +586,24 @@
       row.appendChild(t); row.appendChild(b); box.appendChild(row);
     });
   }
+  const pdplansave = $('#pdplansave');
+  if (pdplansave) pdplansave.onclick = async function () {
+    if (!projCur) return;
+    const msg = $('#pdplanMsg');
+    const lines = (($('#pdplan') && $('#pdplan').value) || '').split('\n').map(function (l) { return l.trim(); }).filter(Boolean);
+    if (!lines.length) { if (msg) msg.textContent = 'الخطة محتاجة خطوة واحدة على الأقل.'; return; }
+    const steps = lines.map(function (l) {
+      const i = l.indexOf(' — ');
+      return i > 0 ? { title: l.slice(0, i).trim(), doneWhen: l.slice(i + 3).trim() } : { title: l, doneWhen: '' };
+    });
+    pdplansave.disabled = true;
+    if (msg) msg.textContent = 'بحفظ الخطة...';
+    const r = await projApi({ action: 'planSave', id: projCur, steps: steps });
+    pdplansave.disabled = false;
+    if (!r.body || !r.body.ok) { if (msg) msg.textContent = (r.body && r.body.error) || 'مش قادر أحفظ الخطة.'; return; }
+    if (msg) msg.textContent = 'اتحفظت الخطة: ' + r.body.count + ' خطوة.';
+  };
+
   const pdver = $('#pdver');
   if (pdver) pdver.onclick = async function () {
     if (!projCur) return;
