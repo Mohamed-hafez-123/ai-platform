@@ -4,35 +4,55 @@ const CF_ACCOUNT = process.env.CF_ACCOUNT_ID || '2580262a2e97430cf79e488dbb0d6f7
 const CF_TOKEN = process.env.CF_API_TOKEN || '';
 // 1) Cloudflare Workers AI (FLUX schnell, free daily allowance) generated on the server.
 // 2) Fallback: Pollinations URLs that the browser loads itself (the service refuses datacenter IPs).
-const CF_EDIT = (process.env.CF_EDIT_MODELS || '@cf/runwayml/stable-diffusion-v1-5-img2img,@cf/stabilityai/stable-diffusion-xl-base-1.0').split(',');
+// Real image editing on Cloudflare Workers AI. FLUX.2 [klein] is the one free model that takes the
+// user's own picture plus an instruction ("remove the man", "make it snow", "same style as image 0")
+// and returns the edited picture. The two models that used to be here are dead: SD1.5 img2img answers
+// 403 (this account is not allowed to access it) and SDXL base answers 410 (deprecated).
+// klein-4b is the default (about 90-120 images a day inside the free 10,000 neurons); klein-9b is the
+// better-quality fallback at about 6 a day. Both cap every input image below 512x512, so the browser
+// downscales before sending.
+const CF_EDIT = (process.env.CF_EDIT_MODELS || '@cf/black-forest-labs/flux-2-klein-4b,@cf/black-forest-labs/flux-2-klein-9b').split(',');
 
-// Real image editing: send the user's own photo to an image-to-image model and return the result.
-// Every provider here is tried for real; if none returns bytes we say so instead of faking it.
+// Real image editing: send the user's own photo to FLUX.2 [klein] and return the edited picture.
+// Every model here is tried for real; if none returns bytes we say so instead of faking it.
 async function editImage(imageDataUrl, promptEn, trace) {
-  const b64 = String(imageDataUrl).split(',')[1] || '';
-  if (!b64) return null;
-  const bytes = Array.from(Buffer.from(b64, 'base64'));
-  if (CF_TOKEN) {
-    for (const model of CF_EDIT) {
-      const t0 = Date.now();
-      try {
-        const r = await fetch(`https://api.cloudflare.com/client/v4/accounts/${CF_ACCOUNT}/ai/run/${model}`, {
-          method: 'POST',
-          headers: { Authorization: 'Bearer ' + CF_TOKEN, 'Content-Type': 'application/json' },
-          body: JSON.stringify({ prompt: promptEn, image: bytes, strength: 0.72, num_steps: 8, guidance: 7 }),
-          signal: AbortSignal.timeout(45000),
-        });
-        const ct = r.headers.get('content-type') || '';
-        if (r.ok && ct.startsWith('image/')) {
-          const buf = Buffer.from(await r.arrayBuffer());
-          trace.push('edit:' + model.split('/').pop() + ':ok:' + (Date.now() - t0) + 'ms:' + buf.length);
-          return { data: 'data:' + ct.split(';')[0] + ';base64,' + buf.toString('base64'), provider: model };
-        }
-        let msg = '';
-        try { const j = await r.json(); msg = (j.errors?.[0]?.message || '').slice(0, 80); } catch {}
-        trace.push('edit:' + model.split('/').pop() + ':' + r.status + (msg ? ':' + msg : ''));
-      } catch (e) { trace.push('edit:' + model.split('/').pop() + ':err:' + e.name); }
-    }
+  const m = String(imageDataUrl).match(/^data:([^;]+);base64,([\s\S]+)$/);
+  if (!m || !CF_TOKEN) return null;
+  const mime = m[1] === 'image/png' ? 'image/png' : 'image/jpeg';
+  const bytes = Buffer.from(m[2], 'base64');
+  if (!bytes.length) return null;
+  for (const model of CF_EDIT) {
+    const t0 = Date.now();
+    const short = model.split('/').pop();
+    try {
+      // klein wants multipart: the instruction in `prompt`, the picture in `input_image_0`.
+      const fd = new FormData();
+      fd.append('prompt', promptEn);
+      fd.append('input_image_0', new Blob([bytes], { type: mime }), mime === 'image/png' ? 'input.png' : 'input.jpg');
+      fd.append('width', '1024');
+      fd.append('height', '1024');
+      fd.append('guidance', '4');
+      const r = await fetch(`https://api.cloudflare.com/client/v4/accounts/${CF_ACCOUNT}/ai/run/${model}`, {
+        method: 'POST',
+        headers: { Authorization: 'Bearer ' + CF_TOKEN },
+        body: fd,
+        signal: AbortSignal.timeout(60000),
+      });
+      const ct = r.headers.get('content-type') || '';
+      if (r.ok && ct.startsWith('image/')) {
+        const buf = Buffer.from(await r.arrayBuffer());
+        trace.push('edit:' + short + ':ok:' + (Date.now() - t0) + 'ms:' + buf.length);
+        return { data: 'data:' + ct.split(';')[0] + ';base64,' + buf.toString('base64'), provider: model };
+      }
+      const j = await r.json().catch(() => null);
+      const img = j && j.result && (j.result.image || j.result);
+      if (r.ok && typeof img === 'string' && img.length > 2000) {
+        trace.push('edit:' + short + ':ok:' + (Date.now() - t0) + 'ms:' + img.length);
+        return { data: 'data:image/jpeg;base64,' + img, provider: model };
+      }
+      const msg = String((j && j.errors && j.errors[0] && j.errors[0].message) || (j && j.error) || '').slice(0, 90);
+      trace.push('edit:' + short + ':' + r.status + (msg ? ':' + msg : ''));
+    } catch (e) { trace.push('edit:' + short + ':err:' + e.name); }
   }
   return null;
 }
