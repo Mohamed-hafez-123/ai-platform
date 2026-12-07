@@ -66,6 +66,8 @@
     '<div class="filerow"><button type="button" id="pdauto" class="genbtn">🤖 نفّذ الخطة تلقائيًا</button></div>' +
     '<div id="pdautofixBox" class="facts" hidden></div>' +
     '<button type="button" id="pdscaf" class="ghost" hidden>🧱 جهّز ملفات البداية</button>' +
+    '<div class="filerow"><button type="button" id="pdest" class="ghost">📐 تقدير الحجم</button></div>' +
+    '<div id="pdestBox" class="facts" hidden></div>' +
     '<div class="sty-h">الربط بـGitHub</div>' +
     '<div class="pbox"><b>ارفع المشروع على GitHub</b>'
     + '<input id="ghrepo" autocapitalize="off" autocomplete="off" spellcheck="false" placeholder="owner/repo">'
@@ -585,6 +587,36 @@
       box.appendChild(n);
     }
     await projOpen(projCur);
+  };
+
+  // تقدير الحجم: أرقام من الخطة والملفات الحقيقية.
+  const pdest = $('#pdest');
+  if (pdest) pdest.onclick = async function () {
+    if (!projCur) return;
+    const box = $('#pdestBox');
+    pdest.disabled = true;
+    if (box) { box.hidden = false; box.textContent = 'بحسب الحجم...'; }
+    const r = await projApi({ action: 'estimate', id: projCur });
+    pdest.disabled = false;
+    if (!r.body || !r.body.ok) { if (box) box.textContent = (r.body && r.body.error) || 'مش قادر أحسب دلوقتي.'; return; }
+    const v = r.body;
+    if (box) {
+      box.innerHTML = '';
+      const h = document.createElement('div');
+      h.className = 'fh';
+      h.textContent = 'الحجم: ' + v.size;
+      box.appendChild(h);
+      const rows2 = [['خطوات الخطة', v.steps], ['ملفات متوقعة', v.files], ['ملفات محفوظة', v.saved], ['أسطر الكود', v.lines], ['حجم الملفات', v.kb + ' كيلوبايت'], ['وقت تقديري', v.hours + ' ساعة']];
+      rows2.forEach(function (row) {
+        const d = document.createElement('div');
+        d.textContent = row[0] + ': ' + row[1];
+        box.appendChild(d);
+      });
+      const n = document.createElement('div');
+      n.className = 'hint';
+      n.textContent = v.honest || '';
+      box.appendChild(n);
+    }
   };
 
   // الربط بـGitHub: بيرفع ملفات المشروع في كوميت واحد. التوكن بيتطلب كل مرة ومش بيتخزن.

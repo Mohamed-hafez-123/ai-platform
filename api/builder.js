@@ -913,6 +913,31 @@ export default async function handler(req, res) {
     }
   }
 
+  // تقدير الحجم: أرقام من الخطة والملفات الحقيقية — مش وعد بوقت.
+  if (action === 'estimate') {
+    const id = String(body.id || '');
+    if (!/^[0-9a-f-]{36}$/i.test(id)) return res.status(400).json({ ok: false, error: 'معرّف المشروع غلط' });
+    const pj = await rest('builder_projects?id=eq.' + id + '&select=*');
+    const rows = await pj.json().catch(() => null);
+    if (!pj.ok || !Array.isArray(rows) || !rows[0]) return res.status(404).json({ ok: false, error: 'المشروع مش موجود' });
+    const project = rows[0];
+    const p = plan(project.idea, { name: project.name });
+    const custom = await readPlan(id);
+    const steps = custom && custom.length ? custom : (p.steps || []);
+    const have = (await codeFiles(id)) || [];
+    const scaf = scaffold(project, p);
+    const lines = have.reduce((n, f) => n + String(f.content == null ? '' : f.content).split('\n').length, 0);
+    const bytes = have.reduce((n, f) => n + Buffer.byteLength(String(f.content == null ? '' : f.content), 'utf8'), 0);
+    const files = Math.max(scaf.length, have.length);
+    const hours = Math.max(1, Math.round((steps.length * 0.4 + files * 0.25) * 10) / 10);
+    const size = files <= 6 && steps.length <= 6 ? 'صغير' : (files <= 14 && steps.length <= 10 ? 'متوسط' : 'كبير');
+    return res.json({
+      ok: true, size, steps: steps.length, files, saved: have.length, lines,
+      kb: Math.round(bytes / 102.4) / 10, hours,
+      honest: 'ده تقدير من عدد خطوات الخطة والملفات، مش وعد بوقت التنفيذ.',
+    });
+  }
+
   // الربط بـGitHub: بيرفع ملفات المشروع في كوميت واحد على ريبو المستخدم.
   // التوكن بيتطلب في كل مرة ومش بيتخزن في أي مكان — عشان مفيش أسرار تتخزن في التطبيق.
   if (action === 'githubPush') {
