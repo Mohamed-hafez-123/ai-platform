@@ -13,6 +13,8 @@
 //   POST /api/builder  {action:'scaffold'} -> real starter files for a project (written by code, no model)
 //   POST /api/builder  {action:'preview'}  -> one self-contained document built from the saved files
 //   POST /api/builder  {action:'readFile'} -> the saved text of one file, for editing in the app
+//   POST /api/builder  {action:'board'}    -> tasks + activity + counts for the project board
+//   POST /api/builder  {action:'tasksSave'}-> write the project's task list
 //
 // Every database call uses the CALLER'S token, so row level security decides what is visible.
 // The service key is never used here: a bug in this file must not be able to read another user's
@@ -112,7 +114,9 @@ export default async function handler(req, res) {
     if (!rows.length) return res.status(404).json({ ok: false, error: 'المشروع مش موجود' });
     const f = await rest('builder_files?project_id=eq.' + id + '&select=path,bytes,updated_at&order=path');
     const files = await f.json().catch(() => []);
-    return res.json({ ok: true, project: rows[0], files: Array.isArray(files) ? files : [] });
+    // The builder's own bookkeeping (.builder/) is never part of the user's file list.
+    const mine = (Array.isArray(files) ? files : []).filter(x => !String(x.path).startsWith('.builder/'));
+    return res.json({ ok: true, project: rows[0], files: mine });
   }
 
   if (action === 'saveFiles') {
@@ -134,6 +138,71 @@ export default async function handler(req, res) {
     if (!r.ok) return res.status(502).json({ ok: false, error: 'مش قادر أحفظ الملفات دلوقتي' });
     await rest('builder_projects?id=eq.' + id, { method: 'PATCH', body: JSON.stringify({ updated_at: new Date().toISOString() }) });
     return res.json({ ok: true, saved: rows.length });
+  }
+
+  // ---- project board: tasks, activity, counts ------------------------------------------------
+  // The board's own data lives in the project's reserved '.builder/' folder inside builder_files,
+  // so it inherits the same per-user isolation and needs no new table.
+  const TASKS_PATH = '.builder/tasks.json';
+  const readTasks = async (id) => {
+    const r = await rest('builder_files?project_id=eq.' + id + '&path=eq.' + encodeURIComponent(TASKS_PATH) + '&select=content');
+    const rows = await r.json().catch(() => null);
+    if (!r.ok || !Array.isArray(rows) || !rows.length) return null;
+    try { const j = JSON.parse(rows[0].content || '{}'); return Array.isArray(j.tasks) ? j.tasks : null; } catch { return null; }
+  };
+  const writeTasks = async (id, tasks) => rest('builder_files?on_conflict=project_id,path', {
+    method: 'POST',
+    headers: { Prefer: 'resolution=merge-duplicates,return=minimal' },
+    body: JSON.stringify([{ project_id: id, path: TASKS_PATH, content: JSON.stringify({ tasks: tasks.slice(0, 200), at: new Date().toISOString() }), bytes: JSON.stringify({ tasks }).length }]),
+  });
+
+  if (action === 'tasksSave') {
+    const id = String(body.id || '');
+    if (!/^[0-9a-f-]{36}$/i.test(id)) return res.status(400).json({ ok: false, error: 'معرّف المشروع غلط' });
+    const tasks = Array.isArray(body.tasks) ? body.tasks : [];
+    const clean = tasks.map((t, i) => ({
+      id: String(t.id || ('t' + i)).slice(0, 40),
+      title: String(t.title || '').slice(0, 200),
+      status: ['new', 'doing', 'done'].includes(t.status) ? t.status : 'new',
+    })).filter(t => t.title);
+    const w = await writeTasks(id, clean);
+    if (!w.ok) return res.status(502).json({ ok: false, error: 'مش قادر أحفظ المهام' });
+    return res.json({ ok: true, tasks: clean });
+  }
+
+  if (action === 'board') {
+    const id = String(body.id || '');
+    if (!/^[0-9a-f-]{36}$/i.test(id)) return res.status(400).json({ ok: false, error: 'معرّف المشروع غلط' });
+    const pj = await rest('builder_projects?id=eq.' + id + '&select=id,name,idea,status,updated_at');
+    const pjRows = await pj.json().catch(() => null);
+    if (!pj.ok || !Array.isArray(pjRows) || !pjRows[0]) return res.status(404).json({ ok: false, error: 'المشروع مش موجود' });
+    const project = pjRows[0];
+    // Tasks start as the plan's own steps, so the board is never an empty shell.
+    let tasks = await readTasks(id);
+    const seeded = !tasks;
+    if (seeded) {
+      const p = plan(project.idea, { name: project.name });
+      tasks = (p.steps || []).map((st, i) => ({ id: 's' + i, title: String(st.title || '').slice(0, 200), status: 'new' }));
+    }
+    const f = await rest('builder_files?project_id=eq.' + id + '&select=path,bytes,updated_at&order=updated_at.desc&limit=200');
+    const files = (await f.json().catch(() => [])) || [];
+    const runsRes = await rest('builder_runs?project_id=eq.' + id + '&select=command,status,exit_code,output,started_at,ended_at&order=started_at.desc&limit=20');
+    const runs = (await runsRes.json().catch(() => [])) || [];
+    const codeFiles = (Array.isArray(files) ? files : []).filter(x => !String(x.path).startsWith('.builder/'));
+    const activity = [
+      ...codeFiles.slice(0, 8).map(x => ({ at: x.updated_at, kind: 'file', text: 'ملف: ' + x.path })),
+      ...(Array.isArray(runs) ? runs : []).map(r => ({ at: r.ended_at || r.started_at, kind: 'run', text: (r.status === 'ok' ? '✅ ' : r.status === 'failed' ? '❌ ' : '⏳ ') + r.command + (r.exit_code !== null && r.exit_code !== undefined ? ' · خروج ' + r.exit_code : '') })),
+    ].filter(a => a.at).sort((a, b) => String(b.at).localeCompare(String(a.at))).slice(0, 20);
+    const done = tasks.filter(t => t.status === 'done').length;
+    return res.json({
+      ok: true, seeded,
+      project: { id: project.id, name: project.name, status: project.status },
+      tasks,
+      counts: { files: codeFiles.length, bytes: codeFiles.reduce((n, x) => n + (x.bytes || 0), 0), runs: Array.isArray(runs) ? runs.length : 0, tasks: tasks.length, done, percent: tasks.length ? Math.round((done / tasks.length) * 100) : 0 },
+      lastRun: Array.isArray(runs) && runs[0] ? { status: runs[0].status, command: runs[0].command, exit: runs[0].exit_code, at: runs[0].ended_at || runs[0].started_at } : null,
+      activity,
+      hasHtml: codeFiles.some(x => /\.html?$/i.test(String(x.path))),
+    });
   }
 
   // One file's saved text, so the app can show it in an editor and write it back with saveFiles.
@@ -176,7 +245,7 @@ export default async function handler(req, res) {
     const f = await rest('builder_files?project_id=eq.' + id + '&select=path,content&order=path&limit=' + BUILDER_LIMITS.maxFiles);
     const files = await f.json().catch(() => null);
     if (!f.ok || !Array.isArray(files)) return res.status(502).json({ ok: false, error: 'مش قادر أقرا ملفات المشروع' });
-    const out = buildPreview(files, { entry: body.entry });
+    const out = buildPreview(files.filter(x => !String(x.path).startsWith('.builder/')), { entry: body.entry });
     if (!out.ok) return res.status(400).json(out);
     return res.json({ ok: true, entry: out.entry, files: out.files, warnings: out.warnings, html: out.html, bytes: Buffer.byteLength(out.html, 'utf8') });
   }
@@ -200,8 +269,9 @@ export default async function handler(req, res) {
     try {
       handle = await engine.create({});
       const f = await rest('builder_files?project_id=eq.' + id + '&select=path,content');
-      const files = await f.json().catch(() => []);
-      if (Array.isArray(files) && files.length) await engine.writeFiles(handle, files);
+      const all = await f.json().catch(() => []);
+      const files = (Array.isArray(all) ? all : []).filter(x => !String(x.path).startsWith('.builder/'));
+      if (files.length) await engine.writeFiles(handle, files);
       const run = await engine.runCommand(handle, cmd);
       if (runId) await rest('builder_runs?id=eq.' + runId, { method: 'PATCH', body: JSON.stringify({ status: run.exitCode === 0 ? 'ok' : 'failed', exit_code: run.exitCode, output: run.output.slice(0, 8000), ended_at: new Date().toISOString() }) });
       return res.json({ ok: true, run, files: Array.isArray(files) ? files.length : 0, left: gate.left - 1 });

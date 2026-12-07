@@ -40,14 +40,21 @@
     '<button type="button" id="pdfsave" class="genbtn">💾 احفظ الملف</button><div id="pdfmsg" class="hint"></div></div>' +
     '<div class="pbox"><b>أمر التشغيل</b><textarea id="pdcmd" rows="2">node index.js</textarea></div>' +
     '<button type="button" id="pdrun" class="genbtn">▶ شغّل الأمر</button><div id="pdout" class="hint"></div>' +
+    '<button type="button" id="pdboard" class="ghost">📊 لوحة المشروع</button>' +
     '<div class="sty-h">المعاينة</div>' +
     '<button type="button" id="pdprev" class="genbtn">🔄 معاينة المشروع</button>' +
     '<button type="button" id="pdscaf" class="ghost" hidden>🧱 جهّز ملفات البداية</button>' +
     '<div id="pdprevMsg" class="hint"></div>' +
     '<div id="pdprevBox" hidden><iframe id="pdprevF" title="معاينة المشروع" sandbox="allow-scripts allow-forms allow-modals allow-popups"></iframe></div>' +
     '</div></section>');
+  // Project board: progress, tasks and a real activity log, all from one server call.
+  const board = mk('<section id="pbScr" class="view" hidden><div class="vhead">' + back + '<b id="pbt">لوحة المشروع</b><span class="vic">📊</span></div><div class="vbody">' +
+    '<div id="pbstat" class="facts"><div>بجيب بيانات المشروع...</div></div>' +
+    '<div class="sty-h">المهام</div><div id="pbtasks" class="facts"><div>مفيش مهام بعد.</div></div>' +
+    '<div class="sty-h">النشاط</div><div id="pbact" class="facts"><div>مفيش نشاط بعد.</div></div>' +
+    '</div></section>');
   const tabs = mk('<nav id="tabs" hidden><button type="button" data-t="home" class="on"><i data-ic="home"></i>الرئيسية</button><button type="button" data-t="chat"><i data-ic="chat"></i>المحادثات</button><button type="button" data-t="lib"><i data-ic="grid"></i>المكتبة</button><button type="button" data-t="set"><i data-ic="gear"></i>الإعدادات</button></nav>');
-  main.append(hub, img, lib, proj, projDet, tabs);
+  main.append(hub, img, lib, proj, projDet, board, tabs);
   // suggestion chips live in the hub now (the home screen is clean like the mockup)
   if (window.fillIcons) fillIcons();
   const chipBox = $('#chips'); if (chipBox) { chipBox.hidden = false; chipBox.classList.add('hubchips'); hub.querySelector('.vbody').append(chipBox); }
@@ -195,6 +202,70 @@
     const run = r.body.run || {};
     if (out) out.textContent = 'الخروج: ' + run.exitCode + ' · ' + run.ms + 'ms · متبقي ' + r.body.left + ' أمر النهاردة\n' + (run.output || '(مفيش ناتج)');
   };
+
+  // ---- project board: progress, tasks, activity ---------------------------------------------
+  const TASK_STEPS = ['new', 'doing', 'done'];
+  const TASK_AR = { new: 'جديدة', doing: 'قيد التنفيذ', done: 'مكتملة' };
+  let boardTasks = [];
+  async function boardOpen(id) {
+    const t = $('#pbt'); if (t) t.textContent = 'لوحة المشروع';
+    const st = $('#pbstat'); if (st) st.innerHTML = '<div>بجيب بيانات المشروع...</div>';
+    const r = await projApi({ action: 'board', id: id });
+    if (!r.body || !r.body.ok) { if (st) st.innerHTML = '<div>' + ((r.body && r.body.error) || 'مش قادر أجيب بيانات اللوحة') + '</div>'; view('pb'); return; }
+    const b = r.body;
+    boardTasks = b.tasks || [];
+    if (t) t.textContent = (b.project && b.project.name) || 'لوحة المشروع';
+    if (st) {
+      const c2 = b.counts || {};
+      st.innerHTML = '';
+      [['الإنجاز', (c2.percent || 0) + '% · ' + (c2.done || 0) + ' من ' + (c2.tasks || 0) + ' مهمة'],
+       ['الملفات', (c2.files || 0) + ' ملف · ' + Math.round((c2.bytes || 0) / 1024) + ' كيلوبايت'],
+       ['التشغيلات', (c2.runs || 0) + (b.lastRun ? (' · آخر واحد: ' + (b.lastRun.status === 'ok' ? 'نجح' : b.lastRun.status === 'failed' ? 'فشل' : b.lastRun.status)) : '')],
+       ['المعاينة', b.hasHtml ? 'جاهزة (فيها ملف HTML)' : 'محتاجة ملف HTML']].forEach(function (row) {
+        const d = document.createElement('div'); d.textContent = row[0] + ': ' + row[1]; st.appendChild(d);
+      });
+    }
+    pbRenderTasks();
+    const ac = $('#pbact');
+    if (ac) {
+      ac.innerHTML = '';
+      if (!b.activity || !b.activity.length) ac.innerHTML = '<div>مفيش نشاط مسجل بعد.</div>';
+      else b.activity.forEach(function (a) {
+        const d = document.createElement('div');
+        const when = a.at ? new Date(a.at).toLocaleString('ar-EG', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '';
+        d.textContent = when + ' · ' + a.text;
+        ac.appendChild(d);
+      });
+    }
+    view('pb');
+  }
+  function pbRenderTasks() {
+    const box = $('#pbtasks'); if (!box) return;
+    box.innerHTML = '';
+    if (!boardTasks.length) { box.innerHTML = '<div>مفيش مهام بعد.</div>'; return; }
+    TASK_STEPS.forEach(function (st) {
+      const group = boardTasks.filter(function (t) { return t.status === st; });
+      if (!group.length) return;
+      const h = document.createElement('div'); h.className = 'sty-h'; h.style.margin = '10px 0 4px'; h.textContent = TASK_AR[st] + ' (' + group.length + ')';
+      box.appendChild(h);
+      group.forEach(function (t) {
+        const btn = document.createElement('button');
+        btn.type = 'button'; btn.className = 'dr-item'; btn.style.textAlign = 'right';
+        btn.textContent = (st === 'done' ? '✅ ' : st === 'doing' ? '⏳ ' : '• ') + t.title;
+        btn.onclick = function () { pbMove(t); };
+        box.appendChild(btn);
+      });
+    });
+  }
+  async function pbMove(t) {
+    const i = TASK_STEPS.indexOf(t.status);
+    t.status = TASK_STEPS[(i + 1) % TASK_STEPS.length];
+    pbRenderTasks();
+    const r = await projApi({ action: 'tasksSave', id: projCur, tasks: boardTasks });
+    if (!r.body || !r.body.ok) { const ac = $('#pbact'); if (ac) ac.innerHTML = '<div>مش قادر أحفظ المهام دلوقتي.</div>'; }
+  }
+  const pdboard = $('#pdboard');
+  if (pdboard) pdboard.onclick = function () { if (projCur) boardOpen(projCur); };
 
   // ---- file editing ------------------------------------------------------------------------
   // Reading and writing one file at a time: the editor never invents content, and saving goes through
