@@ -353,6 +353,16 @@ export function autofix(files) {
   const skipped = [];
   const add = [];
   const dirOf = (p) => (p.indexOf('/') > -1 ? p.slice(0, p.lastIndexOf('/') + 1) : '');
+  // مسار مربوط في الصفحة بيتحسب من مكان الصفحة، و'..' بتتحل قبل ما نقرر إن الملف ناقص.
+  const normPath = (p) => {
+    const out = [];
+    String(p).split('/').forEach(function (seg) {
+      if (!seg || seg === '.') return;
+      if (seg === '..') { out.pop(); return; }
+      out.push(seg);
+    });
+    return out.join('/');
+  };
   list.forEach(function (f) {
     if (!/\.html$/i.test(f.path)) return;
     let c = f.content;
@@ -384,8 +394,8 @@ export function autofix(files) {
     while ((m = reScript.exec(c)) !== null) links.push(m[1]);
     links.forEach(function (href) {
       if (/^(https?:)?\/\//.test(href) || href.startsWith('data:')) return;
-      const target = (href.startsWith('/') ? href.slice(1) : dirOf(f.path) + href).replace(/^\.\//, '');
-      if (paths.has(target)) return;
+      const target = normPath(href.startsWith('/') ? href.slice(1) : dirOf(f.path) + href);
+      if (!target || target.startsWith('.builder/') || paths.has(target)) return;
       const isCss = /\.css$/i.test(target);
       add.push({
         path: target,
