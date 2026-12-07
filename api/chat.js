@@ -125,6 +125,14 @@ export default async function handler(req, res) {
     sources = hits.filter(h => { const k = h.url || h.title; if (seen.has(k)) return false; seen.add(k); return true; })
       .map(h => ({ title: h.title, url: h.url, published: h.published || null, reliability: h.reliability || 3, snippet: String(h.body || '').slice(0, 240), score: h.score }));
     const REL = { 1: 'جهة رسمية', 2: 'بحث محكّم', 3: 'مرجع/جامعي', 4: 'صحافة', 5: 'غير موثّق' };
+    // A question that asks for a live figure (price, rate, "today") cannot be answered from an
+    // encyclopaedia article. If the evidence carries no number at all, say so instead of dressing
+    // the sources up as an answer.
+    const wantsNumber = /(سعر|أسعار|اسعار|بكام|دولار|يورو|ريال|دينار|جنيه|النهاردة|النهارده|دلوقتي|حاليا|حالياً|price|rate|today)/i.test(lastQ);
+    const evidenceNumbers = sources.some(s2 => /\d/.test(String(s2.extract || s2.text || s2.body || '')));
+    if (wantsNumber && !evidenceNumbers) {
+      msgs = [{ role: 'system', content: 'السؤال بيطلب رقم حالي (سعر أو قيمة النهاردة)، والأدلة اللي معاك مفيهاش أي رقم محدّث. لازم تقول بصراحة في أول سطر إنك مش لاقي رقم محدّث دلوقتي من مصدر حي، وتوضح إن المصادر المتاحة تعريفية مش أسعار. ممنوع تمامًا تخترع رقم، وممنوع تعرض المصادر كأنها إجابة، وممنوع تعتمد على ذاكرتك في سعر متغيّر.' }, ...msgs];
+    }
     if (sources.length) {
       const ctx = hits.map((h, i) => `[${i + 1}] ${h.title} — ${h.src || 'مصدر'}${h.published ? '، ' + h.published : ''}، موثوقية: ${REL[h.reliability] || 'مرجع'}\n${String(h.body || '').slice(0, 1200)}\n${h.url || ''}`).join('\n\n');
       msgs = [{ role: 'system', content: `الأرقام المسموح بها للاستشهاد هي من [1] إلى [${sources.length}] فقط، وأي رقم خارجها ممنوع. استخدم الأدلة التالية لو كانت فعلًا بتجاوب على السؤال. لو الأدلة مش متعلقة بالسؤال أو ناقصة، تجاهلها تمامًا وأجب من معرفتك العامة بشكل طبيعي، وممنوع أي جملة عن الأدلة أو المصادر أو البحث. استشهد برقم المصدر [n] بعد كل معلومة، واذكر تاريخ المصدر لو موجود. ميّز بوضوح بين حقيقة ثابتة ونتيجة بحث وفرضية. لو الأدلة ضعيفة أو متعارضة قل ذلك بصراحة بدل التخمين، وممنوع تمامًا اختراع مصادر أو أرقام أو روابط. ابدأ بالإجابة نفسها مباشرة: ممنوع أي جملة افتتاحية عن الأدلة أو المصادر أو البحث. الأدلة المسموح بها هي المذكورة في هذه الرسالة فقط: لا تنقل معلومات ولا أرقام استشهاد من رسائل سابقة في المحادثة، ولو كان السؤال عن موضوع مختلف فتجاهل أي مادة قديمة تمامًا:\n\n${ctx}` }, ...msgs];
