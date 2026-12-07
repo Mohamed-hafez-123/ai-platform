@@ -1158,7 +1158,16 @@
     // openProject() is what actually puts the project screen on top; view('proj') alone leaves the
     // projects list showing, which made the jump look like nothing happened.
     await window.openProject(pid);
-    await new Promise(function (res) { setTimeout(res, 900); });
+    // The screen keeps growing while the file list loads, so the first scroll can land short or
+    // long. Jump, check where the section actually sits, and correct it a couple of times.
+    for (let i = 0; i < 4; i++) {
+      jump();
+      await new Promise(function (res) { setTimeout(res, 350); });
+      const el = document.querySelector('#sec-' + name);
+      if (!el) return;
+      const top = el.getBoundingClientRect().top;
+      if (top > -12 && top < 140) return;
+    }
     jump();
   };
 
