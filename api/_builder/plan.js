@@ -146,3 +146,64 @@ export function architecture(idea, files) {
     honest: 'المعمارية دي وصف للي موجود فعلاً في المشروع، مش خطة للي ناقص ومش دليل إن حاجة اشتغلت.',
   };
 }
+
+// مصمم الواجهات: بيحوّل اختيار ستايل + لون أساسي لملفات تصميم حقيقية في المشروع
+// (design/tokens.json و design/ui.css و design/ui.html). مفيش صور ولا مزود خارجي، ومفيش أي دفع.
+export function designKit(style, accent) {
+  const STYLES = {
+    modern:  { name: 'حديث',    bg: '#0f1117', panel: '#171a23', text: '#eef1f7', muted: '#9aa3b2', radius: 16, font: 'system-ui, "Segoe UI", Tahoma, sans-serif', space: 4 },
+    minimal: { name: 'بسيط',    bg: '#ffffff', panel: '#f6f7f9', text: '#111318', muted: '#5c6470', radius: 10, font: 'system-ui, sans-serif', space: 4 },
+    classic: { name: 'كلاسيكي', bg: '#fbf8f2', panel: '#f1ece1', text: '#221f1a', muted: '#6b6459', radius: 6,  font: 'Georgia, "Times New Roman", serif', space: 4 },
+    bold:    { name: 'جرافيك',  bg: '#12100f', panel: '#1e1a18', text: '#fff8f2', muted: '#b6a99f', radius: 22, font: '"Segoe UI", system-ui, sans-serif', space: 6 },
+  };
+  const key = String(style || 'modern');
+  const st = STYLES[key] || STYLES.modern;
+  const ac = /^#[0-9a-f]{6}$/i.test(String(accent || '')) ? String(accent) : '#7c5cff';
+  const tokens = {
+    style: STYLES[key] ? key : 'modern',
+    name: st.name,
+    color: { bg: st.bg, panel: st.panel, text: st.text, muted: st.muted, accent: ac },
+    radius: st.radius,
+    space: st.space,
+    font: st.font,
+  };
+  const css = [
+    ':root{',
+    '  --bg:' + st.bg + ';--panel:' + st.panel + ';--text:' + st.text + ';--muted:' + st.muted + ';',
+    '  --accent:' + ac + ';--radius:' + st.radius + 'px;--space:' + st.space + 'px;',
+    '}',
+    '*{box-sizing:border-box}',
+    'body{margin:0;background:var(--bg);color:var(--text);font-family:' + st.font + ';line-height:1.6}',
+    '.btn{background:var(--accent);color:#fff;border:0;border-radius:var(--radius);padding:calc(var(--space)*3) calc(var(--space)*5);font:inherit;cursor:pointer}',
+    '.card{background:var(--panel);border-radius:var(--radius);padding:calc(var(--space)*5)}',
+    '.input{width:100%;background:var(--panel);color:var(--text);border:1px solid var(--muted);border-radius:var(--radius);padding:calc(var(--space)*3);font:inherit}',
+    '.badge{display:inline-block;background:var(--accent);color:#fff;border-radius:999px;padding:2px 10px;font-size:12px}',
+    '.muted{color:var(--muted)}',
+    '',
+  ].join('\n');
+  const html = [
+    '<!doctype html>',
+    '<html lang="ar" dir="rtl">',
+    '<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">',
+    '<title>تصميم الواجهة</title><link rel="stylesheet" href="ui.css"></head>',
+    '<body style="padding:24px">',
+    '<h1>تصميم ' + st.name + '</h1>',
+    '<p class="muted">الصفحة دي بتعرض مكوّنات التصميم اللي اتولدت لمشروعك.</p>',
+    '<div class="card"><span class="badge">شارة</span><h2>كارت</h2><p class="muted">نص توضيحي جوه الكارت.</p>',
+    '<p><input class="input" placeholder="حقل إدخال"></p>',
+    '<button class="btn">زر أساسي</button></div>',
+    '</body></html>',
+    '',
+  ].join('\n');
+  return {
+    ok: true,
+    tokens,
+    components: ['زر', 'كارت', 'حقل إدخال', 'شارة'],
+    files: [
+      { path: 'design/tokens.json', content: JSON.stringify(tokens, null, 2) },
+      { path: 'design/ui.css', content: css },
+      { path: 'design/ui.html', content: html },
+    ],
+    honest: 'الملفات دي بتتكتب جوه المشروع زي أي ملف تاني، وتقدر تفتحها وتعدّلها من المحرر.',
+  };
+}

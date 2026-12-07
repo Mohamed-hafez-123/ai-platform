@@ -67,6 +67,11 @@
     '<div class="sty-h">التحكم في البناء</div>' +
     '<div class="filerow"><button type="button" id="pdpause" class="ghost">⏸ إيقاف مؤقت</button><button type="button" id="pdstop" class="ghost">⏹ إيقاف نهائي</button></div>' +
     '<div id="pdctlMsg" class="hint"></div>' +
+    '<div class="sty-h">تصميم الواجهة</div>' +
+    '<div class="filerow" id="pdstyleRow"><button type="button" class="ghost" data-style="modern">حديث</button><button type="button" class="ghost" data-style="minimal">بسيط</button><button type="button" class="ghost" data-style="classic">كلاسيكي</button><button type="button" class="ghost" data-style="bold">جرافيك</button></div>' +
+    '<div class="filerow"><input id="pdaccent" value="#7c5cff" autocapitalize="off" spellcheck="false" style="max-width:120px" aria-label="اللون الأساسي"><button type="button" id="pddesign" class="genbtn">🎨 ولّد التصميم</button></div>' +
+    '<div id="pddesignBox" class="facts" hidden></div>' +
+    '<div id="pddesignMsg" class="hint"></div>' +
     '<div class="sty-h">معمارية المشروع</div>' +
     '<div class="filerow"><button type="button" id="pdarch" class="ghost">🏗 اعرض المعمارية</button></div>' +
     '<div id="pdarchBox" class="facts" hidden></div>' +
@@ -872,6 +877,56 @@
 
   const pdtests = $('#pdtests');
   if (pdtests) pdtests.onclick = function () { if (window.openTool) window.openTool('tests'); };
+
+  // مصمم الواجهات: ستايل + لون، وبيكتب ملفات تصميم حقيقية في المشروع.
+  let designStyle = 'modern';
+  const styleRow = $('#pdstyleRow');
+  if (styleRow) {
+    [...styleRow.querySelectorAll('button')].forEach(function (b) {
+      b.onclick = function () {
+        designStyle = b.dataset.style;
+        [...styleRow.querySelectorAll('button')].forEach(function (x) { x.classList.remove('on'); x.style.borderColor = ''; });
+        b.classList.add('on');
+        b.style.borderColor = 'var(--brand, #7c5cff)';
+      };
+    });
+    styleRow.querySelector('button').click();
+  }
+  const pddesign = $('#pddesign');
+  if (pddesign) pddesign.onclick = async function () {
+    if (!projCur) return;
+    const box = $('#pddesignBox'), msg = $('#pddesignMsg');
+    const accent = (($('#pdaccent') || {}).value || '').trim();
+    pddesign.disabled = true;
+    if (msg) msg.textContent = 'بكتب ملفات التصميم...';
+    const r = await projApi({ action: 'design', id: projCur, style: designStyle, accent: accent });
+    pddesign.disabled = false;
+    if (!r.body || !r.body.ok) { if (msg) msg.textContent = (r.body && r.body.error) || 'مش قادر أولّد التصميم دلوقتي.'; return; }
+    const k = r.body;
+    if (box) {
+      box.innerHTML = '';
+      const t = document.createElement('div');
+      t.className = 'fh';
+      t.textContent = 'ستايل ' + (k.tokens && k.tokens.name || '') + ' · ' + (k.written || []).length + ' ملف';
+      box.appendChild(t);
+      const sw = document.createElement('div');
+      const col = (k.tokens && k.tokens.color) || {};
+      sw.textContent = 'الألوان: ' + [col.bg, col.panel, col.text, col.accent].filter(Boolean).join(' · ');
+      box.appendChild(sw);
+      const cp = document.createElement('div');
+      cp.textContent = 'المكوّنات: ' + (k.components || []).join('، ');
+      box.appendChild(cp);
+      const fl2 = document.createElement('div');
+      fl2.textContent = 'الملفات: ' + (k.written || []).join(' · ');
+      box.appendChild(fl2);
+      const h = document.createElement('div');
+      h.textContent = k.honest || '';
+      box.appendChild(h);
+      box.hidden = false;
+    }
+    if (msg) msg.textContent = '';
+    await projOpen(projCur);
+  };
 
   // معمارية المشروع: الطبقات والقرارات من ملفات المشروع نفسها.
   const pdarch = $('#pdarch');

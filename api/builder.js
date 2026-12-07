@@ -32,7 +32,7 @@
 // project.
 import { cors } from './_lib.js';
 import { getEngine, engineReady, BUILDER_LIMITS } from './_builder/engine.js';
-import { plan, clarify, architecture, canBuildToday } from './_builder/plan.js';
+import { plan, clarify, architecture, designKit, canBuildToday } from './_builder/plan.js';
 import { buildPreview, scaffold } from './_builder/preview.js';
 
 const SB_URL = process.env.SUPABASE_URL || 'https://giulbepopzghtzvqaudt.supabase.co';
@@ -273,6 +273,27 @@ export default async function handler(req, res) {
     const frows = await fr.json().catch(() => null);
     if (!fr.ok || !Array.isArray(frows)) return res.status(502).json({ ok: false, error: 'مش قادر أقرا ملفات المشروع' });
     return res.json(architecture(prows[0].idea, frows));
+  }
+
+  // مصمم الواجهات: بيكتب ملفات تصميم حقيقية جوه المشروع (tokens + css + صفحة مكوّنات).
+  if (action === 'design') {
+    const id = String(body.id || '');
+    if (!/^[0-9a-f-]{36}$/i.test(id)) return res.status(400).json({ ok: false, error: 'معرّف المشروع غلط' });
+    const own = await rest('builder_projects?id=eq.' + id + '&select=id&limit=1');
+    const orows = await own.json().catch(() => null);
+    if (!own.ok || !Array.isArray(orows) || !orows[0]) return res.status(404).json({ ok: false, error: 'مش لاقي المشروع ده' });
+    const kit = designKit(body.style, body.accent);
+    const rowsW = kit.files.map(function (f) {
+      return { project_id: id, path: f.path, content: f.content, bytes: Buffer.byteLength(f.content, 'utf8') };
+    });
+    const w = await rest('builder_files?on_conflict=project_id,path', {
+      method: 'POST',
+      headers: { Prefer: 'resolution=merge-duplicates,return=minimal' },
+      body: JSON.stringify(rowsW),
+    });
+    if (!w.ok) return res.status(502).json({ ok: false, error: 'مش قادر أكتب ملفات التصميم دلوقتي' });
+    await touchProject(id);
+    return res.json({ ok: true, tokens: kit.tokens, components: kit.components, written: rowsW.map(function (r) { return r.path; }), honest: kit.honest });
   }
 
   if (action === 'create') {
