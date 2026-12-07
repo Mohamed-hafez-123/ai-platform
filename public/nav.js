@@ -258,10 +258,21 @@
   wire('drBoard', () => { shut(); window.openBoard && window.openBoard('top'); });
   wire('drTasks', () => { shut(); window.openBoard && window.openBoard('tasks'); });
   wire('drAct', () => { shut(); window.openBoard && window.openBoard('activity'); });
-  [['drInspect', 'فاحص المواقع'], ['drIdeas', 'مختبر الأفكار'], ['drColors', 'استوديو الألوان'], ['drUi', 'مصمم الواجهات'],
-   ['drBrand', 'استوديو الهوية'], ['drSlides', 'استوديو العروض'], ['drContent', 'استوديو المحتوى'], ['drFormat', 'منسّق الأكواد'],
-   ['drSnippets', 'مكتبة الأكواد'], ['drApi', 'مختبر API'], ['drQr', 'مولّد QR'], ['drAssets', 'مكتبة الأصول'],
-   ['drDeploy', 'مركز النشر'], ['drFeedback', 'استوديو الملاحظات'], ['drWhiteboard', 'السبورة'], ['drSummary', 'الملخص الذكي']
+  // الأدوات اللي خلصت بتفتح شغلها الحقيقي. قبل كده صفوفها كانت لسه مربوطة برسالة «لسه بتتبني»،
+  // فاللي يدوس من القايمة كان يفتكرها مش موجودة وهي موجودة.
+  const openToolRow = (id) => () => { shut(); if (window.openTool) window.openTool(id); };
+  wire('drIdeas', openToolRow('idea'));
+  wire('drColors', openToolRow('color'));
+  wire('drContent', openToolRow('content'));
+  wire('drFormat', openToolRow('fmt'));
+  wire('drSnippets', openToolRow('snip'));
+  wire('drQr', openToolRow('qr'));
+  wire('drSummary', openToolRow('sum'));
+  // الملاحظات بتتعمل جوه المشروع نفسه، فالصف بيقول مكانها بدل ما يقول «لسه بتتبني».
+  wire('drFeedback', () => { shut(); buildPal(); pal.hidden = false; palRender(''); palSay('استوديو الملاحظات جوه المشروع: افتح مشروعك من «مشاريعي» وهتلاقي قسم «الملاحظات».'); });
+  [['drInspect', 'فاحص المواقع'], ['drUi', 'مصمم الواجهات'],
+   ['drBrand', 'استوديو الهوية'], ['drSlides', 'استوديو العروض'], ['drApi', 'مختبر API'], ['drAssets', 'مكتبة الأصول'],
+   ['drDeploy', 'مركز النشر'], ['drWhiteboard', 'السبورة']
   ].forEach(([id, name]) => wire(id, () => soonPal(name)));
 })();
 
