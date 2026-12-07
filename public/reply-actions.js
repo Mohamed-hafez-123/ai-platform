@@ -375,6 +375,9 @@
     function cards(m, i, cur) {
       const frag = document.createDocumentFragment();
       if (m.follow && m.follow.length) {
+        // A one-line label so the suggestions are not read as a second answer. Same size/colour as
+        // the other small hints, nothing new in the design.
+        frag.append(el('div', 'hint follow-lab', 'اقتراحات'));
         const box = el('div', 'follow');
         m.follow.forEach(s => {
           const b = el('button', '', s); b.type = 'button';

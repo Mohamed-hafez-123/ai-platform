@@ -179,3 +179,5 @@ html{--kb:0px}
 #pdprevBox{margin-top:10px}
 #pdprevBox iframe{display:block;width:100%;height:62vh;min-height:300px;border:1px solid var(--line);border-radius:var(--r-md);background:#fff}
 #pdscaf{margin-top:8px}
+/* label above the follow-up suggestions, so they are not mistaken for a second reply */
+.follow-lab{margin:10px 0 0;font-size:12px}
