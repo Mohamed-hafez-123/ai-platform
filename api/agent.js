@@ -151,9 +151,13 @@ async function runStep(body) {
 export default async function handler(req, res) {
   if (!cors(req, res)) return;
   if (req.method !== 'POST') return res.status(405).json({ error: 'POST only' });
+  const body = req.body || {};
+  // A plan or a step with nothing to work on must not cost a model request.
+  const action = String(body.action || '');
+  if (action === 'plan' && !String(body.goal || '').trim()) return res.status(400).json({ ok: false, error: 'اكتب المهمة الأول' });
+  if (action === 'step' && !String(body.tool || '').trim()) return res.status(400).json({ ok: false, error: 'bad action' });
   if (!rateLimit(req, res, 40, 600000)) return;
   if (!(await quota(req, res, 'agent'))) return;
-  const body = req.body || {};
   try {
     if (body.action === 'plan') return res.json(await plan(body));
     if (body.action === 'step') return res.json(await runStep(body));

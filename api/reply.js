@@ -46,6 +46,10 @@ export default async function handler(req, res) {
 
   const question = clip(b.question);
   const answer = clip(b.answer);
+  // Nothing to rewrite is not a model request.
+  if (!question && !answer && mode !== 'summarize' && mode !== 'recap' && mode !== 'suggest') {
+    return res.status(400).json({ ok: false, error: 'مفيش نص' });
+  }
   const history = (Array.isArray(b.history) ? b.history : []).slice(-10)
     .map(m => ({ role: m && m.role === 'assistant' ? 'assistant' : 'user', content: clip(m && m.content) }))
     .filter(m => m.content);

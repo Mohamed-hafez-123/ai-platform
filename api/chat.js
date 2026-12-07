@@ -15,9 +15,15 @@ export const config = { maxDuration: 60, api: { bodyParser: { sizeLimit: '4mb' }
 export default async function handler(req, res) {
   if (!cors(req, res)) return;
   if (req.method !== 'POST') return res.status(405).json({ error: 'POST only' });
+  const { messages = [], useSearch = false, fileText = '', image = '', debug = false, stream = false, memory = [], persona = '', style = '', mode = '', focus = false, feedback = [] } = req.body || {};
+  // An empty request used to buy a full model call and a counter tick. Nothing to answer means
+  // nothing to spend: answer it here, before the limiter and before the model.
+  const hasText = Array.isArray(messages) && messages.some(m => String((m && m.content) || '').trim());
+  if (!hasText && !String(fileText || '').trim() && !String(image || '').trim()) {
+    return res.status(400).json({ ok: false, error: 'مفيش رسالة', reply: 'اكتب رسالتك الأول وأنا هرد عليك.' });
+  }
   if (!rateLimit(req, res, 30, 600000)) return;
   if (!(await quota(req, res, 'chat'))) return;
-  const { messages = [], useSearch = false, fileText = '', image = '', debug = false, stream = false, memory = [], persona = '', style = '', mode = '', focus = false, feedback = [] } = req.body || {};
   const trace = [];
   let msgs = messages.slice(-20).map(m => ({ role: m.role === 'assistant' ? 'assistant' : 'user', content: String(m.content || '').slice(0, 8000) }));
   let sources = [];
