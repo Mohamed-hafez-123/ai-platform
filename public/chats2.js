@@ -119,6 +119,7 @@
         row('✏️ إعادة تسمية', () => rename(c)),
         row('📁 نقل إلى مجلد', () => pickFolder(c)),
         row(c.arch ? '↩️ رجّع من الأرشيف' : '🗄 أرشفة', () => { c.arch = !c.arch; A().save(); A().render(); document.getElementById('chatMenu').remove(); }),
+        row('⬇️ تصدير المحادثة (ملف نصي)', () => exportChat(c)),
         row('🔗 مشاركة المحادثة', () => shareChat(c)),
         row('🧾 ملخص المحادثة', () => summarize(c)),
         row('▶️ كمّل من حيث وقفت', () => recap(c)),
@@ -157,6 +158,22 @@
     }
     function chatText(c) {
       return (c.msgs || []).map(m => (m.role === 'user' ? 'أنا: ' : 'المساعد: ') + String(m.content || '')).join('\n\n');
+    }
+    function exportChat(c) {
+      // Share needs navigator.share (phones) or clipboard permission; a plain file download works
+      // everywhere, so the text of a conversation can always be taken out of the app.
+      try {
+        const text = String(c.title || 'محادثة') + '\n\n' + chatText(c);
+        const name = (String(c.title || 'محادثة').replace(/[\\/:*?"<>|]+/g, ' ').trim().slice(0, 40) || 'محادثة') + '.txt';
+        const blob = new Blob([text], { type: 'text/plain;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url; a.download = name; a.style.display = 'none';
+        document.body.append(a); a.click(); a.remove();
+        setTimeout(() => { try { URL.revokeObjectURL(url); } catch {} }, 3000);
+        toast('اتصدّرت المحادثة');
+      } catch (e) { toast('تعذر التصدير'); }
+      const m = document.getElementById('chatMenu'); if (m) m.remove();
     }
     async function shareChat(c) {
       const text = String(c.title || 'محادثة') + '\n\n' + chatText(c);
