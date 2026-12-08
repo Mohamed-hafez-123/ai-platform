@@ -826,6 +826,8 @@
   async function projOpen(id) {
     projCur = id;
     try { localStorage.projLast = id; } catch (e) {}
+    // المحرر بيقفل مع تبديل المشروع عشان تبويبات مشروع قديم ما تفضلش مفتوحة فوق الجديد.
+    try { if (window.editorClose) window.editorClose(); } catch (e) {}
     const r = await projApi({ action: 'get', id: id });
     if (!r.body || !r.body.ok) { const m = $('#pmsg'); if (m) m.textContent = (r.body && r.body.error) || 'مش قادر أفتح المشروع.'; return; }
     const t = $('#pdt'); if (t) t.textContent = r.body.project.name || 'مشروع';

@@ -640,6 +640,11 @@
 (function () {
   'use strict';
   window.openEditor = window.editorOpen;
+  // تبديل المشروع لازم يقفل المحرر: الـoverlay بكامل الشاشة كان بيفضل مفتوح فوق لوحة
+  // المشروع الجديد وتبويبات المشروع القديم ظاهرة كأنها بتاعته.
+  window.editorClose = function () {
+    try { document.querySelectorAll('.ed-root').forEach(function (n) { n.remove(); }); } catch (e) {}
+  };
   window.codeLangOf = function (path) {
     const p = String(path || '').toLowerCase();
     if (/\.py$/.test(p)) return 'py';
