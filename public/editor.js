@@ -1690,3 +1690,13 @@
     };
   };
 })();
+
+// تحميل مسبق لمكتبة المحرر (CodeMirror) في وقت فراغ المتصفح: أول فتح للمحرر كان بيستنى
+// تحميلها من الـCDN، وده كان بيبان بطيء على شبكة الموبايل. التحميل المسبق بيخلي الفتح فوري.
+(function () {
+  try {
+    var go = function () { try { if (window.__edLoad) window.__edLoad(); } catch (e) {} };
+    if ('requestIdleCallback' in window) requestIdleCallback(go, { timeout: 4000 });
+    else setTimeout(go, 2500);
+  } catch (e) {}
+})();
