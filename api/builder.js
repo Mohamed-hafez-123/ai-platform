@@ -582,6 +582,32 @@ export default async function handler(req, res) {
     return res.json({ ok: true, project: rows[0], plan: p });
   }
 
+  // مشروع من محرر الأكواد: بيتسجل كمشروع حقيقي للمستخدم بنفس الجدول والملفات، وبيميزه
+  // عمود engine='code' عشان صفحة Home تعرض مشاريع الكود بس من غير ما تلمس مشاريع البيلدر.
+  if (action === 'createCode') {
+    const lang = String(body.lang || 'python').toLowerCase().replace(/[^a-z+]/g, '').slice(0, 12) || 'python';
+    const name = String(body.name || 'Code Project').slice(0, 80);
+    const file = String(body.file || 'main.py').slice(0, 200).replace(/^\/+/, '');
+    const content = String(body.content == null ? '' : body.content).slice(0, BUILDER_LIMITS.maxFileBytes);
+    const r = await rest('builder_projects', {
+      method: 'POST',
+      headers: { Prefer: 'return=representation' },
+      body: JSON.stringify({ user_id: user.id, name: name, idea: 'code:' + lang, status: 'planned', engine: 'code' }),
+    });
+    const rows = await r.json().catch(() => null);
+    if (!r.ok || !Array.isArray(rows) || !rows[0]) return res.status(502).json({ ok: false, error: 'مش قادر أعمل المشروع دلوقتي' });
+    const id = rows[0].id;
+    if (file) {
+      await rest('builder_files?on_conflict=project_id,path', {
+        method: 'POST',
+        headers: { Prefer: 'resolution=merge-duplicates,return=minimal' },
+        body: JSON.stringify([{ project_id: id, path: file, content: content, bytes: Buffer.byteLength(content, 'utf8') }]),
+      });
+    }
+    await logActivity(id, 'project', 'اتعمل مشروع كود: ' + name);
+    return res.json({ ok: true, project: rows[0], lang: lang, file: file });
+  }
+
   if (action === 'list') {
     const r = await rest('builder_projects?status=neq.library&status=neq.archived&select=id,name,status,engine,updated_at&order=updated_at.desc&limit=50');
     const rows = await r.json().catch(() => null);

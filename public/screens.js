@@ -440,6 +440,9 @@
     c.onclick = function () {
       try { side(false); } catch (e) {}
       try { useBump(it.t); } catch (e) {}
+      // محرر الأكواد بقى ليه صفحة Home وصفحة اختيار لغة: التايل بيفتح الـHome، ومنها
+      // المستخدم يفتح مشروع أو يعمل واحد جديد. لو الصفحة مش متحمّلة بنرجع للمحرر القديم.
+      if (it.editor && window.studioOpen) { window.studioOpen(); return; }
       if (it.editor && window.openCodeEditor) { window.openCodeEditor(); return; }
       if (it.auth) { const m = document.getElementById('authModal'); if (m) m.hidden = false; return; }
       if (it.psec) { if (window.showView) window.showView('proj'); if (window.projShowSection) window.projShowSection(it.psec); return; }
