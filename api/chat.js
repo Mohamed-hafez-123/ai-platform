@@ -11,7 +11,13 @@ import { kbSearch, kbIngest, englishTopic, newsSearch } from './_kb.js';
 // deployed yet. An item counts as evidence only if it shares a real term with the question.
 const normW = w => String(w).replace(/[\u064b-\u0652]/g, '').replace(/[\u0623\u0625\u0622]/g, '\u0627').replace(/\u0629/g, '\u0647').replace(/\u0649/g, '\u064a').toLowerCase();
 const relTerms = q => String(q).replace(/[?!.,:;\"'()\u060c\u061b]/g, ' ').split(/\s+/).filter(w => w.length >= 3).map(normW);
-const relevantOnly = (q, docs) => { const ts = relTerms(q); if (!ts.length) return docs || []; return (docs || []).filter(d => { const hay = normW(d.title || '') + ' ' + normW(String(d.text || d.body || '').slice(0, 400)); return ts.some(t => hay.indexOf(t) >= 0); }); };
+const escRe = t => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+// كلمة لاتينية لازم تتطابق ككلمة كاملة وب٤ حروف على الأقل: «node» كانت بتطابق «nodes» في ورقة
+// بحثية عن حاجة تانية خالص، فكانت بتتحسب مصدر لسؤال عن Node.js.
+const hasTerm = (hay, t) => /^[a-z0-9][a-z0-9.+#_-]*$/.test(t)
+  ? (t.length >= 4 && new RegExp('(^|[^a-z0-9])' + escRe(t) + '([^a-z0-9]|$)').test(hay))
+  : hay.indexOf(t) >= 0;
+const relevantOnly = (q, docs) => { const ts = relTerms(q); if (!ts.length) return docs || []; return (docs || []).filter(d => { const hay = normW(d.title || '') + ' ' + normW(String(d.text || d.body || '').slice(0, 400)); return ts.some(t => hasTerm(hay, t)); }); };
 // ٦٠ ثانية كانت أقل من زمن التوليد الفعلي للأدوات الطويلة (الـQA استنى ٦٥ وشاف 504).\n// builder.js شغال بـ١٢٠ على نفس الباقة، فبنرفعها لنفس الرقم.\nexport const config = { maxDuration: 120, api: { bodyParser: { sizeLimit: '4mb' } } };
 export default async function handler(req, res) {
   if (!cors(req, res)) return;
@@ -283,6 +289,9 @@ export default async function handler(req, res) {
       try { if (debug) trace.push('pages-in-question:' + curr.pages.length); } catch {}
     }
   }
+  // رسالة مفيهاش بحث: ممنوع الموديل يقول إنه بحث أو يذكر مصادر أو لينكات، عشان مفيش حاجة
+  // تبان مصدر وهي مش موجودة.
+  if (!doSearch && !sources.length) msgs = [{ role: 'system', content: 'مفيش بحث في الرسالة دي. ممنوع تقول إنك بحثت أو ذكرت مصادر أو لينكات أو أرقام استشهاد [n]، وممنوع جملة زي «بحسب المصدر الرسمي». لو محتاج معلومة حديثة قول إنك مش متأكد وممكن تكون قديمة.' }, ...msgs];
   if (egy) msgs = [{ role: 'system', content: 'المستخدم بيتكلم مصري. ارد بالعامية المصرية الطبيعية. ممنوع الفصحى: ممنوع «ألف مبروك حصولك»، ممنوع «أتمنى لك دوام التوفيق»، ممنوع «يعكس تعبك وجهدك». قولها زي ما صاحبك هيقولها: «مبروك يا بطل! جامد والله، استمر».' }, ...msgs];
   const hasImage = !!image && /^data:image\//.test(image);
   if (hasImage && msgs.length) {
@@ -366,7 +375,7 @@ export default async function handler(req, res) {
   // اتلقّت. لو مفيش استشهاد واحد، بنعرض المصادر اللي اتلقّت بدل ما نرجّع فاضي.
   // ممنوع أي كلام عن «مفيش اتصال بالإنترنت»: ده مش صحيح والأداة شغالة. لو الرد فيه الجملة دي بنستبدله
   // برد صادق، والمصادر اللي رجعت بتفضل معروضة.
-  const noNet = /(مش\s+(?:قادر|بقدر)\s+(?:أوصل|اوصل)\s+(?:لل|ال)إنترنت|مفيش\s+اتصال\s+بالإنترنت|لا\s+(?:أ|ا)ستطيع\s+الوصول\s+إلى\s+الإنترنت|معنديش\s+وصول\s+للإنترنت|لا\s+يمكنني\s+الوصول\s+إلى\s+الإنترنت|don'?t\s+have\s+access\s+to\s+the\s+internet|no\s+internet\s+access)/i;
+  const noNet = /(مش\s+(?:قادر|بقدر)\s+(?:أوصل|اوصل)\s+(?:لل|ال)إنترنت|مفيش\s+اتصال\s+بالإنترنت|لا\s+(?:أ|ا)ستطيع\s+(?:(?:الوصول|تصفح|أتصفح|البحث|الاطلاع)[^.]{0,12})?الإنترنت|معنديش\s+وصول\s+للإنترنت|لا\s+يمكنني\s+(?:الوصول\s+إلى\s+الإنترنت|تصفح\s+الإنترنت|البحث\s+في\s+الإنترنت)|مش\s+(?:قادر|بقدر)\s+(?:أبحث|أتصفح|ابحث|اتصفح)|don'?t\s+have\s+access\s+to\s+the\s+internet|can'?t\s+(?:browse|access)\s+the\s+internet|no\s+internet\s+access)/i;
   if (noNet.test(safe)) {
     safe = sources.length
       ? 'مش لاقي إجابة مؤكدة على السؤال ده من المصادر اللي وصلتني، بس دي لينكات حديثة ممكن تفيدك.'
