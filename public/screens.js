@@ -65,7 +65,7 @@
     '<div class="filerow"><button type="button" id="pdtests" class="ghost">🧪 الاختبارات</button><button type="button" id="pdautofix" class="ghost">🛠 أصلح الأخطاء</button><button type="button" id="pdperf" class="ghost">⚡ اختبار الأداء</button><button type="button" id="pdsec" class="ghost">🔒 اختبار الأمان</button></div>' +
     '<div class="filerow"><button type="button" id="pdauto" class="genbtn">🤖 نفّذ الخطة تلقائيًا</button></div>' +
     '<div id="pdautofixBox" class="facts" hidden></div>' +
-    '<div class="filerow"><button type="button" id="pdqual" class="ghost">🎯 تقييم الجودة</button><button type="button" id="pdreport" class="ghost">📄 تقرير التسليم</button></div>' +
+    '<div class="filerow"><button type="button" id="pdqual" class="ghost">🎯 تقييم الجودة</button><button type="button" id="pdreport" class="ghost">📄 تقرير التسليم</button><button type="button" id="pdresp" class="ghost">📱 تصميم متجاوب</button></div>' +
     '<div id="pdqualBox" class="facts" hidden></div>' +
     '<div id="pdreportBox" class="facts" hidden></div>' +
     '<button type="button" id="pdscaf" class="ghost" hidden>🧱 جهّز ملفات البداية</button>' +
@@ -881,6 +881,28 @@
     if (!r.body || !r.body.ok) { if (msg) msg.textContent = (r.body && r.body.error) || 'مش قادر أحفظ الصف.'; return; }
     if (msg) msg.textContent = dbEdit ? 'اتعدّل الصف.' : 'اتضاف الصف في قاعدة البيانات.';
     await dbRowsLoad(dbOpen, null);
+  };
+
+  // تصميم متجاوب: بيكتب ملف مقاسات حقيقي في المشروع وبيوصّله بالصفحات.
+  const pdresp = $('#pdresp');
+  if (pdresp) pdresp.onclick = async function () {
+    if (!projCur) return;
+    const box = $('#pdreportBox');
+    pdresp.disabled = true;
+    if (box) { box.hidden = false; box.textContent = 'بكتب مقاسات الشاشات وبوصلها بالصفحات...'; }
+    const r = await projApi({ action: 'responsiveApply', id: projCur });
+    pdresp.disabled = false;
+    if (!r.body || !r.body.ok) { if (box) box.textContent = (r.body && r.body.error) || 'مش قادر أكتب المقاسات دلوقتي.'; return; }
+    if (box) {
+      box.innerHTML = '';
+      const h = document.createElement('div');
+      h.className = 'fh';
+      h.textContent = 'تصميم متجاوب: ' + r.body.file + ' · ' + r.body.pages + ' صفحة';
+      box.appendChild(h);
+      const d = document.createElement('div');
+      d.textContent = r.body.honest || '';
+      box.appendChild(d);
+    }
   };
 
   // تقرير التسليم: بيتولّد من حالة المشروع الحقيقية وبيتكتب ملف في المشروع.

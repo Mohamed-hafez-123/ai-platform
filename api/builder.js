@@ -1419,6 +1419,60 @@ export default async function handler(req, res) {
     });
   }
 
+  // تصميم متجاوب: بيكتب theme/responsive.css فيه مقاسات حقيقية للموبايل والتابلت، وبيوصّله بالصفحات.
+  if (action === 'responsiveApply') {
+    const id = String(body.id || '');
+    if (!/^[0-9a-f-]{36}$/i.test(id)) return res.status(400).json({ ok: false, error: 'معرّف المشروع غلط' });
+    const files = (await codeFiles(id)) || [];
+    if (!files.length) return res.status(400).json({ ok: false, error: 'المشروع مفيهوش ملفات لسه' });
+    const css = [
+      '/* مقاسات الشاشات — بيتحط من «تصميم متجاوب» */',
+      'html{-webkit-text-size-adjust:100%}',
+      '*,*::before,*::after{box-sizing:border-box}',
+      'img,video,table{max-width:100%;height:auto}',
+      'body{margin:0;overflow-x:hidden}',
+      '@media (max-width:768px){',
+      '  h1{font-size:clamp(20px,6vw,32px)}',
+      '  h2{font-size:clamp(18px,5vw,26px)}',
+      '  .row,.filerow,.filters{flex-wrap:wrap}',
+      '  .card,.panel,.box{padding:14px}',
+      '  nav,.nav{flex-wrap:wrap;gap:8px}',
+      '  button,.btn,.genbtn{width:100%;min-height:44px}',
+      '}',
+      '@media (max-width:480px){',
+      '  body{font-size:15px}',
+      '  .hide-sm{display:none}',
+      '  input,select,textarea{font-size:16px}',
+      '}',
+      '@media (min-width:1024px){',
+      '  .container,.wrap{max-width:1080px;margin-inline:auto}',
+      '}',
+    ].join('\n');
+    const TAG = '<link rel="stylesheet" href="theme/responsive.css">';
+    const rowsW = [{ project_id: id, path: 'theme/responsive.css', content: css, bytes: Buffer.byteLength(css, 'utf8') }];
+    let linked = 0;
+    for (const f of files) {
+      if (!/\.html?$/i.test(String(f.path))) continue;
+      const code = String(f.content || '');
+      if (code.indexOf('theme/responsive.css') > -1) continue;
+      if (!/<\/head>/i.test(code)) continue;
+      const next = code.replace(/<\/head>/i, '  ' + TAG + '\n</head>');
+      rowsW.push({ project_id: id, path: String(f.path), content: next, bytes: Buffer.byteLength(next, 'utf8') });
+      linked++;
+    }
+    const w = await rest('builder_files?on_conflict=project_id,path', {
+      method: 'POST', headers: { Prefer: 'resolution=merge-duplicates,return=minimal' }, body: JSON.stringify(rowsW),
+    });
+    if (!w.ok) return res.status(502).json({ ok: false, error: 'مش قادر أكتب ملف المقاسات دلوقتي' });
+    await touchProject(id);
+    return res.json({
+      ok: true, file: 'theme/responsive.css', pages: linked,
+      honest: linked
+        ? 'المقاسات اتكتبت في theme/responsive.css واتوصلت بـ' + linked + ' صفحة: الصور والجداول بتصغر، والأزرار بتكبر على الموبايل، والكلام بيتظبط على العرض.'
+        : 'الملف اتكتب، بس مفيش صفحة HTML محتاجة اللينك (يا كلها متوصلة يا مفيش صفحة فيها </head>).',
+    });
+  }
+
   // تقرير التسليم: بيتولّد من حالة المشروع نفسها (ملفات، مهام، جودة، أمان، أداء) — مش مكتوب بإيد.
   if (action === 'deliveryReport') {
     const id = String(body.id || '');
