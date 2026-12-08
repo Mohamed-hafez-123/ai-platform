@@ -130,7 +130,7 @@ export function architecture(idea, files) {
   const decisions = [
     { topic: 'الواجهة', choice: stack.frontend, why: 'ملفات ثابتة بتشتغل على أي استضافة مجانية' },
     { topic: 'الخلفية', choice: stack.backend, why: stack.backend === 'none' ? 'المشروع مش محتاج سيرفر' : 'سيرفر صغير من غير قاعدة بيانات خارجية' },
-    { topic: 'البيانات', choice: stack.data, why: 'تخزين محلي بسيط بدل خدمة مدفوعة' },
+    { topic: 'البيانات', choice: stack.data, why: 'تخزين محلي بسيط بدل خدمة بفلوس' },
   ];
   const missing = ['الواجهة', 'المنطق'].filter(function (name) {
     const l = layers.find(x => x.name === name);

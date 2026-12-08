@@ -531,6 +531,24 @@
           runJs(code, out);
           return;
         }
+        if (lang === 'css') {
+          // CSS بتتعاين على طول: لو فيه ملف HTML مفتوح بنستخدمه، وإلا بنحط عناصر بسيطة
+          // عشان المستخدم يشوف تأثير التنسيق بدل رسالة «مش متوصّل».
+          const cssCode = code;
+          const htmlTab = tabs.find(function (t) { return t.lang === 'html'; });
+          const body = (htmlTab && htmlTab.content) || '<h1>عنوان تجريبي</h1><p>فقرة نصية عشان تشوف تأثير الـCSS.</p><button>زرار</button> <a href="#">رابط</a>';
+          const box = document.createElement('div');
+          box.style.cssText = 'min-height:0;display:flex;flex:1';
+          const fr = document.createElement('iframe');
+          fr.setAttribute('sandbox', 'allow-scripts');
+          fr.style.cssText = 'width:100%;border:0;background:#fff;border-radius:8px';
+          fr.style.height = Math.max(260, out.clientHeight - 8) + 'px';
+          fr.srcdoc = '<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><style>' + cssCode + '</style></head><body>' + body + '</body></html>';
+          box.appendChild(fr);
+          out.appendChild(box);
+          note('▶ معاينة CSS — ده شكل العناصر بعد التنسيق.');
+          return;
+        }
         if (lang === 'html') {
           say('▶ معاينة HTML في تبويب المعاينة.');
           const prev = $('#edPrev');

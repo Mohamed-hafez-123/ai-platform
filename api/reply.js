@@ -39,7 +39,14 @@ async function runCode(lang, code, stdin) {
   const compiler = RUN_COMPILERS[String(lang || '')];
   if (!compiler) return { ok: false, error: 'لغة غير مدعومة للتشغيل' };
   let src = String(code || '').slice(0, 20000);
-  if (lang === 'java') src = src.replace(/\bpublic\s+(final\s+)?class\s+Main\b/, 'class Main');
+  if (lang === 'java') {
+    // رسالة واضحة بدل خطأ المترجم الخام: الملف لازم يكون فيه class اسمه Main.
+    const cls = src.match(/\b(?:public\s+|final\s+|abstract\s+)*class\s+([A-Za-z_$][A-Za-z0-9_$]*)/);
+    if (cls && cls[1] !== 'Main') {
+      return { ok: false, error: 'اسم الكلاس لازم يبقى Main — غيّر «' + cls[1] + '» لـ«Main» وشغّل تاني.' };
+    }
+    src = src.replace(/\bpublic\s+(final\s+)?class\s+Main\b/, 'class Main');
+  }
   try {
     const r = await fetch(WANDBOX, {
       method: 'POST',
