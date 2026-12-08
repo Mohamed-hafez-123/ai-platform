@@ -72,7 +72,7 @@
   .ed-run:active{transform:scale(.96)}
   .ed-run i{width:0;height:0;border-left:16px solid #10161d;border-top:10px solid transparent;border-bottom:10px solid transparent;margin-left:4px;display:block}
   .ed-keys{display:flex;background:#172C3F;border-top:1px solid rgba(255,255,255,.08)}
-  .ed-keys button{flex:1;background:none;border:0;border-right:1px solid rgba(255,255,255,.14);color:#EAF1F7;font-size:13px;padding:8px 0;font-family:ui-monospace,monospace;cursor:pointer}
+  .ed-keys button{flex:1;background:none;border:0;border-right:1px solid rgba(255,255,255,.14);color:#EAF1F7;font-size:13px;padding:8.75px 0;font-family:ui-monospace,monospace;cursor:pointer}
   .ed-keys button:last-child{border-right:0}
   .ed-console{position:absolute;inset:0;background:#000;display:none;flex-direction:column;z-index:6}
   .ed-console.on{display:flex}
