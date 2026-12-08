@@ -340,6 +340,12 @@
       ['مدقق القواعد', 'grammar', 'clipboard'], ['إعادة الصياغة', 'rewriter', 'note'],
       ['ترجمة نصوص', 'translate', 'web'], ['كتابة القصص', 'storywriter', 'note'],
       ['صانع العروض', 'presentation', 'chart'],
+    ]],
+    ['الأعمال', 'briefcase', 'amber', [
+      ['الفواتير', 'invoice', 'file'], ['عرض سعر', 'proposal', 'note'],
+      ['المصاريف', 'expenses', 'chart'], ['تحليل SWOT', 'swot', 'pulse'],
+      ['لوحة مؤشرات', 'kpi', 'chart'], ['خطط العمل', 'businessplan', 'briefcase'],
+      ['إدارة المهام', 'projectmgmt', 'clipboard'],
     ]]
   ];
   MORE_TOOLS.forEach(function (sec) {
