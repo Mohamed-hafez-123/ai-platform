@@ -394,14 +394,14 @@
   }
 
   // ---- 5) مكتبة الأكواد ---------------------------------------------------------------------
-  // Saved on this device only, and the screen says so: syncing snippets to the account needs a table
-  // that has not been approved yet, so nothing is promised that is not there.
+  // بتتحفظ على حساب المستخدم (مشروع مخفي حالته 'library' + ملف .builder/snippets.json)، فبتظهر على
+  // أي جهاز يدخل منه. النسخة المحلية بتفضل ككاش لو النت قطع، والرسالة بتقول بالظبط إيه اللي حصل.
   const SNIP_KEY = 'snips';
-  const snipLoad = () => { try { const v = JSON.parse(localStorage[SNIP_KEY] || '[]'); return Array.isArray(v) ? v : []; } catch (e) { return []; } };
-  const snipSave = (list) => { try { localStorage[SNIP_KEY] = JSON.stringify(list.slice(0, 300)); } catch (e) {} };
+  const snipLocal = () => { try { const v = JSON.parse(localStorage[SNIP_KEY] || '[]'); return Array.isArray(v) ? v : []; } catch (e) { return []; } };
+  const snipLocalSave = (list) => { try { localStorage[SNIP_KEY] = JSON.stringify(list.slice(0, 300)); } catch (e) {} };
   TOOLS.snip = {
     body: function () {
-      return '<div class="hint">محفوظة على الجهاز ده بس، مش على حسابك.</div>' +
+      return '<div class="hint">محفوظة على حسابك — بتظهر على أي جهاز تدخل منه.</div>' +
         '<div class="pbox"><b>عنوان المقتطف</b><input id="snTitle" autocapitalize="off" autocomplete="off" placeholder="مثال: قراءة ملف JSON"></div>' +
         '<div class="sty-h">اللغة</div><div class="filerow" id="snLang">' +
         ['js', 'css', 'html', 'sql', 'bash'].map((l, i) => '<button type="button" class="ghost' + (i === 0 ? ' on' : '') + '" data-l="' + l + '">' + l + '</button>').join('') + '</div>' +
@@ -412,44 +412,71 @@
     },
     bind: function () {
       let lang = 'js';
+      let list = snipLocal();
+      const api = async (payload) => {
+        const h = { 'Content-Type': 'application/json', ...(window.authHdr ? await window.authHdr() : {}) };
+        const r = await fetch(window.apiUrl ? window.apiUrl('/api/builder') : '/api/builder', { method: 'POST', headers: h, body: JSON.stringify(payload) });
+        return { status: r.status, body: await r.json().catch(() => ({})) };
+      };
+      async function push() {
+        snipLocalSave(list);
+        let r;
+        try { r = await api({ action: 'snipsSave', snippets: list }); } catch (e) { r = { body: {} }; }
+        if (!r.body || !r.body.ok) { say('#snMsg', 'اتحفظ على الجهاز بس — مش قادر أوصله لحسابك دلوقتي.'); return false; }
+        return true;
+      }
+      async function pull() {
+        let r;
+        try { r = await api({ action: 'snipsGet' }); } catch (e) { r = { body: {} }; }
+        if (r.body && r.body.ok && Array.isArray(r.body.snippets)) {
+          list = r.body.snippets;
+          snipLocalSave(list);
+          render();
+        }
+      }
       const row = $('#snLang');
       if (row) row.querySelectorAll('button').forEach((b) => {
         b.onclick = function () { lang = b.dataset.l; row.querySelectorAll('button').forEach((x) => x.classList.toggle('on', x === b)); };
       });
       const add = $('#snAdd');
-      if (add) add.onclick = function () {
+      if (add) add.onclick = async function () {
         const title = ($('#snTitle').value || '').trim();
         const code = ($('#snCode').value || '').trim();
         if (!title || !code) { say('#snMsg', 'اكتب العنوان والكود.'); return; }
-        const list = snipLoad();
         list.unshift({ id: 's' + Date.now(), title: title.slice(0, 120), lang: lang, code: code.slice(0, 8000), at: Date.now() });
-        snipSave(list);
-        $('#snTitle').value = ''; $('#snCode').value = '';
-        say('#snMsg', 'اتحفظ.');
+        $('#snTitle').value = '';
+        $('#snCode').value = '';
+        say('#snMsg', 'بحفظ على حسابك...');
+        const ok = await push();
+        if (ok) say('#snMsg', 'اتحفظ على حسابك.');
         render();
       };
       const search = $('#snSearch');
       if (search) search.oninput = render;
       function render() {
         const box = $('#snList');
+        if (!box) return;
         const q = (($('#snSearch') && $('#snSearch').value) || '').trim().toLowerCase();
-        const list = snipLoad().filter((x) => !q || (x.title + ' ' + x.code).toLowerCase().indexOf(q) >= 0);
-        if (!list.length) { box.innerHTML = '<div class="facts"><div>مفيش مقتطفات' + (q ? ' بالبحث ده' : ' لسه') + '.</div></div>'; return; }
+        const shown = list.filter((x) => !q || (x.title + ' ' + x.code).toLowerCase().indexOf(q) >= 0);
+        if (!shown.length) { box.innerHTML = '<div class="facts"><div>مفيش مقتطفات' + (q ? ' بالبحث ده' : ' لسه') + '.</div></div>'; return; }
         box.innerHTML = '';
-        list.forEach(function (x) {
+        shown.forEach(function (x) {
           const el = mk('<div class="pbox"><b>' + esc(x.title) + '</b><div class="hint">' + esc(x.lang) + ' · ' + String(x.code).split('\n').length + ' سطر</div>' +
             '<pre class="snpre">' + esc(String(x.code).slice(0, 400)) + '</pre>' +
             '<div class="filerow"><button type="button" class="ghost" data-a="cp">📋 نسخ</button><button type="button" class="ghost" data-a="del">🗑 حذف</button></div></div>');
           el.querySelector('[data-a="cp"]').onclick = async function () { say('#snMsg', (await copy(x.code)) ? 'اتنسخ.' : 'مش قادر أنسخ.'); };
-          el.querySelector('[data-a="del"]').onclick = function () {
+          el.querySelector('[data-a="del"]').onclick = async function () {
             if (!confirm('تحذف المقتطف ده؟')) return;
-            snipSave(snipLoad().filter((y) => y.id !== x.id));
+            list = list.filter((y) => y.id !== x.id);
+            const ok = await push();
+            if (ok) say('#snMsg', 'اتمسح من حسابك.');
             render();
           };
           box.appendChild(el);
         });
       }
       render();
+      pull();
     },
   };
 

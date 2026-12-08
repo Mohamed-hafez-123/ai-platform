@@ -473,7 +473,7 @@ export default async function handler(req, res) {
   }
 
   if (action === 'list') {
-    const r = await rest('builder_projects?select=id,name,status,engine,updated_at&order=updated_at.desc&limit=50');
+    const r = await rest('builder_projects?status=neq.library&select=id,name,status,engine,updated_at&order=updated_at.desc&limit=50');
     const rows = await r.json().catch(() => null);
     if (!r.ok || !Array.isArray(rows)) return res.status(502).json({ ok: false, error: 'مش قادر أجيب مشاريعك دلوقتي' });
     return res.json({ ok: true, projects: rows, count: rows.length });
@@ -497,6 +497,58 @@ export default async function handler(req, res) {
     const mode = await readMode(id);
     const notes = await readNotes(id);
     return res.json({ ok: true, project: rows[0], files: mine, control: ctl.build, controlAt: ctl.at, plan: { steps, custom: !!custom }, mode, notes });
+  }
+
+  // مكتبة الأكواد: بتتحفظ على حساب المستخدم، مش على الجهاز. التخزين في مشروع مخفي حالته
+  // 'library' (ملف .builder/snippets.json) فبياخد نفس عزل RLS بتاع المشاريع، ومش بيظهر في «مشاريعي».
+  const SNIPS_PATH = '.builder/snippets.json';
+  const libraryProject = async () => {
+    const r = await rest('builder_projects?status=eq.library&select=id&limit=1');
+    const rows = await r.json().catch(() => null);
+    if (!r.ok) return { err: 'مش قادر أوصل للمكتبة دلوقتي' };
+    if (Array.isArray(rows) && rows[0]) return { id: rows[0].id };
+    const c = await rest('builder_projects', {
+      method: 'POST',
+      headers: { Prefer: 'return=representation' },
+      body: JSON.stringify({ user_id: user.id, name: 'مكتبة الأكواد', idea: 'مقتطفات أكواد محفوظة على الحساب', status: 'library' }),
+    });
+    const crows = await c.json().catch(() => null);
+    if (!c.ok || !Array.isArray(crows) || !crows[0]) return { err: 'مش قادر أعمل مكتبة على حسابك' };
+    return { id: crows[0].id };
+  };
+
+  if (action === 'snipsGet') {
+    const lib = await libraryProject();
+    if (lib.err) return res.status(502).json({ ok: false, error: lib.err });
+    const r = await rest('builder_files?project_id=eq.' + lib.id + '&path=eq.' + encodeURIComponent(SNIPS_PATH) + '&select=content&limit=1');
+    const rows = await r.json().catch(() => null);
+    if (!r.ok || !Array.isArray(rows)) return res.status(502).json({ ok: false, error: 'مش قادر أقرا المكتبة' });
+    let list = [];
+    if (rows[0]) { try { const j = JSON.parse(rows[0].content || '[]'); list = Array.isArray(j) ? j : []; } catch { list = []; } }
+    return res.json({ ok: true, snippets: list.slice(0, 300) });
+  }
+
+  if (action === 'snipsSave') {
+    const raw = Array.isArray(body.snippets) ? body.snippets : [];
+    const clean = raw.slice(0, 300).map(function (x, i) {
+      return {
+        id: String(x.id || ('s' + i)).slice(0, 40),
+        title: String(x.title || '').slice(0, 120),
+        lang: String(x.lang || 'js').slice(0, 10),
+        code: String(x.code || '').slice(0, 8000),
+        at: Number(x.at) || Date.now(),
+      };
+    }).filter(x => x.title);
+    const lib = await libraryProject();
+    if (lib.err) return res.status(502).json({ ok: false, error: lib.err });
+    const payload = JSON.stringify({ snippets: clean });
+    const w = await rest('builder_files?on_conflict=project_id,path', {
+      method: 'POST',
+      headers: { Prefer: 'resolution=merge-duplicates,return=minimal' },
+      body: JSON.stringify([{ project_id: lib.id, path: SNIPS_PATH, content: payload, bytes: Buffer.byteLength(payload, 'utf8') }]),
+    });
+    if (!w.ok) return res.status(502).json({ ok: false, error: 'مش قادر أحفظ المكتبة على حسابك' });
+    return res.json({ ok: true, count: clean.length });
   }
 
   if (action === 'saveFiles') {
