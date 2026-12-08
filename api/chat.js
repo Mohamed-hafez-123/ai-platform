@@ -71,6 +71,7 @@ export default async function handler(req, res) {
         let en = '';
         try { en = await englishTopic(q); } catch {}
         newsHits = (await newsSearch(q, en)).map(d => ({ ...d, doc_id: 'news:' + d.url, score: 0.9 }));
+      try { if (debug) trace.push('news:' + newsHits.length + ':' + String(globalThis.__feedDiag || 'no-feed-log').slice(0, 160)); } catch (e0) {}
       } catch {}
       try { trackIngest(await kbIngest(q, 'news')); } catch {}
       try { hits = [...(await kbSearch(q, 4)), ...hits]; } catch {}

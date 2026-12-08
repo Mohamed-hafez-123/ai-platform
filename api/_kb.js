@@ -126,7 +126,9 @@ async function feedItems(f) {
   const c = FEED_CACHE.get(f.u);
   if (c && Date.now() - c.at < FEED_TTL) return c.items;
   try {
-    const xml = await (await fetch(f.u, { headers: UA, signal: AbortSignal.timeout(9000) })).text();
+    const rr = await fetch(f.u, { headers: UA, signal: AbortSignal.timeout(9000) });
+    const xml = await rr.text();
+    try { globalThis.__feedDiag = (globalThis.__feedDiag ? globalThis.__feedDiag + '|' : '') + f.name + ':' + rr.status + ':' + xml.length; } catch (e0) {}
     const items = [];
     for (const b of xml.split(/<item[\s>]|<entry[\s>]/).slice(1)) {
       const g = t => plain((b.match(new RegExp('<' + t + '[^>]*>([\\s\\S]*?)</' + t + '>')) || [])[1] || '');
