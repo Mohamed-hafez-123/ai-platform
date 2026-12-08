@@ -62,7 +62,10 @@ export default async function handler(req, res) {
   // A search runs only when the message really needs live facts or the user asked for sources.
   // The client's web switch is an explicit request, so it still forces a search when it is on.
   const lastQ = msgs.length ? String(msgs[msgs.length - 1].content || '') : '';
-  const doSearch = !!(msgs.length && !smallTalk(lastQ) && (useSearch || needsSearch(lastQ)));
+  // السويتش في الواجهة معناه «مسموح تبحث»، مش «ابحث على كل رسالة»: لو مفتوح السيرفر هو اللي يقرر
+  // بـneedsSearch، ولو مقفول مفيش بحث خالص. العميل اللي مايبعتش العلامة خالص بيفضل على needsSearch.
+  const searchAllowed = typeof req.body?.useSearch === 'boolean' ? req.body.useSearch : true;
+  const doSearch = !!(msgs.length && !smallTalk(lastQ) && searchAllowed && needsSearch(lastQ));
   if (doSearch) {
     searched = true;
     const q = lastQ;
