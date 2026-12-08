@@ -187,7 +187,7 @@ export default async function handler(req, res) {
         rateLine = 'مصدر أسعار الصرف مش متاح دلوقتي. قول بصراحة إن السعر مش متاح الآن، من غير أي رقم ومن غير مصادر.';
       }
     }
-    if (rateLine) msgs = [{ role: 'system', content: rateLine }, ...msgs];
+    const rateMsg = rateLine ? { role: 'system', content: rateLine } : null;
     if (wantsNumber && !evidenceNumbers) {
       // No number anywhere: the reply is text only, with no side sources attached.
       sources = [];
@@ -205,6 +205,9 @@ export default async function handler(req, res) {
       // Last line the model reads before answering: an uncited answer loses its sources panel.
       msgs = [...msgs, { role: 'system', content: 'قبل ما ترسل الرد: كل معلومة جاية من الأدلة لازم يتبعها رقم المصدر [n] في نفس الجملة. الرد اللي من غير أرقام استشهاد بيتعامل كأنه من غير مصادر.' }];
     }
+    // سعر الصرف الحقيقي لازم يكون آخر حاجة الموديل يقراها: قواعد الأدلة العامة فوق بتقول له
+    // «تجاهل الدليل لو مش بيجاوب»، وده اللي خلّاه يرمي سعر الدولار الحقيقي ويقول مفيش معلومات.
+    if (rateMsg) msgs = [...msgs, rateMsg];
   }
   // Curriculum questions are answered from the official structure index, with the book-text caveat.
   // A tool screen sends its own full instruction: the school-book context is for a student's question

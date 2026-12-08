@@ -84,7 +84,10 @@ export async function searchPages({ goal, raw, gen = [], searchRich }) {
   }
   const usable = pool.filter(r => !JUNK.test(r.title.trim()));
   const scored = scorePages(usable, queries, words, places);
-  return { pages: pickTop(scored), queries, places, pool: pool.length, matched: scored.filter(r => r.s >= 2).length };
+  // الفلتر الصارم كان بيرجع صفر صفحات لأسئلة عادية، فالمنصة تظهر من غير أي لينكات. لو الفلتر
+  // رفض كل حاجة بنرجع أفضل نتيجتين من ويكيبيديا (الموديل بيتقاله يتجاهلها لو مش متعلقة).
+  const top = pickTop(scored);
+  return { pages: top.length ? top : usable.slice(0, 2), queries, places, pool: pool.length, matched: scored.filter(r => r.s >= 2).length };
 }
 
 export async function runSearch({ goal, raw, gen = [], searchRich, clip, log }) {
