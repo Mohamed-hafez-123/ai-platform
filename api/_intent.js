@@ -37,8 +37,8 @@ export function needsSearch(text) {
   if (ASK_SOURCES.test(t)) return true;           // the user asked for sources outright
   if (EXPLAIN.test(t) && !LIVE.test(t)) return false; // explain / write / solve: the model's own knowledge
   if (LIVE.test(t)) return true;
-  // أي سؤال فيه سنة أو تاريخ محتاج نت، مش بس اللي فيه حرف جر.
-  if (YEARS.test(t)) return true;
+  // سنة لوحدها مش دليل على إن السؤال محتاج نت: «اكتب بوست عن 2026» كتابة مش بحث.
+  if (YEARS.test(t) && /(أخبار|اخبار|سعر|أسعار|نتيجة|مباراة|إصدار|اصدار|نسخة|تحديث|حاليا|دلوقتي|الجو|الطقس|مين)/.test(t)) return true;
   return false;
 }
 

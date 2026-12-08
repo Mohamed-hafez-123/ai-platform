@@ -67,7 +67,9 @@ export default async function handler(req, res) {
   // useSearch: true = «خد قرارك أنت» (السيرفر يستخدم needsSearch)، false = «متبحثش خالص»،
   // ولو العميل ما بعتش العلامة خالص بنعتبر البحث مسموح.
   const searchAllowed = req.body && req.body.useSearch === false ? false : true;
-  const doSearch = !!(msgs.length && !smallTalk(lastQ) && searchAllowed && needsSearch(lastQ));
+  // أدوات الكتابة (بوست، إعادة صياغة، خطة، ترجمة) مش بتحتاج بحث، وكانت بتقع في رسالة «مش لاقي حاجة
+  // حديثة» بدل ما تكتب. فلما الطلب أداة، مفيش بحث خالص.
+  const doSearch = !!(msgs.length && !smallTalk(lastQ) && !tool && searchAllowed && needsSearch(lastQ));
   if (doSearch) {
     searched = true;
     const q = lastQ;
