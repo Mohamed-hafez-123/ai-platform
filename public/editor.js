@@ -79,7 +79,8 @@
   /* على الموبايل الكونسول كان بيغطي الكود كله ويفضل أسود فاضي. بقى تحت في نص الشاشة
      والكود باين فوقه، وشريط المفاتيح فضل مكانه. */
   @media (max-width:719px){
-    .ed-console{inset:auto 0 36px 0;height:44%;border-top:1px solid #2b3d4d}
+    /* الموبايل: الكود في صفحة والنتيجة في صفحة تانية، والتبديل بزرار «النتيجة» و«←». */
+    .ed-console{inset:0;height:auto;border-top:0}
   }
   .ed-con-h{display:flex;align-items:center;gap:12px;background:#172C3F;padding:10px 12px;min-height:52px;box-sizing:border-box}
   .ed-con-h .ed-ic{background:none;border:0;color:#E8EEF4;font-size:18px;cursor:pointer}
@@ -242,6 +243,7 @@
       '<div class="ed-top">' +
       '<button class="ed-ic" data-a="menu" aria-label="القائمة"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>' +
       '<div class="ed-name" id="edName">new*</div>' +
+      '<button class="ed-ic" data-a="console" aria-label="النتيجة">▤</button>' +
       '<button class="ed-ic" data-a="files" aria-label="الملفات"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7.5A2.5 2.5 0 0 1 5.5 5h3.2c.6 0 1.2.2 1.6.6L12 7h6.5A2.5 2.5 0 0 1 21 9.5v7A2.5 2.5 0 0 1 18.5 19h-13A2.5 2.5 0 0 1 3 16.5z"/></svg></button>' +
       '<button class="ed-ic" data-a="hint" aria-label="مساعدة"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a6 6 0 0 0-3.4 10.9c.5.4.9 1 .9 1.6v.5h5v-.5c0-.6.4-1.2.9-1.6A6 6 0 0 0 12 3z"/><path d="M9.5 19h5"/><path d="M10.5 21h3"/></svg></button>' +
       '<button class="ed-ic" data-a="more" aria-label="المزيد"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="5" r="1.5" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.5" fill="currentColor" stroke="none"/><circle cx="12" cy="19" r="1.5" fill="currentColor" stroke="none"/></svg></button>' +
@@ -254,7 +256,7 @@
       '<div class="ed-preview"><div class="ed-prev-h">معاينة</div><div id="edPrev" style="flex:1;display:flex"><div style="margin:auto;color:#8b96a1;font:13px system-ui;padding:20px;text-align:center">شغّل ملف HTML عشان تشوف المعاينة هنا</div></div></div>' +
       '<button class="ed-run" data-a="run" aria-label="تشغيل"><i></i></button>' +
       '<div class="ed-console" id="edConsole">' +
-      '<div class="ed-con-h"><button class="ed-ic" data-a="conback">←</button><b>TAB</b><button class="ed-ic" data-a="conmore">⋮</button></div>' +
+      '<div class="ed-con-h"><button class="ed-ic" data-a="conback" aria-label="رجوع للكود">←</button><b>TAB</b><button class="ed-ic" data-a="run" aria-label="تشغيل">▶</button><button class="ed-ic" data-a="conmore">⋮</button></div>' +
       '<div class="ed-con-out" id="edOut"></div></div>' +
       '</div>' +
       '<div class="ed-find" id="edFind">' +
@@ -408,7 +410,10 @@
       }
     }
 
-    function openConsole() { cons.classList.add('on'); }
+    function openConsole() {
+      cons.classList.add('on');
+      try { if (!out.children.length) note('لسه ماتشغلش — دوس ▶ عشان تشوف الناتج هنا.'); } catch (e) {}
+    }
     function say(text, isErr) {
       const d = document.createElement('div');
       if (isErr) d.className = 'err';
@@ -510,6 +515,7 @@
       if (a === 'files') { showSide(); }
       if (a === 'hint') { aiAsk(); }
       if (a === 'more') $('#edMenu').classList.toggle('on');
+      if (a === 'console') { openConsole(); return; }
       if (a === 'conback') cons.classList.remove('on');
       if (a === 'conmore') { out.innerHTML = ''; }
       if (a === 'run') {
