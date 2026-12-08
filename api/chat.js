@@ -298,6 +298,9 @@ export default async function handler(req, res) {
     return keep.length ? '[' + keep.join(', ') + ']' : '';
   }));
   const shown = shownSources(safe);
+  // الموديل ساعات بيرد من غير أي استشهاد، وكانت اللينكات بتختفي خالص مع إن فيه 6 مصادر
+  // اتلقّت. لو مفيش استشهاد واحد، بنعرض المصادر اللي اتلقّت بدل ما نرجّع فاضي.
+  const shownOut = shown.length ? shown : sources;
   if (debug) trace.push('src:' + sources.length + ':shown:' + shown.length);
-  res.json({ reply: safe.trim() ? safe : EMPTY_ANSWER, sources: shown.map(({ extract, ...r }) => r), sourcesAll: sources.map(({ extract, ...r }) => r), ...(debug ? { trace } : {}) });
+  res.json({ reply: safe.trim() ? safe : EMPTY_ANSWER, sources: shownOut.map(({ extract, ...r }) => r), sourcesAll: sources.map(({ extract, ...r }) => r), ...(debug ? { trace } : {}) });
 }
