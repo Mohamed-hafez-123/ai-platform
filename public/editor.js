@@ -177,6 +177,8 @@
   .ed-con-out .err{color:#ff8f8f}
   .ed-con-out .note{color:#7BE3A6}
   .ed-con-out .dbg{color:#8E8B9C}
+  /* اللي المستخدم كتبه بنفسه (input) بلون أزرق، مش نفس لون مخرجات البرنامج */
+  .ed-con-out .in{color:#7FB3F2}
   .ed-con-out>div{unicode-bidi:plaintext;text-align:start}
   .ed-empty{padding:8px 12px;color:#6E6B7C;font:12.5px system-ui,sans-serif}
   .ed-status{padding:7px 12px;font:12.5px system-ui,sans-serif;color:#8E8B9C;border-bottom:1px solid var(--ed-line);flex:0 0 auto}
@@ -275,7 +277,7 @@
     .ed-mbrand i{font:11px system-ui,sans-serif;color:#A78BFA;font-style:normal}
     .ed-mtop .sp{margin-inline-start:auto}
     .ed-mpillrow{display:flex;align-items:center;gap:8px;padding:8px 12px 0;background:var(--ed-panel2)}
-    .ed-mtab{display:flex;align-items:center;gap:8px;background:rgba(139,92,246,.16);border:1px solid rgba(139,92,246,.5);border-bottom:0;border-radius:11px 11px 0 0;padding:9px 10px;font:600 13px system-ui,sans-serif;color:#EDE9FE;direction:ltr;max-width:58vw}
+    .ed-mtab{display:flex;align-items:center;gap:8px;background:var(--ed-panel2);border:1px solid var(--ed-acc);border-bottom:0;border-radius:11px 11px 0 0;padding:9px 10px;font:700 13px system-ui,sans-serif;color:#fff;direction:ltr;max-width:58vw;box-shadow:0 -2px 0 var(--ed-acc) inset}
     .ed-mtab b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}
     .ed-mx{background:none;border:0;color:#C4B5FD;font-size:16px;line-height:1;padding:0 2px;cursor:pointer}
     .ed-mplus{width:30px;height:30px;background:none;border:0;color:#C9C4DC;font-size:20px;cursor:pointer}
@@ -304,8 +306,9 @@
     .ed-mfin{color:#7BE3A6;font:600 13px ui-monospace,monospace;padding-top:6px}
     .ed-mfin .ed-cur{display:inline-block;width:7px;height:14px;background:#9ca3af;vertical-align:-2px;animation:edblink 1s steps(1) infinite}
     @keyframes edblink{50%{opacity:0}}
-    .ed-mresbar{display:flex;gap:8px;padding:10px 12px 16px;border-top:1px solid var(--ed-line);background:var(--ed-panel2)}
-    .ed-mresbar>button{flex:1;display:flex;align-items:center;justify-content:center;gap:7px;background:rgba(139,92,246,.12);border:1px solid rgba(139,92,246,.35);border-radius:12px;color:#EDE9FE;font:600 12.5px system-ui,sans-serif;padding:12px 6px;cursor:pointer}
+    .ed-mresbar{display:flex;gap:0;margin:0 12px 16px;padding:0;border:1px solid var(--ed-line2);border-radius:999px;background:var(--ed-panel);overflow:hidden}
+    .ed-mresbar>button{flex:1;display:flex;align-items:center;justify-content:center;gap:7px;background:none;border:0;border-inline-end:1px solid var(--ed-line2);border-radius:0;color:#EDE9FE;font:600 12.5px system-ui,sans-serif;padding:13px 6px;cursor:pointer}
+    .ed-mresbar>button:last-child{border-inline-end:0}
     .ed-console.gfx .ed-mcard,.ed-console.gfx .ed-mresbar,.ed-console.gfx #edOut,.ed-console.gfx .ed-status,.ed-console.gfx .ed-empty,.ed-console.gfx .ed-mfin{display:none}
     .ed-console.gfx .ed-con-out{flex:1}
     /* شريط المفاتيح بيتفتح من زرار Keyboard بدل ما ياخد مساحة دايمًا */
@@ -1438,6 +1441,23 @@
       });
       return pyLoader;
     }
+    // input(): بنسأل المستخدم وبنكتب اللي كتبه بلون أزرق جوه النتيجة، عشان يبان الفرق بين
+    // اللي هو دخّله واللي البرنامج طبعه (زي المرجع).
+    function edInputBridge(promptText) {
+      if (String(promptText || '').trim()) say(String(promptText));
+      let ans = '';
+      try { const r = window.prompt(String(promptText || '')); ans = r == null ? '' : String(r); } catch (e) { ans = ''; }
+      const d = document.createElement('div');
+      d.className = 'out in';
+      d.textContent = ans;
+      out.appendChild(d);
+      updateEmpty();
+      return ans;
+    }
+    const PY_INPUT_PRELUDE = 'import builtins as _edb\n' +
+      'def _ed_input(prompt=""):\n' +
+      '    return __ed_input_js(str(prompt))\n' +
+      '_edb.input = _ed_input\n';
     async function runPy(code) {
       const nm = (tabs[active] && tabs[active].name) || 'main.py';
       say('▶ ' + nm + ' ...');
@@ -1456,6 +1476,10 @@
         // ما كانش بيتحمّل خالص، فـ«import turtle» بيفشل رغم إنه موجود.
         try { await ensureTurtle(); } catch (e) { note('مش قادر أحمّل موديول الرسم: ' + String((e && e.message) || e).slice(0, 140)); }
         sizeTurtleCanvas();
+        try {
+          window.__pyodide.globals.set('__ed_input_js', edInputBridge);
+          await window.__pyodide.runPythonAsync(PY_INPUT_PRELUDE);
+        } catch (e) {}
         await window.__pyodide.runPythonAsync(code);
         note('✓ خلص.');
       } catch (e) {
