@@ -183,7 +183,9 @@ export default async function handler(req, res) {
     // A question that asks for a live figure (price, rate, "today") cannot be answered from an
     // encyclopaedia article. If the evidence carries no number at all, say so instead of dressing
     // the sources up as an answer.
-    const wantsNumber = /(سعر|أسعار|اسعار|بكام|دولار|يورو|ريال|دينار|جنيه|النهاردة|النهارده|دلوقتي|حاليا|حالياً|price|rate|today)/i.test(lastQ);
+    // «النهاردة» لوحدها مش طلب رقم: سؤال «ايه اخبار الذكاء الاصطناعي النهاردة؟» كان بيتعامل
+    // كأنه سؤال سعر، وبعد ما سعر الصرف ميرجعش حاجة كانت كل المصادر بتتمسح (صفر مصادر).
+    const wantsNumber = /(سعر|أسعار|اسعار|بكام|دولار|يورو|ريال|دينار|جنيه|عملة|price|rate)/i.test(lastQ);
     // Digits alone are not a live rate: an encyclopaedia article about the dollar contains plenty of
     // numbers and none of them is today's price. What matters is whether any source is a rate source.
     const liveRateSource = sources.some(s2 => /(xe\.com|investing\.com|tradingview|bloomberg|reuters|forex|exchange-?rate|currency|rates?|البنك المركزي|cbe\.org|investing)/i.test(String((s2.url || '') + ' ' + (s2.title || ''))));
