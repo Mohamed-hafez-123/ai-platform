@@ -1,6 +1,6 @@
 // Minimal service worker: makes the site installable (standalone window, real icon).
 // Network-first for the app shell so a new build always wins; cache is only a fallback.
-const CACHE = 'mansati-v20261205b';
+const CACHE = 'mansati-v20261208c';
 const ASSETS = ['/1-icon-192.png', '/2-icon-512.png', '/5-favicon-32.png', '/manifest.webmanifest'];
 
 self.addEventListener('install', e => {
@@ -24,12 +24,13 @@ self.addEventListener('fetch', e => {
   if (url.pathname.startsWith('/api/')) return;
   if (req.mode === 'navigate' || /\.(html|js|css)$/.test(url.pathname)) {
     e.respondWith(
-      fetch(req).then(r => { const cp = r.clone(); caches.open(CACHE).then(c => c.put(req, cp)); return r; })
+      // مبنكاشّش غير الردود السليمة: خطأ 500 أو صفحة خطأ مكانش المفروض تتحفظ وتفضل تخدم نفسها.
+      fetch(req).then(r => { if (r && r.ok && r.type === 'basic') { const cp = r.clone(); caches.open(CACHE).then(c => c.put(req, cp)); } return r; })
         .catch(() => caches.match(req))
     );
     return;
   }
   e.respondWith(
-    caches.match(req).then(hit => hit || fetch(req).then(r => { const cp = r.clone(); caches.open(CACHE).then(c => c.put(req, cp)); return r; }))
+    caches.match(req).then(hit => hit || fetch(req).then(r => { if (r && r.ok && r.type === 'basic') { const cp = r.clone(); caches.open(CACHE).then(c => c.put(req, cp)); } return r; }))
   );
 });

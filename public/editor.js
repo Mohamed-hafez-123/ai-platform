@@ -1436,7 +1436,10 @@
 
     // بايثون حقيقي في المتصفح بـ Pyodide: مجاني، WebAssembly، مفيش سيرفر ولا مفاتيح ولا فلوس.
     // بيتحمّل أول مرة بس (~10 ميجا) وبعدها بيفضل جاهز في الصفحة.
-    const PYODIDE_BASE = 'https://cdn.jsdelivr.net/pyodide/v0.26.2/full/';
+    // مصدرين لبيئة بايثون: لو شبكة المستخدم بتمنع jsdelivr (بيحصل على موبايل/تابلت) بنجرب unpkg
+    // بدل ما التشغيل يفشل خالص.
+    const PY_BASES = ['https://cdn.jsdelivr.net/pyodide/v0.26.2/full/', 'https://unpkg.com/pyodide@0.26.2/full/'];
+    let pyBase = PY_BASES[0];
     // سطح رسم للـturtle: canvas في صفحة النتيجة. Pyodide شايل turtle من التوزيعة، فبندّي الموديول
     // اللي في turtle.py السطح ده ويرسم عليه — كله في المتصفح، مجاني، من غير أي خدمة مدفوعة.
     function turtleSurface() {
@@ -1503,15 +1506,54 @@
       return turtleLoading;
     }
     let pyLoader = null;
+    // كاش المتصفح كان ممكن يخدم نسخة ناقصة من ملفات Pyodide (أو service worker قديم يخدم
+    // ملف قديم) فيفضل التشغيل فاشل مهما عمل المستخدم. بنصلّحها لوحدنا: نمسح الكاش، نشيل
+    // الـservice worker، ونعيد المحاولة مرة واحدة قبل ما نبلّغ عن أي خطأ.
+    async function clearAppCaches() {
+      try { if (window.caches) { const ks = await caches.keys(); await Promise.all(ks.map(function (k) { return caches.delete(k); })); } } catch (e) {}
+      try {
+        if (navigator.serviceWorker && navigator.serviceWorker.getRegistrations) {
+          const rs = await navigator.serviceWorker.getRegistrations();
+          await Promise.all(rs.map(function (r) { return r.unregister(); }));
+        }
+      } catch (e) {}
+    }
+    // تحميل بيئة بايثون + توصيل الطبعات والإدخال، عشان نقدر نعيدها بعد التنضيف من غير تكرار.
+    async function bootPy() {
+      const loader = await loadPyodideOnce();
+      const py = await loader({ indexURL: pyBase });
+      window.__pyodide = py;
+      try {
+        py.setStdout({ batched: function (t) { if (String(t).trim()) say(t); } });
+        py.setStderr({ batched: function (t) { if (String(t).trim()) say(t, true); } });
+      } catch (e) {}
+      // شبكة أمان: لو حاجة نادت input() من غير ما تعدي على builtins المعدّل.
+      try { py.setStdin({ stdin: function () { return edInputBridge(''); }, isatty: false }); } catch (e) {}
+      return py;
+    }
     function loadPyodideOnce() {
       if (pyLoader) return pyLoader;
       pyLoader = new Promise(function (resolve, reject) {
         if (window.loadPyodide) return resolve(window.loadPyodide);
-        const s = document.createElement('script');
-        s.src = PYODIDE_BASE + 'pyodide.js';
-        s.onload = function () { resolve(window.loadPyodide); };
-        s.onerror = function () { reject(new Error('مش قادر أحمّل Pyodide من الشبكة')); };
-        document.head.appendChild(s);
+        let i = 0;
+        const next = function () {
+          if (i >= PY_BASES.length) return reject(new Error('مش قادر أحمّل Pyodide من الشبكة (جرّبت jsdelivr و unpkg)'));
+          const base = PY_BASES[i++];
+          const s = document.createElement('script');
+          let done = false;
+          const fail = function () {
+            if (done) return;
+            done = true;
+            try { s.remove(); } catch (e) {}
+            next();
+          };
+          const timer = setTimeout(fail, 20000);
+          s.src = base + 'pyodide.js';
+          s.onload = function () { if (done) return; done = true; clearTimeout(timer); pyBase = base; resolve(window.loadPyodide); };
+          s.onerror = function () { clearTimeout(timer); fail(); };
+          document.head.appendChild(s);
+        };
+        next();
       });
       return pyLoader;
     }
@@ -1610,14 +1652,15 @@
       try {
         if (!window.__pyodide) {
           note('بيحمّل بيئة بايثون (~10 ميجا) أول مرة… بعد كده بتفضل جاهزة.');
-          const loader = await loadPyodideOnce();
-          window.__pyodide = await loader({ indexURL: PYODIDE_BASE });
-          try {
-            window.__pyodide.setStdout({ batched: function (t) { if (String(t).trim()) say(t); } });
-            window.__pyodide.setStderr({ batched: function (t) { if (String(t).trim()) say(t, true); } });
-          } catch (e) {}
-          // شبكة أمان: لو حاجة نادت input() من غير ما تعدي على builtins المعدّل.
-          try { window.__pyodide.setStdin({ stdin: function () { return edInputBridge(''); }, isatty: false }); } catch (e) {}
+          try { await bootPy(); }
+          catch (e1) {
+            // محاولة واحدة بعد تنضيف الكاش: النسخة الناقصة/القديمة هي أشهر سبب لفشل التحميل
+            // على تابلت أو متصفح فتح التطبيق قبل كده.
+            note('التحميل اتلخبط، بنضّف كاش المتصفح وبنحاول تاني…');
+            await clearAppCaches();
+            pyLoader = null; pyBase = PY_BASES[0];
+            await bootPy();
+          }
         }
         clearTurtle();
         // لازم تتندى في كل تشغيل: لو Pyodide كان سخن من تشغيل سابق، البلوك اللي فوق بيتخطّى والشيم
