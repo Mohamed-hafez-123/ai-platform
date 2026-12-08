@@ -350,8 +350,9 @@
       ['إدارة المهام', 'projectmgmt', 'clipboard'],
     ]],
     ['الصوت والفيديو', 'speaker', 'pink', [
-      ['مسجل الصوت', 'voicerec', 'voice'], ['النص لصوت', 'tts', 'speaker'],
-      ['مولّد SRT', 'subtitles', 'subs'],
+      ['محرر الصوت', 'audioeditor', 'pulse'], ['محرر الفيديو', 'videoeditor', 'film'],
+      ['مسجل الصوت', 'voicerec', 'voice'], ['الكلام لنص', 'speechtext', 'voice'],
+      ['النص لصوت', 'tts', 'speaker'], ['مولّد SRT', 'subtitles', 'subs'],
     ]],
     ['البحث والذكاء', 'sparkle', 'cyan', [
       ['مساعد البحث', 'research', 'sparkle'], ['استوديو PDF', 'pdfstudio', 'file'],
