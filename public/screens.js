@@ -107,7 +107,7 @@
     '<div id="pdresumeBox" class="facts" hidden></div>' +
     '<button type="button" id="pdscaf" class="ghost" hidden>🧱 جهّز ملفات البداية</button>' +
     // الاسم بيقول «أرشفة» مش «حذف»: التأكيد بيشرح إن الملفات بتفضل، فالاسم ما يخضّش المستخدم.
-    '<div class="filerow"><button type="button" id="pdarch" class="ghost">🗄 أرشفة المشروع</button></div>' +
+    '<div class="filerow"><button type="button" id="pdarchive" class="ghost">🗄 أرشفة المشروع</button></div>' +
     // زر الحذف/الأرشفة متشال لحد ما يتجرب بحساب حقيقي: زر ميت أسوأ من زر مش موجود.
     '<div class="sty-h" id="sec-api">مختبر الـAPI</div>' +
     '<div class="pbox"><b>ابعت طلب</b>'
@@ -2158,8 +2158,8 @@
   };
 
   // أرشفة المشروع: ديالوج جوه الصفحة (مش ديالوج المتصفح) عشان يبان حلو على الموبايل وينفع يتاختبر آليًا.
-  const pdarch = $('#pdarch');
-  if (pdarch) pdarch.onclick = function () {
+  const pdarchive = $('#pdarchive');
+  if (pdarchive) pdarchive.onclick = function () {
     if (!projCur) return;
     const name = (($('#pdt') && $('#pdt').textContent) || '').trim() || 'المشروع';
     const ov = document.createElement('div');
