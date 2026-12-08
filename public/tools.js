@@ -25,13 +25,16 @@
     const url = window.apiUrl ? window.apiUrl('/api/chat') : '/api/chat';
     const r = await fetch(url, { method: 'POST', headers: h, body: JSON.stringify(Object.assign({}, body, { stream: true })) });
     const ct = String(r.headers.get('content-type') || '');
-    if (ct.indexOf('ndjson') < 0) {
-      // رد عادي (خطأ قبل البث): بنقراه بدل ما نعلّق الواجهة.
+    const looksJson = ct.indexOf('json') >= 0 && ct.indexOf('ndjson') < 0;
+    if (looksJson) {
+      // رد عادي (خطأ قبل البث، أو سيرفر قديم): بنقراه بدل ما نعلّق الواجهة.
       const j = await r.json().catch(() => ({}));
       if (!r.ok || !j.reply) throw new Error((j && (j.error || j.reply)) || ('HTTP ' + r.status));
       if (onText) onText(String(j.reply));
       return { reply: String(j.reply), sources: j.sources || [], checked: j.sourcesAll || [] };
     }
+    // أي content-type تاني (أو ناقص) بيتقرا كبث، ولو طلع JSON عادي بنفكّه كـJSON.
+    // ده بيخلي العميل يفهم الشكلين مهما كان البروكسي أو النسخة اللي في الكاش.
     const rd = r.body.getReader(), dec = new TextDecoder();
     let buf = '', full = '', err = '', sources = [], checked = [];
     for (;;) {
@@ -49,7 +52,18 @@
         else if (o.t === 'end') { sources = o.sources || []; checked = o.sourcesAll || []; }
       }
     }
-    if (!full.trim() && err) throw new Error(err);
+    if (!full.trim()) {
+      // مكانش بث: يمكن رد JSON عادي على هيئة نص.
+      const t = buf.trim();
+      if (t) {
+        try {
+          const j = JSON.parse(t);
+          if (j && j.reply) { if (onText) onText(String(j.reply)); return { reply: String(j.reply), sources: j.sources || [], checked: j.sourcesAll || [] }; }
+          if (j && j.error) throw new Error(j.error);
+        } catch (e) { if (e && e.message && !/JSON/i.test(e.message)) throw e; }
+      }
+      if (err) throw new Error(err);
+    }
     return { reply: full.trim(), sources: sources, checked: checked };
   };
 
@@ -582,6 +596,7 @@
         if (text.length < 40) { say('#smMsg', 'النص قصير أوي على تلخيص — الصق فقرة على الأقل.'); box.hidden = true; return; }
         go.disabled = true;
         say('#smMsg', 'بلخّص...');
+        const wd = setTimeout(function () { say('#smMsg', 'السيرفر لسه بيجهّز الرد…'); }, 12000);
         box.hidden = true;
         const prompt = 'لخّص النص ده في ' + n + ' نقاط قصيرة وواضحة بالعربي.\n' +
           'قواعد: كل نقطة سطر واحد يبدأ بـ«- »، من غير مقدمة ولا خاتمة ولا كلام عن نفسك، وممنوع تخترع أي معلومة مش موجودة في النص. لو النص فيه أرقام أو أسماء مهمة اذكرها في النقطة بتاعتها.\n\nالنص:\n' + text.slice(0, 6000);
@@ -604,7 +619,7 @@
           // سبب واضح من السيرفر (زي الحد اليومي) أهم من «جرب تاني».
           const m = String((e && e.message) || '').trim();
           say('#smMsg', m && m.length < 200 ? m : 'مش قادر ألخّص دلوقتي، جرب تاني.');
-        } finally { go.disabled = false; }
+        } finally { clearTimeout(wd); go.disabled = false; }
       };
       const cp = $('#smCopy');
       if (cp) cp.onclick = async function () { say('#smMsg', (await copy($('#smOut').value)) ? 'اتنسخ.' : 'مش قادر أنسخ.'); };
@@ -648,6 +663,7 @@
         if (!topic) { say('#cnMsg', 'اكتب الموضوع الأول.'); box.hidden = true; return; }
         go.disabled = true;
         say('#cnMsg', 'بكتب...');
+        const wd = setTimeout(function () { say('#cnMsg', 'السيرفر لسه بيجهّز الرد…'); }, 12000);
         box.hidden = true;
         const prompt = 'اكتب ' + rules[kind] + '\nالنبرة: ' + tone + '.\nالموضوع: ' + topic +
           '\nاكتب بالعربي المصري الواضح، من غير حشو ولا كلام عن نفسك، ومن غير أي شرح قبل النص أو بعده. متخترعش أرقام أو أسماء مش موجودة في الموضوع.';
@@ -668,7 +684,7 @@
           box.hidden = true;
           const m = String((e && e.message) || '').trim();
           say('#cnMsg', m && m.length < 200 ? m : 'مش قادر أكتب دلوقتي، جرب تاني.');
-        } finally { go.disabled = false; }
+        } finally { clearTimeout(wd); go.disabled = false; }
       };
       const cp = $('#cnCopy');
       if (cp) cp.onclick = async function () { say('#cnMsg', (await copy($('#cnOut').value)) ? 'اتنسخ.' : 'مش قادر أنسخ.'); };
