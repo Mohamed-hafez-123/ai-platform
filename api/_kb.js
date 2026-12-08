@@ -108,6 +108,11 @@ const FEEDS = [
   { u: 'https://rss.dw.com/rdf/rss-ar-all', lang: 'ar', name: 'DW عربية' },
   { u: 'https://feeds.bbci.co.uk/news/world/rss.xml', lang: 'en', name: 'BBC News' },
   { u: 'https://www.theguardian.com/world/rss', lang: 'en', name: 'The Guardian' },
+  // مصادر متخصصة: الفيدات العامة فوق عمرها ما كان فيها عنوان فيه «ذكاء اصطناعي»، فسؤال الأخبار
+  // المتخصص كان بيرجع صفر لينكات. دول بحث جوجل نيوز (مجاني) + تيك كرانش.
+  { u: 'https://news.google.com/rss/search?q=%D8%A7%D9%84%D8%B0%D9%83%D8%A7%D8%A1+%D8%A7%D9%84%D8%A7%D8%B5%D8%B7%D9%86%D8%A7%D8%B9%D9%8A&hl=ar&gl=EG&ceid=EG:ar', lang: 'ar', name: 'جوجل نيوز — ذكاء اصطناعي' },
+  { u: 'https://news.google.com/rss/search?q=artificial+intelligence&hl=en-US&gl=US&ceid=US:en', lang: 'en', name: 'Google News — AI' },
+  { u: 'https://techcrunch.com/category/artificial-intelligence/feed/', lang: 'en', name: 'TechCrunch AI' },
 ];
 const FEED_TTL = 600000;
 const FEED_CACHE = new Map();
