@@ -370,7 +370,8 @@
     ['الأعمال', 'briefcase', 'amber', [
       ['الفواتير', 'invoice', 'file'], ['عرض سعر', 'proposal', 'note'],
       ['المصاريف', 'expenses', 'chart'], ['تحليل SWOT', 'swot', 'pulse'],
-      ['لوحة مؤشرات', 'kpi', 'chart'], ['خطط العمل', 'businessplan', 'briefcase'],
+      ['لوحة مؤشرات', 'kpi', 'chart'], ['استوديو الجداول', 'sheets', 'grid'],
+      ['خطط العمل', 'businessplan', 'briefcase'],
       ['إدارة المهام', 'projectmgmt', 'clipboard'],
     ]],
     ['الصوت والفيديو', 'speaker', 'pink', [
