@@ -5,6 +5,22 @@
 (function () {
   'use strict';
 
+  // «فيه تغييرات مش محفوظة» على مستوى الصفحة: المستمع بيتسجل مرة واحدة بس، عشان فتح المحرر
+  // وقفله كذا مرة ما يكدّسش مستمعين على window. الريفريش/الخروج بيتحذّر، والمسودة بتتكتب فورًا.
+  let ED_DIRTY = false;
+  let ED_FLUSH = null;
+  window.addEventListener('beforeunload', function (e) {
+    if (!ED_DIRTY) return;
+    try { if (ED_FLUSH) ED_FLUSH(); } catch (er) {}
+    e.preventDefault();
+    e.returnValue = '';
+    return '';
+  });
+  window.addEventListener('pagehide', function () { try { if (ED_FLUSH) ED_FLUSH(); } catch (e) {} });
+  document.addEventListener('visibilitychange', function () {
+    if (document.visibilityState === 'hidden') { try { if (ED_FLUSH) ED_FLUSH(); } catch (e) {} }
+  });
+
   const CDN = 'https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/';
   const MODES = {
     py: ['python/python', 'python'],
@@ -118,7 +134,12 @@
   .ed-tabscroll{display:flex;flex:1 1 auto;overflow-x:auto;scrollbar-width:none;min-width:0}
   .ed-tabscroll::-webkit-scrollbar{display:none}
   .ed-tab{flex:0 0 auto;display:flex;align-items:center;padding:9px 14px;font:12.5px system-ui,sans-serif;color:var(--ed-mute);background:none;border:0;border-bottom:2px solid transparent;white-space:nowrap;cursor:pointer;font-family:system-ui,sans-serif}
-  .ed-tab.on{color:#FBFAFF;background:var(--ed-panel2);border-bottom-color:var(--ed-acc)}
+  .ed-tab.on{color:#fff;font-weight:700;background:var(--ed-panel2);border-bottom-color:var(--ed-acc);box-shadow:inset 0 0 0 1px var(--ed-acc),inset 3px 3px 0 -2px var(--ed-acc)}
+  .ed-tab.unsaved::after{content:'';width:6px;height:6px;border-radius:50%;background:var(--ed-acc);display:inline-block;margin-inline-start:6px;vertical-align:middle}
+  .ed-curfile{font:600 12px ui-monospace,Menlo,monospace;color:#EDE9FE;background:rgba(139,92,246,.16);border:1px solid rgba(139,92,246,.45);border-radius:999px;padding:4px 10px;max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;direction:ltr}
+  .ed-savestate{font:11.5px system-ui,sans-serif;color:var(--ed-mute);white-space:nowrap}
+  .ed-savestate.bad{color:#fca5a5}
+  .ed-save.dirty{border-color:var(--ed-acc);color:#fff;background:rgba(139,92,246,.18)}
   .ed-plus{flex:0 0 auto;background:none;border:0;color:var(--ed-mute);font-size:18px;line-height:1;padding:0 13px;cursor:pointer}
   .ed-plus:hover{color:#FBFAFF}
   /* شجرة الملفات */
@@ -398,8 +419,10 @@
       '<style>' + CSS + '</style>' +
       '<div class="ed-top">' +
       '<div class="ed-brand"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 7 4.5 12 9 17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M15 7l4.5 5-4.5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><b>Code Editor</b></div>' +
+      '<span class="ed-curfile" id="edCurFile">—</span>' +
       '<button type="button" class="ed-lang" data-a="lang" aria-label="اللغة"><span id="edLangName">Python</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>' +
       '<div class="ed-acts">' +
+      '<span class="ed-savestate" id="edSaveState"></span>' +
       '<button type="button" class="ed-save" data-a="save"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v10m0 0 4-4m-4 4-4-4"/><path d="M5 19h14"/></svg>Save</button>' +
       '<button type="button" class="ed-runbtn" data-a="run"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5l11 7-11 7z" fill="currentColor" stroke="none"/></svg>Run</button>' +
       '<button type="button" class="ed-ic" data-a="more" aria-label="المزيد">⋯</button>' +
@@ -478,6 +501,14 @@
     const storeKey = 'ed.auto.' + (pid || 'local');
     let draft = null;
     try { draft = JSON.parse(localStorage.getItem(storeKey) || 'null'); } catch (e) { draft = null; }
+    if (!draft) {
+      // خطة بديلة: لو مفتاح المشروع اتغيّر (أو المشروع اتفتح من مكان تاني) المسودة الأخيرة بتسترجع
+      // ما دامت لنفس المشروع — أحسن من إن الشغل يختفي من غير ما حد يقول حاجة.
+      try {
+        const last = JSON.parse(localStorage.getItem('ed.auto.last') || 'null');
+        if (last && Array.isArray(last.tabs) && String(last.pid || '') === String(pid || '')) draft = last;
+      } catch (e) {}
+    }
     if (draft && Array.isArray(draft.tabs)) {
       draft.tabs.forEach(function (d) {
         if (!d || !d.name || typeof d.content !== 'string') return;
@@ -504,17 +535,49 @@
     if (!cm) {
       host.innerHTML = '<div style="padding:16px;color:#ffb4b4;font-family:system-ui">مش قادر أحمّل المحرر دلوقتي (مكتبة التلوين مش وصلت). جرّب تحديث الصفحة.</div>';
     }
-    let autoT = null;
+    let autoT = null, pushT = null, saving = false;
+    function rowsOf() {
+      if (cm) tabs[active].content = cm.getValue();
+      return tabs.map(function (t) { return { path: t.name, content: t.content }; });
+    }
+    // المسودة بتتكتب في المتصفح على طول (عشان الريفريش ما يضيّعش الشغل)، ولو فيه مشروع مفتوح
+    // بتتحفظ على السيرفر كمان بعد ثانية ونص سكون.
+    function writeDraft() {
+      const rows = tabs.map(function (t) { return { name: t.name, content: t.content }; });
+      try { localStorage.setItem(storeKey, JSON.stringify({ ts: Date.now(), tabs: rows })); } catch (e) {}
+      try { localStorage.setItem('ed.auto.last', JSON.stringify({ ts: Date.now(), pid: pid || '', tabs: rows })); } catch (e) {}
+    }
+    function markDirty(on) {
+      ED_DIRTY = !!on;
+      const b = root.querySelector('.ed-save');
+      if (b) b.classList.toggle('dirty', !!on);
+      root.querySelectorAll('.ed-tab').forEach(function (el, i) { el.classList.toggle('unsaved', !!on && i === active); });
+      const st = $('#edSaveState');
+      if (st) { st.className = 'ed-savestate' + (on && !save ? '' : ''); st.textContent = on ? (save ? 'مش محفوظ' : 'مسودة محلية') : (save ? 'محفوظ' : ''); }
+    }
+    async function pushNow() {
+      if (!save || !ED_DIRTY || saving) return;
+      saving = true;
+      try {
+        const r = await save(rowsOf());
+        if (r && r.ok) markDirty(false);
+        else { const st = $('#edSaveState'); if (st) { st.className = 'ed-savestate bad'; st.textContent = 'الحفظ فشل'; } }
+      } catch (e) {
+        const st = $('#edSaveState'); if (st) { st.className = 'ed-savestate bad'; st.textContent = 'الحفظ فشل'; }
+      }
+      saving = false;
+    }
     function autosave() {
-      clearTimeout(autoT);
-      autoT = setTimeout(function () {
-        try {
-          if (cm) tabs[active].content = cm.getValue();
-          localStorage.setItem(storeKey, JSON.stringify({ ts: Date.now(), tabs: tabs.map(function (t) { return { name: t.name, content: t.content }; }) }));
-        } catch (e) {}
-      }, 700);
+      if (cm) tabs[active].content = cm.getValue();
+      markDirty(true);
+      clearTimeout(autoT); autoT = setTimeout(writeDraft, 250);
+      if (save) { clearTimeout(pushT); pushT = setTimeout(pushNow, 1500); }
     }
     if (cm) cm.on('change', autosave);
+    root.__edFlush = function () { writeDraft(); if (save && ED_DIRTY) { try { pushNow(); } catch (e) {} } };
+    ED_FLUSH = root.__edFlush;
+    ED_DIRTY = false;
+    markDirty(false);
 
     // ---- إعدادات المحرر: بتتحفظ على جهاز المستخدم ----
     const prefStyle = document.createElement('style');
@@ -628,6 +691,8 @@
       if (cur) {
         const ln = $('#edLangName');
         if (ln) ln.textContent = NAMES[cur.lang] || cur.lang;
+        const cf = $('#edCurFile');
+        if (cf) { cf.textContent = cur.name; cf.title = cur.name; }
       }
       paintTree();
     }
@@ -1315,7 +1380,7 @@
       if (cm) setTimeout(function () { cm.refresh(); }, 80);
     });
     if (cm) setTimeout(function () { cm.refresh(); }, 50);
-    return { close: function () { root.remove(); }, addTab: addTab };
+    return { close: function () { root.remove(); ED_DIRTY = false; if (ED_FLUSH === root.__edFlush) ED_FLUSH = null; }, addTab: addTab };
   };
 })();
 
@@ -1328,6 +1393,8 @@
   // المشروع الجديد وتبويبات المشروع القديم ظاهرة كأنها بتاعته.
   window.editorClose = function () {
     try { document.querySelectorAll('.ed-root').forEach(function (n) { n.remove(); }); } catch (e) {}
+    ED_DIRTY = false;
+    ED_FLUSH = null;
   };
   window.codeLangOf = function (path) {
     const p = String(path || '').toLowerCase();

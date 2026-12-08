@@ -830,7 +830,20 @@
     // projectId لازم يتعدى: من غيره كل المشاريع بتشارك نفس مفتاح المسودة ed.auto.local،
     // فتبويبات مشروع تظهر جوه مشروع تاني.
     const _pid = projCur != null ? String(projCur) : null;
-    window.editorOpen({ files: files, projectId: _pid, projectName: (($('#pdt') && $('#pdt').textContent) || '').trim() });
+    // onSave: من غيره المحرر كان بيعدّل في نسخة على الشاشة بس، والملف على السيرفر يفضل 0 بايت
+    // بعد الريفريش — ده اللي QA سماه فقد بيانات. الحفظ التلقائي بيمر من هنا لنفس action الموقع.
+    window.editorOpen({
+      files: files, projectId: _pid, projectName: (($('#pdt') && $('#pdt').textContent) || '').trim(),
+      onSave: async function (rows) {
+        if (projCur == null) return { ok: false, error: 'مفيش مشروع مفتوح' };
+        const id = projCur;
+        try {
+          const r = await projApi({ action: 'saveFiles', id: id, files: rows });
+          if (r.body && r.body.ok) { try { if (Array.isArray(r.body.files)) drawFiles(r.body.files); } catch (e) {} return { ok: true, saved: (r.body.saved || rows.length) }; }
+          return { ok: false, error: (r.body && (r.body.error || r.body.message)) || 'مش قادر أحفظ' };
+        } catch (e) { return { ok: false, error: String((e && e.message) || e) }; }
+      }
+    });
     return true;
   };
   // القايمة دي بتترسم من اللي راجع من السيرفر بعد أي كتابة، مش من نسخة قديمة في الذاكرة:
