@@ -1791,6 +1791,26 @@ export default async function handler(req, res) {
       title = 'وكيل المصمم: ' + rev.checks.filter(c => c.ratio >= c.min).length + ' من ' + rev.checks.length + ' فحص تباين سليم';
     } else if (role === 'dev') {
       const fix = autofix(files);
+      // وضع «اقتراح»: بيحسب نفس الإصلاحات من غير ما يكتب حاجة — عشان المستخدم يوافق الأول.
+      if (body.dry) {
+        const propose = (fix.files || []).map(function (f) {
+          const before = (files || []).filter(function (x) { return x.path === f.path; })[0];
+          return {
+            path: f.path,
+            isNew: !before,
+            linesBefore: before ? String(before.content || '').split('\n').length : 0,
+            linesAfter: String(f.content || '').split('\n').length,
+            bytes: Buffer.byteLength(String(f.content || ''), 'utf8'),
+          };
+        });
+        return res.json({
+          ok: true, dry: true, role, name,
+          applied: fix.applied || [],
+          propose,
+          honest: fix.honest || '',
+          title: 'فحص المطوّر: ' + (fix.applied || []).length + ' مشكلة ليها إصلاح واحد صح',
+        });
+      }
       (fix.applied || []).forEach(x => lines.push('اتصلّح: ' + (typeof x === 'string' ? x : ((x.file || x.path || '') + ' — ' + (x.fix || x.what || '')))));
       if (!fix.files || !fix.files.length) lines.push(fix.honest || 'مفيش حاجة ليها إصلاح واحد صح في الملفات دي.');
       else {
