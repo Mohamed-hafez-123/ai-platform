@@ -329,11 +329,13 @@
     ['البرمجة والتقنية', 'code', 'indigo', [
       ['تشغيل الأكواد', 'playground', 'code'], ['محرر JSON', 'jsonedit', 'code'], ['مختبر SQL', 'sqlplay', 'grid'],
       ['مختبر API', 'apitest', 'web'], ['مستعرض Git', 'gitviz', 'folder'], ['مصمم الجداول', 'dbdesign', 'grid'],
-      ['معاينة المواقع', 'webpreview', 'web']
+      ['معاينة المواقع', 'webpreview', 'web'],
+      ['مختبر Regex', 'regex', 'code']
     ]],
     ['الدراسة والتعليم', 'note', 'violet', [
       ['حل المسائل', 'mathsolve', 'chart'], ['المعادلات', 'eqedit', 'code'], ['صانع اختبارات', 'quizmaker', 'clipboard'],
-      ['مخطط الدراسة', 'studyplan', 'clock'], ['خرائط ذهنية', 'mindmap', 'grid']
+      ['مخطط الدراسة', 'studyplan', 'clock'], ['خرائط ذهنية', 'mindmap', 'grid'],
+      ['بطاقات تعليمية', 'flashcards', 'note'], ['مولّد المراجع', 'citations', 'file']
     ]],
     ['التصميم والإبداع', 'image', 'pink', [
       ['الشعارات', 'logostudio', 'sparkle'], ['محرر الصور', 'imageeditor', 'image'], ['استوديو ألوان', 'colorstudio', 'image'],
@@ -342,7 +344,8 @@
     ]],
     ['الكتابة والمحتوى', 'file', 'amber', [
       ['مساعد الكتابة', 'writingassistant', 'note'], ['إعادة الصياغة', 'rewriter', 'note'], ['ترجمة نصوص', 'translate', 'web'],
-      ['كتابة القصص', 'storywriter', 'note']
+      ['كتابة القصص', 'storywriter', 'note'],
+      ['محرر المستندات', 'doceditor', 'file']
     ]],
     ['الصوت والفيديو', 'speaker', 'pink', [
       ['محرر الصوت', 'audioeditor', 'pulse'], ['محرر الفيديو', 'videoeditor', 'film'], ['مسجل الصوت', 'voicerec', 'voice'],
