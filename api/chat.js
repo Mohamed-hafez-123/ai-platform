@@ -12,7 +12,7 @@ import { kbSearch, kbIngest, englishTopic, newsSearch } from './_kb.js';
 const normW = w => String(w).replace(/[\u064b-\u0652]/g, '').replace(/[\u0623\u0625\u0622]/g, '\u0627').replace(/\u0629/g, '\u0647').replace(/\u0649/g, '\u064a').toLowerCase();
 const relTerms = q => String(q).replace(/[?!.,:;\"'()\u060c\u061b]/g, ' ').split(/\s+/).filter(w => w.length >= 3).map(normW);
 const relevantOnly = (q, docs) => { const ts = relTerms(q); if (!ts.length) return docs || []; return (docs || []).filter(d => { const hay = normW(d.title || '') + ' ' + normW(String(d.text || d.body || '').slice(0, 400)); return ts.some(t => hay.indexOf(t) >= 0); }); };
-export const config = { maxDuration: 60, api: { bodyParser: { sizeLimit: '4mb' } } };
+// ٦٠ ثانية كانت أقل من زمن التوليد الفعلي للأدوات الطويلة (الـQA استنى ٦٥ وشاف 504).\n// builder.js شغال بـ١٢٠ على نفس الباقة، فبنرفعها لنفس الرقم.\nexport const config = { maxDuration: 120, api: { bodyParser: { sizeLimit: '4mb' } } };
 export default async function handler(req, res) {
   if (!cors(req, res)) return;
   if (req.method !== 'POST') return res.status(405).json({ error: 'POST only' });
