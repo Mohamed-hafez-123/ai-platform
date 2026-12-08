@@ -194,6 +194,7 @@
   .ed-inrow input{flex:1;min-width:0;background:#0B1129;border:1px solid var(--ed-line2);border-radius:8px;color:#E9EDF2;font:14px system-ui,sans-serif;padding:9px 10px;outline:none}
   .ed-inrow button{background:var(--ed-acc);border:0;color:#fff;border-radius:8px;font:600 13px system-ui,sans-serif;padding:9px 14px;cursor:pointer}
   .ed-con-out .dbg{color:#8E8B9C}
+  .ed-stepmark{background:rgba(255,201,60,.22);box-shadow:inset 3px 0 0 #ffc93c}
   /* اللي المستخدم كتبه بنفسه (input) بلون أزرق، مش نفس لون مخرجات البرنامج */
   .ed-con-out .in{color:#7FB3F2}
   .ed-con-out>div{unicode-bidi:plaintext;text-align:start}
@@ -668,6 +669,7 @@
       '<button data-m="hist">سجل الإصدارات</button>' +
       '<button data-m="aiproj">مساعد المشروع (AI)</button>' +
       '<button data-m="runproj">تشغيل المشروع كله</button>' +
+      '<button data-m="step">تشغيل خطوة بخطوة (JavaScript فقط)</button>' +
       '<button data-m="find">بحث واستبدال</button>' +
       '<button data-m="split">معاينة مقسومة</button>' +
       '<button data-m="prefs">إعدادات المحرر</button>' +
@@ -728,6 +730,14 @@
     if (!cm) {
       host.innerHTML = '<div style="padding:16px;color:#ffb4b4;font-family:system-ui">مش قادر أحمّل المحرر دلوقتي (مكتبة التلوين مش وصلت). جرّب تحديث الصفحة.</div>';
     }
+    // اختيار سطر الوقفة: كليك على رقم السطر في الهامش (خطوة بخطوة لـJavaScript بس)
+    if (cm) cm.on('gutterClick', function (c, ln) {
+      const lg = tabs[active] && tabs[active].lang;
+      if (lg !== 'js' && lg !== 'ts') { say('اختيار سطر الوقفة لـJavaScript بس — ' + (NAMES[lg] || lg) + ' مالوش نفس الوضع.', true); return; }
+      stepState.target = ln + 1;
+      markStepLine(ln + 1);
+      say('هوقف عند السطر ' + (ln + 1) + ' — افتح القائمة ودوس «تشغيل خطوة بخطوة (JavaScript فقط)».');
+    });
     let autoT = null, pushT = null, saving = false;
     function rowsOf() {
       if (cm) tabs[active].content = cm.getValue();
@@ -1202,6 +1212,173 @@
       }
     }
 
+    // ===== «تشغيل خطوة بخطوة (JavaScript فقط)» =====
+    // ده مش debugger: مفيش سيرفر بيوقف البرنامج. بنحط علامة __S قبل كل جملة، والعلامة
+    // بترمي استثناء لما نوصل للسطر المطلوب (أو للعدّاد المطلوب)، فبنشوف السطر وقيم المتغيرات.
+    // كل خطوة بتعيد تشغيل البرنامج من الأول — أي fetch أو كتابة ملف هتتكرر، وده مكتوب للمستخدم.
+    function stepScan(line, inBlock, inTpl) {
+      let b = inBlock, t = inTpl;
+      for (let i = 0; i < line.length; i++) {
+        const c = line[i], n = line[i + 1];
+        if (b) { if (c === '*' && n === '/') { b = false; i++; } continue; }
+        if (t) { if (c === '\\') { i++; continue; } if (c === '`') t = false; continue; }
+        if (c === '/' && n === '*') { b = true; i++; continue; }
+        if (c === '/' && n === '/') break;
+        if (c === '`') { t = true; continue; }
+        if (c === '"' || c === "'") { i++; while (i < line.length && line[i] !== c) { if (line[i] === '\\') i++; i++; } continue; }
+      }
+      return { b: b, t: t };
+    }
+    const STEP_BAD = /^(?:[.?:)\]},]|&&|\|\||\+\+|\+\s*=?|\*\*?|\/\/|\/\*|\/=|=>)/;
+    const STEP_BADW = /^(?:else|catch|finally|case|default)\b/;
+    function stepTargets(src) {
+      const lines = String(src).split('\n'), res = [];
+      let b = false, t = false, boundary = true;
+      for (let i = 0; i < lines.length; i++) {
+        const raw = lines[i], tr = raw.trim();
+        const inCode = !b && !t;
+        const cmt = /^\/\//.test(tr) || /^\/\*/.test(tr) || /^\*/.test(tr) || /^\*\//.test(tr);
+        if (tr && inCode && !cmt) {
+          if (boundary && !STEP_BAD.test(tr) && !STEP_BADW.test(tr)) res.push(i + 1);
+        }
+        const st = stepScan(raw, b, t);
+        b = st.b; t = st.t;
+        if (tr && !cmt) boundary = /[;{}:]$/.test(tr) || /\*\/$/.test(tr);
+        else if (tr && /\*\/$/.test(tr)) boundary = true;
+      }
+      return res;
+    }
+    function stepNames(src) {
+      const names = [], add = function (n) { if (n && names.indexOf(n) < 0 && names.length < 80) names.push(n); };
+      let m;
+      const r1 = /(?:^|[^\w$.])(?:let|const|var)\s+([A-Za-z_$][\w$]*)/g;
+      while ((m = r1.exec(src))) add(m[1]);
+      const r2 = /function\s+([A-Za-z_$][\w$]*)/g;
+      while ((m = r2.exec(src))) add(m[1]);
+      // باراميترات الدوال: من غيرها الوقفة جوه دالة مش بتوري قيمة الباراميتر
+      const r3 = /function\s*[A-Za-z_$\w$]*\s*\(([^)]*)\)/g;
+      while ((m = r3.exec(src))) {
+        String(m[1] || '').split(',').forEach(function (a) {
+          const nm = a.trim().split('=')[0].trim();
+          if (/^[A-Za-z_$][\w$]*$/.test(nm)) add(nm);
+        });
+      }
+      return names;
+    }
+      function stepSnapExpr(names) {
+    if (!names.length) return 'null';
+    // القيم بتتحوّل لنص جوه الـiframe: لو بعتنا دالة أو كائن فيه دالة، postMessage بيرمي
+    // DataCloneError والسكربت بيسكت — ده اللي كان مخلي الوقفة متوصلش خالص.
+    let s = 'function(){var o={};';
+    names.forEach(function (n) {
+      s += 'try{var _v=' + n + ';o[' + JSON.stringify(n) + ']=(typeof _v==="function")?"دالة":((typeof _v==="object"&&_v!==null)?(function(){try{return JSON.stringify(_v)}catch(e){return "كائن"}})():String(_v))}catch(e){o[' + JSON.stringify(n) + ']="—"}';
+    });
+    return s + 'return o}';
+  }
+function stepInstrument(src, targetLine) {
+      const lines = String(src).split('\n'), targets = stepTargets(src), snap = stepSnapExpr(stepNames(src)), res = [];
+      for (let i = 0; i < lines.length; i++) {
+        const ln = i + 1;
+        // snapshot على كل سطر: القيم بتتقري بس وقت الوقفة (الدالة بتتنشئ ومبتتنفذش)
+        if (targets.indexOf(ln) >= 0) res.push('__S(' + ln + ',' + snap + ');' + lines[i]);
+        else res.push(lines[i]);
+      }
+      return { code: res.join('\n'), targets: targets };
+    }
+    let stepState = { code: '', count: 0, target: 0, mark: null };
+    function markStepLine(n) {
+      try {
+        const host = document.querySelector('.ed-root .CodeMirror');
+        const cmi = host && host.CodeMirror;
+        if (!cmi) return;
+        if (stepState.mark) { try { stepState.mark.clear(); } catch (e0) {} stepState.mark = null; }
+        if (!n) return;
+        const idx = Math.min(cmi.lineCount() - 1, Math.max(0, Number(n) - 1));
+        stepState.mark = cmi.markText({ line: idx, ch: 0 }, { line: idx, ch: (cmi.getLine(idx) || '').length }, { className: 'ed-stepmark' });
+        cmi.scrollIntoView({ line: idx, ch: 0 }, 120);
+      } catch (e) {}
+    }
+    // تشغيل الكود المحقون جوّه iframe معزول، والتوقف عند السطر/العدّاد المطلوب
+    function runJsStep(code, out, target, count, done) {
+      const frame = document.createElement('iframe');
+      frame.setAttribute('sandbox', 'allow-scripts');
+      frame.style.display = 'none';
+      document.body.appendChild(frame);
+      const id = 's' + Math.random().toString(36).slice(2);
+      const safe = String(code).replace(/<\/script/gi, '<\\/script');
+      const html = '<!doctype html><meta charset="utf-8"><script>' +
+        'var send=function(k,a){try{parent.postMessage({ed:' + JSON.stringify(id) + ',k:k,t:Array.prototype.map.call(a,function(x){try{return (typeof x==="object"&&x!==null)?JSON.stringify(x):String(x)}catch(e){return String(x)}}).join(" ")}, "*")}catch(e){}};' +
+        'console.log=function(){send("log",arguments)};console.error=function(){send("error",arguments)};console.warn=console.log;console.info=console.log;' +
+        'window.onerror=function(m,src,l){send("error",[m+(l?(" (سطر "+l+")"):"")])};' +
+        'var __n=0,STOPL=' + Number(target || 0) + ',STOPC=' + Number(count || 0) + ';' +
+        'function __S(l,snap){__n++;if((STOPL&&l===STOPL)||(!STOPL&&STOPC&&__n===STOPC)){var v=null;if(snap){try{v=snap()}catch(e){}}try{parent.postMessage({ed:' + JSON.stringify(id) + ',k:"stop",line:l,vars:v,n:__n},"*")}catch(e){}throw {__step:1};}}' +
+        'try{' + safe + '}catch(e){if(!(e&&e.__step)){var __st=(e&&e.stack)||"";var __m=__st.match(/:(\\d+):(\\d+)/);send("error",[((e&&e.message)?e.message:String(e))+(__m?(" (سطر "+__m[1]+")"):"")])}}' +
+        '<\/script>';
+      frame.srcdoc = html;
+      function onMsg(ev) {
+        if (!ev.data || ev.data.ed !== id) return;
+        if (ev.data.k === 'stop') {
+          window.removeEventListener('message', onMsg);
+          try { frame.remove(); } catch (e) {}
+          if (done) done(ev.data);
+          return;
+        }
+        const d = document.createElement('div');
+        d.className = (ev.data.k === 'error') ? 'err' : 'out';
+        d.textContent = (ev.data.k === 'error' ? '✖ ' : '') + ev.data.t;
+        out.appendChild(d);
+      }
+      window.addEventListener('message', onMsg);
+      setTimeout(function () { window.removeEventListener('message', onMsg); try { frame.remove(); } catch (e) {} }, 20000);
+    }
+    function runStep() {
+      if (!tabs.length) return;
+      const code = cm ? cm.getValue() : tabs[active].content;
+      const lang = tabs[active].lang;
+      if (lang !== 'js' && lang !== 'ts') {
+        say('«تشغيل خطوة بخطوة» متاح لـJavaScript بس. ' + (NAMES[lang] || lang) + ' مالوش نفس الوضع على المنصة.', true);
+        return;
+      }
+      const se = jsSyntaxError(code);
+      if (se) { say('✖ خطأ في الصياغة (SyntaxError): ' + se, true); return; }
+      const fresh = stepState.code !== code;
+      const ins = stepInstrument(code, fresh ? stepState.target : 0);
+      if (!ins.targets.length) { say('مش قادر أحدد جمل في الكود ده — شغّلته تشغيل عادي.', true); runJs(code, out); return; }
+      openConsole(); out.innerHTML = '';
+      setView('terminal');
+      const stopLine = fresh ? stepState.target : 0;
+      const stopCount = fresh ? (stopLine ? 0 : 1) : stepState.count + 1;
+      stepState.code = code;
+      dbg('خطوة بخطوة: ' + ins.targets.length + ' جملة · ' + (stopLine ? ('هوقف عند السطر ' + stopLine) : ('الخطوة رقم ' + stopCount)) +
+        ' · كل خطوة بتعيد تشغيل البرنامج من الأول (أي fetch أو كتابة ملف هتتكرر)');
+      say(stopLine ? ('▶ بجري لحد السطر ' + stopLine + ' ...') : ('▶ الخطوة رقم ' + stopCount + ' ...'));
+      runJsStep(ins.code, out, stopLine, stopCount, function (d) {
+      const line = Number(d.line) || 0, vars = (d.vars && typeof d.vars === 'object') ? d.vars : {};
+      const n = Number(d.n) || 0;
+        stepState.count = n;
+        if (fresh && stopLine) stepState.target = 0;
+        markStepLine(line);
+        const row = document.createElement('div');
+        row.className = 'out';
+        row.textContent = '⏸ وقفت عند السطر ' + line + ' — دوس «تشغيل خطوة بخطوة» تاني عشان السطر اللي بعده.';
+        out.appendChild(row);
+        const keys = Object.keys(vars);
+        if (keys.length) {
+          const v = document.createElement('div');
+          v.className = 'out';
+          v.textContent = 'القيم عند الوقفة: ' + keys.map(function (k) {
+            let val; try { val = (typeof vars[k] === 'object' && vars[k] !== null) ? JSON.stringify(vars[k]) : String(vars[k]); } catch (e) { val = '?'; }
+            return k + ' = ' + val;
+          }).join(' · ');
+          out.appendChild(v);
+        }
+        const tip = document.createElement('div');
+        tip.className = 'dbg';
+        tip.textContent = 'اختيار سطر معين: دوس على رقم السطر في الهامش الأول. المتغيرات اللي بره النطاق بتظهر «—».';
+        out.appendChild(tip);
+      });
+    }
+
     function setView(v) {
       if (!cons) return;
       cons.dataset.v = v;
@@ -1433,6 +1610,7 @@
         if (m === 'hist') { $('#edMenu').classList.remove('on'); openHist(); return; }
         if (m === 'aiproj') { $('#edMenu').classList.remove('on'); aiProject(); return; }
         if (m === 'runproj') { $('#edMenu').classList.remove('on'); runProject(); return; }
+        if (m === 'step') { runStep(); return; }
         if (m === 'save') {
           if (!save) { openConsole(); say('افتح المشروع الأول من «مشاريعي» عشان أحفظ الملفات فيه.', true); return; }
           if (cm) tabs[active].content = cm.getValue();
