@@ -271,7 +271,9 @@
     .ed-top{display:none}
     /* على الموبايل التاب بقى كبسولة فوق الكود، فشريط التابات القديم بيتشال */
     .ed-tabs{display:none}
-    .ed-mtop{display:flex;align-items:center;gap:10px;padding:9px 12px;background:var(--ed-panel2);border-bottom:1px solid var(--ed-line)}
+    /* مقاسات مرجع محمد بعد التطبيع لعرض 390: هيدر 66px · تابات 40px · شريط سفلي 73px
+       والفراغ تحته 35px · ومساحة الكود كحلي #070916 مش أسود فحمة. */
+    .ed-mtop{display:flex;align-items:center;gap:10px;padding:0 12px;height:66px;box-sizing:border-box;background:#12122A;border-bottom:1px solid var(--ed-line)}
     .ed-mic{width:34px;height:34px;display:grid;place-items:center;background:none;border:0;color:#C9C4DC;border-radius:9px;cursor:pointer}
     .ed-mic svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
     .ed-mlogo{width:28px;height:28px;display:grid;place-items:center;color:#A78BFA}
@@ -280,14 +282,14 @@
     .ed-mbrand b{font:700 16px system-ui,sans-serif;color:#fff}
     .ed-mbrand i{font:11px system-ui,sans-serif;color:#A78BFA;font-style:normal}
     .ed-mtop .sp{margin-inline-start:auto}
-    .ed-mpillrow{display:flex;align-items:center;gap:8px;padding:8px 12px 0;background:var(--ed-panel2)}
-    .ed-mtab{display:flex;align-items:center;gap:8px;background:var(--ed-panel2);border:1px solid var(--ed-acc);border-bottom:0;border-radius:11px 11px 0 0;padding:9px 10px;font:700 13px system-ui,sans-serif;color:#fff;direction:ltr;max-width:58vw;box-shadow:0 -2px 0 var(--ed-acc) inset}
+    .ed-mpillrow{display:flex;align-items:flex-end;gap:8px;padding:0 12px;height:40px;box-sizing:border-box;background:#12122A}
+    .ed-mtab{display:flex;align-items:center;gap:8px;height:34px;box-sizing:border-box;background:#070916;border:1px solid var(--ed-acc);border-bottom:0;border-radius:11px 11px 0 0;padding:0 10px;font:700 13px system-ui,sans-serif;color:#fff;direction:ltr;max-width:58vw;box-shadow:0 -2px 0 var(--ed-acc) inset}
     .ed-mtab b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}
     .ed-mx{background:none;border:0;color:#C4B5FD;font-size:16px;line-height:1;padding:0 2px;cursor:pointer}
     .ed-mplus{width:30px;height:30px;background:none;border:0;color:#C9C4DC;font-size:20px;cursor:pointer}
     .ed-mpillrow .sp{margin-inline-start:auto}
     .ed-mlang{display:flex;align-items:center;gap:6px;background:rgba(139,92,246,.12);border:1px solid rgba(139,92,246,.42);border-radius:999px;padding:7px 12px;color:#EDE9FE;font:600 12.5px system-ui,sans-serif;cursor:pointer}
-    .ed-mbot{display:flex;align-items:center;justify-content:space-between;gap:2px;position:fixed;left:10px;right:10px;bottom:10px;z-index:6;background:var(--ed-panel2);border:1px solid var(--ed-line2);border-radius:999px;padding:8px 10px;box-shadow:0 10px 30px rgba(0,0,0,.55)}
+    .ed-mbot{display:flex;align-items:center;justify-content:space-between;gap:2px;position:fixed;left:10px;right:10px;bottom:35px;height:73px;box-sizing:border-box;z-index:6;background:var(--ed-panel2);border:1px solid var(--ed-line2);border-radius:999px;padding:8px 10px;box-shadow:0 10px 30px rgba(0,0,0,.55)}
     .ed-mbot>button{display:flex;flex-direction:column;align-items:center;gap:3px;background:none;border:0;color:#B9B3CE;font:10.5px system-ui,sans-serif;padding:4px 6px;border-radius:10px;cursor:pointer}
     .ed-mbot svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
     .ed-mbot .ed-mrun{width:56px;height:56px;border-radius:50%;background:linear-gradient(180deg,#A78BFA,#7C3AED);color:#fff;justify-content:center;box-shadow:0 8px 22px rgba(124,58,237,.55);margin-top:-18px}
@@ -300,9 +302,17 @@
     .ed-console .ed-mreslang{display:flex;align-items:center;gap:6px;background:rgba(139,92,246,.12);border:1px solid rgba(139,92,246,.42);border-radius:999px;padding:6px 11px;color:#EDE9FE;font:600 12px system-ui,sans-serif;cursor:pointer}
     .ed-console .ed-con-tab{display:none}
     .ed-console .ed-con-h{padding:8px 10px;gap:8px;background:var(--ed-panel2);border-bottom:1px solid var(--ed-line)}
-    .ed-mcard{display:flex;align-items:center;gap:10px;margin:10px 12px 0;padding:12px;border:1px solid rgba(96,165,250,.45);border-radius:12px;background:rgba(30,41,59,.5)}
-    .ed-mcard .ed-mok{width:24px;height:24px;border-radius:50%;background:#22C55E;color:#04210F;display:grid;place-items:center;font:800 14px system-ui;flex:0 0 24px}
-    .ed-mcard .ed-mct{color:#7BE3A6;font:600 12.5px ui-monospace,monospace}
+    /* ألوان شاشة النتيجة النصية من مرجع محمد بعد التطبيع: صفحة #040710 · هيدر #0B1129 ·
+       جوه الكارت #02050E · حدود #1E2F5B · فاصل #373C53 · شريط سفلي #03060F · أخضر ليموني #67F042 */
+    .ed-console:not(.gfx){background:#040710}
+    .ed-console:not(.gfx) .ed-con-h{background:#0B1129;height:47px;box-sizing:border-box}
+    .ed-console:not(.gfx) .ed-con-out{background:#040710}
+    .ed-console:not(.gfx) .ed-con-out .note{color:#67F042}
+    .ed-console:not(.gfx) .ed-con-out .in{color:#3F558E}
+    .ed-console:not(.gfx) .ed-mfin{color:#67F042}
+    .ed-mcard{display:flex;align-items:center;gap:10px;margin:10px 12px 0;padding:12px;border:1px solid #1E2F5B;border-bottom-color:#373C53;border-radius:12px;background:#02050E}
+    .ed-mcard .ed-mok{width:24px;height:24px;border-radius:50%;background:#67F042;color:#04210F;display:grid;place-items:center;font:800 14px system-ui;flex:0 0 24px}
+    .ed-mcard .ed-mct{color:#67F042;font:600 12.5px ui-monospace,monospace}
     .ed-mcard .ed-ms{margin-inline-start:auto;color:#B9B3CE;font:12px ui-monospace,monospace}
     .ed-mcard.bad{border-color:rgba(239,68,68,.5)}
     .ed-mcard.bad .ed-mok{background:#EF4444;color:#fff}
@@ -310,7 +320,7 @@
     .ed-mfin{color:#7BE3A6;font:600 13px ui-monospace,monospace;padding-top:6px}
     .ed-mfin .ed-cur{display:inline-block;width:7px;height:14px;background:#9ca3af;vertical-align:-2px;animation:edblink 1s steps(1) infinite}
     @keyframes edblink{50%{opacity:0}}
-    .ed-mresbar{display:flex;gap:0;margin:0 12px 16px;padding:0;border:1px solid var(--ed-line2);border-radius:999px;background:var(--ed-panel);overflow:hidden}
+    .ed-mresbar{display:flex;gap:0;margin:0 12px 16px;padding:0;border:1px solid #1E2F5B;border-radius:999px;background:#03060F;overflow:hidden}
     .ed-mresbar>button{flex:1;display:flex;align-items:center;justify-content:center;gap:7px;background:none;border:0;border-inline-end:1px solid var(--ed-line2);border-radius:0;color:#EDE9FE;font:600 12.5px system-ui,sans-serif;padding:13px 6px;cursor:pointer}
     .ed-mresbar>button:last-child{border-inline-end:0}
     .ed-console.gfx .ed-mcard,.ed-console.gfx .ed-mresbar,.ed-console.gfx #edOut,.ed-console.gfx .ed-status,.ed-console.gfx .ed-empty,.ed-console.gfx .ed-mfin{display:none}
@@ -326,6 +336,9 @@
     .ed-console .ed-con-h .ed-mgfx .ed-ic{display:grid;width:32px;height:32px;place-items:center;background:none;border:0;color:#C9C4DC}
     .ed-console .ed-con-h .ed-mgfx .ed-ic svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
     .ed-right{display:contents}
+    /* مساحة الكود على الموبايل كحلي زي المرجع، مش أسود فحمة */
+    .CodeMirror,.CodeMirror-gutters{background:#070916}
+    .CodeMirror-gutters{border-right:1px solid rgba(255,255,255,.06)}
     .CodeMirror pre.CodeMirror-line,.CodeMirror pre.CodeMirror-line-like{white-space:pre-wrap;word-break:break-word}
     /* السطر الملفوف بيكمّل بمسافة بادئة تحت التعبير نفسه، مش بيرجع لأول عمود (hanging indent) */
     .CodeMirror pre.CodeMirror-line,.CodeMirror pre.CodeMirror-line-like{padding-left:3.2ch;text-indent:-3.2ch}
@@ -1467,6 +1480,25 @@
       'def _ed_input(prompt=""):\n' +
       '    return __ed_input_js(str(prompt))\n' +
       '_edb.input = _ed_input\n';
+    // مكتبات بايثون العلمية: Pyodide بيشيلها جوه المتصفح، فبتتحمّل عند الطلب من نفس الـCDN
+    // المجاني — مفيش سيرفر ومفيش فلوس. بتتحمّل مرة واحدة وبعدها بتفضل في الصفحة.
+    const PY_PKGS = ['numpy', 'pandas', 'matplotlib', 'scipy', 'sympy', 'micropip'];
+    const pyLoaded = {};
+    async function ensurePyPackages(code) {
+      const want = PY_PKGS.filter(function (k) {
+        if (pyLoaded[k]) return false;
+        return new RegExp('(^|[^\\w.])(import\\s+' + k + '\\b|from\\s+' + k + '\\b)').test(code);
+      });
+      if (!want.length) return;
+      note('بيحمّل مكتبة لأول مرة (' + want.join(', ') + ')… أول مرة بس، بعد كده بتفضل جاهزة.');
+      try {
+        await window.__pyodide.loadPackage(want);
+        want.forEach(function (k) { pyLoaded[k] = true; });
+        note('✓ ' + want.join(', ') + ' جاهزة.');
+      } catch (e) {
+        note('مش قادر أحمّل ' + want.join(', ') + ': ' + String((e && e.message) || e).slice(0, 140));
+      }
+    }
     async function runPy(code) {
       const nm = (tabs[active] && tabs[active].name) || 'main.py';
       say('▶ ' + nm + ' ...');
@@ -1489,6 +1521,7 @@
           window.__pyodide.globals.set('__ed_input_js', edInputBridge);
           await window.__pyodide.runPythonAsync(PY_INPUT_PRELUDE);
         } catch (e) {}
+        await ensurePyPackages(code);
         await window.__pyodide.runPythonAsync(code);
         note('✓ خلص.');
       } catch (e) {
