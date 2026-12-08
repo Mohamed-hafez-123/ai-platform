@@ -42,7 +42,7 @@
         '<label class="hint">لون 2<input id="poC2" type="color" value="#2563eb" style="display:block;width:52px;height:34px;border:0;background:none" /></label>' +
         '<label class="hint">حجم العنوان<input id="poFS" type="range" min="40" max="140" value="90" style="width:100%" /></label>' +
         '</div>' +
-        '<div class="filerow"><button type="button" id="poGo" class="genbtn">↻ ارسم</button><button type="button" id="poDl" class="ghost">⬇ نزّل PNG</button></div>' +
+        '<div class="filerow"><button type="button" id="poGo" class="genbtn">↻ ارسم</button><button type="button" id="poAI" class="ghost">خلفية بالـAI</button><button type="button" id="poDl" class="ghost">⬇ نزّل PNG</button></div>' +
         '<div class="pbox"><b>المعاينة</b><div id="poWrap" style="text-align:center"></div></div>' +
         '<div id="poMsg" class="hint"></div>';
     },
@@ -50,16 +50,27 @@
       const wrap = $('#poWrap');
       if (!wrap) return;
       const canvas = document.createElement('canvas');
+      // خلفية مولّدة بالـAI (اختياري): لو موجودة بترسم «تغطية» كاملة ورا النص مع تعتيم
+      // عشان العنوان يفضل مقروء. لو مفيش، بترجع للتدرج اللوني العادي.
+      let aiBg = null;
       const draw = function () {
         const size = val('#poSize').split('x');
         const W = Number(size[0]) || 1080, H = Number(size[1]) || 1920;
         canvas.width = W; canvas.height = H;
         const c = canvas.getContext('2d');
-        const g = c.createLinearGradient(0, 0, W, H);
-        g.addColorStop(0, val('#poC1'));
-        g.addColorStop(1, val('#poC2'));
-        c.fillStyle = g;
-        c.fillRect(0, 0, W, H);
+        if (aiBg && aiBg.width) {
+          const sc = Math.max(W / aiBg.width, H / aiBg.height);
+          const dw = aiBg.width * sc, dh = aiBg.height * sc;
+          c.drawImage(aiBg, (W - dw) / 2, (H - dh) / 2, dw, dh);
+          c.fillStyle = 'rgba(0,0,0,.52)';
+          c.fillRect(0, 0, W, H);
+        } else {
+          const g = c.createLinearGradient(0, 0, W, H);
+          g.addColorStop(0, val('#poC1'));
+          g.addColorStop(1, val('#poC2'));
+          c.fillStyle = g;
+          c.fillRect(0, 0, W, H);
+        }
         c.fillStyle = 'rgba(255,255,255,.08)';
         c.beginPath(); c.arc(W * 0.85, H * 0.12, W * 0.28, 0, Math.PI * 2); c.fill();
         const fs = Number(val('#poFS')) || 90;
@@ -81,7 +92,30 @@
         say('#poMsg', 'المقاس ' + W + '×' + H + '.');
       };
       ['#poT', '#poS', '#poF', '#poC1', '#poC2', '#poFS', '#poSize'].forEach(function (s) { const e = $(s); if (e) { e.oninput = draw; e.onchange = draw; } });
-      $('#poGo').onclick = draw;
+      $('#poGo').onclick = function () { aiBg = null; draw(); say('#poMsg', 'رجعت للخلفية المتدرجة.'); };
+      const poAi = $('#poAI');
+      if (poAi) poAi.onclick = async function () {
+        const t = String(val('#poT') || '').trim();
+        if (!t) { say('#poMsg', 'اكتب عنوان الأول — هو اللي بيتبني عليه وصف الخلفية.'); return; }
+        poAi.disabled = true;
+        say('#poMsg', 'بيولّد خلفية بالـAI…');
+        try {
+          const h = { 'Content-Type': 'application/json', ...(window.authHdr ? await window.authHdr() : {}) };
+          const r = await fetch(window.apiUrl ? window.apiUrl('/api/image') : '/api/image', {
+            method: 'POST', headers: h,
+            body: JSON.stringify({ prompt: 'abstract blurred background texture for a social media poster about ' + t + ', no text, no letters, no words, no logo, empty space in the middle, soft cinematic lighting' })
+          });
+          const j = await r.json().catch(function () { return null; });
+          if (!j || !j.data) { say('#poMsg', 'مش قادر أولّد دلوقتي: ' + ((j && j.error) || ('HTTP ' + r.status))); poAi.disabled = false; return; }
+          const img = new Image();
+          img.onload = function () { aiBg = img; draw(); say('#poMsg', 'الخلفية اتولّدت بالـAI (' + (j.provider || 'cloudflare') + ') والنص فوقها. تقدر تنزّلها PNG.'); poAi.disabled = false; };
+          img.onerror = function () { say('#poMsg', 'الصورة وصلت بس مش قادر أقراها — جرّب تاني.'); poAi.disabled = false; };
+          img.src = j.data;
+        } catch (e) {
+          say('#poMsg', 'مش قادر أولّد دلوقتي — جرّب تاني بعد شوية.');
+          poAi.disabled = false;
+        }
+      };
       $('#poDl').onclick = function () { canvas.toBlob(function (b) { dl('poster.png', b); }); };
       draw();
     }
