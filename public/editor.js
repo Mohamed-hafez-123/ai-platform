@@ -184,6 +184,7 @@
   .ed-con-h .sp{margin-inline-start:auto}
   .ed-con-out{flex:1;overflow:auto;padding:8px 12px;color:#E9EDF2;font-size:13px;line-height:1.6;white-space:pre-wrap;word-break:break-word;min-height:0}
   .ed-con-out .err{color:#ff8f8f}
+  .ed-root .CodeMirror .ed-errline{background:rgba(255,107,107,.16)}
   .ed-con-out .note{color:#7BE3A6}
   .ed-con-out .ok{color:#7BE3A6}
   /* صندوق الإدخال جوه شاشة النتيجة: بديل window.prompt اللي بيتبلوك على الموبايل/التابلت */
@@ -447,8 +448,8 @@
     const html = '<!doctype html><meta charset="utf-8"><script>' +
       'var send=function(k,a){try{parent.postMessage({ed:' + JSON.stringify(id) + ',k:k,t:Array.prototype.map.call(a,function(x){try{return (typeof x==="object"&&x!==null)?JSON.stringify(x):String(x)}catch(e){return String(x)}}).join(" ")}, "*")}catch(e){}};' +
       'console.log=function(){send("log",arguments)};console.error=function(){send("error",arguments)};console.warn=console.log;console.info=console.log;' +
-      'window.onerror=function(m){send("error",[m])};' +
-      'try{' + safe + '}catch(e){send("error",[e && e.message ? e.message : String(e)])}' +
+      'window.onerror=function(m,src,l){send("error",[m+(l?(" (سطر "+l+")"):"")])};' +
+      'try{' + safe + '}catch(e){var __st=(e&&e.stack)||"";var __m=__st.match(/:(\\d+):(\\d+)/);send("error",[((e&&e.message)?e.message:String(e))+(__m?(" (سطر "+__m[1]+")"):"")])}' +
       '<\/script>';
     frame.srcdoc = html;
     function onMsg(ev) {
@@ -460,6 +461,9 @@
       d.className = (ev.data.k === 'error') ? 'err' : 'out';
       d.textContent = (ev.data.k === 'error' ? '✖ ' : '') + ev.data.t;
       out.appendChild(d);
+      // أخطاء JS بتيجي من الـiframe مش من say()، فبنعلّم السطر هنا كمان — جوّه try عشان
+      // أي مشكلة في التمييز ما تمنعش ظهور الخطأ نفسه (ده اللي حصل مرة وخلّى الشاشة فاضية).
+      if (ev.data.k === 'error') { try { const ln2 = errLineOf(ev.data.t); if (ln2) markErrLine(ln2); } catch (e2) {} }
     }
     window.addEventListener('message', onMsg);
     setTimeout(function () { window.removeEventListener('message', onMsg); try { frame.remove(); } catch (e) {} }, 12000);
@@ -1226,11 +1230,34 @@
       d.innerHTML = '[Program finished] <span class="ed-cur"></span>';
       out.appendChild(d);
     }
+    // تمييز سطر الخطأ جوه الكود: بنقرا رقم السطر من نص الخطأ (Python: line N · JS: سطر N)
+    function errLineOf(text) {
+      const t = String(text || '');
+      let m = t.match(/<exec>", line (\d+)/);
+      if (m) return Number(m[1]);
+      m = t.match(/\(سطر\s+(\d+)\)/);
+      if (m) return Number(m[1]);
+      m = t.match(/line\s+(\d+)/i);
+      if (m) return Number(m[1]);
+      m = t.match(/<anonymous>:(\d+):\d+/);
+      if (m) return Number(m[1]);
+      return 0;
+    }
+    function markErrLine(n) {
+      if (!cm || !n) return;
+      try {
+        for (let i = 0; i < cm.lineCount(); i++) cm.removeLineClass(i, 'background', 'ed-errline');
+        const idx = Math.min(cm.lineCount() - 1, Math.max(0, Number(n) - 1));
+        cm.addLineClass(idx, 'background', 'ed-errline');
+        cm.scrollIntoView({ line: idx, ch: 0 }, 120);
+      } catch (e) {}
+    }
     function say(text, isErr) {
       const d = document.createElement('div');
       d.className = isErr ? 'err' : 'out';
       d.textContent = text;
       out.appendChild(d);
+      if (isErr) { const ln = errLineOf(text); if (ln) markErrLine(ln); }
       if (isErr) mCard(false);
       if (isErr) setView('errors');
       updateEmpty();
