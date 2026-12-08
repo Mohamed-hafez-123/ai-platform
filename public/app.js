@@ -42,6 +42,17 @@ chats.forEach(c => { (c.msgs || []).forEach((m, i) => {
 // بحث المحادثات: الكلام مش كله في content — ردود الخطوات بتخزّن نصها في task.report و
 // steps[].output والمصادر، فالبحث كان بيلاقي العناوين بس. الدالة دي بتجمع كل نص المحادثة،
 // والتطبيع بيشيل التشكيل ويوحّد الألف والتاء المربوطة والياء عشان «جنيه» تلاقي «بالجنيه».
+// رسايل الخطأ للمستخدم عربي مصري بس: المتصفح بيرمي «Failed to fetch» بالإنجليزي، ومحمد
+// طلب مفيش كلام إنجليزي ولا مصطلحات في أي رسالة بيشوفها.
+window.arErr = function (e, fallback) {
+  const raw = String((e && e.message) || e || '').trim();
+  if (/Failed to fetch|NetworkError|load failed|fetch failed|Network request failed|ERR_NETWORK|ERR_CONNECTION/i.test(raw)) {
+    return 'النت مش واصلة للسيرفر — اتأكد من الاتصال وجرّب تاني.';
+  }
+  if (/abort|timeout|timed out|ETIMEDOUT/i.test(raw)) return 'السيرفر اتأخر في الرد — جرّب تاني.';
+  if (/[\u0600-\u06ff]/.test(raw)) return raw;
+  return fallback || 'حصلت مشكلة مؤقتة — جرّب تاني.';
+};
 window.arNorm = function (t) {
   return String(t == null ? '' : t)
     .replace(/[\u064B-\u0652\u0670\u0640]/g, '')

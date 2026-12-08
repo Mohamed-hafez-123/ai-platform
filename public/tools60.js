@@ -104,7 +104,7 @@
           if (out) { out.hidden = false; out.innerHTML = '<div><b>' + esc(fmt(r, 6)) + '</b></div><div class="hint">' + esc(src) + '</div>'; }
           say('#clMsg', '');
           out.dataset.v = String(r);
-        } catch (e) { say('#clMsg', e.message); if (out) out.hidden = true; }
+        } catch (e) { say('#clMsg', window.arErr(e)); if (out) out.hidden = true; }
       };
       const setMode = function (deg) {
         degMode = !!deg;

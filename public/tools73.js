@@ -94,7 +94,7 @@
           $('#rsOut').innerHTML = '<div style="white-space:pre-wrap;font-size:13px;line-height:1.8">' + esc(brief) + '</div>';
           say('#rsMsg', paintSources('#rsSrc', r));
         } catch (e) {
-          say('#rsMsg', LIVE + ' (' + e.message + ')');
+          say('#rsMsg', LIVE + ' — ' + window.arErr(e));
         }
       };
       $('#rsDl').onclick = function () {
@@ -155,7 +155,7 @@
           if (!text) say('#pdMsg', 'الملف مفيهوش نص واضح (يمكن يكون صور ممسوحة).');
           else say('#pdMsg', 'تم.');
         } catch (e) {
-          say('#pdMsg', (/\.(pdf|docx)$/i.test(file.name) ? LIVE + ' ' : '') + '(' + e.message + ')');
+          say('#pdMsg', (/\.(pdf|docx)$/i.test(file.name) ? LIVE + ' ' : '') + window.arErr(e));
         }
       };
       $('#pdFind').onclick = function () {
@@ -227,7 +227,7 @@
           say('#wrMsg', msg);
         } catch (e) {
           say('#wrOut', '—');
-          say('#wrMsg', LIVE + ' (' + e.message + ')');
+          say('#wrMsg', LIVE + ' — ' + window.arErr(e));
         }
       };
       paintHist();
@@ -480,7 +480,7 @@
             summarize();
           }
         } catch (e) {
-          say('#fsMsg', (/\.(pdf|docx)$/i.test(file.name) ? LIVE + ' ' : '') + '(' + e.message + ')');
+          say('#fsMsg', (/\.(pdf|docx)$/i.test(file.name) ? LIVE + ' ' : '') + window.arErr(e));
         }
       };
       $('#fsDl').onclick = function () { if (out) dl('ملخص.txt', out); else say('#fsMsg', 'لخّص نص الأول.'); };

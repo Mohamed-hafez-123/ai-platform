@@ -81,6 +81,12 @@
   @media (max-width:719px){
     /* الموبايل: الكود في صفحة والنتيجة في صفحة تانية، والتبديل بزرار «النتيجة» و«←». */
     .ed-console{inset:0;height:auto;border-top:0}
+    .ed-root.wide .ed-body{flex-direction:column}
+    .ed-root.wide .ed-main{width:auto;flex:1 1 55%}
+    .ed-root.wide .ed-preview{flex:1 1 45%;border-left:0;border-top:1px solid #14181d}
+    /* صفحة النتيجة مالها علاقة بشريط مفاتيح الكود ولا بتبويباته: كانوا بيفضلوا ظاهرين تحتها. */
+    .ed-root:has(.ed-console.on) .ed-keys,
+    .ed-root:has(.ed-console.on) .ed-tabs{display:none}
   }
   .ed-con-h{display:flex;align-items:center;gap:12px;background:#172C3F;padding:10px 12px;min-height:52px;box-sizing:border-box}
   .ed-con-h .ed-ic{background:none;border:0;color:#E8EEF4;font-size:18px;cursor:pointer}
@@ -628,7 +634,7 @@
         }
         note('✓ خلص — ' + rows + ' صف اتقرا.');
       } catch (e) {
-        say('✖ ' + String((e && e.message) || e), true);
+        say('✖ ' + window.arErr(e), true);
       }
     }
 

@@ -279,7 +279,7 @@
           renderResults($('#sqOut'), res);
           paint();
           say('#sqMsg', 'اتنفّذ محليًا على البيانات اللي في الذاكرة. أي تعديل (INSERT/DELETE) بيرجع لأصله لو قفلت الصفحة.');
-        } catch (e) { say('#sqMsg', 'خطأ: ' + e.message); }
+        } catch (e) { say('#sqMsg', window.arErr(e, 'مش قادر أنفّذ الاستعلام — راجع صياغته.')); }
       };
       const rs = $('#sqReset');
       if (rs) rs.onclick = function () { db = seedDb(); paint(); say('#sqOut', ''); say('#sqMsg', 'الجداول رجعت لحالتها الأصلية.'); };

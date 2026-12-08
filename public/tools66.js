@@ -111,7 +111,7 @@
             out.innerHTML = '<div style="font-size:15px;font-weight:700;margin-bottom:6px">الإجابة: ' + esc(r.answer) + '</div>' +
               r.steps.map(function (s, i) { return '<div class="hint" style="margin:3px 0">' + (i + 1) + '. ' + esc(s) + '</div>'; }).join('');
           }
-        } catch (e) { say('#msMsg', 'مش قادر أحل: ' + e.message); if (out) out.innerHTML = '<div class="hint">لسه مفيش مسألة.</div>'; }
+        } catch (e) { say('#msMsg', window.arErr(e, 'مش قادر أحل المسألة دي.')); if (out) out.innerHTML = '<div class="hint">لسه مفيش مسألة.</div>'; }
       };
       document.querySelectorAll('[data-ex]').forEach(function (b) { b.onclick = function () { const i = $('#msIn'); if (i) i.value = b.getAttribute('data-ex'); go.click(); }; });
     }

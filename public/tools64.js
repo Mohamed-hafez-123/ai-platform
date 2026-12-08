@@ -136,7 +136,7 @@
       if (!load) return;
       load.onclick = function () {
         try { jTree.data = JSON.parse(val('#jsIn')); }
-        catch (e) { say('#jsMsg', 'JSON غلط: ' + e.message); return; }
+        catch (e) { say('#jsMsg', window.arErr(e, 'JSON غلط — راجع الصياغة.')); return; }
         say('#jsMsg', 'اتفتحت الشجرة. التعديل بيتحفظ في الذاكرة — اضغط «رجّع للنص» عشان تاخد الناتج.');
         jDraw();
       };

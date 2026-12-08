@@ -42,6 +42,20 @@ export default async function handler(req, res) {
     });
     return sources.filter((_, i) => cited.has(i + 1));
   };
+  // الإجابة بتيجي من غير أرقام استشهاد كتير، والفلتر كان بيرمي كل المصادر فالمستخدم يشوف صفر
+  // (المسار المتدفّق بس؛ غير المتدفّق كان بيعرضها). اللي اتجاب للسؤال بيتعرض حتى لو مفيش [n]،
+  // بشرط إنه يخص الإجابة؛ ولو مفيش تقاطع نعرض اللي اتجاب بدل ما نرجّع فاضي.
+  const shownForUser = (text) => {
+    const cited = shownSources(text);
+    if (cited.length) return cited;
+    if (!sources.length) return [];
+    const words = topicTerms(String(text || ""));
+    const keep = sources.filter(s2 => {
+      const key = topicKey(String(s2.title || "") + " " + String(s2.snippet || ""));
+      return words.some(w => w.length >= 4 && key.includes(w));
+    });
+    return (keep.length ? keep : sources).slice(0, 6);
+  };
   const ownIds = new Set();
   const trackIngest = r => { try { for (const s of (r && r.saved) || []) if (s && s.doc_id) ownIds.add(s.doc_id); } catch {} };
   const smallTalk = q => { const t = String(q || '').trim(); if (!t || t.length > 40) return false; const words = t.replace(/[!.,؟?،]/g, ' ').split(/\s+/).filter(Boolean); if (!words.length || words.length > 4) return false; const G = new Set(['اهلا','أهلا','اهلين','السلام','عليكم','ورحمة','الله','وبركاته','سلام','هاي','هلا','صباح','مساء','الخير','شكرا','شكرًا','متشكر','تسلم','تمام','ازيك','إزيك','عامل','ايه','يا','استاذ','hi','hello','hey','thanks','thank','you','ok','okay','good','morning','evening','كيفك','كيف','حالك','اخبارك','أخبارك','بخير','الحمد','الحمدلله','عاملة','عاملين','يومك','ماشي','طيب','اكيد','أكيد','بالتوفيق','تصبح','وحشتني']); return words.every(w => G.has(w.toLowerCase())); };
@@ -284,7 +298,7 @@ export default async function handler(req, res) {
     else if (!shown.trim()) w({ t: 'd', v: EMPTY_ANSWER });   // the whole answer was a search-status line
     // sources = what the answer cited; sourcesAll = what the search verified. A small model forgets
     // to cite often, and then a user who asked for sources saw an empty panel.
-    if (full) w({ t: 'end', sources: shownSources(full).map(({ extract, ...r }) => r), sourcesAll: sources.map(({ extract, ...r }) => r) });
+    if (full) w({ t: 'end', sources: shownForUser(full).map(({ extract, ...r }) => r), sourcesAll: sources.map(({ extract, ...r }) => r) });
     if (debug) w({ t: 'trace', v: trace });
     return res.end();
   }
@@ -300,7 +314,7 @@ export default async function handler(req, res) {
   const shown = shownSources(safe);
   // الموديل ساعات بيرد من غير أي استشهاد، وكانت اللينكات بتختفي خالص مع إن فيه 6 مصادر
   // اتلقّت. لو مفيش استشهاد واحد، بنعرض المصادر اللي اتلقّت بدل ما نرجّع فاضي.
-  const shownOut = shown.length ? shown : sources;
+  const shownOut = shownForUser(safe);
   if (debug) trace.push('src:' + sources.length + ':shown:' + shown.length);
   res.json({ reply: safe.trim() ? safe : EMPTY_ANSWER, sources: shownOut.map(({ extract, ...r }) => r), sourcesAll: sources.map(({ extract, ...r }) => r), ...(debug ? { trace } : {}) });
 }

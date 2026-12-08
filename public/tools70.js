@@ -50,7 +50,7 @@
       return acc;
     } catch (e) {
       if (out) out.textContent = '';
-      if (msg) msg.textContent = 'مش قادر أوصل لخدمة الذكاء دلوقتي (' + e.message + '). على النسخة المنشورة بيشتغل، ومحليًا محتاج السيرفر.';
+      if (msg) msg.textContent = 'مش قادر أوصل لخدمة الذكاء دلوقتي — ' + window.arErr(e) + ' على النسخة المنشورة بيشتغل، ومحليًا محتاج السيرفر.';
       return '';
     }
   }

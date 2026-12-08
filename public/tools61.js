@@ -49,7 +49,7 @@
       const parse = function () {
         const t = val('#jsIn').trim();
         if (!t) { say('#jsMsg', 'الصق JSON الأول.'); return null; }
-        try { return JSON.parse(t); } catch (e) { say('#jsMsg', 'JSON غلط: ' + e.message); return null; }
+        try { return JSON.parse(t); } catch (e) { say('#jsMsg', window.arErr(e, 'JSON غلط — راجع الصياغة.')); return null; }
       };
       const f = $('#jsFmt');
       if (f) f.onclick = function () {
@@ -105,7 +105,7 @@
       const toCsv = $('#cvToCsv');
       if (toCsv) toCsv.onclick = function () {
         let arr;
-        try { arr = JSON.parse(val('#cvIn')); } catch (e) { say('#cvMsg', 'JSON غلط: ' + e.message); return; }
+        try { arr = JSON.parse(val('#cvIn')); } catch (e) { say('#cvMsg', window.arErr(e, 'JSON غلط — راجع الصياغة.')); return; }
         if (!Array.isArray(arr) || !arr.length) { say('#cvMsg', 'لازم مصفوفة فيها عناصر.'); return; }
         const head = Object.keys(arr[0]);
         const cell = (v) => { const s = v == null ? '' : String(v); return /[",\n;]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };

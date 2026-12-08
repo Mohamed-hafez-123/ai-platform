@@ -39,7 +39,7 @@
         if (!pat) { say('#rgMsg', 'اكتب النمط الأول.'); return; }
         let re;
         try { re = new RegExp(pat, flags.replace(/[^gimsuyd]/g, '')); }
-        catch (e) { say('#rgMsg', 'النمط غلط: ' + e.message); return; }
+        catch (e) { say('#rgMsg', window.arErr(e, 'النمط غلط — راجع صياغة البحث.')); return; }
         const matches = [];
         if (re.global) {
           let m;
@@ -76,10 +76,10 @@
         if (!pat) { say('#rgRepMsg', 'اكتب النمط الأول.'); return; }
         let re;
         try { re = new RegExp(pat, flags.replace(/[^gimsuyd]/g, '')); }
-        catch (e) { say('#rgRepMsg', 'النمط غلط: ' + e.message); return; }
+        catch (e) { say('#rgRepMsg', window.arErr(e, 'النمط غلط — راجع صياغة البحث.')); return; }
         let out;
         try { out = text.replace(re, rep); }
-        catch (e) { say('#rgRepMsg', 'الاستبدال غلط: ' + e.message); return; }
+        catch (e) { say('#rgRepMsg', window.arErr(e, 'الاستبدال غلط — راجع النص.')); return; }
         const box = $('#rgRepOut');
         if (box) {
           box.hidden = false;
