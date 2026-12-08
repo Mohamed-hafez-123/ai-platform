@@ -153,6 +153,9 @@
   /* شجرة الملفات */
   .ed-tree-h{display:flex;align-items:center;gap:7px;padding:10px 10px 6px;color:#C9C6D6;font:600 12.5px system-ui,sans-serif}
   .ed-tree-h svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+  .ed-tree-x{margin-inline-start:auto;background:none;border:0;color:#9AA3BF;font:16px system-ui;line-height:1;cursor:pointer;padding:2px 6px;border-radius:6px}
+  .ed-tree-x:hover{color:#fff;background:rgba(255,255,255,.07)}
+  @media (max-width:999px){ .ed-side.on{flex:0 0 150px;width:150px} }
   .ed-tree{display:flex;flex-direction:column;gap:1px;padding:0 6px 10px}
   .ed-row{display:flex;align-items:center;gap:7px;background:none;border:0;color:#B9B6C6;font:12.5px system-ui,sans-serif;padding:6px 8px;border-radius:8px;cursor:pointer;text-align:start;width:100%}
   .ed-row:hover{background:rgba(255,255,255,.05);color:#FBFAFF}
@@ -310,7 +313,9 @@
     .ed-console:not(.gfx) .ed-con-out .note{color:#67F042}
     .ed-console:not(.gfx) .ed-con-out .in{color:#3F558E}
     .ed-console:not(.gfx) .ed-mfin{color:#67F042}
-    .ed-mcard{display:flex;align-items:center;gap:10px;margin:10px 12px 0;padding:12px;border:1px solid #1E2F5B;border-bottom-color:#373C53;border-radius:12px;background:#02050E}
+    .ed-mcard{display:flex;align-items:center;gap:10px;margin:10px 12px 0;padding:12px;border:1px solid #1E2F5B;border-bottom-color:#373C53;border-radius:12px;background:#02050E;white-space:nowrap}
+    .ed-mcard .ed-mct{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    .ed-mcard .ed-ms{flex:0 0 auto}
     .ed-mcard .ed-mok{width:24px;height:24px;border-radius:50%;background:#67F042;color:#04210F;display:grid;place-items:center;font:800 14px system-ui;flex:0 0 24px}
     .ed-mcard .ed-mct{color:#67F042;font:600 12.5px ui-monospace,monospace}
     .ed-mcard .ed-ms{margin-inline-start:auto;color:#B9B3CE;font:12px ui-monospace,monospace}
@@ -318,7 +323,7 @@
     .ed-mcard.bad .ed-mok{background:#EF4444;color:#fff}
     .ed-mcard.bad .ed-mct{color:#ff9b9b}
     .ed-mfin{color:#7BE3A6;font:600 13px ui-monospace,monospace;padding-top:6px}
-    .ed-mfin .ed-cur{display:inline-block;width:7px;height:14px;background:#9ca3af;vertical-align:-2px;animation:edblink 1s steps(1) infinite}
+    .ed-mfin .ed-cur{display:inline-block;width:8px;height:15px;background:#C9CCD6;vertical-align:-2px;animation:edblink 1.1s steps(1) infinite}
     @keyframes edblink{50%{opacity:0}}
     .ed-mresbar{display:flex;gap:0;margin:0 12px 16px;padding:0;border:1px solid #1E2F5B;border-radius:999px;background:#03060F;overflow:hidden}
     .ed-mresbar>button{flex:1;display:flex;align-items:center;justify-content:center;gap:7px;background:none;border:0;border-inline-end:1px solid var(--ed-line2);border-radius:0;color:#EDE9FE;font:600 12.5px system-ui,sans-serif;padding:13px 6px;cursor:pointer}
@@ -330,6 +335,8 @@
     .ed-keys.on{display:flex}
     .ed-root:has(.ed-console.on) .ed-mbot{display:none}
     .ed-root:has(.ed-console.on) .ed-mpillrow{display:none}
+    /* شاشة النتيجة بتبدأ بـ«← Result» — مفيش شريط المنصة فوقها زي المرجع */
+    .ed-root:has(.ed-console.on) .ed-mtop{display:none}
     .ed-console .ed-con-h>.ed-ic{display:none}
     .ed-console .ed-con-h>.ed-ic[data-a="conback"]{display:grid;place-items:center;width:34px;height:34px;font-size:20px;color:#fff;background:none;border:0}
     .ed-console .ed-status{display:none}
@@ -338,6 +345,8 @@
     .ed-right{display:contents}
     /* مساحة الكود على الموبايل كحلي زي المرجع، مش أسود فحمة */
     .CodeMirror,.CodeMirror-gutters{background:#070916}
+    /* خط الكود على الموبايل أكبر من الديسكتوب، زي قياس المرجع: ارتفاع سطر ~26px */
+    .ed-root .CodeMirror{font-size:16px !important;line-height:26px !important}
     .CodeMirror-gutters{border-right:1px solid rgba(255,255,255,.06)}
     .CodeMirror pre.CodeMirror-line,.CodeMirror pre.CodeMirror-line-like{white-space:pre-wrap;word-break:break-word}
     /* السطر الملفوف بيكمّل بمسافة بادئة تحت التعبير نفسه، مش بيرجع لأول عمود (hanging indent) */
@@ -997,7 +1006,7 @@
       const openNames = {};
       tabs.forEach(function (t) { openNames[t.name] = 1; });
       const curName = tabs[active] ? tabs[active].name : '';
-      let html = '<div class="ed-tree-h"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7.5A2.5 2.5 0 0 1 5.5 5h3.2c.6 0 1.2.2 1.6.6L12 7h6.5A2.5 2.5 0 0 1 21 9.5v7A2.5 2.5 0 0 1 18.5 19h-13A2.5 2.5 0 0 1 3 16.5z"/></svg><span>' + escH(projName || (files.length ? 'المشروع' : 'الملفات المفتوحة')) + '</span></div><div class="ed-tree">';
+      let html = '<div class="ed-tree-h"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7.5A2.5 2.5 0 0 1 5.5 5h3.2c.6 0 1.2.2 1.6.6L12 7h6.5A2.5 2.5 0 0 1 21 9.5v7A2.5 2.5 0 0 1 18.5 19h-13A2.5 2.5 0 0 1 3 16.5z"/></svg><span>' + escH(projName || (files.length ? 'المشروع' : 'الملفات المفتوحة')) + '</span><button type="button" class="ed-tree-x" data-a="toggletree" aria-label="اطوِ الشجرة" title="اطوِ الشجرة">‹</button></div><div class="ed-tree">';
       function walk(nodes, lv) {
         nodes.forEach(function (n) {
           if (n.dir) {
@@ -1191,6 +1200,7 @@
       }
       if (a === 'menu') $('#edMenu').classList.toggle('on');
       if (a === 'files') { showSide(); }
+      if (a === 'toggletree') { showSide(); return; }
       if (a === 'syms') { symbolsSheet(); return; }
       if (a === 'hint') { aiAsk(); }
       if (a === 'more') $('#edMenu').classList.toggle('on');
@@ -1501,7 +1511,7 @@
     }
     async function runPy(code) {
       const nm = (tabs[active] && tabs[active].name) || 'main.py';
-      say('▶ ' + nm + ' ...');
+      if (window.innerWidth >= 720) say('▶ ' + nm + ' ...');
       try {
         if (!window.__pyodide) {
           note('بيحمّل بيئة بايثون (~10 ميجا) أول مرة… بعد كده بتفضل جاهزة.');
