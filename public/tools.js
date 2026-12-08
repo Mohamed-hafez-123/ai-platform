@@ -650,10 +650,10 @@
       if (k) k.querySelectorAll('button').forEach((b) => { b.onclick = function () { kind = b.dataset.k; k.querySelectorAll('button').forEach((x) => x.classList.toggle('on', x === b)); }; });
       if (t) t.querySelectorAll('button').forEach((b) => { b.onclick = function () { tone = b.dataset.t; t.querySelectorAll('button').forEach((x) => x.classList.toggle('on', x === b)); }; });
       const rules = {
-        linkedin: 'منشور لينكدإن: 4 إلى 6 سطور قصيرة، أول سطر يشد، وفي الآخر سؤال أو دعوة للتعليق. من غير هاشتاجات كتير (2 بالكتير).',
-        tweet: 'تغريدة واحدة: أقل من 280 حرف، جملة قوية، من غير مقدمات.',
-        caption: 'كابشن إنستجرام: 2 إلى 3 سطور قصيرة + 5 هاشتاجات مناسبة.',
-        email: 'إيميل قصير: سطر موضوع في الأول يبدأ بـ«الموضوع:»، وبعده 3 فقرات قصيرة، وبعدها توقيع بسيط.',
+        linkedin: 'منشور لينكدإن: 4 إلى 6 سطور قصيرة، أول سطر يشد، وفي الآخر سؤال أو دعوة للتعليق. من غير هاشتاجات كتير (2 بالكتير). النص لازم يكون 4 لـ6 سطور كاملة ومن 300 لـ500 حرف — سطر واحد يبقى ناقص',
+        tweet: 'تغريدة واحدة: أقل من 280 حرف، جملة قوية، من غير مقدمات. لازم تكون ٦٠ حرف على الأقل.',
+        caption: 'كابشن إنستجرام: 2 إلى 3 سطور قصيرة + 5 هاشتاجات مناسبة. الطول ٩٠ حرف على الأقل.',
+        email: 'إيميل قصير: سطر موضوع في الأول يبدأ بـ«الموضوع:»، وبعده 3 فقرات قصيرة، وبعدها توقيع بسيط. الطول ٢٢٠ حرف على الأقل.',
       };
       const go = $('#cnGo');
       if (!go) return;
@@ -675,11 +675,26 @@
             $('#cnOut').value = t;
             say('#cnMsg', 'بيكتب…');
           });
-          const text = String(res.reply || '').trim();
+          let text = String(res.reply || '').trim();
+          // الطول المطلوب جزء من الطلب: لو الرد رجع أقصر من الشكل المطلوب بنعيد مرة واحدة
+          // بدل ما نعرض على المستخدم نص ناقص ونقول تم.
+          const MIN = { linkedin: 200, tweet: 60, caption: 90, email: 220 };
+          if (text && text.length < (MIN[kind] || 120)) {
+            say('#cnMsg', 'بيكتب نسخة كاملة…');
+            try {
+              const r2 = await streamChat({ messages: [{ role: 'user', content: prompt + '\n\nالنسخة اللي قبل كده طلعت قصيرة (' + text.length + ' حرف). اكتب النسخة الكاملة بالطول المطلوب من غير أي اختصار.' }], tool: true }, function (t2) {
+                if (!t2) return;
+                box.hidden = false;
+                $('#cnOut').value = t2;
+              });
+              const t2s = String(r2.reply || '').trim();
+              if (t2s.length > text.length) text = t2s;
+            } catch (e) {}
+          }
           if (!text) { box.hidden = true; say('#cnMsg', 'الرد رجع فاضي، جرّب تاني.'); return; }
           $('#cnOut').value = text;
           box.hidden = false;
-          say('#cnMsg', '');
+          say('#cnMsg', text.length < (MIN[kind] || 120) ? 'النص طلع أقصر من المطلوب — زوّد تفاصيل الموضوع واضغط «اكتب» تاني.' : '');
         } catch (e) {
           box.hidden = true;
           const m = String((e && e.message) || '').trim();
