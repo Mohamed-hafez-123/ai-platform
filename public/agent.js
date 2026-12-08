@@ -141,7 +141,12 @@
     S.usedMs = base + Date.now() - t0;
     running = false; ctl = null;
     const last = S.steps[S.steps.length - 1];
-    S.phase = (last.status === 'completed' || last.status === 'skipped') ? 'done' : 'stopped';
+    // «تم بنجاح» كانت بتطلع حتى لو ولا خطوة حقيقية اتنفذت (خطوة التقرير بس اللي بتخلص).
+    // المهمة متبقاش «مكتملة» غير لما خطوة واحدة على الأقل غير التقرير تكون اتكملت.
+    const _real = S.steps.filter(s => s.tool !== 'report');
+    S.doneCount = _real.filter(s => s.status === 'completed').length;
+    S.realCount = _real.length;
+    S.phase = (last.status === 'completed' || last.status === 'skipped') ? (S.doneCount ? 'done' : 'stopped') : 'stopped';
     record(); render();
   }
   function record() {
