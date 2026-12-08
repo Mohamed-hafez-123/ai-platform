@@ -274,6 +274,53 @@
       { t: 'مولّد QR', ic: 'grid', tone: 'blue', tool: 'qr' },
     ] },
   ];
+  // الأدوات الجديدة (61 أداة): كل واحدة ليها كارت هنا، والكارت بيفتح الأداة نفسها.
+  // مفيش أداة من غير كارت، ومفيش كارت من غير أداة.
+  const MORE_TOOLS = [
+    ['حساب وأرقام', 'chart', 'blue', [
+      ['حاسبة علمية', 'calc', 'chart'], ['محوّل الوحدات', 'units', 'grid'], ['حاسبة النسبة المئوية', 'pct', 'chart'],
+      ['حاسبة القسط', 'loan', 'briefcase'], ['حاسبة الضريبة', 'vat', 'file'], ['حاسبة العمر', 'age', 'clock'],
+      ['تحويل أنظمة العد', 'radix', 'code'], ['رقم بالحروف', 'numwords', 'note'], ['قاعدة 50/30/20', 'budget', 'briefcase'],
+      ['متوسط الدرجات', 'grades', 'chart'], ['حاسبة كتلة الجسم', 'bmi', 'pulse'], ['قسمة الحساب', 'tip', 'person'],
+      ['حاسبة النوم', 'sleep', 'clock'],
+    ]],
+    ['نصوص ولغات', 'note', 'violet', [
+      ['عدّاد الكلمات', 'wc', 'note'], ['تغيير حالة الأحرف', 'case', 'file'], ['تنظيف النص', 'clean', 'note'],
+      ['مقارنة نصين', 'diff', 'clipboard'], ['ترتيب الأسطر', 'sortlines', 'grid'], ['مولّد الروابط (Slug)', 'slug', 'web'],
+      ['نص تجريبي', 'lorem', 'file'], ['معاينة Markdown', 'markdown', 'note'], ['رموز HTML', 'entities', 'code'],
+    ]],
+    ['تحويل وترميز', 'code', 'indigo', [
+      ['Base64', 'b64', 'shield'], ['ترميز الروابط', 'url', 'web'], ['منسّق JSON', 'json', 'code'],
+      ['CSV ↔ JSON', 'csvjson', 'grid'], ['بصمة SHA', 'hash', 'shield'], ['نص ↔ HEX/ثنائي', 'hex', 'code'],
+      ['مولّد UUID', 'uuid', 'grid'], ['الوقت والتاريخ', 'stamp', 'clock'], ['فك JWT', 'jwt', 'shield'],
+      ['تحليل رابط', 'urlparse', 'web'], ['أرقام رومانية', 'roman', 'file'], ['جدول Markdown', 'mdtable', 'grid'],
+      ['مولّد كلمة سر', 'pass', 'shield'],
+    ]],
+    ['أدوات المطوّر', 'code', 'teal', [
+      ['مختبر Regex', 'regex', 'code'], ['منسّق SQL', 'sqlfmt', 'file'], ['مولّد .gitignore', 'gitignore', 'folder'],
+      ['وسوم المشاركة', 'metatags', 'web'], ['شرح Cron', 'cron', 'clock'],
+    ]],
+    ['تصميم وألوان', 'image', 'pink', [
+      ['محوّل الألوان', 'colorconv', 'image'], ['فحص التباين', 'contrast', 'pulse'], ['لوحة ألوان', 'palette', 'image'],
+      ['مولّد الظل', 'shadow', 'grid'], ['مولّد التدرّج', 'gradient', 'image'], ['مولّد الحواف', 'radius', 'grid'],
+      ['محوّل المقاسات', 'rem', 'chart'], ['أفاتار بالحروف', 'avatar', 'person'], ['مولّد فافيكون', 'favicon', 'sparkle'],
+      ['نمط خلفية', 'pattern', 'grid'], ['معاينة الخطوط', 'fontpreview', 'note'],
+    ]],
+    ['وقت وتنظيم', 'clock', 'amber', [
+      ['المناطق الزمنية', 'tz', 'clock'], ['مؤقّت التركيز', 'timer', 'clock'], ['حساب التواريخ', 'dates', 'clock'],
+      ['التاريخ الهجري', 'hijri', 'clock'], ['اختيار عشوائي', 'picker', 'sparkle'], ['ملاحظات سريعة', 'notes', 'note'],
+      ['قائمة مهام', 'checklist', 'clipboard'],
+    ]],
+    ['صور', 'image', 'cyan', [
+      ['تصغير الصور', 'imgresize', 'image'], ['صورة إلى Base64', 'img2b64', 'code'], ['سحب لون من صورة', 'colorpick', 'image'],
+    ]]
+  ];
+  MORE_TOOLS.forEach(function (sec) {
+    ALL_FEATURES.push({
+      g: sec[0], ic: sec[1], tone: sec[2],
+      items: sec[3].map(function (it) { return { t: it[0], ic: it[2], tone: sec[2], tool: it[1] }; })
+    });
+  });
   const FAV_KEY = 'allFavs';
   let allMode = 'all';
   function useGet() { try { return JSON.parse(localStorage.getItem(FAV_KEY) || '{}'); } catch (e) { return {}; } }
