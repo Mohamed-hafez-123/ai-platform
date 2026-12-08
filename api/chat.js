@@ -13,7 +13,10 @@ const normW = w => String(w).replace(/[\u064b-\u0652]/g, '').replace(/[\u0623\u0
 const LATIN_STOP = new Set(['latest','version','versions','release','releases','current','newest','update','updates','download','downloads','official','guide','about','using','based','report','reports','news','paper','papers','study','article','documentation','docs','what','which','best','top','price','prices','rate','rates','info','information','how','when','where','more','most','free','online','site','website']);
 // الكلمات اللاتينية العامة دي مش بتحدد موضوع، وكانت بتخلي أي ورقة فيها كلمة version تتحسب مصدر
 // لسؤال عن أحدث إصدار من Node.js.
-const relTerms = q => String(q).replace(/[?!.,:;\"'()\u060c\u061b]/g, ' ').split(/\s+/).filter(w => w.length >= 3).map(normW).filter(t => !LATIN_STOP.has(t));
+const AR_STOP = new Set(['أحدث','احدث','إصدار','اصدار','إصداره','اصداره','نسخه','نسخة','جديد','جديده','جديدة','حديث','حديثه','آخر','اخر','أفضل','افضل','معلومات','معلومه','تفاصيل','طريقة','طريقه','شرح','معنى','يعني','ايه','إيه','ليه','ازاي','إزاي','امتى','إمتى','ممكن','عايز','محتاج','فيه','فيها','على','عن','من','الى','إلى','اللي','التي','الذي','دلوقتي','النهاردة','النهارده','اليوم','رقم','ارقام','أرقام','قيمة','قيمه','سعر','أسعار','اسعار','كام','هل','ولا','بس','كمان','جدا','أوي','اوي','ده','دي','هو','هي','انا','أنا']);
+// كلمات عامة (عربي ولاتيني) مش بتحدد موضوع: «أحدث/إصدار/version/latest» كانت بتخلي خبر جيتكس
+// مالوش علاقة بـ Node.js يتحسب مصدر. بعد شيلها السؤال «أحدث إصدار من Node.js» فاضل منه «node.js» بس.
+const relTerms = q => String(q).replace(/[?!.,:;\"'()\u060c\u061b]/g, ' ').split(/\s+/).filter(w => w.length >= 3).map(normW).filter(t => !LATIN_STOP.has(t) && !AR_STOP.has(t));
 const escRe = t => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 // كلمة لاتينية لازم تتطابق ككلمة كاملة وب٤ حروف على الأقل: «node» كانت بتطابق «nodes» في ورقة
 // بحثية عن حاجة تانية خالص، فكانت بتتحسب مصدر لسؤال عن Node.js.
