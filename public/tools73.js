@@ -93,7 +93,7 @@
       const k = Number(n);
       return k >= 1 && k <= max ? m : '';
     }).replace(/[ \t]{2,}/g, ' ');
-    return max ? out : stripClaims(out);
+    return stripClaims(out, sources);
   };
   // مصدر من غير لينك مش مصدر: اسم جهة اتدفن في القايمة بيدي القارئ إحساس بمصدر مش موجود.
   const hasUrl = (s) => /^https?:\/\//i.test(String((s && s.url) || ''));
@@ -102,9 +102,16 @@
   // لأن ده أخطر من استشهاد فاضي — بيبان كأن وراه مصدر رسمي.
   const CLAIM = /(حسب|وفق|طبق|تقارير|تقرير|تشير|أشارت|اشارت|ذكرت|دراسة|دراسات|بيانات|إحصاء|احصاء|منظمة)/;
   const ORG = /(وزارة|يونسكو|اليونسكو|UNESCO|البنك الدولي|World Bank|IDSC|منظمة|مركز|هيئة|جامعة|مؤسسة|الاتصالات|التعليم العالي)/i;
-  const stripClaims = (text) => String(text || '').split(/(?<=[.!؟\n])\s+/).filter(function (s2) {
-    return !(CLAIM.test(s2) && ORG.test(s2));
-  }).join(' ');
+  const ORG_G = new RegExp(ORG.source, 'gi');
+  const stripClaims = (text, sources) => {
+    const hay = (sources || []).map(function (s3) { return String((s3 && (s3.title || '')) + ' ' + ((s3 && s3.url) || '')); }).join(' ').toLowerCase();
+    return String(text || '').split(/(?<=[.!؟\n])\s+/).filter(function (s2) {
+      if (!(CLAIM.test(s2) && ORG.test(s2))) return true;
+      if (/\[\d{1,2}\]/.test(s2)) return true;            // فيه استشهاد حقيقي جنبه
+      const orgs = s2.match(ORG_G) || [];
+      return orgs.some(function (o) { return hay.indexOf(o.toLowerCase()) >= 0; });
+    }).join(' ');
+  };
   const srcList = (sources) => realSources(sources).map(function (s, i) {
     const t = esc(s.title || s.url || 'مصدر');
     const u = s.url ? '<a href="' + esc(s.url) + '" target="_blank" rel="noopener" style="color:#a78bfa;word-break:break-all">' + esc(s.url) + '</a>' : '';
