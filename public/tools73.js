@@ -19,7 +19,8 @@
   const copy = async (t) => { try { await navigator.clipboard.writeText(t); return true; } catch (e) { return false; } };
   const INP = 'width:100%;box-sizing:border-box;padding:10px 12px;border-radius:12px;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.04);color:inherit;font:inherit;font-size:13px';
   const TA = INP + ';min-height:90px;resize:vertical;line-height:1.7';
-  // الرسالة دي كانت بتتطبع مع أي خطأ حتى وإحنا على اللايف، فالمستخدم بيقرا «جرّبها بعد النشر» وهو على الموقع.\n  const LIVE = 'السيرفر اتأخر في الرد — جرّب تاني بعد شوية.';
+  // الرسالة دي كانت بتتطبع مع أي خطأ حتى وإحنا على اللايف، فالمستخدم بيقرا «جرّبها بعد النشر» وهو على الموقع.
+  const LIVE = 'السيرفر اتأخر في الرد — جرّب تاني بعد شوية.';
   // هيدر الجلسة لازم يتبعت، وإلا السيرفر بيحسب المستخدم المسجّل ضيف ويحسبله من حد ١٠ طلبات.
   const authHeaders = async () => ({ 'content-type': 'application/json', ...(window.authHdr ? await window.authHdr() : {}) });
   const post = async (url, body) => {
