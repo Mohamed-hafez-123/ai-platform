@@ -107,7 +107,7 @@
     --ed-code:#010101;--ed-r:12px}
   /* ---------- الشريط العلوي: هوية + اللغة + Save/Run ---------- */
   .ed-top{display:flex;align-items:center;gap:10px;background:var(--ed-panel);border-bottom:1px solid var(--ed-line);padding:0 12px 0 60px;height:54px;flex:0 0 54px;box-sizing:border-box}
-  .ed-brand{display:flex;align-items:center;gap:9px;min-width:0;flex:0 0 auto}
+  .ed-brand{display:flex;align-items:center;gap:9px;min-width:0;flex:0 1 auto}
   .ed-brand svg{width:26px;height:26px;display:block;color:#8B5CFF}
   .ed-brand b{font:600 15px system-ui,-apple-system,'Segoe UI',sans-serif;color:#FBFAFF;white-space:nowrap}
   .ed-lang{margin-inline:auto;display:flex;align-items:center;gap:8px;background:var(--ed-panel2);border:1px solid var(--ed-line2);border-radius:10px;padding:7px 12px;color:#E9EDF2;font:13px system-ui,sans-serif;cursor:pointer}
@@ -147,7 +147,7 @@
   .ed-tab.on{color:#fff;font-weight:700;background:var(--ed-panel2);border-bottom-color:var(--ed-acc);box-shadow:inset 0 0 0 1px var(--ed-acc),inset 3px 3px 0 -2px var(--ed-acc)}
   .ed-tab.unsaved::after{content:'';width:6px;height:6px;border-radius:50%;background:var(--ed-acc);display:inline-block;margin-inline-start:6px;vertical-align:middle}
   .ed-curfile{font:600 12px ui-monospace,Menlo,monospace;color:#EDE9FE;background:rgba(139,92,246,.16);border:1px solid rgba(139,92,246,.45);border-radius:999px;padding:4px 10px;max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;direction:ltr}
-  .ed-savestate{font:11.5px system-ui,sans-serif;color:var(--ed-mute);white-space:nowrap}
+  .ed-savestate{font:11.5px system-ui,sans-serif;color:var(--ed-mute);white-space:nowrap;max-width:132px;overflow:hidden;text-overflow:ellipsis;min-width:0;flex:0 1 auto}
   .ed-savestate.bad{color:#fca5a5}
   .ed-save.dirty{border-color:var(--ed-acc);color:#fff;background:rgba(139,92,246,.18)}
   .ed-plus{flex:0 0 auto;background:none;border:0;color:var(--ed-mute);font-size:18px;line-height:1;padding:0 13px;cursor:pointer}
@@ -186,6 +186,12 @@
   .ed-con-out .err{color:#ff8f8f}
   .ed-con-out .note{color:#7BE3A6}
   .ed-con-out .ok{color:#7BE3A6}
+  /* صندوق الإدخال جوه شاشة النتيجة: بديل window.prompt اللي بيتبلوك على الموبايل/التابلت */
+  .ed-inrow{display:none;gap:8px;align-items:center;padding:8px 12px;background:var(--ed-panel2);border-top:1px solid var(--ed-line);flex:0 0 auto}
+  .ed-inrow.on{display:flex}
+  .ed-inrow .ed-inlbl{font:12.5px system-ui,sans-serif;color:#C3AEFF;max-width:42%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .ed-inrow input{flex:1;min-width:0;background:#0B1129;border:1px solid var(--ed-line2);border-radius:8px;color:#E9EDF2;font:14px system-ui,sans-serif;padding:9px 10px;outline:none}
+  .ed-inrow button{background:var(--ed-acc);border:0;color:#fff;border-radius:8px;font:600 13px system-ui,sans-serif;padding:9px 14px;cursor:pointer}
   .ed-con-out .dbg{color:#8E8B9C}
   /* اللي المستخدم كتبه بنفسه (input) بلون أزرق، مش نفس لون مخرجات البرنامج */
   .ed-con-out .in{color:#7FB3F2}
@@ -268,6 +274,12 @@
     .ed-console{display:flex;flex:0 0 71px;border:1px solid var(--ed-line);border-radius:var(--ed-r);overflow:hidden}
     /* الكود مش بيلتف على الشاشات الكبيرة: السطر الطويل بيتزحلق أفقيًا زي أي محرر حقيقي. */
     .CodeMirror pre.CodeMirror-line,.CodeMirror pre.CodeMirror-line-like{white-space:pre;word-break:normal}
+  }
+
+  /* تابلت: الكود بيلتف زي المرجع، بدل ما يتقطع على اليمين (بعد قاعدة الديسكتوب عشان تكسبها) */
+  @media (min-width:720px) and (max-width:1099px){
+    .CodeMirror pre.CodeMirror-line,.CodeMirror pre.CodeMirror-line-like{white-space:pre-wrap;word-break:break-word}
+    .ed-top{padding-left:18px}
   }
   /* ---------- الموبايل: صفحة الكود وصفحة النتيجة ---------- */
   /* الموبايل مش نسخة مصغّرة: تلات شاشات مستقلة زي مرجع محمد. */
@@ -586,6 +598,7 @@
       '<div class="ed-status" id="edStatus" hidden></div>' +
       '<div class="ed-empty" id="edEmpty" hidden></div>' +
       '<div class="ed-mcard" id="edMCard" hidden><span class="ed-mok">✓</span><span class="ed-mct">Execution completed successfully</span><span class="ed-ms">⏱ <b id="edMSec">0.00</b>s</span></div>' +
+      '<div class="ed-inrow" id="edInRow"><span class="ed-inlbl" id="edInLbl">إدخال</span><input id="edInField" type="text" dir="auto" autocomplete="off" placeholder="اكتب الإجابة…"><button type="button" id="edInGo">↵</button></div>' +
       '<div class="ed-con-out" id="edOut"></div>' +
       '<div class="ed-mresbar" id="edMResBar">' +
       '<button type="button" data-a="run"><span>↻</span>Run Again</button>' +
@@ -1246,6 +1259,12 @@
           root.dataset.turtle = '';
         } catch (e) {}
         const code = cm.getValue();
+        // لو الكود بيطلب إدخال: نجمع الإجابات الأول في صندوق جوه شاشة النتيجة بدل window.prompt.
+        if (!allowRunNow) {
+          const needIn = codeInputPrompts(code);
+          if (needIn.length) { openInputForm(needIn); return; }
+        }
+        allowRunNow = false;
         // سطح الرسم بيتفتح لما الكود يستورد turtle بس؛ غير كده النتيجة صفحة نص عادية.
         try { root.dataset.wantgfx = /(^|[^\w.])import\s+turtle\b|from\s+turtle\b/.test(code) ? '1' : ''; cons.classList.toggle('gfx', root.dataset.wantgfx === '1'); } catch (e) {}
         const lang = tabs[active].lang;
@@ -1497,10 +1516,63 @@
     }
     // input(): بنسأل المستخدم وبنكتب اللي كتبه بلون أزرق جوه النتيجة، عشان يبان الفرق بين
     // اللي هو دخّله واللي البرنامج طبعه (زي المرجع).
+    // الإدخال: بنجمع الإجابات في صندوق جوه شاشة النتيجة قبل التشغيل، والبايثون بياخدها بالترتيب.
+    // window.prompt فضل كخطة احتياطية بس، لأنه بيتبلوك في متصفحات موبايل/تابلت كتير.
+    let inQueue = [];
+    let inForm = null;
+    let allowRunNow = false;
+    function codeInputPrompts(code) {
+      const found = [];
+      const re = /(^|[^\w.])input\s*\(/g;
+      let m;
+      while ((m = re.exec(code))) {
+        const rest = code.slice(m.index + m[0].length);
+        const lit = rest.match(/^\s*(?:'''([\s\S]*?)'''|"""([\s\S]*?)"""|'([^'\\\n]*)'|"([^"\\\n]*)")/);
+        let label = '';
+        if (lit) {
+          if (lit[1] !== undefined) label = lit[1];
+          else if (lit[2] !== undefined) label = lit[2];
+          else if (lit[3] !== undefined) label = lit[3];
+          else if (lit[4] !== undefined) label = lit[4];
+        }
+        found.push(String(label || ''));
+      }
+      return found;
+    }
+    function showInRow(label) {
+      const row = $('#edInRow'), f = $('#edInField'), l = $('#edInLbl'), g = $('#edInGo');
+      if (!row || !f) return;
+      row.classList.add('on');
+      if (l) l.textContent = label || 'إدخال';
+      f.value = '';
+      if (g) g.onclick = submitInRow;
+      f.onkeydown = function (ev) { if (ev.key === 'Enter') { ev.preventDefault(); submitInRow(); } };
+      setTimeout(function () { try { f.focus(); } catch (e) {} }, 40);
+    }
+    function openInputForm(prompts) {
+      inForm = { prompts: prompts, i: 0, answers: [] };
+      openConsole();
+      showInRow(prompts[0]);
+    }
+    function submitInRow() {
+      const f = $('#edInField'), row = $('#edInRow');
+      if (!inForm || !f) return;
+      inForm.answers.push(String(f.value == null ? '' : f.value));
+      inForm.i++;
+      if (inForm.i < inForm.prompts.length) { showInRow(inForm.prompts[inForm.i]); return; }
+      const answers = inForm.answers.slice();
+      inForm = null;
+      if (row) row.classList.remove('on');
+      inQueue = answers;
+      allowRunNow = true;
+      const b = root.querySelector('[data-a="run"]');
+      if (b) b.click();
+    }
     function edInputBridge(promptText) {
       if (String(promptText || '').trim()) say(String(promptText));
       let ans = '';
-      try { const r = window.prompt(String(promptText || '')); ans = r == null ? '' : String(r); } catch (e) { ans = ''; }
+      if (inQueue.length) ans = inQueue.shift();
+      else { try { const r = window.prompt(String(promptText || '')); ans = r == null ? '' : String(r); } catch (e) { ans = ''; } }
       const d = document.createElement('div');
       d.className = 'out in';
       d.textContent = ans;
@@ -1543,6 +1615,8 @@
             window.__pyodide.setStdout({ batched: function (t) { if (String(t).trim()) say(t); } });
             window.__pyodide.setStderr({ batched: function (t) { if (String(t).trim()) say(t, true); } });
           } catch (e) {}
+          // شبكة أمان: لو حاجة نادت input() من غير ما تعدي على builtins المعدّل.
+          try { window.__pyodide.setStdin({ stdin: function () { return edInputBridge(''); }, isatty: false }); } catch (e) {}
         }
         clearTurtle();
         // لازم تتندى في كل تشغيل: لو Pyodide كان سخن من تشغيل سابق، البلوك اللي فوق بيتخطّى والشيم
