@@ -330,7 +330,11 @@
       ['تشغيل الأكواد', 'playground', 'code'], ['محرر JSON', 'jsonedit', 'code'], ['مختبر SQL', 'sqlplay', 'grid'],
       ['مختبر API', 'apitest', 'web'], ['مستعرض Git', 'gitviz', 'folder'], ['مصمم الجداول', 'dbdesign', 'grid'],
       ['معاينة المواقع', 'webpreview', 'web'],
-      ['مختبر Regex', 'regex', 'code']
+      ['مختبر Regex', 'regex', 'code'],
+      ['Base64', 'b64', 'code'], ['منسّق JSON', 'json', 'code'], ['CSV ↔ JSON', 'csvjson', 'grid'],
+      ['بصمة SHA', 'hash', 'code'], ['نص ↔ HEX', 'hex', 'code'], ['مولّد UUID', 'uuid', 'code'],
+      ['فك JWT', 'jwt', 'code'], ['ترميز الروابط', 'url', 'web'], ['تحليل رابط', 'urlparse', 'web'],
+      ['منسّق SQL', 'sqlfmt', 'grid'], ['مولّد .gitignore', 'gitignore', 'folder'], ['شرح Cron', 'cron', 'clock']
     ]],
     ['الدراسة والتعليم', 'note', 'violet', [
       ['حل المسائل', 'mathsolve', 'chart'], ['المعادلات', 'eqedit', 'code'], ['صانع اختبارات', 'quizmaker', 'clipboard'],
