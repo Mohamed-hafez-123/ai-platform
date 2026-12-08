@@ -1,188 +1,433 @@
-// محرر الأكواد — التلوين كله في المتصفح، من غير أي دالة سيرفر جديدة (سقف Vercel Hobby 12 دالة).
-// التصميم بيستخدم نفس متغيرات الألوان الموجودة في المنصة: النص، والبنفسجي المستخدم في الأزرار،
-// ودرجتين من نفس النص للتعليقات والأرقام. مفيش لون أو خط جديد.
-//
-// واجهة الاستخدام:
-//   window.codeLangOf('app.py')            -> 'py'
-//   window.codeHighlight(code, 'py')       -> HTML ملوّن (مهرَّب)
-//   const ed = window.mkCodeEditor(host, { value, path, onSave });
-//   ed.setFile({ path, value })            -> يفتح ملف تاني في نفس المحرر
-//   ed.getValue()
+// محرر الأكواد الجديد — تصميم مطابق للمرجع: هيدر كحلي #172C3F، تبويبات بخط أصفر، محرر أسود #040404،
+// أرقام أسطر رمادية، تلوين (كلمات مفتاحية أزرق، نصوص وكومنت أخضر، أسماء أبيض)، زرار تشغيل أصفر دائري،
+// شريط ملحقات سفلي (Tab : ; ' # ( ))، وكونسول أسود بهيدر كحلي.
+// كل التلوين والتشغيل في المتصفح: مفيش دالة سيرفر جديدة ومفيش تنفيذ كود على السيرفر.
 (function () {
   'use strict';
 
-  const KW = {
-    js: 'const let var function return if else for while do switch case break continue new class extends super this async await try catch finally throw typeof instanceof in of delete void yield import from export default null true false undefined',
-    ts: 'interface type enum implements public private protected readonly as any number string boolean void',
-    py: 'def class return if elif else for while import from as try except finally raise with lambda yield global nonlocal pass break continue and or not in is None True False self async await print',
-    java: 'public private protected class interface extends implements static final void int long double float boolean char String new return if else for while do switch case break continue try catch finally throw throws import package this super null true false abstract synchronized enum',
-    cpp: 'include define int long double float char bool void struct class public private protected const static return if else for while do switch case break continue new delete try catch throw namespace using template typename virtual override auto nullptr true false unsigned sizeof',
-    c: 'include define int long double float char void struct const static return if else for while do switch case break continue sizeof unsigned',
-    css: '',
-    html: '',
-    json: '',
-    sh: 'if then else fi for do done while case esac function return echo export cd ls mkdir rm npm node python pip git',
+  const CDN = 'https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/';
+  const MODES = {
+    py: ['python/python', 'python'],
+    js: ['javascript/javascript', 'javascript'],
+    cpp: ['clike/clike', 'text/x-c++src'],
+    java: ['clike/clike', 'text/x-java'],
+    c: ['clike/clike', 'text/x-csrc'],
+    cs: ['clike/clike', 'text/x-csharp'],
+    php: ['php/php', 'application/x-httpd-php'],
+    html: ['xml/xml', 'htmlmixed'],
+    css: ['css/css', 'css'],
+    sql: ['sql/sql', 'text/x-sql'],
+  };
+  const EXT = { py: '.py', js: '.js', cpp: '.cpp', java: '.java', c: '.c', cs: '.cs', php: '.php', html: '.html', css: '.css', sql: '.sql' };
+  const NAMES = {
+    py: 'Python', js: 'JavaScript', cpp: 'C++', java: 'Java', c: 'C', cs: 'C#', php: 'PHP', html: 'HTML', css: 'CSS', sql: 'SQL',
+  };
+  const TEMPLATE = {
+    py: 'from turtle import *\nimport math\n\nfor i in range(3):\n    print("hello", i)\n',
+    js: 'const items = [1, 2, 3];\nconsole.log(items.map((n) => n * 2));\n',
+    cpp: '#include <iostream>\nusing namespace std;\n\nint main() {\n    cout << "hello" << endl;\n    return 0;\n}\n',
+    java: 'public class Main {\n    public static void main(String[] args) {\n        System.out.println("hello");\n    }\n}\n',
+    c: '#include <stdio.h>\n\nint main(void) {\n    printf("hello\\n");\n    return 0;\n}\n',
+    cs: 'using System;\n\nclass Program {\n    static void Main() {\n        Console.WriteLine("hello");\n    }\n}\n',
+    php: '<?php\n$name = "world";\necho "hello $name";\n',
+    html: '<!doctype html>\n<html lang="ar" dir="rtl">\n<head><meta charset="utf-8"><title>صفحة</title></head>\n<body>\n  <h1>مرحبا</h1>\n</body>\n</html>\n',
+    css: ':root { --brand: #172C3F; }\nbody { background: #040404; color: #D4D4D4; }\n',
+    sql: 'select id, name from users where id = 1;\n',
+  };
+  const langOf = (path) => {
+    const p = String(path || '').toLowerCase();
+    if (/\.py$/.test(p)) return 'py';
+    if (/\.(js|mjs|cjs|jsx|ts|tsx)$/.test(p)) return 'js';
+    if (/\.(cpp|cc|cxx|hpp)$/.test(p)) return 'cpp';
+    if (/\.java$/.test(p)) return 'java';
+    if (/\.(c|h)$/.test(p)) return 'c';
+    if (/\.cs$/.test(p)) return 'cs';
+    if (/\.php$/.test(p)) return 'php';
+    if (/\.(html|htm)$/.test(p)) return 'html';
+    if (/\.css$/.test(p)) return 'css';
+    if (/\.sql$/.test(p)) return 'sql';
+    return 'js';
   };
 
-  function langOf(path) {
-    const p = String(path || '').toLowerCase();
-    if (/\.(js|mjs|cjs|jsx)$/.test(p)) return 'js';
-    if (/\.(ts|tsx)$/.test(p)) return 'ts';
-    if (/\.py$/.test(p)) return 'py';
-    if (/\.java$/.test(p)) return 'java';
-    if (/\.(cpp|cc|cxx|hpp|h)$/.test(p)) return 'cpp';
-    if (/\.c$/.test(p)) return 'c';
-    if (/\.css$/.test(p)) return 'css';
-    if (/\.(html|htm)$/.test(p)) return 'html';
-    if (/\.json$/.test(p)) return 'json';
-    if (/\.(sh|bash|zsh)$/.test(p)) return 'sh';
-    return 'text';
-  }
+  // ---- styles: الألوان مأخوذة بالبكسل من الصور المرجعية ----
+  const CSS = `
+  .ed-root{position:fixed;inset:0;z-index:60;background:#040404;display:flex;flex-direction:column;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:#D4D4D4}
+  .ed-top{display:flex;align-items:center;gap:12px;background:#172C3F;padding:10px 12px;min-height:56px;box-sizing:border-box}
+  .ed-top .ed-ic{background:none;border:0;color:#E8EEF4;font-size:20px;line-height:1;padding:4px 6px;cursor:pointer}
+  .ed-name{flex:1;font-weight:700;font-size:17px;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-family:system-ui,sans-serif}
+  .ed-tabs{display:flex;overflow-x:auto;background:#172C3F;border-top:1px solid rgba(255,255,255,.06);scrollbar-width:none}
+  .ed-tabs::-webkit-scrollbar{display:none}
+  .ed-tab{flex:0 0 auto;padding:10px 18px 9px;font-size:13px;color:#B7C1CB;background:none;border:0;border-bottom:2px solid transparent;white-space:nowrap;font-family:system-ui,sans-serif}
+  .ed-tab.on{color:#fff;border-bottom-color:#FFDC68}
+  .ed-body{flex:1;display:flex;min-height:0;position:relative;background:#040404}
+  .ed-main{flex:1;min-width:0;display:flex;flex-direction:column}
+  .ed-side{display:none;width:220px;border-left:1px solid #14181d;overflow:auto;background:#0a0a0a}
+  .ed-root.wide .ed-side{display:block}
+  .ed-root.wide .ed-main{width:50%}
+  .ed-root.wide .ed-preview{display:flex;flex:1;min-width:0}
+  .ed-preview{display:none;flex-direction:column;border-left:1px solid #14181d;background:#000}
+  .ed-preview iframe{flex:1;border:0;background:#fff;width:100%}
+  .ed-prev-h{background:#172C3F;color:#fff;font-size:12px;padding:6px 10px;font-family:system-ui,sans-serif}
+  .ed-run{position:absolute;left:16px;bottom:16px;width:60px;height:60px;border-radius:50%;background:#FFDC68;border:0;display:grid;place-items:center;box-shadow:0 6px 18px rgba(0,0,0,.5);z-index:5;cursor:pointer}
+  .ed-run:active{transform:scale(.96)}
+  .ed-run i{width:0;height:0;border-left:18px solid #10161d;border-top:11px solid transparent;border-bottom:11px solid transparent;margin-left:5px;display:block}
+  .ed-keys{display:flex;background:#172C3F;border-top:1px solid rgba(255,255,255,.08)}
+  .ed-keys button{flex:1;background:none;border:0;border-right:1px solid rgba(255,255,255,.14);color:#EAF1F7;font-size:15px;padding:11px 0;font-family:ui-monospace,monospace;cursor:pointer}
+  .ed-keys button:last-child{border-right:0}
+  .ed-console{position:absolute;inset:0;background:#000;display:none;flex-direction:column;z-index:6}
+  .ed-console.on{display:flex}
+  .ed-con-h{display:flex;align-items:center;gap:12px;background:#172C3F;padding:10px 12px;min-height:52px;box-sizing:border-box}
+  .ed-con-h .ed-ic{background:none;border:0;color:#E8EEF4;font-size:18px;cursor:pointer}
+  .ed-con-h b{margin-left:auto;color:#fff;font-size:13px;letter-spacing:.5px;font-family:system-ui,sans-serif}
+  .ed-con-out{flex:1;overflow:auto;padding:10px 12px;color:#fff;font-size:13px;line-height:1.55;white-space:pre-wrap;word-break:break-word}
+  .ed-con-out .err{color:#ff8f8f}
+  .ed-menu{position:absolute;right:10px;top:56px;background:#1d2b36;border:1px solid #2b3d4d;border-radius:10px;padding:6px;z-index:9;display:none;min-width:190px}
+  .ed-menu.on{display:block}
+  .ed-menu button{display:block;width:100%;text-align:right;background:none;border:0;color:#EAF1F7;padding:9px 10px;border-radius:8px;font-size:13px;font-family:system-ui,sans-serif;cursor:pointer}
+  .ed-menu button:hover{background:#263a4a}
+  /* CodeMirror theme */
+  .CodeMirror{height:100%;background:#040404;color:#D4D4D4;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:14px;line-height:1.55}
+  .CodeMirror-gutters{background:#040404;border-right:1px solid #1b1f24}
+  .CodeMirror-linenumber{color:#808080}
+  .CodeMirror-cursor{border-left:2px solid #fff}
+  .CodeMirror-selected{background:#264f78 !important}
+  .cm-keyword,.cm-operator.cm-keyword{color:#7BA7D7}
+  .cm-string,.cm-string-2,.cm-comment,.cm-quote{color:#7FB77E}
+  .cm-def,.cm-variable,.cm-variable-2,.cm-variable-3,.cm-property,.cm-attribute{color:#D4D4D4}
+  .cm-number,.cm-atom{color:#D4D4D4}
+  .cm-tag{color:#7BA7D7}.cm-builtin{color:#7BA7D7}.cm-meta{color:#7FB77E}
+  .cm-error{color:#ff8f8f;border-bottom:1px dotted #ff8f8f}
+  .CodeMirror-matchingbracket{color:#FFDC68 !important;border-bottom:1px solid #FFDC68}
+  .CodeMirror-hints{background:#1d2b36;border:1px solid #2b3d4d;color:#EAF1F7;font-family:ui-monospace,monospace}
+  .CodeMirror-hint-active{background:#264f78}
+  `;
 
-  const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-
-  // كل لغة ليها نفس الشكل: تعليق، نص، رقم، كلمة مفتاحية. HTML وCSS ليهم قواعد خاصة بيهم.
-  function rules(lang) {
-    if (lang === 'html') return [
-      ['cmt', /<!--[\s\S]*?-->/],
-      ['str', /"[^"]*"|'[^']*'/],
-      ['tag', /<\/?[a-zA-Z][\w:-]*/],
-      ['attr', /\s[a-zA-Z-:]+(?==)/],
-      ['punc', /[<>/=]/],
-    ];
-    if (lang === 'css') return [
-      ['cmt', /\/\*[\s\S]*?\*\//],
-      ['str', /"[^"]*"|'[^']*'/],
-      ['sel', /[.#][\w-]+|@[\w-]+/],
-      ['prop', /[a-zA-Z-]+(?=\s*:)/],
-      ['num', /#[0-9a-fA-F]{3,8}\b|-?\d+(\.\d+)?(px|em|rem|%|vh|vw|s|ms|deg)?/],
-    ];
-    const hash = lang === 'py' || lang === 'sh';
-    const words = (KW[lang] || '') + ' ' + (KW.js || '');
-    const kw = new RegExp('\\b(' + words.trim().split(/\s+/).filter(Boolean).join('|') + ')\\b');
-    const list = [
-      ['cmt', hash ? /#[^\n]*/ : /\/\/[^\n]*|\/\*[\s\S]*?\*\//],
-      ['str', /"""[\s\S]*?"""|'''[\s\S]*?'''|"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'|`(?:[^`\\]|\\.)*`/],
-      ['num', /\b0x[0-9a-fA-F]+\b|\b\d+(\.\d+)?\b/],
-      ['kw', kw],
-    ];
-    return list;
-  }
-
-  function highlight(code, lang) {
-    const src = String(code == null ? '' : code);
-    const rs = rules(lang || 'text');
-    let out = '';
-    let i = 0;
-    const n = src.length;
-    while (i < n) {
-      let best = null;
-      for (let r = 0; r < rs.length; r++) {
-        const re = new RegExp(rs[r][1].source, rs[r][1].flags.replace('g', '') + 'y');
-        re.lastIndex = i;
-        const m = re.exec(src);
-        if (m && m[0].length) {
-          if (!best || m[0].length > best[0].length) best = [m[0], rs[r][0]];
-        }
-      }
-      if (best) {
-        out += '<span class="tk-' + best[1] + '">' + esc(best[0]) + '</span>';
-        i += best[0].length;
-      } else {
-        out += esc(src[i]);
-        i += 1;
-      }
-    }
-    return out;
-  }
-
-  // المحرر نفسه: pre ملوّن تحت textarea شفاف فوقه. الكتابة أصلية على الموبايل والكمبيوتر.
-  function mkCodeEditor(host, opts) {
-    const o = opts || {};
-    let path = o.path || '';
-    host.innerHTML = '';
-    host.className = 'edwrap';
-    const tabs = document.createElement('div');
-    tabs.className = 'edtabs';
-    const body = document.createElement('div');
-    body.className = 'edbody';
-    const gut = document.createElement('div');
-    gut.className = 'edgut';
-    const main = document.createElement('div');
-    main.className = 'edmain';
-    const pre = document.createElement('pre');
-    pre.className = 'edhl';
-    const code = document.createElement('code');
-    pre.appendChild(code);
-    const ta = document.createElement('textarea');
-    ta.className = 'edin';
-    ta.spellcheck = false;
-    // بلا لفّ أسطر: التلوين تحت الكلام لازم يمشي في نفس السطور بالظبط
-    ta.setAttribute('wrap', 'off');
-    ta.setAttribute('autocapitalize', 'off');
-    ta.setAttribute('autocomplete', 'off');
-    ta.setAttribute('autocorrect', 'off');
-    main.appendChild(pre);
-    main.appendChild(ta);
-    body.appendChild(gut);
-    body.appendChild(main);
-    const keys = document.createElement('div');
-    keys.className = 'edkeys';
-    const KEYBAR = ['Tab', ';', ':', "'", '"', '#', '(', ')', '{', '}', '[', ']', '=', '<', '>', '/', '-', '+', '_'];
-    KEYBAR.forEach(function (k) {
-      const b = document.createElement('button');
-      b.type = 'button';
-      b.textContent = k;
-      b.onclick = function () { insert(k === 'Tab' ? '  ' : k); };
-      keys.appendChild(b);
+  let cmLoaded = null;
+  window.__edLoad = function () { return loadCM(); };
+  function loadCM() {
+    if (cmLoaded) return cmLoaded;
+    cmLoaded = new Promise(function (resolve) {
+      const css = document.createElement('link');
+      css.rel = 'stylesheet';
+      css.href = CDN + 'codemirror.min.css';
+      document.head.appendChild(css);
+      const s = document.createElement('script');
+      s.src = CDN + 'codemirror.min.js';
+      s.onload = function () {
+        const addons = [
+          'addon/edit/closebrackets.min.js', 'addon/edit/matchbrackets.min.js',
+          'addon/hint/show-hint.min.js', 'addon/search/searchcursor.min.js',
+          'addon/dialog/dialog.min.js', 'addon/selection/active-line.min.js',
+        ];
+        const link2 = document.createElement('link');
+        link2.rel = 'stylesheet';
+        link2.href = CDN + 'addon/hint/show-hint.min.css';
+        document.head.appendChild(link2);
+        let left = addons.length;
+        addons.forEach(function (a) {
+          const sc = document.createElement('script');
+          sc.src = CDN + a;
+          sc.onload = sc.onerror = function () { if (--left === 0) resolve(true); };
+          document.head.appendChild(sc);
+        });
+        if (!addons.length) resolve(true);
+      };
+      s.onerror = function () { resolve(false); };
+      document.head.appendChild(s);
     });
-    host.appendChild(tabs);
-    host.appendChild(body);
-    host.appendChild(keys);
-
-    function paint() {
-      code.innerHTML = highlight(ta.value, langOf(path));
-      const lines = ta.value.split('\n').length;
-      if (gut.childElementCount !== lines) {
-        let h = '';
-        for (let i = 1; i <= lines; i++) h += i + '\n';
-        gut.textContent = h;
-      }
-      sync();
-    }
-    function sync() { pre.scrollTop = ta.scrollTop; pre.scrollLeft = ta.scrollLeft; gut.scrollTop = ta.scrollTop; }
-    function insert(text) {
-      const s = ta.selectionStart, e = ta.selectionEnd;
-      ta.value = ta.value.slice(0, s) + text + ta.value.slice(e);
-      ta.selectionStart = ta.selectionEnd = s + text.length;
-      paint();
-      ta.focus();
-    }
-    ta.addEventListener('input', paint);
-    ta.addEventListener('scroll', sync);
-    ta.addEventListener('keydown', function (ev) {
-      if (ev.key === 'Tab') { ev.preventDefault(); insert('  '); }
-      if ((ev.ctrlKey || ev.metaKey) && ev.key === 's') { ev.preventDefault(); if (o.onSave) o.onSave(ta.value, path); }
+    return cmLoaded;
+  }
+  const loadedModes = {};
+  function loadMode(lang) {
+    const m = MODES[lang] || MODES.js;
+    if (loadedModes[lang] || !m) return Promise.resolve();
+    loadedModes[lang] = true;
+    return new Promise(function (res) {
+      const sc = document.createElement('script');
+      sc.src = CDN + 'mode/' + m[0] + '.min.js';
+      sc.onload = sc.onerror = function () { res(); };
+      document.head.appendChild(sc);
     });
+  }
 
-    const api = {
-      setFile: function (f) {
-        path = (f && f.path) || '';
-        ta.value = (f && f.value) || '';
-        paint();
-        ta.scrollTop = 0;
-        sync();
-      },
-      getValue: function () { return ta.value; },
-      getPath: function () { return path; },
-      focus: function () { ta.focus(); },
-      el: { tabs: tabs, textarea: ta, keys: keys },
+  // تشغيل JS في iframe معزول، والتقاط console
+  function runJs(code, out) {
+    out.innerHTML = '';
+    const frame = document.createElement('iframe');
+    frame.setAttribute('sandbox', 'allow-scripts');
+    frame.style.display = 'none';
+    document.body.appendChild(frame);
+    const doc = frame.contentWindow.document;
+    const log = function (kind) {
+      return function () {
+        const parts = Array.prototype.map.call(arguments, function (a) {
+          if (typeof a === 'object') { try { return JSON.stringify(a); } catch (e) { return String(a); } }
+          return String(a);
+        });
+        const d = document.createElement('div');
+        if (kind === 'error') d.className = 'err';
+        d.textContent = (kind === 'error' ? '✖ ' : '') + parts.join(' ');
+        out.appendChild(d);
+      };
     };
-    api.setFile({ path: path, value: o.value || '' });
-    return api;
+    frame.contentWindow.console = { log: log('log'), info: log('log'), warn: log('log'), error: log('error') };
+    frame.contentWindow.onerror = function (m) { log('error')(m); };
+    const script = doc.createElement('script');
+    script.textContent = 'try{\n' + code + '\n}catch(e){console.error(e && e.message ? e.message : e)}';
+    doc.body.appendChild(script);
+    setTimeout(function () { try { frame.remove(); } catch (e) {} }, 8000);
   }
 
-  window.codeLangOf = langOf;
-  window.codeHighlight = highlight;
-  window.mkCodeEditor = mkCodeEditor;
+  function runHtml(code, host) {
+    host.innerHTML = '';
+    const frame = document.createElement('iframe');
+    frame.setAttribute('sandbox', 'allow-scripts');
+    frame.srcdoc = code;
+    host.appendChild(frame);
+  }
+
+  window.editorOpen = async function (opts) {
+    opts = opts || {};
+    const files = Array.isArray(opts.files) ? opts.files.slice(0) : [];
+    const pid = opts.projectId || null;
+    const save = typeof opts.onSave === 'function' ? opts.onSave : null;
+    let tabs = [];
+    let active = 0;
+
+    const root = document.createElement('div');
+    root.className = 'ed-root';
+    root.innerHTML =
+      '<style>' + CSS + '</style>' +
+      '<div class="ed-top">' +
+      '<button class="ed-ic" data-a="menu">☰</button>' +
+      '<div class="ed-name" id="edName">new*</div>' +
+      '<button class="ed-ic" data-a="files">📁</button>' +
+      '<button class="ed-ic" data-a="hint">💡</button>' +
+      '<button class="ed-ic" data-a="more">⋮</button>' +
+      '</div>' +
+      '<div class="ed-tabs" id="edTabs"></div>' +
+      '<div class="ed-body">' +
+      '<div class="ed-side" id="edSide"></div>' +
+      '<div class="ed-main"><div id="edHost" style="flex:1;min-height:0"></div></div>' +
+      '<div class="ed-preview"><div class="ed-prev-h">معاينة</div><div id="edPrev" style="flex:1;display:flex"></div></div>' +
+      '<button class="ed-run" data-a="run" aria-label="تشغيل"><i></i></button>' +
+      '<div class="ed-console" id="edConsole">' +
+      '<div class="ed-con-h"><button class="ed-ic" data-a="conback">←</button><b>TAB</b><button class="ed-ic" data-a="conmore">⋮</button></div>' +
+      '<div class="ed-con-out" id="edOut"></div></div>' +
+      '</div>' +
+      '<div class="ed-keys" id="edKeys">' +
+      ['Tab', ':', ';', "'", '#', '(', ')'].map(function (k) { return '<button data-k="' + k + '">' + k + '</button>'; }).join('') +
+      '</div>' +
+      '<div class="ed-menu" id="edMenu">' +
+      '<button data-m="new">ملف جديد</button>' +
+      '<button data-m="open">فتح ملف</button>' +
+      '<button data-m="langs">اللغات (10)</button>' +
+      '<button data-m="save">حفظ في المشروع</button>' +
+      '<button data-m="zip">تنزيل ZIP</button>' +
+      '<button data-m="console">الكونسول</button>' +
+      '<button data-m="close">إغلاق المحرر</button>' +
+      '</div>';
+    document.body.appendChild(root);
+    const $ = function (s) { return root.querySelector(s); };
+    const nameEl = $('#edName'), tabsEl = $('#edTabs'), host = $('#edHost'), out = $('#edOut'), cons = $('#edConsole');
+    const ok = await loadCM();
+
+    if (!tabs.length) {
+      const first = files[0] || { path: 'main.js', content: TEMPLATE.js };
+      tabs.push({ name: first.path, content: String(first.content == null ? TEMPLATE.js : first.content), lang: langOf(first.path) });
+    }
+    await loadMode(tabs[0].lang);
+
+    const cm = window.CodeMirror ? window.CodeMirror(host, {
+      value: tabs[0].content,
+      mode: MODES[tabs[0].lang][1],
+      lineNumbers: true,
+      theme: 'default',
+      indentUnit: 4,
+      tabSize: 4,
+      lineWrapping: true,
+      autoCloseBrackets: true,
+      matchBrackets: true,
+      styleActiveLine: true,
+      extraKeys: { 'Ctrl-Space': 'autocomplete', 'Cmd-Space': 'autocomplete' },
+    }) : null;
+    if (!cm) {
+      host.innerHTML = '<div style="padding:16px;color:#ffb4b4;font-family:system-ui">مش قادر أحمّل المحرر دلوقتي (مكتبة التلوين مش وصلت). جرّب تحديث الصفحة.</div>';
+    }
+
+    function renderTabs() {
+      tabsEl.innerHTML = '';
+      tabs.forEach(function (t, i) {
+        const b = document.createElement('button');
+        b.className = 'ed-tab' + (i === active ? ' on' : '');
+        b.textContent = t.name + '*';
+        b.onclick = function () { switchTo(i); };
+        tabsEl.appendChild(b);
+      });
+      const cur = tabs[active];
+      if (cur) nameEl.textContent = cur.name + '*';
+    }
+    async function switchTo(i) {
+      if (cm) tabs[active].content = cm.getValue();
+      active = i;
+      await loadMode(tabs[i].lang);
+      if (cm) {
+        cm.setValue(tabs[i].content);
+        cm.setOption('mode', MODES[tabs[i].lang][1]);
+        cm.refresh();
+      }
+      renderTabs();
+    }
+    function addTab(lang, name) {
+      if (cm) tabs[active].content = cm.getValue();
+      const l = lang || 'js';
+      tabs.push({ name: name || ('new' + (tabs.length + 1) + EXT[l]), content: TEMPLATE[l] || '', lang: l });
+      switchTo(tabs.length - 1);
+    }
+    function openConsole() { cons.classList.add('on'); }
+    function say(text, isErr) {
+      const d = document.createElement('div');
+      if (isErr) d.className = 'err';
+      d.textContent = text;
+      out.appendChild(d);
+    }
+
+    root.addEventListener('click', async function (e) {
+      const t = e.target.closest('[data-a],[data-k],[data-m]');
+      if (!t) return;
+      const a = t.getAttribute('data-a');
+      const k = t.getAttribute('data-k');
+      const m = t.getAttribute('data-m');
+      if (k) {
+        if (!cm) return;
+        if (k === 'Tab') { cm.replaceSelection('    '); cm.focus(); return; }
+        cm.replaceSelection(k);
+        cm.focus();
+        return;
+      }
+      if (m) {
+        $('#edMenu').classList.remove('on');
+        if (m === 'new') addTab('js');
+        if (m === 'open') {
+          const side = $('#edSide');
+          side.style.display = side.style.display === 'none' ? 'block' : 'none';
+          side.innerHTML = files.length
+            ? files.map(function (f, i) { return '<button class="ed-tab" data-open="' + i + '" style="display:block;width:100%;text-align:right">' + f.path + '</button>'; }).join('')
+            : '<div style="padding:10px;color:#889;font-family:system-ui;font-size:13px">مفيش ملفات في المشروع ده</div>';
+          side.querySelectorAll('[data-open]').forEach(function (b) {
+            b.onclick = async function () {
+              const f = files[Number(b.dataset.open)];
+              if (!f) return;
+              const f2 = { name: f.path, content: String(f.content || ''), lang: langOf(f.path) };
+              if (cm) tabs[active].content = cm.getValue();
+              tabs.push(f2);
+              await switchTo(tabs.length - 1);
+            };
+          });
+        }
+        if (m === 'langs') {
+          const list = Object.keys(NAMES).map(function (l) { return '<button class="ed-tab" data-lang="' + l + '" style="display:block;width:100%;text-align:right">' + NAMES[l] + ' · ' + EXT[l] + '</button>'; }).join('');
+          const box = document.createElement('div');
+          box.style.cssText = 'position:absolute;inset:auto 10px 70px 10px;background:#1d2b36;border:1px solid #2b3d4d;border-radius:12px;padding:8px;z-index:10;max-height:60%;overflow:auto';
+          box.innerHTML = list;
+          box.querySelectorAll('[data-lang]').forEach(function (b) {
+            b.onclick = function () { box.remove(); addTab(b.dataset.lang); };
+          });
+          root.appendChild(box);
+        }
+        if (m === 'save') {
+          if (!save) { openConsole(); say('افتح المشروع الأول من «مشاريعي» عشان أحفظ الملفات فيه.', true); return; }
+          if (cm) tabs[active].content = cm.getValue();
+          const r = await save(tabs.map(function (t) { return { path: t.name, content: t.content }; }));
+          openConsole();
+          say(r && r.ok ? 'اتحفظ ' + (r.saved || tabs.length) + ' ملف في المشروع.' : ((r && r.error) || 'مش قادر أحفظ دلوقتي.'), !(r && r.ok));
+        }
+        if (m === 'zip') {
+          if (cm) tabs[active].content = cm.getValue();
+          const blob = new Blob([tabs.map(function (t) { return '// ' + t.name + '\n' + t.content; }).join('\n\n')], { type: 'text/plain' });
+          const a2 = document.createElement('a');
+          a2.href = URL.createObjectURL(blob);
+          a2.download = 'project-files.txt';
+          a2.click();
+          openConsole();
+          say('اتنزّل ملف فيه كل التبويبات. ضغط ZIP الحقيقي محتاج مكتبة زيادة وهتتضاف في الدفعة الجاية.');
+        }
+        if (m === 'console') openConsole();
+        if (m === 'close') root.remove();
+        return;
+      }
+      if (a === 'menu') $('#edMenu').classList.toggle('on');
+      if (a === 'files') { root.classList.toggle('wide'); }
+      if (a === 'hint') { openConsole(); say('مساعد الذكاء الاصطناعي محتاج خدمة مدفوعة. الزر موجود، والشغل هيبدأ أول ما محمد يقرر.'); }
+      if (a === 'more') $('#edMenu').classList.toggle('on');
+      if (a === 'conback') cons.classList.remove('on');
+      if (a === 'conmore') { out.innerHTML = ''; }
+      if (a === 'run') {
+        if (!cm) return;
+        const code = cm.getValue();
+        const lang = tabs[active].lang;
+        openConsole();
+        out.innerHTML = '';
+        if (lang === 'js') { say('▶ تشغيل ' + tabs[active].name + ' ...'); runJs(code, out); return; }
+        if (lang === 'html') {
+          say('▶ معاينة HTML في تبويب المعاينة.');
+          const prev = $('#edPrev');
+          root.classList.add('wide');
+          runHtml(code, prev);
+          return;
+        }
+        say('▶ ' + NAMES[lang] + ': الكود اتقرا، بس التشغيل الحقيقي محتاج بيئة تشغيل على السيرفر (مش متاحة من غير خدمة مدفوعة).', true);
+      }
+    });
+
+    renderTabs();
+    if (cm) setTimeout(function () { cm.refresh(); }, 50);
+    return { close: function () { root.remove(); }, addTab: addTab };
+  };
+})();
+
+// ---- توافق مع الشاشة القديمة + نقطة دخول واحدة ----
+// الشاشة القديمة بتستخدم mkCodeEditor/codeLangOf، فبنخليها تشتغل على نفس المحرك الجديد.
+(function () {
+  'use strict';
+  window.openEditor = window.editorOpen;
+  window.codeLangOf = function (path) {
+    const p = String(path || '').toLowerCase();
+    if (/\.py$/.test(p)) return 'py';
+    if (/\.(js|mjs|cjs|jsx|ts|tsx)$/.test(p)) return 'js';
+    if (/\.(cpp|cc|cxx|hpp)$/.test(p)) return 'cpp';
+    if (/\.java$/.test(p)) return 'java';
+    if (/\.c$/.test(p)) return 'c';
+    if (/\.cs$/.test(p)) return 'cs';
+    if (/\.php$/.test(p)) return 'php';
+    if (/\.(html|htm)$/.test(p)) return 'html';
+    if (/\.css$/.test(p)) return 'css';
+    if (/\.sql$/.test(p)) return 'sql';
+    return 'text';
+  };
+  window.codeHighlight = function (code) {
+    return String(code == null ? '' : code).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  };
+  window.mkCodeEditor = function (host, o) {
+    o = o || {};
+    const state = { path: o.path || 'main.js', value: String(o.value || ''), cm: null };
+    host.innerHTML = '<div style="padding:10px;color:#889;font-family:system-ui;font-size:13px">بحمّل المحرر...</div>';
+    (window.__edLoad || function () { return Promise.resolve(false); })().then(function () {
+      if (!window.CodeMirror) { host.innerHTML = '<textarea style="width:100%;height:40vh;background:#040404;color:#D4D4D4;border:0;padding:8px;font-family:monospace"></textarea>'; const ta = host.querySelector('textarea'); ta.value = state.value; ta.oninput = function () { state.value = ta.value; }; state.el = { textarea: ta }; state.getValue = function () { return ta.value; }; state.setFile = function (f) { state.path = (f && f.path) || state.path; state.value = (f && f.value) || ''; ta.value = state.value; }; return; }
+      host.innerHTML = '';
+      state.cm = window.CodeMirror(host, { value: state.value, mode: 'javascript', lineNumbers: true, theme: 'default', indentUnit: 4, tabSize: 4, lineWrapping: true });
+      state.cm.on('change', function () { state.value = state.cm.getValue(); });
+    });
+    return {
+      setFile: function (f) {
+        state.path = (f && f.path) || state.path;
+        state.value = String((f && f.value) || '');
+        if (state.cm) { state.cm.setValue(state.value); state.cm.refresh(); }
+        else if (state.el && state.el.textarea) state.el.textarea.value = state.value;
+      },
+      getValue: function () { return state.cm ? state.cm.getValue() : state.value; },
+      focus: function () { if (state.cm) state.cm.focus(); },
+      el: state.el,
+    };
+  };
 })();

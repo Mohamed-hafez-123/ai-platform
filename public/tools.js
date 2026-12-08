@@ -28,6 +28,7 @@
     content: ['استوديو المحتوى', '✍️'],
     agents: ['الوكلاء المتخصصون', '🤖'],
     tests: ['الاختبارات الآلية', '🧪'],
+    editor: ['محرر الأكواد', '⌨️'],
   };
 
   const TOOLS = {};
@@ -659,6 +660,47 @@
           }
         };
       });
+    },
+  };
+
+  // ---- محرر الأكواد (الشاشة الكاملة) -----------------------------------------------------------
+  // بيفتح المحرر الجديد اللي بنفس تصميم المرجع، ويحفظ الملفات في المشروع المفتوح.
+  TOOLS.editor = {
+    body: function () {
+      return '<div class="hint">محرر كامل: تبويبات، أرقام أسطر، تلوين 10 لغات، كونسول، وحفظ في المشروع.</div>' +
+        '<button type="button" id="edOpenBtn" class="genbtn">⌨️ افتح المحرر</button><div id="edOpenMsg" class="hint"></div>';
+    },
+    bind: function () {
+      const b = $('#edOpenBtn');
+      if (!b) return;
+      b.onclick = async function () {
+        if (!window.editorOpen) { say('#edOpenMsg', 'المحرر مش متحمّل. حدّث الصفحة وجرب.'); return; }
+        let pid = null;
+        try { pid = localStorage.projLast || null; } catch (e) {}
+        const api = async (payload) => {
+          const h = { 'Content-Type': 'application/json' };
+          if (window.authHdr) { const a = await window.authHdr(); Object.assign(h, a); }
+          const r = await fetch('/api/builder', { method: 'POST', headers: h, body: JSON.stringify(payload) });
+          return { status: r.status, body: await r.json().catch(() => ({})) };
+        };
+        let files = [];
+        if (pid) {
+          const g = await api({ action: 'get', id: pid });
+          const list = (g.body && g.body.files) || [];
+          for (const f of list.slice(0, 12)) {
+            const one = await api({ action: 'readFile', id: pid, path: f.path });
+            if (one.body && one.body.ok) files.push({ path: f.path, content: one.body.content || '' });
+          }
+        }
+        window.editorOpen({
+          files: files,
+          projectId: pid,
+          onSave: async function (rows) {
+            if (!pid) return { ok: false, error: 'مفيش مشروع مفتوح' };
+            return (await api({ action: 'saveFiles', id: pid, files: rows })).body;
+          },
+        });
+      };
     },
   };
 
