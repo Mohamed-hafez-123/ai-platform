@@ -64,7 +64,9 @@ export default async function handler(req, res) {
   const lastQ = msgs.length ? String(msgs[msgs.length - 1].content || '') : '';
   // السويتش في الواجهة معناه «مسموح تبحث»، مش «ابحث على كل رسالة»: لو مفتوح السيرفر هو اللي يقرر
   // بـneedsSearch، ولو مقفول مفيش بحث خالص. العميل اللي مايبعتش العلامة خالص بيفضل على needsSearch.
-  const searchAllowed = typeof req.body?.useSearch === 'boolean' ? req.body.useSearch : true;
+  // القرار سيرفر بالكامل: مفيش سويتش بحث في الواجهة، فمش بنعتمد على أي علامة من العميل.
+  // البحث بيفتح لما السؤال يحتاجه فعلاً (needsSearch)، وبيتقفل في التحيات والأسئلة النظرية.
+  const searchAllowed = true;
   const doSearch = !!(msgs.length && !smallTalk(lastQ) && searchAllowed && needsSearch(lastQ));
   if (doSearch) {
     searched = true;
