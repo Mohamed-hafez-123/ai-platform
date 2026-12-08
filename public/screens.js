@@ -312,16 +312,19 @@
       ['حاسبة القسط', 'loan', 'briefcase'], ['حاسبة الضريبة', 'vat', 'file'], ['حاسبة العمر', 'age', 'clock'],
       ['أنظمة العد', 'radix', 'code'], ['رقم بالحروف', 'numwords', 'note'], ['قاعدة 50/30/20', 'budget', 'briefcase'],
       ['متوسط الدرجات', 'grades', 'chart'], ['كتلة الجسم', 'bmi', 'pulse'], ['قسمة الحساب', 'tip', 'person'],
-      ['حاسبة النوم', 'sleep', 'clock']
+      ['حاسبة النوم', 'sleep', 'clock'],
+      ['استوديو الجداول', 'sheets', 'grid']
     ]],
     ['نصوص ولغات', 'note', 'violet', [
       ['عدّاد الكلمات', 'wc', 'note'], ['حالة الأحرف', 'case', 'file'], ['تنظيف النص', 'clean', 'note'],
       ['مقارنة نصين', 'diff', 'clipboard'], ['ترتيب الأسطر', 'sortlines', 'grid'], ['مولّد الروابط', 'slug', 'web'],
-      ['نص تجريبي', 'lorem', 'file'], ['Markdown', 'markdown', 'note'], ['رموز HTML', 'entities', 'code']
+      ['نص تجريبي', 'lorem', 'file'], ['Markdown', 'markdown', 'note'], ['رموز HTML', 'entities', 'code'],
+      ['أرقام رومانية', 'roman', 'note'], ['جدول Markdown', 'mdtable', 'note']
     ]],
     ['وقت وتنظيم', 'clock', 'amber', [
       ['مؤقّت التركيز', 'timer', 'clock'], ['حساب التواريخ', 'dates', 'clock'], ['التاريخ الهجري', 'hijri', 'clock'],
-      ['ملاحظات سريعة', 'notes', 'note']
+      ['ملاحظات سريعة', 'notes', 'note'], ['الوقت والتاريخ', 'stamp', 'clock'], ['المناطق الزمنية', 'tz', 'clock'],
+      ['اختيار عشوائي', 'picker', 'sparkle'], ['قائمة مهام', 'checklist', 'clipboard'], ['دفتر ملاحظات', 'notesstudio', 'note']
     ]],
     ['صور', 'image', 'cyan', [
       ['تصغير الصور', 'imgresize', 'image'], ['سحب لون', 'colorpick', 'image']
@@ -334,12 +337,14 @@
       ['Base64', 'b64', 'code'], ['منسّق JSON', 'json', 'code'], ['CSV ↔ JSON', 'csvjson', 'grid'],
       ['بصمة SHA', 'hash', 'code'], ['نص ↔ HEX', 'hex', 'code'], ['مولّد UUID', 'uuid', 'code'],
       ['فك JWT', 'jwt', 'code'], ['ترميز الروابط', 'url', 'web'], ['تحليل رابط', 'urlparse', 'web'],
-      ['منسّق SQL', 'sqlfmt', 'grid'], ['مولّد .gitignore', 'gitignore', 'folder'], ['شرح Cron', 'cron', 'clock']
+      ['منسّق SQL', 'sqlfmt', 'grid'], ['مولّد .gitignore', 'gitignore', 'folder'], ['شرح Cron', 'cron', 'clock'],
+      ['مولّد كلمة سر', 'pass', 'shield'], ['وسوم المشاركة', 'metatags', 'web']
     ]],
     ['الدراسة والتعليم', 'note', 'violet', [
       ['حل المسائل', 'mathsolve', 'chart'], ['المعادلات', 'eqedit', 'code'], ['صانع اختبارات', 'quizmaker', 'clipboard'],
       ['مخطط الدراسة', 'studyplan', 'clock'], ['خرائط ذهنية', 'mindmap', 'grid'],
-      ['بطاقات تعليمية', 'flashcards', 'note'], ['مولّد المراجع', 'citations', 'file']
+      ['بطاقات تعليمية', 'flashcards', 'note'], ['مولّد المراجع', 'citations', 'file'],
+      ['مدقق القواعد', 'grammar', 'note']
     ]],
     ['التصميم والإبداع', 'image', 'pink', [
       ['الشعارات', 'logostudio', 'sparkle'], ['محرر الصور', 'imageeditor', 'image'], ['استوديو ألوان', 'colorstudio', 'image'],
@@ -353,7 +358,7 @@
     ['الكتابة والمحتوى', 'file', 'amber', [
       ['مساعد الكتابة', 'writingassistant', 'note'], ['إعادة الصياغة', 'rewriter', 'note'], ['ترجمة نصوص', 'translate', 'web'],
       ['كتابة القصص', 'storywriter', 'note'],
-      ['محرر المستندات', 'doceditor', 'file']
+      ['محرر المستندات', 'doceditor', 'file'], ['صانع العروض', 'presentation', 'file']
     ]],
     ['الصوت والفيديو', 'speaker', 'pink', [
       ['محرر الصوت', 'audioeditor', 'pulse'], ['محرر الفيديو', 'videoeditor', 'film'], ['مسجل الصوت', 'voicerec', 'voice'],
