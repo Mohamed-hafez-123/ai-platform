@@ -564,7 +564,23 @@ $('#f').onsubmit = e => { e.preventDefault(); if (busy) { if (Date.now() - sendA
 $('#new').onclick = newChat;
 const toggle = (id, get, set) => { $(id).onclick = () => { set(!get()); $(id).classList.toggle('on', get()); }; };
 if (webOn && $('#web')) $('#web').classList.add('on');
-toggle('#web', () => webOn, v => { webOn = v; try { localStorage.setItem('webOn', v ? '1' : '0'); } catch (e) {} }); toggle('#img', () => imgOn, v => imgOn = v);
+toggle('#web', () => webOn, v => { webOn = v; try { localStorage.setItem('webOn', v ? '1' : '0'); } catch (e) {} });
+// الزرار معناه «مسموح تبحث»، والسيرفر هو اللي بيقرر يبحث فعلاً. بنعرّفه كسويتش للقارئ الآلي
+// وبنوضّح لما يتقفل، عشان مايبقاش زرار غامض.
+(function () {
+  const b = $('#web'); if (!b) return;
+  b.setAttribute('role', 'switch');
+  const hint = document.createElement('span');
+  hint.className = 'hint'; hint.id = 'webHint';
+  b.insertAdjacentElement('afterend', hint);
+  const sync = () => {
+    b.setAttribute('aria-checked', webOn ? 'true' : 'false');
+    b.title = webOn ? 'البحث على الإنترنت مفتوح' : 'البحث على الإنترنت مقفول';
+    hint.textContent = webOn ? '' : 'البحث على الإنترنت مقفول';
+  };
+  b.addEventListener('click', sync);
+  sync();
+})(); toggle('#img', () => imgOn, v => imgOn = v);
 // The read-aloud switch was lost on every reload because it only lived in memory.
 try { ttsOn = (window.prefsGet ? !!window.prefsGet().ttsAuto : false); } catch {}
 if (ttsOn && $('#tts')) $('#tts').classList.add('on');
