@@ -119,9 +119,6 @@
         '<select id="tsLang" style="' + INP + ';max-width:140px"><option value="ar">عربي</option><option value="en">إنجليزي</option><option value="fr">فرنسي</option><option value="es">إسباني</option><option value="de">ألماني</option></select>' +
         '<button type="button" id="tsPlay" class="genbtn" style="flex:1;min-width:0">▶ اسمَع</button>' +
         '<button type="button" id="tsStop" class="ghost" style="flex:0 0 auto;width:auto">■ وقف</button></div>' +
-        // A real player in the page: the server audio is the source, and people need to see it and
-        // scrub it. A detached new Audio() plays but leaves nothing on screen to prove it worked.
-        '<audio id="tsAudio" controls preload="none" style="width:100%;margin-top:8px;display:none;color-scheme:dark;border-radius:12px"></audio>' +
         '<div class="pbox"><b>أجزاء الصوت</b><div id="tsParts" class="hint">لسه مفيش صوت.</div></div>' +
         '<div class="filerow"><button type="button" id="tsDl" class="ghost">⬇ نزّل الصوت</button></div>' +
         '<div id="tsMsg" class="hint"></div>';
@@ -130,8 +127,7 @@
       const play = $('#tsPlay');
       if (!play) return;
       const CH = 190;
-      const player = $('#tsAudio');
-      let queue = [], idx = 0, parts = [], stopped = false;
+      let queue = [], idx = 0, audio = null, parts = [], stopped = false;
       const chunk = function (t) {
         const out = [];
         String(t).split(/\n+/).forEach(function (line) {
@@ -156,7 +152,7 @@
       };
       const stopAll = function () {
         stopped = true;
-        if (player) { try { player.pause(); } catch (e) {} }
+        if (audio) { try { audio.pause(); } catch (e) {} audio = null; }
         try { if (window.speechSynthesis) speechSynthesis.cancel(); } catch (e) {}
         say('#tsMsg', '');
       };
@@ -175,24 +171,16 @@
         const text = queue[idx++];
         const lang = val('#tsLang') || 'ar';
         const src = '/api/tts?t=' + encodeURIComponent(text) + '&lang=' + encodeURIComponent(lang);
-        if (!player) { speakBrowser(text, lang); return; }
+        audio = new Audio(src);
         let fell = false;
-        player.onended = function () { next(); };
-        player.onerror = function () {
+        audio.onended = function () { next(); };
+        audio.onerror = function () {
           if (fell) { next(); return; }
           fell = true;
-          say('#tsMsg', 'صوت السيرفر مش متاح دلوقتي — بيشتغل من المتصفح.');
           speakBrowser(text, lang);
         };
-        player.style.display = 'block';
-        player.src = src;
-        const pr = player.play();
-        if (pr && pr.catch) pr.catch(function () {
-          if (fell) return;
-          fell = true;
-          say('#tsMsg', 'صوت السيرفر مش متاح دلوقتي — بيشتغل من المتصفح.');
-          speakBrowser(text, lang);
-        });
+        const pr = audio.play();
+        if (pr && pr.catch) pr.catch(function () { if (!fell) { fell = true; speakBrowser(text, lang); } });
       };
       play.onclick = function () {
         const t = val('#tsText').trim();
