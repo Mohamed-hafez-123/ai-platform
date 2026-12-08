@@ -323,7 +323,7 @@
     .ed-mcard.bad .ed-mok{background:#EF4444;color:#fff}
     .ed-mcard.bad .ed-mct{color:#ff9b9b}
     .ed-mfin{color:#7BE3A6;font:600 13px ui-monospace,monospace;padding-top:6px}
-    .ed-mfin .ed-cur{display:inline-block;width:8px;height:15px;background:#C9CCD6;vertical-align:-2px;animation:edblink 1.1s steps(1) infinite}
+    .ed-mfin .ed-cur{display:inline-block;width:8px;height:15px;background:#C9CCD6;vertical-align:-2px}
     @keyframes edblink{50%{opacity:0}}
     .ed-mresbar{display:flex;gap:0;margin:0 12px 16px;padding:0;border:1px solid #1E2F5B;border-radius:999px;background:#03060F;overflow:hidden}
     .ed-mresbar>button{flex:1;display:flex;align-items:center;justify-content:center;gap:7px;background:none;border:0;border-inline-end:1px solid var(--ed-line2);border-radius:0;color:#EDE9FE;font:600 12.5px system-ui,sans-serif;padding:13px 6px;cursor:pointer}
