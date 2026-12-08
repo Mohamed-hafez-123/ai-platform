@@ -670,6 +670,7 @@
       '<button data-m="aiproj">مساعد المشروع (AI)</button>' +
       '<button data-m="runproj">تشغيل المشروع كله</button>' +
       '<button data-m="step">تشغيل خطوة بخطوة (JavaScript فقط)</button>' +
+      '<button data-m="vision">افهم صورة → كود</button>' +
       '<button data-m="find">بحث واستبدال</button>' +
       '<button data-m="split">معاينة مقسومة</button>' +
       '<button data-m="prefs">إعدادات المحرر</button>' +
@@ -986,6 +987,74 @@
         });
       }
       root.appendChild(box);
+    }
+    // ---- «افهم صورة → كود»: نفس محرك /api/chat اللي بيشوف الصور (Gemini/Groq/Cloudflare vision) ----
+    // الصورة بتتصغّر لـ768px وبتتحول JPEG قبل الإرسال: الصور الكبيرة بتتقطع أو تترفض.
+    let visImg = '';
+    function openVision() {
+      const old = $('#edVis');
+      if (old) { old.remove(); return; }
+      const box = document.createElement('div');
+      box.id = 'edVis';
+      box.style.cssText = 'position:absolute;inset:auto 8px 56px 8px;background:#1d2b36;border:1px solid #2b3d4d;border-radius:12px;padding:10px;z-index:12;max-height:76%;overflow:auto;font:13px system-ui;color:#E9EDF2;direction:rtl;text-align:right';
+      box.innerHTML =
+        '<div style="font-weight:700;margin-bottom:6px">افهم صورة → كود</div>' +
+        '<div style="color:#8E8B9C;line-height:1.6;margin-bottom:8px">اختار صورة (سكرين شوت أو رسم) واسأل عنها؛ لو ردها كود تقدر تحطه في المحرر بضغطة. المحرك بيشتغل على فيرسل — على Cloudflare مالوش مفاتيح وبيرجّع 503.</div>' +
+        '<input type="file" id="edVisFile" accept="image/*" style="width:100%;margin-bottom:8px;color:#E9EDF2">' +
+        '<input id="edVisPrompt" value="حوّل الصورة دي لكود HTML وCSS مطابق للشكل. اكتب الكود بس." style="width:100%;box-sizing:border-box;padding:8px;border-radius:8px;border:1px solid #2b3d4d;background:#0f1a22;color:#E9EDF2;margin-bottom:8px">' +
+        '<button type="button" class="genbtn" id="edVisGo">حوّلها</button> ' +
+        '<button type="button" class="genbtn" id="edVisClose">إغلاق</button>' +
+        '<div id="edVisOut" style="margin-top:8px;white-space:pre-wrap;line-height:1.7;unicode-bidi:plaintext;text-align:start"></div>';
+      root.appendChild(box);
+      const vo = box.querySelector('#edVisOut');
+      box.querySelector('#edVisClose').onclick = function () { box.remove(); };
+      box.querySelector('#edVisFile').onchange = function (e) {
+        const f = e.target.files && e.target.files[0];
+        if (!f) return;
+        const img = new Image();
+        img.onload = function () {
+          const max = 768;
+          const k = Math.min(1, max / Math.max(img.width, img.height));
+          const c = document.createElement('canvas');
+          c.width = Math.max(1, Math.round(img.width * k));
+          c.height = Math.max(1, Math.round(img.height * k));
+          c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+          visImg = c.toDataURL('image/jpeg', 0.85);
+          vo.textContent = 'الصورة جاهزة: ' + c.width + '×' + c.height + ' — دوس «حوّلها».';
+        };
+        img.onerror = function () { vo.textContent = 'مش قادر أقرا الصورة دي.'; };
+        img.src = URL.createObjectURL(f);
+      };
+      box.querySelector('#edVisGo').onclick = async function () {
+        if (!visImg) { vo.textContent = 'اختار صورة الأول.'; return; }
+        const prompt = box.querySelector('#edVisPrompt').value || 'وصف الصورة';
+        vo.textContent = 'بيبعت الصورة للمحرك...';
+        try {
+          const h = { 'content-type': 'application/json', ...(window.authHdr ? await window.authHdr() : {}) };
+          const r = await fetch('/api/chat', { method: 'POST', headers: h, body: JSON.stringify({ messages: [{ role: 'user', content: prompt }], image: visImg }) });
+          const j = await r.json().catch(function () { return null; });
+          if (!r.ok || !j) throw new Error((j && (j.error || j.reply)) || ('HTTP ' + r.status));
+          const txt = String(j.reply || '').trim();
+          if (!txt) throw new Error('الرد رجع فاضي.');
+          vo.textContent = txt;
+          const put = document.createElement('button');
+          put.type = 'button';
+          put.className = 'genbtn';
+          put.textContent = 'حطّه في المحرر';
+          put.onclick = function () {
+            const code = txt.replace(/^```[a-z]*\s*/i, '').replace(/```\s*$/, '');
+            if (cm) { cm.replaceSelection(code); cm.focus(); }
+            box.remove();
+            say('اتحط رد الصورة في المحرر (' + code.split('\n').length + ' سطر).');
+          };
+          const wrap = document.createElement('div');
+          wrap.style.marginTop = '8px';
+          wrap.appendChild(put);
+          vo.appendChild(wrap);
+        } catch (e) {
+          vo.textContent = 'مش قادر أقرا الصورة دلوقتي: ' + (e && e.message ? e.message : e) + ' — لو إنت على Cloudflare فالمحرك ده محتاج فيرسل.';
+        }
+      };
     }
     function restoreVer(v) {
       if (!v || !v.files || !v.files.length) return;
@@ -1611,6 +1680,7 @@ function stepInstrument(src, targetLine) {
         if (m === 'aiproj') { $('#edMenu').classList.remove('on'); aiProject(); return; }
         if (m === 'runproj') { $('#edMenu').classList.remove('on'); runProject(); return; }
         if (m === 'step') { runStep(); return; }
+        if (m === 'vision') { openVision(); return; }
         if (m === 'save') {
           if (!save) { openConsole(); say('افتح المشروع الأول من «مشاريعي» عشان أحفظ الملفات فيه.', true); return; }
           if (cm) tabs[active].content = cm.getValue();
