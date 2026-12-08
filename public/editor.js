@@ -641,6 +641,45 @@
     // بايثون حقيقي في المتصفح بـ Pyodide: مجاني، WebAssembly، مفيش سيرفر ولا مفاتيح ولا فلوس.
     // بيتحمّل أول مرة بس (~10 ميجا) وبعدها بيفضل جاهز في الصفحة.
     const PYODIDE_BASE = 'https://cdn.jsdelivr.net/pyodide/v0.26.2/full/';
+    // سطح رسم للـturtle: canvas في صفحة النتيجة. Pyodide شايل turtle من التوزيعة، فبندّي الموديول
+    // اللي في turtle.py السطح ده ويرسم عليه — كله في المتصفح، مجاني، من غير أي خدمة مدفوعة.
+    function turtleSurface() {
+      let wrap = document.getElementById('edTurtle');
+      if (!wrap) {
+        wrap = document.createElement('div');
+        wrap.id = 'edTurtle';
+        wrap.className = 'facts';
+        const cv = document.createElement('canvas');
+        cv.width = 520;
+        cv.height = 380;
+        cv.style.maxWidth = '100%';
+        cv.style.background = '#fff';
+        cv.style.borderRadius = '10px';
+        cv.style.display = 'block';
+        wrap.appendChild(cv);
+        const host = $('#edOut');
+        if (host && host.parentNode) host.parentNode.insertBefore(wrap, host);
+        else document.body.appendChild(wrap);
+      }
+      const canvas = wrap.querySelector('canvas');
+      return { canvas: canvas, ctx: canvas.getContext('2d') };
+    }
+    window.__turtleSurface = turtleSurface;
+    function clearTurtle() {
+      const wrap = document.getElementById('edTurtle');
+      const cv = wrap && wrap.querySelector('canvas');
+      if (cv) cv.getContext('2d').clearRect(0, 0, cv.width, cv.height);
+    }
+    let turtleLoading = null;
+    function ensureTurtle() {
+      if (window.__turtleShimmed) return Promise.resolve();
+      if (turtleLoading) return turtleLoading;
+      turtleLoading = fetch('turtle.py?v=1').then(function (r) { return r.text(); }).then(function (src) {
+        window.__pyodide.runPython(src);
+        window.__turtleShimmed = true;
+      }).catch(function () { turtleLoading = null; });
+      return turtleLoading;
+    }
     let pyLoader = null;
     function loadPyodideOnce() {
       if (pyLoader) return pyLoader;
@@ -666,7 +705,9 @@
             window.__pyodide.setStdout({ batched: function (t) { if (String(t).trim()) say(t); } });
             window.__pyodide.setStderr({ batched: function (t) { if (String(t).trim()) say(t, true); } });
           } catch (e) {}
+          try { await ensureTurtle(); } catch (e) {}
         }
+        clearTurtle();
         await window.__pyodide.runPythonAsync(code);
         note('✓ خلص.');
       } catch (e) {
@@ -674,7 +715,7 @@
         // turtle محتاج شاشة رسم مش موجودة في بيئة المتصفح، فبنقول الحقيقة بدل خطأ غامض.
         if (/turtle|tkinter|No module named/i.test(msg)) {
           say('✖ ' + msg, true);
-          note('الرسم (turtle/tkinter) لسه مش مدعوم في المتصفح — الأكواد العادية (طباعة، حسابات، نصوص، قوائم) شغالة.');
+          note('الموديول ده مش موجود في بيئة المتصفح. الرسم بـturtle شغال؛ لو محتاج موديول تاني، الأكواد العادية (طباعة، حسابات، نصوص، قوائم) شغالة.');
         } else {
           say('✖ ' + msg, true);
         }

@@ -1,0 +1,396 @@
+"""موديول turtle بسيط بيرسم على canvas في صفحة النتيجة.
+
+Pyodide شايل turtle من التوزيعة لأنها محتاجة شاشة رسومية. الموديول ده بيعرّف نفس الواجهة
+اللي المبتدئ بيكتبها (forward/right/color/circle/fill...) وبيحوّلها لرسم على canvas
+عن طريق window.__turtleSurface اللي الواجهة بتوفّرها.
+"""
+
+import math
+import sys
+import types
+
+from js import window
+
+_mod = types.ModuleType('turtle')
+
+
+def _surface():
+    return window.__turtleSurface()
+
+
+class Turtle:
+    def __init__(self, *a, **k):
+        s = _surface()
+        self.cv = s.canvas
+        self.g = s.ctx
+        self.x = 0.0
+        self.y = 0.0
+        self.h = 90.0
+        self.pen = True
+        self.w = 2.0
+        self.col = '#111827'
+        self.fill = '#f59e0b'
+        self.filling = False
+        self.pts = []
+        self._apply()
+
+    def _apply(self):
+        self.g.lineWidth = self.w
+        self.g.strokeStyle = self.col
+        self.g.lineCap = 'round'
+        self.g.lineJoin = 'round'
+
+    def _px(self):
+        return (self.cv.width / 2.0 + self.x, self.cv.height / 2.0 - self.y)
+
+    def _draw_to(self, nx, ny):
+        p0 = self._px()
+        if self.pen:
+            self.g.beginPath()
+            self.g.moveTo(p0[0], p0[1])
+        self.x = nx
+        self.y = ny
+        p1 = self._px()
+        if self.pen:
+            self.g.lineTo(p1[0], p1[1])
+            self.g.stroke()
+        if self.filling:
+            self.pts.append(p1)
+
+    def forward(self, d):
+        r = math.radians(self.h)
+        self._draw_to(self.x + float(d) * math.cos(r), self.y + float(d) * math.sin(r))
+
+    fd = forward
+
+    def backward(self, d):
+        self.forward(-float(d))
+
+    bk = backward
+    back = backward
+
+    def right(self, a):
+        self.h -= float(a)
+
+    rt = right
+
+    def left(self, a):
+        self.h += float(a)
+
+    lt = left
+
+    def goto(self, x, y=None, *a):
+        if y is None:
+            x, y = x[0], x[1]
+        self._draw_to(float(x), float(y))
+
+    setpos = goto
+    setposition = goto
+
+    def setheading(self, a):
+        self.h = float(a)
+
+    seth = setheading
+
+    def heading(self):
+        return self.h
+
+    def position(self):
+        return (self.x, self.y)
+
+    pos = position
+
+    def xcor(self):
+        return self.x
+
+    def ycor(self):
+        return self.y
+
+    def penup(self):
+        self.pen = False
+
+    pu = penup
+    up = penup
+
+    def pendown(self):
+        self.pen = True
+
+    pd = pendown
+    down = pendown
+
+    def isdown(self):
+        return self.pen
+
+    def width(self, w=None):
+        if w is None:
+            return self.w
+        self.w = float(w)
+        self._apply()
+
+    pensize = width
+
+    def color(self, c=None, *a):
+        if c is None:
+            return self.col
+        if a:
+            self.col = c
+            self.fill = a[0]
+        elif isinstance(c, (list, tuple)):
+            self.col = c[0]
+            self.fill = c[-1]
+        else:
+            self.col = c
+            self.fill = c
+        self._apply()
+
+    pencolor = color
+
+    def fillcolor(self, c=None):
+        if c is None:
+            return self.fill
+        self.fill = c
+
+    def begin_fill(self):
+        self.filling = True
+        self.pts = [self._px()]
+
+    def end_fill(self):
+        if not self.filling:
+            return
+        self.filling = False
+        pts = self.pts
+        self.pts = []
+        if len(pts) < 3:
+            return
+        self.g.beginPath()
+        self.g.moveTo(pts[0][0], pts[0][1])
+        for p in pts[1:]:
+            self.g.lineTo(p[0], p[1])
+        self.g.closePath()
+        self.g.fillStyle = self.fill
+        self.g.fill()
+
+    def circle(self, r, steps=None):
+        r = float(r)
+        n = int(steps) if steps else max(36, int(abs(r) * 1.2))
+        step = 360.0 / n
+        side = 2.0 * abs(r) * math.sin(math.pi / n)
+        for _ in range(n):
+            self.forward(side)
+            self.left(step)
+
+    def dot(self, size=4, *a):
+        p = self._px()
+        self.g.beginPath()
+        self.g.arc(p[0], p[1], float(size) / 2.0, 0, 2 * math.pi)
+        self.g.fillStyle = a[0] if a else self.col
+        self.g.fill()
+
+    def write(self, txt, *a, **k):
+        p = self._px()
+        self.g.fillStyle = self.col
+        self.g.font = '14px system-ui, sans-serif'
+        self.g.fillText(str(txt), p[0], p[1])
+
+    def clear(self):
+        self.g.clearRect(0, 0, self.cv.width, self.cv.height)
+        self.x = 0.0
+        self.y = 0.0
+        self.h = 90.0
+        self.pts = []
+        self.filling = False
+
+    reset = clear
+
+    def speed(self, *a):
+        pass
+
+    def hideturtle(self):
+        pass
+
+    def showturtle(self):
+        pass
+
+    def done(self):
+        pass
+
+    def mainloop(self):
+        pass
+
+
+class Screen:
+    def __init__(self, *a, **k):
+        pass
+
+    def setup(self, *a, **k):
+        pass
+
+    def bgcolor(self, *a, **k):
+        pass
+
+    def title(self, *a, **k):
+        pass
+
+    def tracer(self, *a, **k):
+        pass
+
+    def update(self):
+        pass
+
+    def mainloop(self):
+        pass
+
+    def bye(self):
+        pass
+
+    def exitonclick(self):
+        pass
+
+    def colormode(self, *a, **k):
+        pass
+
+
+_t = Turtle()
+
+
+def forward(d):
+    _t.forward(d)
+
+
+fd = forward
+
+
+def backward(d):
+    _t.backward(d)
+
+
+bk = backward
+
+
+def right(a):
+    _t.right(a)
+
+
+rt = right
+
+
+def left(a):
+    _t.left(a)
+
+
+lt = left
+
+
+def goto(x, y=None):
+    _t.goto(x, y)
+
+
+setpos = goto
+setposition = goto
+
+
+def setheading(a):
+    _t.setheading(a)
+
+
+seth = setheading
+
+
+def heading():
+    return _t.heading()
+
+
+def position():
+    return _t.position()
+
+
+pos = position
+
+
+def penup():
+    _t.penup()
+
+
+pu = penup
+
+
+def pendown():
+    _t.pendown()
+
+
+pd = pendown
+
+
+def color(*a):
+    _t.color(*a)
+
+
+pencolor = color
+
+
+def fillcolor(c=None):
+    _t.fillcolor(c)
+
+
+def begin_fill():
+    _t.begin_fill()
+
+
+def end_fill():
+    _t.end_fill()
+
+
+def circle(r, steps=None):
+    _t.circle(r, steps)
+
+
+def width(w=None):
+    _t.width(w)
+
+
+pensize = width
+
+
+def speed(*a):
+    pass
+
+
+def clear():
+    _t.clear()
+
+
+reset = clear
+
+
+def dot(*a, **k):
+    _t.dot(*a, **k)
+
+
+def write(*a, **k):
+    _t.write(*a, **k)
+
+
+def done():
+    pass
+
+
+mainloop = done
+
+
+def _noop(*a, **k):
+    pass
+
+
+bgcolor = _noop
+title = _noop
+tracer = _noop
+update = _noop
+
+
+for _name, _val in list(locals().items()):
+    if not _name.startswith('_'):
+        setattr(_mod, _name, _val)
+
+_mod.Turtle = Turtle
+_mod.Screen = Screen
+sys.modules['turtle'] = _mod
