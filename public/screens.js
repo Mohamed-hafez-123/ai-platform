@@ -350,6 +350,12 @@
     ['الصوت والفيديو', 'speaker', 'pink', [
       ['مسجل الصوت', 'voicerec', 'voice'], ['النص لصوت', 'tts', 'speaker'],
       ['مولّد SRT', 'subtitles', 'subs'],
+    ]],
+    ['البحث والذكاء', 'sparkle', 'cyan', [
+      ['مساعد البحث', 'research', 'sparkle'], ['استوديو PDF', 'pdfstudio', 'file'],
+      ['بحث ويب', 'webresearch', 'web'], ['تحليل البيانات', 'dataanalyzer', 'chart'],
+      ['بناء برومبت', 'promptstudio', 'sparkle'], ['ملخّص الملفات', 'filesummary', 'note'],
+      ['تنظيم المعرفة', 'knowledgeorg', 'folder'],
     ]]
   ];
   MORE_TOOLS.forEach(function (sec) {
