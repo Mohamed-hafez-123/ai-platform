@@ -653,7 +653,7 @@
         cv.width = 520;
         cv.height = 380;
         cv.style.maxWidth = '100%';
-        cv.style.background = '#fff';
+        cv.style.background = '#0b1220';
         cv.style.borderRadius = '10px';
         cv.style.display = 'block';
         wrap.appendChild(cv);
@@ -674,7 +674,7 @@
     function ensureTurtle() {
       if (window.__turtleShimmed) return Promise.resolve();
       if (turtleLoading) return turtleLoading;
-      turtleLoading = fetch('turtle.py?v=2').then(function (r) { return r.text(); }).then(function (src) {
+      turtleLoading = fetch('turtle.py?v=3').then(function (r) { return r.text(); }).then(function (src) {
         window.__pyodide.runPython(src);
         window.__turtleShimmed = true;
       }).catch(function (err) { turtleLoading = null; throw err; });
@@ -721,9 +721,9 @@
           const cv = wrap && wrap.querySelector('canvas');
           if (cv) {
             const g = cv.getContext('2d');
-            g.fillStyle = '#fef2f2';
+            g.fillStyle = '#7f1d1d';
             g.fillRect(0, cv.height - 56, cv.width, 56);
-            g.fillStyle = '#b91c1c';
+            g.fillStyle = '#fee2e2';
             g.font = '13px system-ui, sans-serif';
             g.fillText('الكود وقف بخطأ: ' + String(msg).split('\n')[0].slice(0, 80), 12, cv.height - 24);
           }

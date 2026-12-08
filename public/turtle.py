@@ -28,7 +28,7 @@ class Turtle:
         self.h = 90.0
         self.pen = True
         self.w = 2.0
-        self.col = '#111827'
+        self.col = '#e5e7eb'
         self.fill = '#f59e0b'
         self.filling = False
         self.pts = []
@@ -257,6 +257,13 @@ class Turtle:
         pass
 
 
+    def bgcolor(self, c=None):
+        if c is None:
+            return self.cv.style.background
+        self.cv.style.background = str(c)
+        self.g.clearRect(0, 0, self.cv.width, self.cv.height)
+
+
 class Screen:
     def __init__(self, *a, **k):
         pass
@@ -420,7 +427,10 @@ def _noop(*a, **k):
     pass
 
 
-bgcolor = _noop
+def bgcolor(c=None):
+    _t.bgcolor(c)
+
+
 title = _noop
 tracer = _noop
 update = _noop
