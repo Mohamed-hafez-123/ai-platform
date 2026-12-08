@@ -343,12 +343,60 @@
       }
       renderTabs();
     }
-    function addTab(lang, name) {
+    function addTab(lang, name, content) {
       if (cm) tabs[active].content = cm.getValue();
       const l = lang || 'js';
-      tabs.push({ name: name || ('new' + (tabs.length + 1) + EXT[l]), content: TEMPLATE[l] || '', lang: l });
+      tabs.push({ name: name || ('new' + (tabs.length + 1) + EXT[l]), content: (content != null ? String(content) : (TEMPLATE[l] || '')), lang: l });
       switchTo(tabs.length - 1);
     }
+    // مساعد المنصة: بيستخدم نفس محرك المنصة المجاني (/api/chat) اللي بيشغّل باقي الأدوات.
+    // قبل كده الزرار كان بيكتب إن المساعد «محتاج خدمة مدفوعة» — كلام غلط وزرار ميت.
+    async function aiAsk() {
+      openConsole();
+      if (!cm) { say('المحرر لسه بيحمّل — جرّب تاني بعد لحظة.', true); return; }
+      const lang = (tabs[active] && tabs[active].lang) || 'js';
+      const name = (tabs[active] && tabs[active].name) || 'main.js';
+      const code = String(cm.getValue() || '').slice(0, 4000);
+      if (!code.trim()) { say('الملف فاضي — اكتب كود الأول.', true); return; }
+      say('بيسأل مساعد المنصة…');
+      const ask = 'انت مساعد برمجة جوه محرر أكواد. اللغة: ' + (NAMES[lang] || lang) + '\nالملف: ' + name + '\n```\n' + code + '\n```\n' +
+        'راجع الكود: أهم مشكلة فيه إيه وإزاي تتصلح؟ لو فيه خطأ اكتب التصحيح كامل جوه كتلة كود واحدة. اختصر ومتحطش مقدمات.';
+      try {
+        const r = await fetch('/api/chat', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ tool: true, stream: false, messages: [{ role: 'user', content: ask }] }) });
+        const j = await r.json().catch(function () { return null; });
+        if (!r.ok || !j) throw new Error((j && (j.error || j.reply)) || ('HTTP ' + r.status));
+        const txt = String(j.reply || '').trim();
+        if (!txt) { say('مساعد الأكواد مش متاح دلوقتي — جرّب تاني.', true); return; }
+        say(txt.replace(/```[a-zA-Z0-9+#-]*\n?/g, '').trim());
+        // كتلة كود في الرد؟ نفتحها في تبويب جديد بدل ما نلمس الملف الحالي.
+        const m = txt.match(/```[a-zA-Z0-9+#-]*\n([\s\S]*?)```/);
+        if (m && m[1] && m[1].trim()) {
+          const code2 = m[1];
+          const b = document.createElement('button');
+          b.type = 'button';
+          b.className = 'ghost';
+          b.textContent = 'طبّق التعديل على الملف';
+          b.style.margin = '8px 0 0 6px';
+          // replaceRange مش setValue: بيسيب التراجع (Ctrl+Z) شغال لو التعديل مش عاجبه.
+          b.onclick = function () {
+            cm.replaceRange(code2, { line: 0, ch: 0 }, { line: cm.lastLine(), ch: cm.getLine(cm.lastLine()).length });
+            say('اتطبّق التعديل على ' + name + '. لو مش عاجبك، Ctrl+Z بيرجّعه زي ما كان.');
+          };
+          out.appendChild(b);
+          const b2 = document.createElement('button');
+          b2.type = 'button';
+          b2.className = 'ghost';
+          b2.textContent = 'افتحه في تبويب جديد';
+          b2.style.margin = '8px 0 0 6px';
+          b2.onclick = function () { addTab(lang, 'اقتراح ' + name, code2); };
+          out.appendChild(b2);
+        }
+      } catch (e) {
+        say('مساعد الأكواد مش متاح دلوقتي — جرّب تاني بعد شوية.', true);
+        try { console.warn('[editor ai]', e); } catch (e2) {}
+      }
+    }
+
     function openConsole() { cons.classList.add('on'); }
     function say(text, isErr) {
       const d = document.createElement('div');
@@ -449,7 +497,7 @@
       }
       if (a === 'menu') $('#edMenu').classList.toggle('on');
       if (a === 'files') { showSide(); }
-      if (a === 'hint') { openConsole(); say('مساعد الذكاء الاصطناعي محتاج خدمة مدفوعة. الزر موجود، والشغل هيبدأ أول ما محمد يقرر.'); }
+      if (a === 'hint') { aiAsk(); }
       if (a === 'more') $('#edMenu').classList.toggle('on');
       if (a === 'conback') cons.classList.remove('on');
       if (a === 'conmore') { out.innerHTML = ''; }
