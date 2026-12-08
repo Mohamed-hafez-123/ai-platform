@@ -322,7 +322,8 @@ export default async function handler(req, res) {
   // Guard against invented citation numbers: a [7] with six sources is a wrong reference, so drop it.
   const maxCite = sources.length;
   // Handles grouped citations like [1, 3, 4] too: a single-number regex let those through unchecked.
-  const safe = cleanAnswer(String(reply).replace(/\[(\d+(?:\s*[,،]\s*\d+)*)\]/g, (m, inner) => {
+  // let مش const: safe بيتعاد إسناده تحت في فرعي «مفيش إنترنت» والرد الاعتذاري — const كان بيرمي TypeError
+  let safe = cleanAnswer(String(reply).replace(/\[(\d+(?:\s*[,،]\s*\d+)*)\]/g, (m, inner) => {
     const keep = inner.split(/\s*[,،]\s*/).map(Number).filter(n => n >= 1 && n <= maxCite);
     return keep.length ? '[' + keep.join(', ') + ']' : '';
   }));

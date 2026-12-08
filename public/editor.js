@@ -106,12 +106,14 @@
     --ed-mute:#9AA3BF;--ed-acc:#5F17F4;--ed-acc-h:#4C11C9;--ed-acc-soft:#2F2C51;--ed-acc2:#2F2C51;
     --ed-code:#010101;--ed-r:12px}
   /* ---------- الشريط العلوي: هوية + اللغة + Save/Run ---------- */
-  .ed-top{display:flex;align-items:center;gap:10px;background:var(--ed-panel);border-bottom:1px solid var(--ed-line);padding:0 12px;height:54px;flex:0 0 54px;box-sizing:border-box}
+  .ed-top{display:flex;align-items:center;gap:10px;background:var(--ed-panel);border-bottom:1px solid var(--ed-line);padding:0 12px 0 60px;height:54px;flex:0 0 54px;box-sizing:border-box}
   .ed-brand{display:flex;align-items:center;gap:9px;min-width:0;flex:0 0 auto}
-  .ed-brand svg{width:25px;height:25px;display:block;color:#8B5CFF}
+  .ed-brand svg{width:26px;height:26px;display:block;color:#8B5CFF}
   .ed-brand b{font:600 15px system-ui,-apple-system,'Segoe UI',sans-serif;color:#FBFAFF;white-space:nowrap}
   .ed-lang{margin-inline:auto;display:flex;align-items:center;gap:8px;background:var(--ed-panel2);border:1px solid var(--ed-line2);border-radius:10px;padding:7px 12px;color:#E9EDF2;font:13px system-ui,sans-serif;cursor:pointer}
   .ed-lang svg{width:13px;height:13px;display:block;opacity:.65;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
+  .ed-lang .fi{width:16px;height:16px;flex:0 0 16px;display:inline-flex;align-items:center;justify-content:center;background:transparent;border:0;box-shadow:none}
+  .ed-lang .fi svg{width:16px;height:16px;opacity:1;fill:initial;stroke:none}
   .ed-acts{display:flex;align-items:center;gap:8px;flex:0 0 auto}
   .ed-save,.ed-runbtn{display:flex;align-items:center;gap:7px;border-radius:10px;font:600 13px system-ui,sans-serif;cursor:pointer;padding:9px 13px}
   .ed-save{background:var(--ed-panel2);border:1px solid var(--ed-line2);color:#E9EDF2}
@@ -183,6 +185,7 @@
   .ed-con-out{flex:1;overflow:auto;padding:8px 12px;color:#E9EDF2;font-size:13px;line-height:1.6;white-space:pre-wrap;word-break:break-word;min-height:0}
   .ed-con-out .err{color:#ff8f8f}
   .ed-con-out .note{color:#7BE3A6}
+  .ed-con-out .ok{color:#7BE3A6}
   .ed-con-out .dbg{color:#8E8B9C}
   /* اللي المستخدم كتبه بنفسه (input) بلون أزرق، مش نفس لون مخرجات البرنامج */
   .ed-con-out .in{color:#7FB3F2}
@@ -262,7 +265,7 @@
     .ed-main{border:1px solid var(--ed-line);border-radius:var(--ed-r);overflow:hidden;background:var(--ed-panel)}
     .ed-resize{display:block}
     .ed-preview{display:flex;flex:1 1 0;min-width:0;border:1px solid var(--ed-line);border-radius:var(--ed-r);overflow:hidden}
-    .ed-console{display:flex;flex:0 0 148px;border:1px solid var(--ed-line);border-radius:var(--ed-r);overflow:hidden}
+    .ed-console{display:flex;flex:0 0 71px;border:1px solid var(--ed-line);border-radius:var(--ed-r);overflow:hidden}
     /* الكود مش بيلتف على الشاشات الكبيرة: السطر الطويل بيتزحلق أفقيًا زي أي محرر حقيقي. */
     .CodeMirror pre.CodeMirror-line,.CodeMirror pre.CodeMirror-line-like{white-space:pre;word-break:normal}
   }
@@ -522,11 +525,11 @@
     root.innerHTML =
       '<style>' + CSS + '</style>' +
       '<div class="ed-top">' +
-      '<div class="ed-brand"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 7 4.5 12 9 17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M15 7l4.5 5-4.5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><b>Code Editor</b></div>' +
-      '<button type="button" class="ed-lang" data-a="lang" aria-label="اللغة"><span id="edLangName">Python</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>' +
+      '<div class="ed-brand"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 7 4.5 12 9 17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M15 7l4.5 5-4.5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M13.6 5.5 10.4 18.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><b>Code Editor</b></div>' +
+      '<button type="button" class="ed-lang" data-a="lang" aria-label="اللغة"><span class="fi" id="edTopLangIco"><svg viewBox="0 0 24 24" aria-hidden="true" style="width:16px;height:16px;display:block"><path fill="#3776AB" d="M11.9 2.2c-1.9 0-3.3.3-3.3 2.3v1.9h5v.9H6.5C4.5 7.3 3.8 8.9 3.8 10.8s.7 3.4 2.7 3.4h1.5v-2.2c0-1.9 1.2-3 3.1-3h3.2c1.6 0 2.7-1 2.7-2.7V4.5c0-1.4-1.7-2.3-3.6-2.3z"/><path fill="#FFD43B" d="M12.1 21.8c1.9 0 3.3-.3 3.3-2.3v-1.9h-5v-.9h7.1c2 0 2.7-1.6 2.7-3.5s-.7-3.4-2.7-3.4h-1.5v2.2c0 1.9-1.2 3-3.1 3H9.7c-1.6 0-2.7 1-2.7 2.7v1.8c0 1.4 1.7 2.3 3.6 2.3z"/></svg></span><span id="edLangName">Python</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>' +
       '<div class="ed-acts">' +
       '<span class="ed-savestate" id="edSaveState"></span>' +
-      '<button type="button" class="ed-save" data-a="save"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v10m0 0 4-4m-4 4-4-4"/><path d="M5 19h14"/></svg>Save</button>' +
+      '<button type="button" class="ed-save" data-a="save"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4.8h11.2L20 8.6V19.2H5z"/><path d="M9 4.8v4.6h6V4.8"/><path d="M9 19.2v-5.6h6v5.6"/></svg>Save</button>' +
       '<button type="button" class="ed-runbtn" data-a="run"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5l11 7-11 7z" fill="currentColor" stroke="none"/></svg>Run</button>' +
       '<button type="button" class="ed-ic" data-a="more" aria-label="المزيد">⋯</button>' +
       '<button type="button" class="ed-ic ed-mob" data-a="console" aria-label="النتيجة"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4.5" width="18" height="15" rx="2.5"/><path d="M7 10l2.5 2.5L7 15"/><path d="M12.5 15h4"/></svg></button>' +
@@ -920,11 +923,11 @@
       if (!el) return;
       const errs = out.querySelectorAll('.err').length;
       const notes = Array.prototype.slice.call(out.querySelectorAll('.note'));
-      const okNote = notes.some(function (d) { return d.textContent.indexOf('\u2713') === 0; });
+      const okNote = notes.some(function (d) { return d.textContent.indexOf('\u2713') === 0; }) || !!out.querySelector('.out.ok');
       const anyRun = out.children.length > 0;
-      el.hidden = !anyRun;
+      el.hidden = !anyRun || okNote; // سطر النجاح في المرجع واحد بس: نوت أخضر من غير شريط حالة فوقه
       el.className = 'ed-status' + (errs ? ' bad' : okNote ? ' ok' : '');
-      el.textContent = errs ? '\u2716 التنفيذ وقف بخطأ — التفاصيل في Errors.' : okNote ? '\u2713 خلص التنفيذ بنجاح.' : '\u25B6 جاري التشغيل…';
+      el.textContent = errs ? '\u2716 Execution stopped with an error — details in Errors.' : okNote ? '\u2713 Execution completed successfully!' : '\u25B6 Running…';
     }
     function updateEmpty() {
       const emp = $('#edEmpty');
@@ -959,6 +962,8 @@
     }
     function mFinish() {
       if (out.querySelector('.ed-mfin')) return;
+      // على الديسكتوب المرجع مالوش [Program finished] — السطر ده للموبايل بس.
+      if (window.innerWidth >= 720) return;
       const d = document.createElement('div');
       d.className = 'ed-mfin out';
       d.innerHTML = '[Program finished] <span class="ed-cur"></span>';
@@ -1017,7 +1022,7 @@
       const openNames = {};
       tabs.forEach(function (t) { openNames[t.name] = 1; });
       const curName = tabs[active] ? tabs[active].name : '';
-      let html = '<div class="ed-tree-h"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7.5A2.5 2.5 0 0 1 5.5 5h3.2c.6 0 1.2.2 1.6.6L12 7h6.5A2.5 2.5 0 0 1 21 9.5v7A2.5 2.5 0 0 1 18.5 19h-13A2.5 2.5 0 0 1 3 16.5z"/></svg><span>' + escH(projName || (files.length ? 'المشروع' : 'الملفات المفتوحة')) + '</span><button type="button" class="ed-tree-x" data-a="toggletree" aria-label="اطوِ الشجرة" title="اطوِ الشجرة">‹</button></div><div class="ed-tree">';
+      let html = '<div class="ed-tree-h"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7.5A2.5 2.5 0 0 1 5.5 5h3.2c.6 0 1.2.2 1.6.6L12 7h6.5A2.5 2.5 0 0 1 21 9.5v7A2.5 2.5 0 0 1 18.5 19h-13A2.5 2.5 0 0 1 3 16.5z"/></svg><span>' + escH(projName || (files.length ? 'MyProject' : 'الملفات المفتوحة')) + '</span><button type="button" class="ed-tree-x" data-a="toggletree" aria-label="اطوِ الشجرة" title="اطوِ الشجرة">‹</button></div><div class="ed-tree">';
       function walk(nodes, lv) {
         nodes.forEach(function (n) {
           if (n.dir) {
@@ -1528,7 +1533,7 @@
     }
     async function runPy(code) {
       const nm = (tabs[active] && tabs[active].name) || 'main.py';
-      if (window.innerWidth >= 720) say('▶ ' + nm + ' ...');
+      // الديسكتوب زي المرجع: مفيش سطر «src/main.py ...» قبل التشغيل — سطر النتيجة بس.
       try {
         if (!window.__pyodide) {
           note('بيحمّل بيئة بايثون (~10 ميجا) أول مرة… بعد كده بتفضل جاهزة.');
@@ -1550,7 +1555,9 @@
         } catch (e) {}
         await ensurePyPackages(code);
         await window.__pyodide.runPythonAsync(code);
-        note('✓ خلص.');
+        if (window.innerWidth < 720) note('✓ خلص.');
+        // الديسكتوب زي المرجع: سطر أخضر واحد في التيرمنال، من غير شريط حالة فوقه
+        else { const okd = document.createElement('div'); okd.className = 'out ok'; okd.textContent = '✓ Execution completed successfully!'; out.appendChild(okd); updateEmpty(); }
       } catch (e) {
         const msg = String((e && e.message) || e);
         say('✖ ' + msg, true);
