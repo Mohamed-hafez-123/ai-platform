@@ -168,6 +168,14 @@ window.__katexReady = () => { try { if ($('#send').classList.contains('stop')) r
 // markdown
 // أرقام عربية-هندية في أي جملة عربية: اللوحة كانت بتخلط «3» اللاتيني مع «١٠» العربي في نفس السطر.
 function arNum(n) { try { return Number(n || 0).toLocaleString('ar-EG'); } catch (e) { return String(n); } }
+// الموديل بيعصى التعليمات وبيسيب اعتذار فوق ٦ لينكات. فالفقاعة نفسها بتتعرض من المصادر لو ده حصل.
+const APOLOGY = /(عذرا|عذرًا|لا توجد لدي|لا أملك معلومات|لا أملك أي معلومات|لا يمكنني|لا أستطيع الوصول|مفيش معلومات|مش قادر|لا أستطيع تقديم)/;
+function fixApology(text, sources) {
+  const t = String(text == null ? '' : text);
+  const list = (sources || []).slice(0, 6);
+  if (!list.length || !APOLOGY.test(t)) return t;
+  return 'دي أهم اللي وصلني دلوقتي:\n' + list.map((s, i) => (i + 1) + '. [' + String(s.title || 'مصدر').replace(/[\[\]]/g, '') + '](' + String(s.url || '') + ')').join('\n');
+}
 function md(src) {
   src = src == null ? '' : String(src);
   const blocks = [], maths = [];
@@ -499,7 +507,7 @@ async function send(opts) {
       if (/^application\/json/.test(res.headers.get('content-type') || '')) {
         const r = await res.json();
         const answered = () => cur.msgs.some(x => x && x.answers === userMsg.id);
-        if (cur.req === reqId && !answered()) { const at = cur.msgs.indexOf(userMsg); cur.msgs.splice(at + 1, 0, { id: uid(), role: 'assistant', content: r.reply || r.error || 'حصل خطأ، جرب تاني.', sources: r.sources, checked: r.sourcesAll || [], searched: !!webOn, ts: Date.now(), answers: userMsg.id }); }
+        if (cur.req === reqId && !answered()) { const at = cur.msgs.indexOf(userMsg); cur.msgs.splice(at + 1, 0, { id: uid(), role: 'assistant', content: fixApology(r.reply || r.error || 'حصل خطأ، جرب تاني.', r.sources), sources: r.sources, checked: r.sourcesAll || [], searched: !!webOn, ts: Date.now(), answers: userMsg.id }); }
       } else {
         const rd = res.body.getReader(), dec = new TextDecoder(); let buf = '', err = '';
         // A reply for an older request must never touch this conversation any more.
@@ -520,7 +528,7 @@ async function send(opts) {
             let o; try { o = JSON.parse(line); } catch { continue; }
             if (o.t === 'd') { if (stale()) continue; m.content += o.v; paint(); }
             else if (o.t === 'r') { if (stale()) continue; m.content = ''; paint(); }   // the server is retrying: start the bubble clean
-            else if (o.t === 'end') { m.sources = o.sources || []; m.checked = o.sourcesAll || []; } else if (o.t === 'err') err = o.v;
+            else if (o.t === 'end') { m.sources = o.sources || []; m.checked = o.sourcesAll || []; m.content = fixApology(m.content, m.sources); } else if (o.t === 'err') err = o.v;
           }
         }
         m.searched = !!webOn;

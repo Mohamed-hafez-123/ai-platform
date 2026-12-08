@@ -336,6 +336,11 @@ export default async function handler(req, res) {
       : 'مش لاقي حاجة حديثة أوثِق فيها عن ده دلوقتي. جرّب تسأل بطريقة تانية.';
   }
   const shownOut = shownForUser(safe);
+  // الموديل بيعصى التعليمات أحيانًا، فلو فيه مصادر والرد اعتذار بنبني الرد من عناوين المصادر نفسها.
+  const APOLOGY = /(عذرا|عذرًا|لا توجد لدي|لا أملك معلومات|لا أملك أي معلومات|لا يمكنني|لا أستطيع الوصول|مفيش معلومات|مش قادر|لا أستطيع تقديم)/;
+  if (shownOut.length && APOLOGY.test(safe)) {
+    safe = 'دي أهم اللي وصلني دلوقتي:\n' + shownOut.slice(0, 6).map((s, i) => (i + 1) + '. ' + String(s.title || 'مصدر')).join('\n');
+  }
   if (debug) trace.push('src:' + sources.length + ':shown:' + shown.length);
   res.json({ reply: safe.trim() ? safe : EMPTY_ANSWER, sources: shownOut.map(({ extract, ...r }) => r), sourcesAll: sources.map(({ extract, ...r }) => r), ...(debug ? { trace } : {}) });
 }
