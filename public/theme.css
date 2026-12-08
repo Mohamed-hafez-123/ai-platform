@@ -155,8 +155,8 @@ body.tabs-on .bar{display:none}
 .iact{display:flex;gap:8px;margin-top:8px}.iact button{flex:1;padding:10px;border-radius:12px;border:1px solid var(--line);background:var(--glass2);color:var(--text)}
 .gal{display:grid;grid-template-columns:1fr 1fr;gap:8px}.gal img{width:100%;border-radius:12px;aspect-ratio:1;object-fit:cover}
 #zoom img{max-width:100%;max-height:90vh;border-radius:12px}
-@media(min-width:801px){#tabs{display:none!important}}
-@media(min-width:801px){#scrim{display:none}}
+@media(min-width:1025px){#tabs{display:none!important}}
+@media(min-width:1025px){#scrim{display:none}}
 *{scrollbar-width:thin;scrollbar-color:#332f45 transparent}
 #scroll{scrollbar-width:none}
 main{position:relative}
@@ -188,7 +188,7 @@ header{padding:max(20px,calc(env(safe-area-inset-top) + 8px)) 14px 20px}
 .hbrand small{max-width:190px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .foot{padding:10px 0 14px;font-size:var(--fs-sm)}
 /* drawer: closed drawer must not take focus */
-@media(max-width:800px){
+@media(max-width:1024px){
   aside{transform:translateX(100%);visibility:hidden;transition:transform .25s,visibility .25s}
   aside.open{transform:none;visibility:visible}
 }

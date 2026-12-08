@@ -16,7 +16,7 @@ export const config = { maxDuration: 60, api: { bodyParser: { sizeLimit: '4mb' }
 export default async function handler(req, res) {
   if (!cors(req, res)) return;
   if (req.method !== 'POST') return res.status(405).json({ error: 'POST only' });
-  const { messages = [], useSearch = false, fileText = '', image = '', debug = false, stream = false, memory = [], persona = '', style = '', mode = '', focus = false, feedback = [], tool = false } = req.body || {};
+  const { messages = [], useSearch = false, allSources = false, fileText = '', image = '', debug = false, stream = false, memory = [], persona = '', style = '', mode = '', focus = false, feedback = [], tool = false } = req.body || {};
   // An empty request used to buy a full model call and a counter tick. Nothing to answer means
   // nothing to spend: answer it here, before the limiter and before the model.
   const hasText = Array.isArray(messages) && messages.some(m => String((m && m.content) || '').trim());
@@ -254,7 +254,7 @@ export default async function handler(req, res) {
     }
     if (!full) w({ t: 'err', v: hasImage ? 'تحليل الصور مش متاح دلوقتي. جرب بعد دقيقة.' : BUSY_MSG });
     else if (!shown.trim()) w({ t: 'd', v: EMPTY_ANSWER });   // the whole answer was a search-status line
-    if (full) w({ t: 'end', sources: shownSources(full).map(({ extract, ...r }) => r) });
+    if (full) w({ t: 'end', sources: shownSources(full).map(({ extract, ...r }) => r), ...(allSources ? { sourcesAll: sources.map(({ extract, ...r }) => r) } : {}) });
     if (debug) w({ t: 'trace', v: trace });
     return res.end();
   }
@@ -267,5 +267,5 @@ export default async function handler(req, res) {
     const keep = inner.split(/\s*[,،]\s*/).map(Number).filter(n => n >= 1 && n <= maxCite);
     return keep.length ? '[' + keep.join(', ') + ']' : '';
   }));
-  res.json({ reply: safe.trim() ? safe : EMPTY_ANSWER, sources: shownSources(safe).map(({ extract, ...r }) => r), ...(debug ? { trace } : {}) });
+  res.json({ reply: safe.trim() ? safe : EMPTY_ANSWER, sources: shownSources(safe).map(({ extract, ...r }) => r), ...(allSources ? { sourcesAll: sources.map(({ extract, ...r }) => r) } : {}), ...(debug ? { trace } : {}) });
 }

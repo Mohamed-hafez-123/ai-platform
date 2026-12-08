@@ -27,8 +27,22 @@
     return j;
   };
   const askAI = async (q, search) => {
-    const j = await post('/api/chat', { messages: [{ role: 'user', content: q }], useSearch: !!search, stream: false });
-    return { reply: String(j.reply || ''), sources: Array.isArray(j.sources) ? j.sources : [] };
+    const j = await post('/api/chat', { messages: [{ role: 'user', content: q }], useSearch: !!search, stream: false, allSources: true });
+    return { reply: String(j.reply || ''), sources: Array.isArray(j.sources) ? j.sources : [], checked: Array.isArray(j.sourcesAll) ? j.sourcesAll : [] };
+  };
+  // A link the answer never cites is still worth showing next to a research answer, as long as it is
+  // labelled as what was checked rather than as what backs the text. Empty stays a clear sentence,
+  // never a blank box.
+  const paintSources = (el, r) => {
+    const box = $(el);
+    if (!box) return '';
+    if (r.sources.length) { box.innerHTML = srcList(r.sources); return 'خلص — ' + r.sources.length + ' مصدر.'; }
+    if (r.checked.length) {
+      box.innerHTML = '<div class="hint" style="margin-bottom:6px">الرد ده مجاش باستشهاد من المحرك، دي المصادر اللي اتفحصت فعلًا:</div>' + srcList(r.checked);
+      return 'خلص — ' + r.checked.length + ' مصدر اتفحص، من غير استشهاد.';
+    }
+    box.innerHTML = '<div class="hint">السؤال ده مجابش مصادر من البحث، فالإجابة من معرفة المحرك.</div>';
+    return 'خلص.';
   };
   const srcList = (sources) => (sources || []).map(function (s, i) {
     const t = esc(s.title || s.url || 'مصدر');
@@ -76,10 +90,9 @@
         try {
           const r = await askAI(q, true);
           brief = r.reply;
-          sources = r.sources;
+          sources = r.sources.length ? r.sources : r.checked;
           $('#rsOut').innerHTML = '<div style="white-space:pre-wrap;font-size:13px;line-height:1.8">' + esc(brief) + '</div>';
-          $('#rsSrc').innerHTML = sources.length ? srcList(sources) : 'المحرك مجابش مصادر في الرد ده.';
-          say('#rsMsg', sources.length ? 'خلص — ' + sources.length + ' مصدر.' : 'خلص.');
+          say('#rsMsg', paintSources('#rsSrc', r));
         } catch (e) {
           say('#rsMsg', LIVE + ' (' + e.message + ')');
         }
@@ -205,13 +218,13 @@
         say('#wrMsg', 'بيدوّر…');
         say('#wrOut', '…');
         try {
-          const r = await askAI(q + '\nجاوب باختصار (٥–٨ أسطر) بمصادر مرقّمة [1] [2].', true);
+          const r = await askAI(q + '\nجاوب باختصار (٥–٨ أسطر) واذكر رقم المصدر [1] [2] بعد كل معلومة.', true);
           $('#wrOut').innerHTML = '<div style="white-space:pre-wrap;font-size:13px;line-height:1.8">' + esc(r.reply) + '</div>';
-          $('#wrSrc').innerHTML = r.sources.length ? srcList(r.sources) : 'مفيش مصادر في الرد.';
+          const msg = paintSources('#wrSrc', r);
           hist = [q].concat(hist.filter(function (x) { return x !== q; })).slice(0, 20);
           store.set(KEY, hist);
           paintHist();
-          say('#wrMsg', r.sources.length ? 'خلص — ' + r.sources.length + ' مصدر.' : 'خلص.');
+          say('#wrMsg', msg);
         } catch (e) {
           say('#wrOut', '—');
           say('#wrMsg', LIVE + ' (' + e.message + ')');

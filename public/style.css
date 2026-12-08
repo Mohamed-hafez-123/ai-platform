@@ -73,7 +73,7 @@ header .title{flex:1;text-align:center;font-weight:500;overflow:hidden;text-over
 .filechip button{border:0;background:none;color:var(--mute)}
 .foot{text-align:center;color:var(--mute);font-size:var(--fs-sm);padding:6px 0 0}
 #scrim{display:none}
-@media(max-width:800px){
+@media(max-width:1024px){
  #menu{display:block}
  aside{position:fixed;inset-block:0;inset-inline-start:0;z-index:20;width:82%;max-width:320px;transform:translateX(100%);box-shadow:var(--shadow)}
  aside.open{transform:none}
@@ -161,7 +161,7 @@ header .title{flex:1;text-align:center;font-weight:500;overflow:hidden;text-over
 .mi{display:flex;align-items:center;gap:12px;padding:11px 14px;border:0;background:none;color:var(--text);font:inherit;font-size:16px;border-radius:var(--r-md);cursor:pointer;text-align:start;width:100%}
 .mi:hover{background:var(--panel2)}.mi.on{background:var(--accent);color:#fff}
 .mi span{flex:1}
-@media(max-width:800px){.composer-wrap{padding:0 10px calc(8px + env(safe-area-inset-bottom))}#welcome h1{font-size:22px}}
+@media(max-width:1024px){.composer-wrap{padding:0 10px calc(8px + env(safe-area-inset-bottom))}#welcome h1{font-size:22px}}
 
 .modal-box input[type=email],.modal-box input[type=password]{background:transparent;border:1px solid var(--border,#2a2d35);border-radius:var(--r-sm);color:inherit;padding:11px;font:inherit}
 .auth-oauth{width:100%}.auth-or{text-align:center;opacity:.6;font-size:var(--fs-sm)}.auth-row{display:flex;gap:8px}.auth-row button{flex:1}
