@@ -204,6 +204,8 @@ function bubbleHTML(m) {
   if (m.content == null && !m.img) return '<div class="md">تعذر عرض هذه الرسالة.</div>';
   let h = `<div class="md">${md(m.content)}</div>`;
   if (m.sources?.length) h += `<p class="hint">المصادر (${m.sources.length})</p><div class="sources">` + m.sources.map((s, i) => `<a class="src" target="_blank" rel="noopener" href="${esc(s.url)}">[${i + 1}] ${esc(s.title)}</a>`).join('') + '</div>';
+  // The search verified these pages but the reply did not cite them. Saying so beats an empty panel.
+  else if (m.checked?.length) h += `<p class="hint">الصفحات اللي البحث فحصها (${m.checked.length}) — الرد مش مستشهد بيها</p><div class="sources">` + m.checked.slice(0, 4).map((s, i) => `<a class="src" target="_blank" rel="noopener" href="${esc(s.url)}">[${i + 1}] ${esc(s.title)}</a>`).join('') + '</div>';
   // No "I searched and found nothing" line: a normal answer is just an answer. Sources, when a
   // search really ran and found something, still show under the reply.
   return h;
@@ -444,7 +446,7 @@ async function send(opts) {
       if (/^application\/json/.test(res.headers.get('content-type') || '')) {
         const r = await res.json();
         const answered = () => cur.msgs.some(x => x && x.answers === userMsg.id);
-        if (cur.req === reqId && !answered()) { const at = cur.msgs.indexOf(userMsg); cur.msgs.splice(at + 1, 0, { id: uid(), role: 'assistant', content: r.reply || r.error || 'حصل خطأ، جرب تاني.', sources: r.sources, searched: !!webOn, ts: Date.now(), answers: userMsg.id }); }
+        if (cur.req === reqId && !answered()) { const at = cur.msgs.indexOf(userMsg); cur.msgs.splice(at + 1, 0, { id: uid(), role: 'assistant', content: r.reply || r.error || 'حصل خطأ، جرب تاني.', sources: r.sources, checked: r.sourcesAll || [], searched: !!webOn, ts: Date.now(), answers: userMsg.id }); }
       } else {
         const rd = res.body.getReader(), dec = new TextDecoder(); let buf = '', err = '';
         // A reply for an older request must never touch this conversation any more.
@@ -465,7 +467,7 @@ async function send(opts) {
             let o; try { o = JSON.parse(line); } catch { continue; }
             if (o.t === 'd') { if (stale()) continue; m.content += o.v; paint(); }
             else if (o.t === 'r') { if (stale()) continue; m.content = ''; paint(); }   // the server is retrying: start the bubble clean
-            else if (o.t === 'end') m.sources = o.sources || []; else if (o.t === 'err') err = o.v;
+            else if (o.t === 'end') { m.sources = o.sources || []; m.checked = o.sourcesAll || []; } else if (o.t === 'err') err = o.v;
           }
         }
         m.searched = !!webOn;

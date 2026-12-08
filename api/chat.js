@@ -146,7 +146,9 @@ export default async function handler(req, res) {
           // page whose title carries the question's own Latin name.
           try {
             const pages = (await searchPages({ goal: q, raw: q, searchRich })).pages || [];
-            const latin = (q.match(/[A-Za-z][A-Za-z0-9.+#-]{1,}/g) || []).map(t => t.toLowerCase().replace(/[.]+$/, ''));
+            // «Node.js» is two words to the index: split on dots so the title «Node.js» matches.
+            const latin = [...new Set((q.match(/[A-Za-z][A-Za-z0-9.+#-]{1,}/g) || [])
+              .flatMap(t => t.toLowerCase().split(/[.+#-]+/)).filter(t => t.length >= 2))];
             const rescued = pages.map(o => ({ title: o.title, text: o.extract, body: o.extract, url: o.url, published: null, reliability: 3, score: 0.5, src: 'wikipedia' }))
               .filter(h => { const key = topicKey(h.title); return latin.some(t => t.length >= 2 && key.includes(t)) || terms.filter(w => key.includes(w)).length >= need; });
             trace.push('rescue:pages=' + pages.length + ':latin=' + latin.join('+') + ':terms=' + terms.slice(0, 6).join('+') + ':kept=' + rescued.length);
@@ -273,7 +275,9 @@ export default async function handler(req, res) {
     }
     if (!full) w({ t: 'err', v: hasImage ? 'تحليل الصور مش متاح دلوقتي. جرب بعد دقيقة.' : BUSY_MSG });
     else if (!shown.trim()) w({ t: 'd', v: EMPTY_ANSWER });   // the whole answer was a search-status line
-    if (full) w({ t: 'end', sources: shownSources(full).map(({ extract, ...r }) => r), ...(allSources ? { sourcesAll: sources.map(({ extract, ...r }) => r) } : {}) });
+    // sources = what the answer cited; sourcesAll = what the search verified. A small model forgets
+    // to cite often, and then a user who asked for sources saw an empty panel.
+    if (full) w({ t: 'end', sources: shownSources(full).map(({ extract, ...r }) => r), sourcesAll: sources.map(({ extract, ...r }) => r) });
     if (debug) w({ t: 'trace', v: trace });
     return res.end();
   }
@@ -288,5 +292,5 @@ export default async function handler(req, res) {
   }));
   const shown = shownSources(safe);
   if (debug) trace.push('src:' + sources.length + ':shown:' + shown.length);
-  res.json({ reply: safe.trim() ? safe : EMPTY_ANSWER, sources: shown.map(({ extract, ...r }) => r), ...(allSources ? { sourcesAll: sources.map(({ extract, ...r }) => r) } : {}), ...(debug ? { trace } : {}) });
+  res.json({ reply: safe.trim() ? safe : EMPTY_ANSWER, sources: shown.map(({ extract, ...r }) => r), sourcesAll: sources.map(({ extract, ...r }) => r), ...(debug ? { trace } : {}) });
 }
