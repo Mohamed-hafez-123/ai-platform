@@ -11,6 +11,20 @@ import types
 
 from js import window
 
+
+def _css(c):
+    """لون turtle بأي صيغة: اسم، hex، أو (r,g,b) سواء من 0 لـ1 أو من 0 لـ255."""
+    if isinstance(c, (list, tuple)):
+        if len(c) >= 3:
+            v = [float(x) for x in list(c)[:3]]
+            if max(v) > 1.0:
+                v = [x / 255.0 for x in v]
+            v = [max(0.0, min(1.0, x)) for x in v]
+            return 'rgb(%d,%d,%d)' % (round(v[0] * 255), round(v[1] * 255), round(v[2] * 255))
+        if len(c) == 2:
+            return _css(c[0])
+    return str(c)
+
 _mod = types.ModuleType('turtle')
 
 
@@ -49,7 +63,7 @@ class Turtle:
 
     def _apply(self):
         self.g.lineWidth = self.w
-        self.g.strokeStyle = self.col
+        self.g.strokeStyle = _css(self.col)
         self.g.lineCap = 'round'
         self.g.lineJoin = 'round'
 
@@ -150,11 +164,24 @@ class Turtle:
             return self.col
         self.user_col = True
         if a:
-            self.col = c
-            self.fill = a[0]
+            # color(r, g, b) بأرقام، أو color(pen, fill) بلونين
+            nums = (c,) + a
+            if len(nums) == 3 and all(isinstance(x, (int, float)) for x in nums):
+                self.col = _css(nums)
+                self.fill = self.col
+            else:
+                self.col = c
+                self.fill = a[0]
         elif isinstance(c, (list, tuple)):
-            self.col = c[0]
-            self.fill = c[-1]
+            if len(c) == 3:
+                self.col = _css(c)
+                self.fill = self.col
+            elif len(c) == 2:
+                self.col = c[0]
+                self.fill = c[1]
+            else:
+                self.col = c
+                self.fill = c
         else:
             self.col = c
             self.fill = c
@@ -184,7 +211,7 @@ class Turtle:
         for p in pts[1:]:
             self.g.lineTo(p[0], p[1])
         self.g.closePath()
-        self.g.fillStyle = self.fill
+        self.g.fillStyle = _css(self.fill)
         self.g.fill()
 
     def circle(self, r, steps=None):
@@ -201,12 +228,12 @@ class Turtle:
         p = self._px()
         self.g.beginPath()
         self.g.arc(p[0], p[1], float(size) / 2.0, 0, 2 * math.pi)
-        self.g.fillStyle = a[0] if a else self.col
+        self.g.fillStyle = _css(a[0]) if a else _css(self.col)
         self.g.fill()
 
     def write(self, txt, *a, **k):
         p = self._px()
-        self.g.fillStyle = self.col
+        self.g.fillStyle = _css(self.col)
         self.g.font = '14px system-ui, sans-serif'
         self.g.fillText(str(txt), p[0], p[1])
 
@@ -278,7 +305,7 @@ class Turtle:
     def bgcolor(self, c=None):
         if c is None:
             return self.cv.style.background
-        self.cv.style.background = str(c)
+        self.cv.style.background = _css(c)
         self.g.clearRect(0, 0, self.cv.width, self.cv.height)
 
 

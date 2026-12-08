@@ -830,7 +830,7 @@
     // projectId لازم يتعدى: من غيره كل المشاريع بتشارك نفس مفتاح المسودة ed.auto.local،
     // فتبويبات مشروع تظهر جوه مشروع تاني.
     const _pid = projCur != null ? String(projCur) : null;
-    window.editorOpen({ files: files, projectId: _pid });
+    window.editorOpen({ files: files, projectId: _pid, projectName: (($('#pdt') && $('#pdt').textContent) || '').trim() });
     return true;
   };
   // القايمة دي بتترسم من اللي راجع من السيرفر بعد أي كتابة، مش من نسخة قديمة في الذاكرة:

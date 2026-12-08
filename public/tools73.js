@@ -66,16 +66,32 @@
   // A link the answer never cites is still worth showing next to a research answer, as long as it is
   // labelled as what was checked rather than as what backs the text. Empty stays a clear sentence,
   // never a blank box.
+  // مفيش مصادر خالص ← قسم المصادر بيتشال من الصفحة بدل ما يفضل ظاهر ومكتوب جواه «مفيش مصادر»،
+  // عشان القارئ مايشوفش صندوق فاضي ولا يستنتج إن فيه مصادر متخبية.
   const paintSources = (el, r) => {
     const box = $(el);
     if (!box) return '';
-    if (r.sources.length) { box.innerHTML = srcList(r.sources); return 'خلص — ' + r.sources.length + ' مصدر.'; }
+    const sect = box.closest ? box.closest('.pbox') : null;
+    const show = () => { if (sect) sect.style.display = ''; };
+    const hide = () => { if (sect) sect.style.display = 'none'; };
+    if (r.sources.length) { show(); box.innerHTML = srcList(r.sources); return 'خلص — ' + r.sources.length + ' مصدر.'; }
     if (r.checked.length) {
+      show();
       box.innerHTML = '<div class="hint" style="margin-bottom:6px">الرد ده مجاش باستشهاد من المحرك، دي المصادر اللي اتفحصت فعلًا:</div>' + srcList(r.checked);
       return 'خلص — ' + r.checked.length + ' مصدر اتفحص، من غير استشهاد.';
     }
-    box.innerHTML = '<div class="hint">السؤال ده مجابش مصادر من البحث، فالإجابة من معرفة المحرك.</div>';
-    return 'خلص.';
+    hide();
+    box.innerHTML = '';
+    return 'خلص — من غير مصادر.';
+  };
+  // علامة [n] في النص لازم تشاور على مصدر موجود فعلًا في القايمة اللي بتتعرض.
+  // لو مفيش مصادر، العلامات بتتشال خالص — قراءة [1] جنب «مفيش مصادر» بتوهم القارئ بمصدر مش موجود.
+  const cleanCites = (text, sources) => {
+    const max = (sources || []).length;
+    return String(text || '').replace(/\s*\[(\d{1,2})\]/g, function (m, n) {
+      const k = Number(n);
+      return k >= 1 && k <= max ? m : '';
+    }).replace(/[ \t]{2,}/g, ' ');
   };
   const srcList = (sources) => (sources || []).map(function (s, i) {
     const t = esc(s.title || s.url || 'مصدر');
@@ -123,10 +139,10 @@
         try {
           const r = await askAI(q, true, function (t) {
             if (!t) return;
-            $('#rsOut').innerHTML = '<div style="white-space:pre-wrap;font-size:13px;line-height:1.8">' + esc(t) + '</div>';
+            $('#rsOut').innerHTML = '<div style="white-space:pre-wrap;font-size:13px;line-height:1.8">' + esc(cleanCites(t, [])) + '</div>';
             say('#rsMsg', 'بيكتب الموجز…');
           });
-          brief = r.reply;
+          brief = cleanCites(r.reply, r.sources);
           sources = r.sources.length ? r.sources : r.checked;
           $('#rsOut').innerHTML = '<div style="white-space:pre-wrap;font-size:13px;line-height:1.8">' + esc(brief) + '</div>';
           say('#rsMsg', paintSources('#rsSrc', r));
@@ -259,10 +275,10 @@
         try {
           const r = await askAI(q + '\nجاوب باختصار (٥–٨ أسطر) واذكر رقم المصدر [1] [2] بعد كل معلومة.', true, function (t) {
             if (!t) return;
-            $('#wrOut').innerHTML = '<div style="white-space:pre-wrap;font-size:13px;line-height:1.8">' + esc(t) + '</div>';
+            $('#wrOut').innerHTML = '<div style="white-space:pre-wrap;font-size:13px;line-height:1.8">' + esc(cleanCites(t, [])) + '</div>';
             say('#wrMsg', 'بيكتب…');
           });
-          $('#wrOut').innerHTML = '<div style="white-space:pre-wrap;font-size:13px;line-height:1.8">' + esc(r.reply) + '</div>';
+          $('#wrOut').innerHTML = '<div style="white-space:pre-wrap;font-size:13px;line-height:1.8">' + esc(cleanCites(r.reply, r.sources)) + '</div>';
           const msg = paintSources('#wrSrc', r);
           hist = [q].concat(hist.filter(function (x) { return x !== q; })).slice(0, 20);
           store.set(KEY, hist);
