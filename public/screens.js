@@ -346,6 +346,10 @@
       ['المصاريف', 'expenses', 'chart'], ['تحليل SWOT', 'swot', 'pulse'],
       ['لوحة مؤشرات', 'kpi', 'chart'], ['خطط العمل', 'businessplan', 'briefcase'],
       ['إدارة المهام', 'projectmgmt', 'clipboard'],
+    ]],
+    ['الصوت والفيديو', 'speaker', 'pink', [
+      ['مسجل الصوت', 'voicerec', 'voice'], ['النص لصوت', 'tts', 'speaker'],
+      ['مولّد SRT', 'subtitles', 'subs'],
     ]]
   ];
   MORE_TOOLS.forEach(function (sec) {

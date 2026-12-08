@@ -26,6 +26,9 @@
     pulse: '<path d="M3 12.4h4l2.2-5.2 3.4 10.4 2.4-6.4 1.8 3.2H21"/>',
     clipboard: '<rect x="6" y="4.4" width="12" height="15.6" rx="2.4"/><path d="M9.4 4.4V3.2h5.2v1.2"/><path d="M9.2 11.2l1.8 1.8 3.4-3.4"/>',
     shield: '<path d="M12 3.4l7.2 2.8v5.4c0 4-3 7.4-7.2 8.6-4.2-1.2-7.2-4.6-7.2-8.6V6.2z"/><path d="M9.2 12.2l2 2 3.6-3.8"/>',
+    speaker: '<path d="M4 9.5h3.2L12 5.4v13.2L7.2 14.5H4z"/><path d="M15.6 9a4 4 0 0 1 0 6M18.2 6.6a7.4 7.4 0 0 1 0 10.8"/>',
+    subs: '<rect x="3.4" y="5.4" width="17.2" height="13.2" rx="3"/><path d="M6.6 14.4h3.6M12 14.4h5.4M6.6 10.6h4.4M13.4 10.6h4"/>',
+    film: '<rect x="3.4" y="5" width="17.2" height="14" rx="3"/><path d="M7.6 5v14M16.4 5v14M3.4 12h17.2"/>',
     briefcase: '<rect x="3.4" y="7.6" width="17.2" height="11.6" rx="2.6"/><path d="M9 7.6V6a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v1.6"/><path d="M3.4 12.6h17.2"/>'
   };
   window.ico = n => '<svg viewBox="0 0 24 24" aria-hidden="true">' + (ICONS[n] || '') + '</svg>';
