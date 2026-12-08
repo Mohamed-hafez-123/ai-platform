@@ -334,6 +334,12 @@
       ['استوديو ألوان', 'colorstudio', 'image'], ['مصمم SVG', 'svgdesign', 'code'],
       ['الملصقات', 'poster', 'file'], ['صور مصغرة', 'thumbnail', 'image'],
       ['تنسيق الخطوط', 'typography', 'note'], ['إزالة خلفية', 'bgremove', 'sparkle'],
+    ]],
+    ['الكتابة والمحتوى', 'file', 'amber', [
+      ['محرر المستندات', 'doceditor', 'file'], ['مساعد الكتابة', 'writingassistant', 'note'],
+      ['مدقق القواعد', 'grammar', 'clipboard'], ['إعادة الصياغة', 'rewriter', 'note'],
+      ['ترجمة نصوص', 'translate', 'web'], ['كتابة القصص', 'storywriter', 'note'],
+      ['صانع العروض', 'presentation', 'chart'],
     ]]
   ];
   MORE_TOOLS.forEach(function (sec) {
