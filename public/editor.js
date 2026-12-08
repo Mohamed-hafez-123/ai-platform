@@ -313,6 +313,11 @@
     .ed-mbrand b{font:700 16px system-ui,sans-serif;color:#fff}
     .ed-mbrand i{font:11px system-ui,sans-serif;color:#A78BFA;font-style:normal}
     .ed-mtop .sp{margin-inline-start:auto}
+    /* مؤشر الفهرسة على الموبايل: الشريط العلوي القديم مخفي هنا، فالمؤشر ليه مكان في شريط الموبايل */
+    .ed-idx.m{display:block;max-width:124px;font:11px system-ui,sans-serif;color:#A78BFA;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .ed-idx.m.wait{color:#fbbf24}
+    .ed-idx.m.ok{color:#37d67a}
+    .ed-idx.m.bad{color:#fca5a5}
     .ed-mpillrow{display:flex;align-items:flex-end;gap:8px;padding:0 12px;height:40px;box-sizing:border-box;background:#12122A}
     .ed-mtab{display:flex;align-items:center;gap:6px;height:39px;min-width:137px;box-sizing:border-box;background:#070916;border:1px solid var(--ed-acc);border-bottom:0;border-radius:11px 11px 0 0;padding:0 12px;font:700 13px system-ui,sans-serif;color:#fff;direction:ltr;max-width:58vw;box-shadow:0 -2px 0 var(--ed-acc) inset;margin-inline-start:6px}
     .ed-mtab b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}
@@ -595,6 +600,7 @@
       '<span class="ed-mlogo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 7 4 12l4.5 5"/><path d="M15.5 7 20 12l-4.5 5"/><path d="M13.6 5.5 10.4 18.5"/></svg></span>' +
       '<span class="ed-mbrand"><b>Mansati</b><i>Smart AI Platform</i></span>' +
       '<span class="sp"></span>' +
+      '<span class="ed-idx m" id="edIdxM" hidden></span>' +
       '<button type="button" class="ed-mic acc" data-a="find" aria-label="بحث"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.6-3.6"/></svg></button>' +
       '<button type="button" class="ed-mic acc" data-a="files" aria-label="الملفات"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7.5A2.5 2.5 0 0 1 5.5 5h3.2c.6 0 1.2.2 1.6.6L12 7h6.5A2.5 2.5 0 0 1 21 9.5v7A2.5 2.5 0 0 1 18.5 19h-13A2.5 2.5 0 0 1 3 16.5z"/></svg></button>' +
       '<button type="button" class="ed-mic" data-a="more" aria-label="المزيد"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="5" r="1.6" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.6" fill="currentColor" stroke="none"/><circle cx="12" cy="19" r="1.6" fill="currentColor" stroke="none"/></svg></button>' +
@@ -797,13 +803,21 @@
       for (let i = 0; i < t.length; i++) { h ^= t.charCodeAt(i); h = (h * 0x01000193) >>> 0; }
       return ('0000000' + h.toString(16)).slice(-8) + '.' + t.length;
     }
-    function idxChip(txt, cls) {
+    function idxChip(txt, cls, short) {
       const el = $('#edIdx');
-      if (!el) return;
-      el.hidden = !txt;
-      el.textContent = txt || '';
-      el.className = 'ed-idx' + (cls ? ' ' + cls : '');
-      if (txt) el.title = txt;
+      if (el) {
+        el.hidden = !txt;
+        el.textContent = txt || '';
+        el.className = 'ed-idx' + (cls ? ' ' + cls : '');
+        if (txt) el.title = txt;
+      }
+      const m = $('#edIdxM');
+      if (m) {
+        m.hidden = !txt;
+        m.textContent = txt ? (short || txt) : '';
+        m.className = 'ed-idx m' + (cls ? ' ' + cls : '');
+        if (txt) m.title = txt;
+      }
     }
     function idxSchedule() {
       clearTimeout(idxT);
@@ -818,21 +832,21 @@
       const sig = fnv(f.name + ':' + content);
       let done = '';
       try { done = localStorage.getItem(IDX_KEY + '.' + f.name) || ''; } catch (e) {}
-      if (done === sig) { idxChip('اتفهرس · ' + f.name, 'ok'); return; }
+      if (done === sig) { idxChip('اتفهرس · ' + f.name, 'ok', 'فهرسة: تم'); return; }
       idxBusy = true;
-      idxChip('بيفحص ' + f.name + '…');
+      idxChip('بيفحص ' + f.name + '…', '', 'فهرسة: بيفحص');
       try {
         const r = await fetch('/api/kb', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: 'index', path: f.name, content: content }) });
         const j = await r.json().catch(function () { return null; });
         if (!r.ok || !j || !j.ok) throw new Error((j && j.error) || ('HTTP ' + r.status));
         if (j.write) {
           try { localStorage.setItem(IDX_KEY + '.' + f.name, sig); } catch (e) {}
-          idxChip('اتفهرس · ' + j.chunks + ' شريحة', 'ok');
+          idxChip('اتفهرس · ' + j.chunks + ' شريحة', 'ok', 'فهرسة: تم');
         } else {
-          idxChip('الفهرسة مستنية الموافقة · ' + j.chunks + ' شريحة', 'wait');
+          idxChip('الفهرسة مستنية الموافقة · ' + j.chunks + ' شريحة', 'wait', 'فهرسة: مستنية');
         }
       } catch (e) {
-        idxChip('الفهرسة فشلت', 'bad');
+        idxChip('الفهرسة فشلت', 'bad', 'فهرسة: فشلت');
       }
       idxBusy = false;
     }
