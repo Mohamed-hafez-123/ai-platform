@@ -490,12 +490,38 @@
         if ($('#pwNum') && $('#pwNum').checked) chars += '23456789';
         if ($('#pwSym') && $('#pwSym').checked) chars += '!@#$%^&*-_=+?';
         if (!chars) { say('#pwMsg', 'اختار نوع حرف واحد على الأقل.'); return; }
+        const sets = [];
+        if ($('#pwUp') && $('#pwUp').checked) sets.push('ABCDEFGHJKLMNPQRSTUVWXYZ');
+        if ($('#pwLow') && $('#pwLow').checked) sets.push('abcdefghijkmnopqrstuvwxyz');
+        if ($('#pwNum') && $('#pwNum').checked) sets.push('23456789');
+        if ($('#pwSym') && $('#pwSym').checked) sets.push('!@#$%^&*-_=+?');
         const arr = new Uint32Array(len);
         crypto.getRandomValues(arr);
         let p = '';
         for (let i = 0; i < len; i++) p += chars[arr[i] % chars.length];
+        // كل نوع مختار لازم يظهر مرة على الأقل: كلمة فيها حروف ورموز بس من غير رقم بتبقى أضعف
+        // وكمان بعض المواقع بترفضها.
+        if (sets.length && len >= sets.length) {
+          const extra = new Uint32Array(sets.length * 2);
+          crypto.getRandomValues(extra);
+          const used = {};
+          sets.forEach(function (st, i) {
+            let idx = extra[i] % len;
+            let guard = 0;
+            while (used[idx] && guard++ < len) idx = (idx + 1) % len;
+            used[idx] = 1;
+            p = p.slice(0, idx) + st[extra[sets.length + i] % st.length] + p.slice(idx + 1);
+          });
+        }
+        const bits = Math.round(len * Math.log2(chars.length));
+        const strength = bits >= 90 ? 'قوية جدًا' : bits >= 70 ? 'قوية' : bits >= 50 ? 'مقبولة' : 'ضعيفة';
         const out = $('#pwOut');
-        if (out) { out.hidden = false; out.innerHTML = '<div style="word-break:break-all"><b>' + esc(p) + '</b></div>'; out.dataset.v = p; }
+        if (out) {
+          out.hidden = false;
+          out.innerHTML = '<div style="word-break:break-all"><b>' + esc(p) + '</b></div>' +
+            '<div class="hint">' + len + ' حرف · ' + bits + ' بت تقريبًا · ' + strength + ' · فيها من كل نوع اخترته</div>';
+          out.dataset.v = p;
+        }
         say('#pwMsg', '');
       };
       const g = $('#pwGo'); if (g) g.onclick = gen;

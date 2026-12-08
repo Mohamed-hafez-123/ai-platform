@@ -336,15 +336,23 @@
       return '<div class="pbox"><b>الدقائق</b><input id="tmMin" type="number" min="1" max="180" value="25"></div>' +
         '<div class="facts" id="tmShow" style="text-align:center;font-size:34px;font-weight:800">25:00</div>' +
         '<div class="filerow"><button type="button" id="tmStart" class="genbtn">ابدأ</button><button type="button" id="tmPause" class="ghost">وقف مؤقت</button><button type="button" id="tmReset" class="ghost">من الأول</button></div>' +
-        '<div id="tmMsg" class="hint"></div><div class="hint">المؤقّت شغال جوه الصفحة، ولو قفلت التطبيق بيرجع من الأول.</div>';
+        '<div id="tmMsg" class="hint"></div><div class="hint">المؤقّت بيكمّل من مكانه لو عملت تحديث للصفحة أو قفلت التطبيق ورجعت.</div>';
     },
     bind: function () {
       let left = 25 * 60, id = null;
+      // وقت النهاية محفوظ على الجهاز، فالتحديث مش بيرجّع المؤقّت من الأول.
+      const KEY = 'focusTimer1';
+      const saveState = function () {
+        try {
+          if (id) localStorage.setItem(KEY, JSON.stringify({ end: Date.now() + left * 1000 }));
+          else localStorage.removeItem(KEY);
+        } catch (e) {}
+      };
       const show = function () {
         const m = Math.floor(left / 60), s = left % 60;
         const e = $('#tmShow'); if (e) e.textContent = String(m).padStart(2, '0') + ':' + String(s).padStart(2, '0');
       };
-      const stop = function () { if (id) { clearInterval(id); id = null; } };
+      const stop = function () { if (id) { clearInterval(id); id = null; } saveState(); };
       const beep = function () {
         try {
           const ac = new (window.AudioContext || window.webkitAudioContext)();
@@ -356,15 +364,36 @@
       };
       const start = $('#tmStart'), pause = $('#tmPause'), reset = $('#tmReset'), minIn = $('#tmMin');
       if (minIn) minIn.oninput = function () { if (!id) { left = Math.max(1, Number(minIn.value) || 25) * 60; show(); } };
+      const tick = function () {
+        left--;
+        show();
+        if (left <= 0) { stop(); say('#tmMsg', 'خلص الوقت ✅'); beep(); }
+      };
+      const run = function () {
+        if (id) return;
+        id = setInterval(tick, 1000);
+        saveState();
+      };
       if (start) start.onclick = function () {
         if (id) return;
         say('#tmMsg', 'شغال...');
-        id = setInterval(function () {
-          left--;
-          show();
-          if (left <= 0) { stop(); say('#tmMsg', 'خلص الوقت ✅'); beep(); }
-        }, 1000);
+        run();
       };
+      // رجوع من تحديث الصفحة: نكمّل من وقت النهاية المحفوظ.
+      try {
+        const saved = JSON.parse(localStorage.getItem(KEY) || 'null');
+        if (saved && saved.end) {
+          const rest = Math.round((saved.end - Date.now()) / 1000);
+          if (rest > 0) {
+            left = rest;
+            show();
+            run();
+            say('#tmMsg', 'كمّلت من آخر مرة: فاضل ' + Math.floor(left / 60) + ' دقيقة.');
+          } else {
+            localStorage.removeItem(KEY);
+          }
+        }
+      } catch (e) {}
       if (pause) pause.onclick = function () { stop(); say('#tmMsg', 'متوقف مؤقتًا.'); };
       if (reset) reset.onclick = function () { stop(); left = Math.max(1, Number(val('#tmMin')) || 25) * 60; show(); say('#tmMsg', ''); };
       show();

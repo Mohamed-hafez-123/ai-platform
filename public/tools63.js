@@ -441,7 +441,14 @@
         const out = $('#bgOut');
         if (out) {
           out.hidden = false;
-          out.innerHTML = '<div>احتياجات (50%): <b>' + (v * 0.5).toFixed(0) + '</b></div><div>رغبات (30%): <b>' + (v * 0.3).toFixed(0) + '</b></div><div>توفير (20%): <b>' + (v * 0.2).toFixed(0) + '</b></div>';
+          const nf = function (x) { return Number(x).toLocaleString('en-US'); };
+          const part = function (label, pct) {
+            const amount = Math.round(v * pct / 100);
+            return '<div>' + label + ' (' + pct + '%): <b>' + nf(amount) + '</b></div>';
+          };
+          out.innerHTML = part('احتياجات', 50) + part('رغبات', 30) + part('توفير', 20) +
+            '<div class="hint">لو مشيت على القاعدة دي، التوفير في السنة: <b>' + nf(Math.round(v * 0.2 * 12)) + '</b></div>' +
+            '<div class="hint">المجموع = ' + nf(Math.round(v)) + ' (كل الدخل اتوزّع).</div>';
         }
         say('#bgMsg', '');
       };
