@@ -165,6 +165,8 @@ function extractMath(src, store){
 window.__katexReady = () => { try { if ($('#send').classList.contains('stop')) return; render(); } catch (e) {} };
 
 // markdown
+// أرقام عربية-هندية في أي جملة عربية: اللوحة كانت بتخلط «3» اللاتيني مع «١٠» العربي في نفس السطر.
+function arNum(n) { try { return Number(n || 0).toLocaleString('ar-EG'); } catch (e) { return String(n); } }
 function md(src) {
   src = src == null ? '' : String(src);
   const blocks = [], maths = [];
@@ -369,7 +371,7 @@ function usageNote(left, limit, blockedMsg) {
     if (!Number.isFinite(left) || !Number.isFinite(limit) || limit <= 0) { el.hidden = true; return; }
     if (left <= 3) {
       el.hidden = false; el.classList.toggle('stop', left <= 0);
-      el.textContent = left > 0 ? ('فاضل لك ' + left + ' من ' + limit + ' طلب النهاردة') : ('خلص حدك النهاردة (' + limit + ' طلب). بيتجدد 2 صباحًا بتوقيت القاهرة.');
+      el.textContent = left > 0 ? ('فاضل لك ' + arNum(left) + ' من ' + arNum(limit) + ' طلب النهاردة') : ('خلص حدك النهاردة (' + arNum(limit) + ' طلب). بيتجدد 2 صباحًا بتوقيت القاهرة.');
     } else el.hidden = true;
   } catch {}
 }
@@ -464,7 +466,10 @@ async function send(opts) {
       const m = { id: uid(), role: 'assistant', content: '', sources: [], ts: Date.now(), answers: userMsg.id }; let started = false;
       // Only this message's own attachment is sent, and only once: an older image can never leak
       // into a newer question.
-      const res = await fetch(window.apiUrl ? window.apiUrl('/api/chat') : '/api/chat', { method: 'POST', signal: abortCtl.signal, headers: { 'Content-Type': 'application/json', ...(window.authHdr ? await window.authHdr() : {}) }, body: JSON.stringify({ messages: cur.msgs.filter(x => !x.img && x.content && !x.failed && !/^⏹ تم الإيقاف\.?$/.test(String(x.content).trim())).map(({ role, content }) => ({ role, content })), useSearch: webOn, fileText: doc ? doc.text : '', image: att ? att.data : '', stream: true, memory: memEnabled() ? memGet() : [], ...(window.chatExtra ? window.chatExtra() : {}) }) });
+      // الشات لازم يبقى عارف مشاريع المستخدم: بنبعت ملخّص صغير (اسم + حالة) مع كل سؤال.
+      let projBrief = [];
+      try { if (window.projBrief) projBrief = await window.projBrief(); } catch (e) { projBrief = []; }
+      const res = await fetch(window.apiUrl ? window.apiUrl('/api/chat') : '/api/chat', { method: 'POST', signal: abortCtl.signal, headers: { 'Content-Type': 'application/json', ...(window.authHdr ? await window.authHdr() : {}) }, body: JSON.stringify({ messages: cur.msgs.filter(x => !x.img && x.content && !x.failed && !/^⏹ تم الإيقاف\.?$/.test(String(x.content).trim())).map(({ role, content }) => ({ role, content })), useSearch: webOn, fileText: doc ? doc.text : '', image: att ? att.data : '', stream: true, memory: memEnabled() ? memGet() : [], projects: projBrief, ...(window.chatExtra ? window.chatExtra() : {}) }) });
       // Accepted: the message owns the image now, so the composer draft is cleared (and only if it
       // is still the same image the user picked).
       userMsg.state = 'sent';
@@ -573,7 +578,7 @@ $('#file').onchange = async e => {
   if (f.size > 2.8 * 1024 * 1024) { alert('الملف كبير (' + (f.size / 1048576).toFixed(1) + ' ميجا). الحد الأقصى حوالي 2.8 ميجا. جرب ملف أصغر أو قسّمه.'); e.target.value = ''; return; }
   const b64 = await new Promise(r => { const x = new FileReader(); x.onload = () => r(x.result.split(',')[1]); x.readAsDataURL(f); });
     let r; try { r = await post('/api/extract', { name: f.name, data: b64 }); } catch { r = { error: 'تعذر رفع الملف. اتأكد من النت وجرب تاني.' }; }
-  if (r.__status === 413) { alert('الملف كبير على الرفع (' + (f.size / 1048576).toFixed(1) + ' ميجا). جرّب ملف أصغر أو قسّمه على أكتر من ملف.'); e.target.value = ''; return; }
+  if (r.__status === 413) { alert('الملف كبير على الرفع (' + arNum((f.size / 1048576).toFixed(1)) + ' ميجا). جرّب ملف أصغر أو قسّمه على أكتر من ملف.'); e.target.value = ''; return; }
   if (r.error) { alert(r.error); e.target.value = ''; return; }
   if (r.empty || !String(r.text || '').trim()) { alert(r.warning || 'مفيش نص يتقرى في الملف ده.'); e.target.value = ''; return; }
 fileText = r.text; fileName = f.name;

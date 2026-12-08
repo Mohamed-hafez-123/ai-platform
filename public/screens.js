@@ -665,6 +665,17 @@
       box.appendChild(row);
     });
   }
+  // ملخّص مشاريع المستخدم للشات: اسم + حالة، بيتحدّث كل دقيقة عشان مايبعتش طلب مع كل رسالة.
+  let projBriefCache = { at: 0, list: [] };
+  window.projBrief = async function () {
+    if (Date.now() - projBriefCache.at < 60000) return projBriefCache.list;
+    try {
+      const r = await projApi({ action: 'list' });
+      if (!r.body || !r.body.ok) return projBriefCache.list;
+      projBriefCache = { at: Date.now(), list: (r.body.projects || []).slice(0, 12).map(p => ({ name: String(p.name || ''), status: String(p.status || '') })) };
+      return projBriefCache.list;
+    } catch (e) { return projBriefCache.list; }
+  };
   async function projRenderArch() {
     const box = $('#plistArch'); if (!box) return;
     const r = await projApi({ action: 'archiveList' });
@@ -695,7 +706,7 @@
     const r = await projApi({ action: 'list' });
     if (r.status === 401) { if (msg) msg.textContent = 'سجّل الدخول الأول عشان تشوف مشاريعك.'; return; }
     if (!r.body || !r.body.ok) { if (msg) msg.textContent = (r.body && r.body.error) || 'مش قادر أجيب المشاريع دلوقتي.'; return; }
-    if (msg) msg.textContent = r.body.count ? ('عندك ' + r.body.count + ' مشروع.') : '';
+    if (msg) msg.textContent = r.body.count ? ('عندك ' + arNum(r.body.count) + ' مشروع.') : '';
     projRenderList(r.body.projects);
     try { await projRenderArch(); } catch (e) {}
   }
@@ -761,7 +772,7 @@
       if (c2.tasks) {
         const s2 = document.createElement('div');
         s2.className = 'hint';
-        s2.textContent = 'الإنجاز ' + (c2.percent || 0) + '% · ' + (c2.done || 0) + ' من ' + c2.tasks + ' مهمة';
+        s2.textContent = 'الإنجاز ' + arNum(c2.percent || 0) + '% · ' + arNum(c2.done || 0) + ' من ' + arNum(c2.tasks || 0) + ' مهمة';
         box.appendChild(s2);
       }
       return;
@@ -957,8 +968,8 @@
     if (st) {
       const c2 = b.counts || {};
       st.innerHTML = '';
-      [['الإنجاز', (c2.percent || 0) + '% · ' + (c2.done || 0) + ' من ' + (c2.tasks || 0) + ' مهمة' + (c2.skipped ? (' · ' + c2.skipped + ' اتخطّت') : '')],
-       ['الملفات', (c2.files || 0) + ' ملف · ' + Math.round((c2.bytes || 0) / 1024) + ' كيلوبايت'],
+      [['الإنجاز', arNum(c2.percent || 0) + '% · ' + arNum(c2.done || 0) + ' من ' + arNum(c2.tasks || 0) + ' مهمة' + (c2.skipped ? (' · ' + arNum(c2.skipped) + ' اتخطّت') : '')],
+       ['الملفات', arNum(c2.files || 0) + ' ملف · ' + arNum(Math.round((c2.bytes || 0) / 1024)) + ' كيلوبايت'],
        ['التشغيلات', (c2.runs || 0) + (b.lastRun ? (' · آخر واحد: ' + (b.lastRun.status === 'ok' ? 'نجح' : b.lastRun.status === 'failed' ? 'فشل' : b.lastRun.status)) : '')]].forEach(function (row) {
         const d = document.createElement('div'); d.textContent = row[0] + ': ' + row[1]; st.appendChild(d);
       });

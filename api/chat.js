@@ -16,7 +16,7 @@ export const config = { maxDuration: 60, api: { bodyParser: { sizeLimit: '4mb' }
 export default async function handler(req, res) {
   if (!cors(req, res)) return;
   if (req.method !== 'POST') return res.status(405).json({ error: 'POST only' });
-  const { messages = [], useSearch = false, allSources = false, fileText = '', image = '', debug = false, stream = false, memory = [], persona = '', style = '', mode = '', focus = false, feedback = [], tool = false } = req.body || {};
+  const { messages = [], useSearch = false, allSources = false, fileText = '', image = '', debug = false, stream = false, memory = [], persona = '', style = '', mode = '', focus = false, feedback = [], tool = false, projects = [] } = req.body || {};
   // An empty request used to buy a full model call and a counter tick. Nothing to answer means
   // nothing to spend: answer it here, before the limiter and before the model.
   const hasText = Array.isArray(messages) && messages.some(m => String((m && m.content) || '').trim());
@@ -248,6 +248,10 @@ export default async function handler(req, res) {
   if (fileText) msgs = [{ role: 'system', content: 'أرفق المستخدم مستندًا. أجب اعتمادًا عليه ولا تخترع ما ليس فيه (قد يكون مقتطفات من مستند طويل مفصولة بـ [...]):\n' + pickChunks(fileText, msgs.length ? msgs[msgs.length - 1].content : '') }, ...msgs];
   const mem = (Array.isArray(memory) ? memory : []).slice(0, 20).map(x => String(x).slice(0, 300)).filter(Boolean);
   if (mem.length) msgs = [{ role: 'system', content: 'معلومات كتبها المستخدم بنفسه عن نفسه وعن تفضيلاته (يمكنه حذفها في أي وقت). استخدمها عند الصلة فقط ولا تذكرها بدون داعٍ:\n- ' + mem.join('\n- ') }, ...msgs];
+  // مشاريع المستخدم على المنصة: الواجهة بتبعت اسم المشروع وحالته بعد ما تتأكد من الحساب، عشان
+  // الشات يبقى عارف شغله بدل ما يرد إنه مش عارف مشاريعه.
+  const projList = Array.isArray(projects) ? projects.slice(0, 12).map(x => ({ name: String((x && x.name) || '').slice(0, 80), status: String((x && x.status) || '').slice(0, 20) })).filter(x => x.name) : [];
+  if (projList.length) msgs = [{ role: 'system', content: 'دي مشاريع المستخدم على المنصة (اسم المشروع وحالته):\n- ' + projList.map(x => x.name + (x.status ? ' (' + x.status + ')' : '')).join('\n- ') + '\nاستخدمها لو السؤال عن مشاريعه، ومتقولش إنك مش عارف مشاريعه. لو محتاج تفاصيل ملفات مش موجودة هنا، قوله يفتح المشروع.' }, ...msgs];
   // Persona / answer style / learning-focus mode / past dislikes. Empty when the user kept defaults.
   const EGY = /(ايه|إيه|عامل|ازاي|إزاي|دلوقتي|كده|مش|هو ده|عايز|محتاج|خالص|بتاع|النهاردة|جامد|حلو|يعني|بقى|لسه|كمان|أوي|اوي|معلش|يلا|بجد|دح)/;
   const egy = EGY.test(lastQ) || /(\b|^)(مصري|عامية)/.test(lastQ);
