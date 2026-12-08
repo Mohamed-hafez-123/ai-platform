@@ -51,7 +51,7 @@
 
   // ---- styles: الألوان مأخوذة بالبكسل من الصور المرجعية ----
   const CSS = `
-  .ed-root{position:fixed;inset:0;z-index:60;background:#040404;display:flex;flex-direction:column;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:#D4D4D4}
+  .ed-root{position:fixed;inset:0;z-index:60;background:#040404;display:flex;flex-direction:column;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:#E9EDF2}
   .ed-top{display:flex;align-items:center;gap:12px;background:#172C3F;padding:8px 12px;min-height:58px;box-sizing:border-box}
   .ed-top .ed-ic{background:none;border:0;color:#E8EEF4;font-size:20px;line-height:1;padding:4px 6px;cursor:pointer}
   .ed-name{flex:1;font-weight:700;font-size:17px;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-family:system-ui,sans-serif}
@@ -97,17 +97,17 @@
   .ed-menu button:hover{background:#263a4a}
   /* CodeMirror theme */
   .CodeMirror pre.CodeMirror-line,.CodeMirror pre.CodeMirror-line-like{white-space:pre-wrap;word-break:break-all;padding-right:23px}
-  .CodeMirror{height:100%;background:#040404;color:#D4D4D4;font-family:Roboto,'Roboto Mono',system-ui,-apple-system,'Segoe UI',sans-serif;font-weight:400;font-size:15px;line-height:17.7px;letter-spacing:0}
+  .CodeMirror{height:100%;background:#040404;color:#E9EDF2;font-family:Roboto,'Roboto Mono',system-ui,-apple-system,'Segoe UI',sans-serif;font-weight:400;font-size:15px;line-height:17.7px;letter-spacing:0}
   .CodeMirror-gutters{background:#040404;border-right:1px solid #171717;min-width:43px}
-  .CodeMirror-linenumber{color:#808080;min-width:38px;padding:0 5px 0 3px;text-align:right;font-size:15px}
+  .CodeMirror-linenumber{color:#9AA7B4;min-width:38px;padding:0 5px 0 3px;text-align:right;font-size:15px}
   .CodeMirror-cursor{border-left:2px solid #fff}
   .CodeMirror-selected{background:#264f78 !important}
-  .ed-root .CodeMirror .cm-keyword,.ed-root .CodeMirror .cm-operator.cm-keyword{color:#569CD6}
-  .ed-root .CodeMirror .cm-string,.ed-root .CodeMirror .cm-string-2{color:#98C379}
-  .ed-root .CodeMirror .cm-comment,.ed-root .CodeMirror .cm-quote{color:#6A9955}
-  .ed-root .CodeMirror .cm-number,.ed-root .CodeMirror .cm-atom{color:#B5CEA8}
-  .ed-root .CodeMirror .cm-def{color:#DCDCAA}
-  .ed-root .CodeMirror .cm-variable,.ed-root .CodeMirror .cm-variable-2,.ed-root .CodeMirror .cm-variable-3,.ed-root .CodeMirror .cm-property,.ed-root .CodeMirror .cm-attribute,.ed-root .CodeMirror .cm-builtin,.ed-root .CodeMirror .cm-tag,.ed-root .CodeMirror .cm-operator{color:#D4D4D4}
+  .ed-root .CodeMirror .cm-keyword,.ed-root .CodeMirror .cm-operator.cm-keyword{color:#6FB3F2}
+  .ed-root .CodeMirror .cm-string,.ed-root .CodeMirror .cm-string-2{color:#A9D98C}
+  .ed-root .CodeMirror .cm-comment,.ed-root .CodeMirror .cm-quote{color:#85B57A}
+  .ed-root .CodeMirror .cm-number,.ed-root .CodeMirror .cm-atom{color:#C6DFB6}
+  .ed-root .CodeMirror .cm-def{color:#E8DFA8}
+  .ed-root .CodeMirror .cm-variable,.ed-root .CodeMirror .cm-variable-2,.ed-root .CodeMirror .cm-variable-3,.ed-root .CodeMirror .cm-property,.ed-root .CodeMirror .cm-attribute,.ed-root .CodeMirror .cm-builtin,.ed-root .CodeMirror .cm-tag,.ed-root .CodeMirror .cm-operator{color:#E9EDF2}
   .ed-root .CodeMirror .cm-meta{color:#6A9955}
   .ed-root .CodeMirror .cm-error{color:#ff8f8f;border-bottom:1px dotted #ff8f8f}
   .ed-root .CodeMirror .CodeMirror-activeline-background{background:rgba(255,255,255,.035)}
