@@ -318,6 +318,8 @@
     .ed-idx.m.wait{color:#fbbf24}
     .ed-idx.m.ok{color:#37d67a}
     .ed-idx.m.bad{color:#fca5a5}
+    .ed-save-m{font:11px system-ui,sans-serif;white-space:nowrap;max-width:52px;overflow:hidden;text-overflow:ellipsis;color:#8E8B9C}
+    .ed-save-m.bad{color:#fca5a5}
     .ed-mpillrow{display:flex;align-items:flex-end;gap:8px;padding:0 12px;height:40px;box-sizing:border-box;background:#12122A}
     .ed-mtab{display:flex;align-items:center;gap:6px;height:39px;min-width:137px;box-sizing:border-box;background:#070916;border:1px solid var(--ed-acc);border-bottom:0;border-radius:11px 11px 0 0;padding:0 12px;font:700 13px system-ui,sans-serif;color:#fff;direction:ltr;max-width:58vw;box-shadow:0 -2px 0 var(--ed-acc) inset;margin-inline-start:6px}
     .ed-mtab b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}
@@ -601,6 +603,7 @@
       '<span class="ed-mbrand"><b>Mansati</b><i>Smart AI Platform</i></span>' +
       '<span class="sp"></span>' +
       '<span class="ed-idx m" id="edIdxM" hidden></span>' +
+      '<span class="ed-save-m" id="edSaveM" hidden></span>' +
       '<button type="button" class="ed-mic acc" data-a="find" aria-label="بحث"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.6-3.6"/></svg></button>' +
       '<button type="button" class="ed-mic acc" data-a="files" aria-label="الملفات"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7.5A2.5 2.5 0 0 1 5.5 5h3.2c.6 0 1.2.2 1.6.6L12 7h6.5A2.5 2.5 0 0 1 21 9.5v7A2.5 2.5 0 0 1 18.5 19h-13A2.5 2.5 0 0 1 3 16.5z"/></svg></button>' +
       '<button type="button" class="ed-mic" data-a="more" aria-label="المزيد"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="5" r="1.6" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.6" fill="currentColor" stroke="none"/><circle cx="12" cy="19" r="1.6" fill="currentColor" stroke="none"/></svg></button>' +
@@ -770,6 +773,13 @@
       root.querySelectorAll('.ed-tab').forEach(function (el, i) { el.classList.toggle('unsaved', !!on && i === active); });
       const st = $('#edSaveState');
       if (st) { st.className = 'ed-savestate' + (on && !save ? '' : ''); st.textContent = on ? (save ? 'مش محفوظ' : 'مسودة محلية') : (save ? 'محفوظ' : ''); }
+      const sm = $('#edSaveM');
+      if (sm) {
+        const txt = on ? (save ? 'مش محفوظ' : 'مسودة') : (save ? 'محفظ' : '');
+        sm.hidden = !txt;
+        sm.textContent = txt;
+        sm.className = 'ed-save-m';
+      }
     }
     async function pushNow() {
       if (!save || !ED_DIRTY || saving) return;
