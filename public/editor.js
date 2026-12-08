@@ -76,6 +76,11 @@
   .ed-keys button:last-child{border-right:0}
   .ed-console{position:absolute;inset:0;background:#000;display:none;flex-direction:column;z-index:6}
   .ed-console.on{display:flex}
+  /* على الموبايل الكونسول كان بيغطي الكود كله ويفضل أسود فاضي. بقى تحت في نص الشاشة
+     والكود باين فوقه، وشريط المفاتيح فضل مكانه. */
+  @media (max-width:719px){
+    .ed-console{inset:auto 0 36px 0;height:44%;border-top:1px solid #2b3d4d}
+  }
   .ed-con-h{display:flex;align-items:center;gap:12px;background:#172C3F;padding:10px 12px;min-height:52px;box-sizing:border-box}
   .ed-con-h .ed-ic{background:none;border:0;color:#E8EEF4;font-size:18px;cursor:pointer}
   .ed-top .ed-ic svg,.ed-con-h .ed-ic svg{width:19px;height:19px;display:block;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
