@@ -1141,7 +1141,13 @@
         if (m === 'split') { root.classList.toggle('wide'); if (cm) setTimeout(function () { cm.refresh(); }, 60); }
         if (m === 'console') openConsole();
         if (m === 'clear') { out.innerHTML = ''; updateEmpty(); cons.classList.remove('on'); cons.classList.remove('gfx'); }
-        if (m === 'close') root.remove();
+        if (m === 'close') {
+          // إغلاق المحرر بتغييرات مش محفوظة: نسأل الأول بدل ما الشغل يختفي.
+          if (ED_DIRTY && !window.confirm('فيه تغييرات مش محفوظة في المحرر — تحب تقفل من غير ما تتحفظ؟')) return;
+          root.remove();
+          ED_DIRTY = false;
+          return;
+        }
         return;
       }
       if (a === 'save') {
@@ -1645,6 +1651,8 @@
   // تبديل المشروع لازم يقفل المحرر: الـoverlay بكامل الشاشة كان بيفضل مفتوح فوق لوحة
   // المشروع الجديد وتبويبات المشروع القديم ظاهرة كأنها بتاعته.
   window.editorClose = function () {
+    // قبل ما المحرر يتقفل بأي طريق (تبديل مشروع/رجوع)، بنكتب المسودة فورًا عشان مايضيعش شغل.
+    try { if (ED_FLUSH) ED_FLUSH(); } catch (e) {}
     try { document.querySelectorAll('.ed-root').forEach(function (n) { n.remove(); }); } catch (e) {}
     ED_DIRTY = false;
     ED_FLUSH = null;
