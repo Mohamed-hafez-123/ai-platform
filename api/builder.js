@@ -526,7 +526,7 @@ export default async function handler(req, res) {
     if (!r.ok || !Array.isArray(rows)) return res.status(502).json({ ok: false, error: 'مش قادر أقرا المكتبة' });
     for (const row of rows) {
       let list = [];
-      try { const j2 = JSON.parse(row.content || '[]'); list = Array.isArray(j2) ? j2 : []; } catch { list = []; }
+      try { const j2 = JSON.parse(row.content || '[]'); list = Array.isArray(j2) ? j2 : (Array.isArray(j2 && j2.snippets) ? j2.snippets : []); } catch { list = []; }
       if (list.length) return res.json({ ok: true, snippets: list.slice(0, 300) });
     }
     return res.json({ ok: true, snippets: [] });
