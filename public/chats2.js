@@ -36,9 +36,10 @@
     // ---------- list ----------
     function matches(c, needle) {
       if (!needle) return true;
-      const t = String(c.title || '').toLowerCase();
-      if (t.indexOf(needle) >= 0) return true;
-      return (c.msgs || []).some(m => m && m.content && String(m.content).toLowerCase().indexOf(needle) >= 0);
+      // نفس نص البحث اللي في الدُرج: العنوان + الرسايل + تقرير الخطوات والمصادر، مع تطبيع عربي.
+      const hay = window.chatSearchText ? window.chatSearchText(c) : String(c.title || '').toLowerCase();
+      const n = window.arNorm ? window.arNorm(needle) : String(needle).toLowerCase();
+      return hay.indexOf(n) >= 0;
     }
     function itemEl(c, cur) {
       const d = el('div', 'item' + (c === cur ? ' on' : '') + (c.arch ? ' arch' : ''));

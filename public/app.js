@@ -39,6 +39,38 @@ chats.forEach(c => { (c.msgs || []).forEach((m, i) => {
   if (!m.id) m.id = 'm-' + (c.at || 0) + '-' + i + '-' + Math.random().toString(36).slice(2, 7);
   if (!m.ts) m.ts = (c.at || Date.now()) + i;
 }); });
+// بحث المحادثات: الكلام مش كله في content — ردود الخطوات بتخزّن نصها في task.report و
+// steps[].output والمصادر، فالبحث كان بيلاقي العناوين بس. الدالة دي بتجمع كل نص المحادثة،
+// والتطبيع بيشيل التشكيل ويوحّد الألف والتاء المربوطة والياء عشان «جنيه» تلاقي «بالجنيه».
+window.arNorm = function (t) {
+  return String(t == null ? '' : t)
+    .replace(/[\u064B-\u0652\u0670\u0640]/g, '')
+    .replace(/[\u0623\u0625\u0622]/g, '\u0627')
+    .replace(/\u0649/g, '\u064A')
+    .replace(/\u0629/g, '\u0647')
+    .toLowerCase();
+};
+window.chatSearchText = function (c) {
+  if (!c) return '';
+  const parts = [String(c.title || '')];
+  (c.msgs || []).forEach(function (m) {
+    if (!m) return;
+    if (m.content) parts.push(String(m.content));
+    const tk = m.task;
+    if (tk) {
+      parts.push(String(tk.report || ''), String(tk.summary || ''), String(tk.goal || ''));
+      (tk.steps || []).forEach(function (st) {
+        if (!st) return;
+        parts.push(String(st.title || ''), String(st.output || ''), String(st.error || ''));
+      });
+      (tk.sources || []).forEach(function (so) {
+        parts.push(typeof so === 'string' ? so : String((so && (so.title || so.url)) || ''));
+      });
+    }
+    if (m.doc && m.doc.text) parts.push(String(m.doc.text).slice(0, 4000));
+  });
+  return window.arNorm(parts.join(' \n '));
+};
 let cur = null, imageData = '', fileText = '', fileName = '', webOn = false, imgOn = false, ttsOn = false, busy = false;
 // Storage can fill up (generated images are data URLs). Dropping whole chats to fit threw away
 // conversations; drop the images in older chats first and keep every chat's text.
@@ -382,7 +414,8 @@ async function send(opts) {
   const doc = (opts && opts.doc) || (fileText ? { id: uid(), name: fileName || 'file', text: fileText } : null);
   const userMsg = { id: uid(), role: 'user', content: t, ts: Date.now(), att: att || null, doc: doc || null, state: 'sending' };
   $('#q').value = ''; autosize();
-  if (!cur.msgs.length) cur.title = t.slice(0, 32);
+  // 32 حرف كان بيقطع العنوان في نص الجملة، والبحث في العنوان كان بيضيع.
+  if (!cur.msgs.length) cur.title = t.slice(0, 80);
   cur.at = Date.now();
   cur.msgs.push(userMsg); busy = true; sendAt = Date.now(); setSendBtn(true); abortCtl = new AbortController();
   const reqId = uid(); cur.req = reqId;   // this conversation is now waiting on this request only

@@ -275,6 +275,7 @@
       '<button data-m="split">معاينة مقسومة</button>' +
       '<button data-m="zip">تنزيل ZIP</button>' +
       '<button data-m="console">الكونسول</button>' +
+      '<button data-m="clear">تفريغ الكونسول</button>' +
       '<button data-m="close">إغلاق المحرر</button>' +
       '</div>';
     document.body.appendChild(root);
@@ -508,6 +509,7 @@
         if (m === 'find') toggleFind(true);
         if (m === 'split') { root.classList.toggle('wide'); if (cm) setTimeout(function () { cm.refresh(); }, 60); }
         if (m === 'console') openConsole();
+        if (m === 'clear') { out.innerHTML = ''; cons.classList.remove('on'); }
         if (m === 'close') root.remove();
         return;
       }
@@ -517,7 +519,9 @@
       if (a === 'more') $('#edMenu').classList.toggle('on');
       if (a === 'console') { openConsole(); return; }
       if (a === 'conback') cons.classList.remove('on');
-      if (a === 'conmore') { out.innerHTML = ''; }
+      // زرار ⋮ في شريط النتيجة كان بيفرّغ الناتج بدل ما يفتح القايمة، واللي بيقف قصاده
+      // ما كانش بيوصل لـ«إغلاق المحرر». بقى بيفتح نفس القايمة.
+      if (a === 'conmore') { $('#edMenu').classList.toggle('on'); return; }
       if (a === 'run') {
         if (!cm) return;
         const code = cm.getValue();

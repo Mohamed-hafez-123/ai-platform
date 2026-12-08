@@ -104,10 +104,11 @@
       rows.forEach(r => {
         const t = norm((r.querySelector('.t') || r).textContent);
         let hit = !q || t.includes(q);
-        // العنوان الظاهر ممكن يكون مقصوص أو مبدّل بأول سؤال، فالبحث لازم يشمل جسم الرسايل كمان.
+        // العنوان الظاهر ممكن يكون مقصوص أو مبدّل بأول سؤال، والردود بتخزّن نصها في تقرير
+        // الخطوات مش في content — فالبحث بيشمل نص المحادثة كله (chatSearchText).
         if (!hit && q && r.dataset && r.dataset.id) {
           const c = (chats || []).filter(x => x && String(x.id) === String(r.dataset.id))[0];
-          if (c) hit = (c.msgs || []).some(m => m && m.content && norm(m.content).includes(q));
+          if (c) hit = (window.chatSearchText ? window.chatSearchText(c) : '').includes(q);
         }
         r.style.display = hit ? '' : 'none';
       });

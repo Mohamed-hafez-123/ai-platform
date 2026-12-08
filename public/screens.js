@@ -247,6 +247,9 @@
   window.registerView = (k, el) => { views[k] = el; };
   let style = '';
   function view(n) {
+    // المحرر طبقة بكامل الشاشة: أي تنقّل لشاشة تانية بيقفله. قبل كده كان بيفضل مفتوح فوق
+    // المشروع الجديد، فتبويبات مشروع قديم تبان كأنها بتاعته (بلاغ محمد الساعة ٣ الفجر).
+    if (window.editorClose) { try { window.editorClose(); } catch (e) {} }
     Object.entries(views).forEach(([k, el]) => el.hidden = k !== n);
     tabs.hidden = !(n === 'hub' || n === 'lib');
     document.body.classList.toggle('tabs-on', !tabs.hidden);
@@ -761,8 +764,18 @@
   // المحرر بيفتح ملفات المشروع الحقيقية اللي محفوظة على السيرفر، ولو مفيش مشروع بيفتح ملف فاضي.
   window.openCodeEditor = async function () {
     if (!window.editorOpen) return false;
+    // المحرر القديم بيتقفل الأول: نسخة مفتوحة فوق المشروع الجديد هي اللي كانت بتخلي تبويبات
+    // مشروع تظهر جوه مشروع تاني.
+    try { if (window.editorClose) window.editorClose(); } catch (e) {}
     const files = [];
-    const paths = (projFileList || []).slice(0, 20);
+    let paths = [];
+    // قائمة الملفات بتتجاب من السيرفر للمشروع الحالي، مش من نسخة قديمة في الذاكرة: لو المستخدم
+    // دوّر مشروعين ورا بعض، projFileList ممكن تكون لسه بتاعة اللي قبله.
+    try {
+      const g = await projApi({ action: 'get', id: projCur });
+      if (g.body && g.body.ok) paths = (g.body.files || []).filter(function (f) { return !String(f.path).endsWith('/'); }).map(function (f) { return f.path; });
+    } catch (e) {}
+    if (!paths.length) paths = (projFileList || []).slice(0, 20);
     for (let i = 0; i < paths.length; i++) {
       let value = '';
       try {
@@ -774,7 +787,7 @@
     if (!files.length) files.push({ path: 'main.py', value: '' });
     // projectId لازم يتعدى: من غيره كل المشاريع بتشارك نفس مفتاح المسودة ed.auto.local،
     // فتبويبات مشروع تظهر جوه مشروع تاني.
-    let _pid = null; try { _pid = localStorage.projLast || null; } catch (e) {}
+    const _pid = projCur != null ? String(projCur) : null;
     window.editorOpen({ files: files, projectId: _pid });
     return true;
   };
@@ -1047,7 +1060,10 @@
       box.innerHTML = '';
       const h = document.createElement('div');
       h.className = 'fh';
-      h.textContent = 'اتنفّذ ' + (v.ran || 0) + ' خطوة · اتخطّى ' + (v.skipped || 0);
+      const ranN = Number(v.ran || 0), skipN = Number(v.skipped || 0);
+      const totalN = (v.steps || []).length || (ranN + skipN);
+      const arNum = x => Number(x).toLocaleString('ar-EG', { useGrouping: false });
+      h.textContent = 'اتنفّذ ' + arNum(ranN) + ' من ' + arNum(totalN) + (skipN ? ' · اتخطّى ' + arNum(skipN) : '');
       box.appendChild(h);
       (v.steps || []).forEach(function (s2) {
         const d = document.createElement('div');
