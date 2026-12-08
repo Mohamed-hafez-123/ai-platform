@@ -632,6 +632,7 @@
       '<button data-m="v:errors">النتيجة · Errors</button>' +
       '<button data-m="v:debug">النتيجة · Debug</button>' +
       '<button data-m="save">حفظ في المشروع</button>' +
+      '<button data-m="hist">سجل الإصدارات</button>' +
       '<button data-m="find">بحث واستبدال</button>' +
       '<button data-m="split">معاينة مقسومة</button>' +
       '<button data-m="prefs">إعدادات المحرر</button>' +
@@ -726,9 +727,87 @@
     }
     function autosave() {
       if (cm) tabs[active].content = cm.getValue();
+      verPush('auto');
       markDirty(true);
       clearTimeout(autoT); autoT = setTimeout(writeDraft, 250);
       if (save) { clearTimeout(pushT); pushT = setTimeout(pushNow, 1500); }
+    }
+
+    // ---- سجل الإصدارات: نسخة عند الحفظ، واستعادة بضغطة ----
+    // بيتحفظ على جهاز المستخدم (localStorage) عشان يشتغل من غير سيرفر ومن غير حساب.
+    const VKEY = 'ed.ver.' + (pid || 'draft');
+    const VMAX = 20;
+    function verRead() { try { return JSON.parse(localStorage.getItem(VKEY) || '[]') || []; } catch (e) { return []; } }
+    function verWrite(arr) { try { localStorage.setItem(VKEY, JSON.stringify(arr.slice(-VMAX))); } catch (e) {} }
+    function verSig(rows) {
+      return rows.map(function (r) { return String(r.path) + ':' + String(r.content || '').length + ':' + String(r.content || '').slice(0, 120); }).join('|');
+    }
+    function verPush(reason) {
+      try {
+        if (!tabs.length) return;
+        if (cm) tabs[active].content = cm.getValue();
+        const rows = tabs.map(function (t) { return { path: t.name, content: t.content }; });
+        const sig = verSig(rows);
+        const arr = verRead();
+        const last = arr[arr.length - 1];
+        if (last && last.sig === sig) return;
+        // تلقائي: مش أكتر من نسخة كل ٤٥ ثانية عشان ما نملاش التخزين بالكتابة
+        if (last && reason !== 'manual' && (Date.now() - Number(last.t || 0)) < 8000) return;
+        arr.push({ t: Date.now(), sig: sig, reason: reason === 'manual' ? 'manual' : 'auto', files: rows });
+        verWrite(arr);
+      } catch (e) {}
+    }
+    function verWhen(t) {
+      try { return new Date(t).toLocaleString('ar-EG', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }); }
+      catch (e) { return new Date(t).toISOString().slice(0, 16).replace('T', ' '); }
+    }
+    function openHist() {
+      const old = $('#edHist');
+      if (old) { old.remove(); return; }
+      const arr = verRead().slice().reverse();
+      const box = document.createElement('div');
+      box.id = 'edHist';
+      box.style.cssText = 'position:absolute;inset:auto 8px 56px 8px;background:#1d2b36;border:1px solid #2b3d4d;border-radius:12px;padding:10px;z-index:12;max-height:70%;overflow:auto;font:13px system-ui;color:#E9EDF2;direction:rtl;text-align:right';
+      if (!arr.length) {
+        box.innerHTML = '<div style="font-weight:700;margin-bottom:6px">سجل الإصدارات</div>' +
+          '<div style="color:#8E8B9C;line-height:1.7">لسه مفيش نسخ. أول ما تعدّل وتحفظ (أو يستنى الحفظ التلقائي ثانية) هتتكوّن نسخة تقدر ترجعلها.</div>';
+      } else {
+        box.innerHTML = '<div style="font-weight:700;margin-bottom:6px">سجل الإصدارات (' + arr.length + ')</div>' +
+          arr.map(function (v, i) {
+            const chars = (v.files || []).reduce(function (a, f) { return a + String(f.content || '').length; }, 0);
+            return '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 0;border-top:1px solid #2b3d4d">' +
+              '<span>' + escH(verWhen(v.t)) + ' · ' + ((v.files || []).length) + ' ملف · ' + chars + ' حرف' +
+              (v.reason === 'manual' ? ' · حفظ يدوي' : '') + '</span>' +
+              '<button type="button" class="ghost" data-rv="' + i + '" style="width:auto;padding:4px 10px">استعادة</button></div>';
+          }).join('');
+        box.querySelectorAll('[data-rv]').forEach(function (b) {
+          b.onclick = function () { restoreVer(arr[Number(b.dataset.rv)]); };
+        });
+      }
+      root.appendChild(box);
+    }
+    function restoreVer(v) {
+      if (!v || !v.files || !v.files.length) return;
+      if (!window.confirm('أرجّع نسخة ' + verWhen(v.t) + ' فيها ' + v.files.length + ' ملف؟ التغييرات الحالية هتتستبدل (وهتتحفظ نسخة منها في السجل).')) return;
+      verPush('manual');
+      tabs = v.files.map(function (f) {
+        const nm = String(f.path || 'main.js');
+        return { name: nm, content: String(f.content == null ? '' : f.content), lang: codeLangOf(nm) };
+      });
+      switchTo(0);
+      // switchTo مش بيعيد تحميل الكود لو التاب النشط هو نفسه رقم ٠، فلازم نحط المحتوى بإيدينا
+      if (cm) {
+        cm.setValue(tabs[0].content || '');
+        try { cm.setOption('mode', (MODES[tabs[0].lang] || [])[1] || null); } catch (e) {}
+        cm.clearHistory && cm.clearHistory();
+      }
+      renderTabs();
+      updateStatus();
+      updateEmpty();
+      autosave();
+      const h = $('#edHist'); if (h) h.remove();
+      openConsole();
+      say('رجّعت نسخة ' + verWhen(v.t) + ' — ' + tabs.length + ' ملف.');
     }
     if (cm) cm.on('change', autosave);
     root.__edFlush = function () { writeDraft(); if (save && ED_DIRTY) { try { pushNow(); } catch (e) {} } };
@@ -1146,10 +1225,12 @@
           root.appendChild(box);
         }
         if (String(m).indexOf('v:') === 0) { openConsole(); setView(String(m).slice(2)); $('#edMenu').classList.remove('on'); return; }
+        if (m === 'hist') { $('#edMenu').classList.remove('on'); openHist(); return; }
         if (m === 'save') {
           if (!save) { openConsole(); say('افتح المشروع الأول من «مشاريعي» عشان أحفظ الملفات فيه.', true); return; }
           if (cm) tabs[active].content = cm.getValue();
           const r = await save(tabs.map(function (t) { return { path: t.name, content: t.content }; }));
+          if (r && r.ok) verPush('manual');
           openConsole();
           say(r && r.ok ? 'اتحفظ ' + (r.saved || tabs.length) + ' ملف في المشروع.' : ((r && r.error) || 'مش قادر أحفظ دلوقتي.'), !(r && r.ok));
         }
@@ -1185,6 +1266,7 @@
         if (!save) { openConsole(); say('افتح المشروع الأول من «مشاريعي» عشان أحفظ الملفات فيه.', true); return; }
         if (cm) tabs[active].content = cm.getValue();
         const r = await save(tabs.map(function (t2) { return { path: t2.name, content: t2.content }; }));
+        if (r && r.ok) verPush('manual');
         openConsole();
         say(r && r.ok ? 'اتحفظ ' + (r.saved || tabs.length) + ' ملف في المشروع.' : ((r && r.error) || 'مش قادر أحفظ دلوقتي.'), !(r && r.ok));
         return;
