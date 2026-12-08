@@ -96,6 +96,11 @@ export default async function handler(req, res) {
         let en = '';
         try { en = await englishTopic(q); } catch {}
         newsHits = (await newsSearch(q, en)).map(d => ({ ...d, doc_id: 'news:' + d.url, score: 0.9 }));
+        // نتايج الأخبار كانت بتتضاف بعد كل فلاتر الصلة، فأي خبر مالوش علاقة بالسؤال كان بيوصل
+        // كمصدر رقم ١ (بلاغ محمد: «أحدث إصدار من Node.js» طلع معاه ورقة arxiv عن حاجة تانية).
+        // الفلتر هنا قبل الضم، على السؤال أو عنوانه الإنجليزي.
+        const newsFloor = en ? [q, en] : [q];
+        newsHits = newsHits.filter(n => newsFloor.some(f => relevantOnly(f, [n]).length));
       try { if (debug) trace.push('news:' + newsHits.length + ':' + String(globalThis.__feedDiag || 'no-feed-log').slice(0, 160)); } catch (e0) {}
       } catch {}
       try { trackIngest(await kbIngest(q, 'news')); } catch {}
