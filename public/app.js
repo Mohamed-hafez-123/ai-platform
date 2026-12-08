@@ -82,7 +82,9 @@ window.chatSearchText = function (c) {
   });
   return window.arNorm(parts.join(' \n '));
 };
-let cur = null, imageData = '', fileText = '', fileName = '', webOn = false, imgOn = false, ttsOn = false, busy = false;
+// البحث على النت بيبدأ **مفتوح**: محمد بيسأل أسئلة محتاجة نت، وكل زيارة جديدة كانت بتبدأ والسويتش مقفول
+// فالسؤال يروح من غير بحث ويرجع «مفيش مصادر» أو اعتذار عن الإنترنت. المستخدم يقدر يقفله بنفسه.
+let cur = null, imageData = '', fileText = '', fileName = '', webOn = true, imgOn = false, ttsOn = false, busy = false;
 // Storage can fill up (generated images are data URLs). Dropping whole chats to fit threw away
 // conversations; drop the images in older chats first and keep every chat's text.
 const save = () => {
