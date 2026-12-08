@@ -285,11 +285,13 @@
   function laptopArt() {
     const d = document.createElement('div');
     d.className = 'allart';
-    d.innerHTML = '<svg viewBox="0 0 120 76" aria-hidden="true">' +
-      '<defs><linearGradient id="lapg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#8b5cf6"/><stop offset="1" stop-color="#3b82f6"/></linearGradient></defs>' +
-      '<rect x="24" y="12" width="72" height="46" rx="6" fill="rgba(139,92,246,.14)" stroke="url(#lapg)" stroke-width="2"/>' +
-      '<path d="M40 30l-6 6 6 6M80 30l6 6-6 6M68 26l-12 22" fill="none" stroke="url(#lapg)" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>' +
-      '<path d="M14 62h92l-6 6H20z" fill="rgba(59,130,246,.22)" stroke="url(#lapg)" stroke-width="2" stroke-linejoin="round"/></svg>';
+    d.innerHTML = '<svg viewBox="0 0 160 104" aria-hidden="true">' +
+      '<defs><linearGradient id="lapg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#a78bfa"/><stop offset="1" stop-color="#3b82f6"/></linearGradient></defs>' +
+      '<ellipse cx="80" cy="92" rx="58" ry="8" fill="rgba(139,92,246,.28)"/>' +
+      '<rect x="33" y="16" width="94" height="60" rx="7" fill="rgba(139,92,246,.20)" stroke="url(#lapg)" stroke-width="2.6"/>' +
+      '<path d="M58 38l-9 9 9 9M102 38l9 9-9 9M90 33l-16 28" fill="none" stroke="url(#lapg)" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>' +
+      '<path d="M22 80h116l-9 9H31z" fill="rgba(59,130,246,.28)" stroke="url(#lapg)" stroke-width="2.6" stroke-linejoin="round"/>' +
+      '</svg>';
     return d;
   }
   function allPill(it, redraw) {
@@ -304,7 +306,7 @@
     const b = document.createElement('b');
     b.textContent = it.t;
     tx.appendChild(b);
-    if (it.note) { const sm = document.createElement('small'); sm.textContent = it.note; tx.appendChild(sm); }
+    if (it.note) { const sm = document.createElement('small'); sm.textContent = it.note; tx.appendChild(sm); c.classList.add('has-note'); }
     const go = document.createElement('i');
     go.className = 'pill-go';
     go.textContent = '‹';

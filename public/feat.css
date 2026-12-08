@@ -279,25 +279,28 @@ html{--kb:0px}
 .allsq svg{width:52px;height:8px}
 .allgrad{background:linear-gradient(135deg,#a78bfa,#60a5fa);-webkit-background-clip:text;background-clip:text;color:transparent}
 .allback{width:38px;height:38px;border-radius:50%;border:1px solid rgba(255,255,255,.10);background:rgba(255,255,255,.05);color:#fff;font-size:22px;line-height:1;display:grid;place-items:center;flex:none}
-.allscroll{flex:1;overflow:auto;padding:6px 16px 12px;max-width:760px;width:100%;margin:0 auto;scrollbar-width:none}
+.allscroll{flex:1;overflow:auto;padding:6px 16px 12px;max-width:760px;width:100%;margin:0 auto;scrollbar-width:none;padding-bottom:104px}
 .allscroll::-webkit-scrollbar{width:0;height:0}
 .allsearch2{display:flex;align-items:center;gap:8px;background:rgba(255,255,255,.045);border:1px solid rgba(255,255,255,.10);border-radius:16px;padding:12px 14px;margin:8px 0 6px}
 .allsearch2 input{flex:1;min-width:0;background:none;border:0;outline:none;color:var(--text);font:inherit;font-size:14px}
 .allsearch2 svg{width:20px;height:20px;flex:none;fill:none;stroke:var(--mute);stroke-width:1.8;stroke-linecap:round}
-.domh{display:flex;align-items:center;gap:8px;margin:20px 0 10px}
+.domh{display:flex;align-items:center;gap:8px;margin:26px 0 12px}
 .domh b{font-size:16px;font-weight:700;color:#fff}
 .domic{width:28px;height:28px;border-radius:9px;display:grid;place-items:center;line-height:0}
 .domic svg{width:16px;height:16px;fill:none;stroke:#fff;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
 .allrows{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 @media (min-width:760px){.allrows{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}}
-.allpill{min-width:0;min-height:58px;display:flex;align-items:center;gap:8px;padding:11px 10px;border-radius:18px;border:1px solid rgba(139,92,246,.42);background:radial-gradient(130% 150% at 100% 45%,rgba(146,96,255,.42),rgba(120,80,220,.16) 48%,rgba(0,0,0,0) 72%),linear-gradient(160deg,rgba(44,34,76,.96),rgba(21,19,36,.98));box-shadow:0 10px 26px rgba(0,0,0,.40),0 0 20px rgba(139,92,246,.22),inset 0 1px 0 rgba(255,255,255,.06);color:#fff;font:inherit;text-align:start;position:relative;overflow:hidden;transition:transform .14s,border-color .14s}
+.allpill{min-width:0;min-height:52px;display:flex;align-items:center;gap:8px;padding:9px 10px;border-radius:18px;border:1px solid rgba(139,92,246,.42);background:radial-gradient(88% 130% at 100% 50%,rgba(150,100,255,.55),rgba(110,70,200,.12) 45%,rgba(0,0,0,0) 66%),linear-gradient(160deg,#151726,#0d0e18);box-shadow:0 10px 26px rgba(0,0,0,.40),0 0 20px rgba(139,92,246,.22),inset 0 1px 0 rgba(255,255,255,.06);color:#fff;font:inherit;text-align:start;position:relative;overflow:hidden;transition:transform .14s,border-color .14s}
 .allpill:before{content:"";position:absolute;inset:0;background:radial-gradient(120px 60px at 100% 0,rgba(139,92,246,.20),transparent 70%);pointer-events:none}
 .allpill:hover{transform:translateY(-1px);border-color:rgba(139,92,246,.58)}
 .pill-tx{overflow:hidden}
 .pill-ic{width:34px;height:34px;border-radius:11px;display:grid;place-items:center;flex:none;line-height:0;box-shadow:0 4px 14px rgba(0,0,0,.35)}
 .pill-ic svg{width:19px;height:19px;fill:none;stroke:#fff;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
 .pill-tx{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
-.pill-tx b{font-size:12.5px;font-weight:700;line-height:1.3;white-space:normal;overflow-wrap:anywhere}
+.pill-tx b{font-size:12px;font-weight:700;line-height:1.3;white-space:normal;overflow-wrap:anywhere}
+.allpill.has-note{padding-inline-start:14px}
+.allpill.has-note .pill-go{display:none}
+.allpill.has-note .pill-tx b{font-size:11px;letter-spacing:-.2px}
 .pill-tx small{font-size:10px;color:var(--mute);white-space:normal}
 .pill-go{font-style:normal;color:rgba(255,255,255,.45);font-size:13px;line-height:1;flex:none}
 .tone-blue{background:linear-gradient(135deg,#3b82f6,#1d4ed8)}
@@ -315,5 +318,5 @@ html{--kb:0px}
 .allnav button.on{color:#fff;background:linear-gradient(135deg,rgba(139,92,246,.38),rgba(59,130,246,.38));position:relative}
 .allnav button.on:after{content:"";position:absolute;bottom:3px;left:50%;transform:translateX(-50%);width:26px;height:2px;border-radius:2px;background:#c4b5fd;box-shadow:0 0 8px rgba(196,181,253,.95)}
 .allnav button.on svg{stroke:#d8ccff;filter:drop-shadow(0 0 6px rgba(139,92,246,.85))}
-.allart{margin:6px 0 4px;display:flex;justify-content:flex-end}
-.allart svg{width:168px;height:104px;filter:drop-shadow(0 0 18px rgba(139,92,246,.55))}
+.allart{margin:16px 0 24px;display:flex;justify-content:flex-end}
+.allart svg{width:176px;height:114px;filter:drop-shadow(0 0 22px rgba(139,92,246,.6))}
