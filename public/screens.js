@@ -77,6 +77,10 @@
     '<div class="filerow"><button type="button" id="pdqual" class="ghost">🎯 تقييم الجودة</button><button type="button" id="pdreport" class="ghost">📄 تقرير التسليم</button><button type="button" id="pdresp" class="ghost">📱 تصميم متجاوب</button></div>' +
     '<div id="pdqualBox" class="facts" hidden></div>' +
     '<div id="pdreportBox" class="facts" hidden></div>' +
+    '<div class="filerow"><button type="button" id="pdenv" class="ghost">🔑 فحص الإعدادات</button><button type="button" id="pddeploy" class="ghost">🚀 تجهيز النشر</button><button type="button" id="pddocs" class="ghost">📚 توليد التوثيق</button></div>' +
+    '<div id="pdenvBox" class="facts" hidden></div>' +
+    '<div id="pddeployBox" class="facts" hidden></div>' +
+    '<div id="pddocsBox" class="facts" hidden></div>' +
     '<button type="button" id="pdscaf" class="ghost" hidden>🧱 جهّز ملفات البداية</button>' +
     '<div class="sty-h" id="sec-api">مختبر الـAPI</div>' +
     '<div class="pbox"><b>ابعت طلب</b>'
@@ -1209,6 +1213,80 @@
       pre.textContent = String(v.md || '').slice(0, 1500);
       box.appendChild(pre);
     }
+  };
+
+  // فحص الإعدادات: بيدوّر على أي مفتاح مكتوب في الكود وبيرجّع قالب .env من المتغيرات المستعملة.
+  const pdenv = $('#pdenv');
+  if (pdenv) pdenv.onclick = async function () {
+    if (!projCur) return;
+    const box = $('#pdenvBox');
+    pdenv.disabled = true;
+    if (box) { box.hidden = false; box.textContent = 'بفحص الإعدادات...'; }
+    const r = await projApi({ action: 'envcheck', id: projCur });
+    pdenv.disabled = false;
+    if (!r.body || !r.body.ok) { if (box) box.textContent = (r.body && r.body.error) || 'مش قادر أفحص دلوقتي.'; return; }
+    const v = r.body;
+    if (!box) return;
+    box.innerHTML = '';
+    const h = document.createElement('div');
+    h.className = 'fh';
+    h.textContent = (v.secrets && v.secrets.length) ? ('⚠️ فيه ' + v.secrets.length + ' قيمة سرية مكتوبة في الكود') : '✅ مفيش أي مفتاح مكتوب في الكود';
+    box.appendChild(h);
+    (v.secrets || []).forEach(function (s) {
+      const d = document.createElement('div');
+      d.textContent = '⛔ ' + s.file + ' — ' + s.what;
+      box.appendChild(d);
+    });
+    const vs = document.createElement('div');
+    vs.textContent = (v.vars && v.vars.length) ? ('المتغيرات المستعملة: ' + v.vars.join(' · ')) : 'المشروع مش بيقرا أي متغير بيئة لسه.';
+    box.appendChild(vs);
+    const pre = document.createElement('pre');
+    pre.className = 'snpre';
+    pre.textContent = v.example || '';
+    box.appendChild(pre);
+    const n = document.createElement('div');
+    n.className = 'hint';
+    n.textContent = v.hasExample ? 'ملف .env.example موجود في المشروع.' : 'ملف .env.example مش موجود — انسخ القالب اللي فوق وحطه في المشروع باسم .env.example.';
+    box.appendChild(n);
+  };
+
+  // تجهيز النشر: كل بند بيتقاس على الملفات المحفوظة، ومفيش بند بيتقال من غير فحص.
+  const pddeploy = $('#pddeploy');
+  if (pddeploy) pddeploy.onclick = async function () {
+    if (!projCur) return;
+    const box = $('#pddeployBox');
+    pddeploy.disabled = true;
+    if (box) { box.hidden = false; box.textContent = 'بفحص المشروع للنشر...'; }
+    const r = await projApi({ action: 'deploycheck', id: projCur });
+    pddeploy.disabled = false;
+    if (!r.body || !r.body.ok) { if (box) box.textContent = (r.body && r.body.error) || 'مش قادر أفحص دلوقتي.'; return; }
+    const v = r.body;
+    if (!box) return;
+    box.innerHTML = '';
+    const h = document.createElement('div');
+    h.className = 'fh';
+    h.textContent = v.ready ? '✅ المشروع جاهز للنشر' : '⚠️ فيه بنود لسه';
+    box.appendChild(h);
+    (v.checks || []).forEach(function (c) {
+      const d = document.createElement('div');
+      d.textContent = (c.pass ? '✅ ' : '⛔ ') + c.name + (c.note ? ' — ' + c.note : '');
+      box.appendChild(d);
+    });
+  };
+
+  // توليد التوثيق: بيكتب docs/README.md من الملفات والمهام الحقيقية.
+  const pddocs = $('#pddocs');
+  if (pddocs) pddocs.onclick = async function () {
+    if (!projCur) return;
+    const box = $('#pddocsBox');
+    pddocs.disabled = true;
+    if (box) { box.hidden = false; box.textContent = 'بكتب التوثيق...'; }
+    const r = await projApi({ action: 'docs', id: projCur });
+    pddocs.disabled = false;
+    if (!r.body || !r.body.ok) { if (box) box.textContent = (r.body && r.body.error) || 'مش قادر أكتب التوثيق دلوقتي.'; return; }
+    const v = r.body;
+    if (box) { box.textContent = '✅ التوثيق اتكتب في ' + v.path + ' — ' + v.files + ' ملف، ' + v.chars + ' حرف.'; }
+    if (window.pdLoadFiles) { try { await window.pdLoadFiles(); } catch (e) {} }
   };
 
   // تقييم الجودة: بنود بتتقاس على ملفات المشروع.
