@@ -9,6 +9,7 @@
   const MODES = {
     py: ['python/python', 'python'],
     js: ['javascript/javascript', 'javascript'],
+    ts: ['javascript/javascript', 'text/typescript'],
     cpp: ['clike/clike', 'text/x-c++src'],
     java: ['clike/clike', 'text/x-java'],
     c: ['clike/clike', 'text/x-csrc'],
@@ -18,9 +19,9 @@
     css: ['css/css', 'css'],
     sql: ['sql/sql', 'text/x-sql'],
   };
-  const EXT = { py: '.py', js: '.js', cpp: '.cpp', java: '.java', c: '.c', cs: '.cs', php: '.php', html: '.html', css: '.css', sql: '.sql' };
+  const EXT = { py: '.py', js: '.js', ts: '.ts', cpp: '.cpp', java: '.java', c: '.c', cs: '.cs', php: '.php', html: '.html', css: '.css', sql: '.sql' };
   const NAMES = {
-    py: 'Python', js: 'JavaScript', cpp: 'C++', java: 'Java', c: 'C', cs: 'C#', php: 'PHP', html: 'HTML', css: 'CSS', sql: 'SQL',
+    py: 'Python', js: 'JavaScript', ts: 'TypeScript', cpp: 'C++', java: 'Java', c: 'C', cs: 'C#', php: 'PHP', html: 'HTML', css: 'CSS', sql: 'SQL · SQLite',
   };
   const TEMPLATE = {
     py: 'print("أهلاً! اكتب كودك هنا.")\n',
@@ -33,11 +34,13 @@
     html: '<!doctype html>\n<html lang="ar" dir="rtl">\n<head><meta charset="utf-8"><title>صفحة</title></head>\n<body>\n  <h1>مرحبا</h1>\n</body>\n</html>\n',
     css: ':root { --brand: #172C3F; }\nbody { background: #040404; color: #D4D4D4; }\n',
     sql: 'select id, name from users where id = 1;\n',
+    ts: 'const nums: number[] = [1, 2, 3];\nconst doubled: number[] = nums.map((n: number) => n * 2);\nconsole.log(doubled);\n',
   };
   const langOf = (path) => {
     const p = String(path || '').toLowerCase();
     if (/\.py$/.test(p)) return 'py';
-    if (/\.(js|mjs|cjs|jsx|ts|tsx)$/.test(p)) return 'js';
+    if (/\.(ts|tsx)$/.test(p)) return 'ts';
+    if (/\.(js|mjs|cjs|jsx)$/.test(p)) return 'js';
     if (/\.(cpp|cc|cxx|hpp)$/.test(p)) return 'cpp';
     if (/\.java$/.test(p)) return 'java';
     if (/\.(c|h)$/.test(p)) return 'c';
@@ -47,6 +50,35 @@
     if (/\.css$/.test(p)) return 'css';
     if (/\.sql$/.test(p)) return 'sql';
     return 'js';
+  };
+
+  // لوحة الرموز: مفاتيح سريعة على الشريط السفلي + رموز جاهزة لكل لغة.
+  // دي إدخال كود مش «إكمال ذكي»: الإكمال الدلالي الحقيقي موجود لـJavaScript وTypeScript بس.
+  const KEYS = {
+    py: ['Tab', ':', '(', ')', '"', '#'],
+    js: ['Tab', '(', ')', '{', '}', ';'],
+    ts: ['Tab', '(', ')', '{', '}', ';'],
+    c: ['Tab', '(', ')', '{', '}', ';'],
+    cpp: ['Tab', '(', ')', '{', '}', ';'],
+    java: ['Tab', '(', ')', '{', '}', ';'],
+    cs: ['Tab', '(', ')', '{', '}', ';'],
+    php: ['Tab', '$', '(', ')', ';', "'"],
+    html: ['Tab', '<', '>', '/', '"', '='],
+    css: ['Tab', '{', '}', ':', ';', '#'],
+    sql: ['Tab', '(', ')', ';', "'", '*'],
+  };
+  const SYMBOLS = {
+    py: [['def', 'def name():\n    '], ['class', 'class Name:\n    '], ['for', 'for i in range(10):\n    '], ['if', 'if cond:\n    '], ['print', 'print()'], ['input', 'input()'], ['import', 'import ']],
+    js: [['const', 'const x = 0;'], ['function', 'function name() {\n  \n}'], ['=>', 'const f = (x) => x;'], ['if', 'if (cond) {\n  \n}'], ['for', 'for (let i = 0; i < 10; i++) {\n  \n}'], ['log', 'console.log()'], ['try', 'try {\n  \n} catch (e) {\n  \n}']],
+    ts: [['const', 'const x: number = 0;'], ['function', 'function name(x: number): number {\n  \n}'], ['type', 'type Name = { id: number };'], ['interface', 'interface Name {\n  id: number;\n}'], ['=>', 'const f = (x: number): number => x;'], ['log', 'console.log()']],
+    c: [['include', '#include <stdio.h>\n'], ['main', 'int main(void) {\n    \n    return 0;\n}'], ['printf', 'printf("%d\\n", 0);'], ['for', 'for (int i = 0; i < 10; i++) {\n    \n}'], ['if', 'if (cond) {\n    \n}']],
+    cpp: [['include', '#include <iostream>\nusing namespace std;\n'], ['main', 'int main() {\n    \n    return 0;\n}'], ['cout', 'cout << "" << endl;'], ['for', 'for (int i = 0; i < 10; i++) {\n    \n}'], ['vector', 'vector<int> v;']],
+    java: [['main', 'public static void main(String[] args) {\n    \n}'], ['print', 'System.out.println("");'], ['for', 'for (int i = 0; i < 10; i++) {\n    \n}'], ['if', 'if (cond) {\n    \n}'], ['class', 'class Name {\n    \n}']],
+    cs: [['using', 'using System;\n'], ['main', 'static void Main() {\n    \n}'], ['print', 'Console.WriteLine("");'], ['for', 'for (int i = 0; i < 10; i++) {\n    \n}'], ['class', 'class Name {\n    \n}']],
+    php: [['open', '<?php\n'], ['echo', 'echo "";'], ['function', 'function name() {\n    \n}'], ['foreach', 'foreach ($items as $item) {\n    \n}'], ['if', 'if (cond) {\n    \n}']],
+    html: [['div', '<div></div>'], ['h1', '<h1></h1>'], ['p', '<p></p>'], ['a', '<a href="#"></a>'], ['img', '<img src="" alt="">'], ['script', '<script></script>']],
+    css: [['class', '.name {\n  \n}'], ['flex', 'display: flex;\n  gap: 8px;'], ['grid', 'display: grid;\n  gap: 8px;'], ['media', '@media (max-width: 600px) {\n  \n}'], ['hover', ':hover {\n  \n}']],
+    sql: [['select', 'select * from table_name;'], ['create', 'create table name (id integer primary key, name text);'], ['insert', "insert into name (name) values ('x');"], ['update', "update name set name = 'y' where id = 1;"], ['join', 'select * from a join b on a.id = b.a_id;']],
   };
 
   // ---- styles: الألوان مأخوذة بالبكسل من الصور المرجعية ----
@@ -183,7 +215,8 @@
 
   // تشغيل JS في iframe معزول، والتقاط console عبر postMessage
   function runJs(code, out) {
-    out.innerHTML = '';
+    // ممنوع نفضّي الناتج هنا: اللي بينادي (زرار التشغيل أو runTs) بيفضّي قبلها،
+    // والتفريغ هنا كان بيمسح سطر «اتترجم لـJavaScript» قبل ما المستخدم يشوفه.
     const frame = document.createElement('iframe');
     frame.setAttribute('sandbox', 'allow-scripts');
     frame.style.display = 'none';
@@ -269,16 +302,15 @@
       '<input id="edF1" placeholder="بحث"><input id="edF2" placeholder="استبدال">' +
       '<button data-f="next">التالي</button><button data-f="rep">استبدال</button><button data-f="all">الكل</button><button data-f="x">✕</button>' +
       '</div>' +
-      '<div class="ed-keys" id="edKeys">' +
-      ['Tab', ':', ';', "'", '#', '(', ')'].map(function (k) { return '<button data-k="' + k + '">' + k + '</button>'; }).join('') +
-      '</div>' +
+      '<div class="ed-keys" id="edKeys"></div>' +
       '<div class="ed-menu" id="edMenu">' +
       '<button data-m="new">ملف جديد</button>' +
       '<button data-m="open">فتح ملف</button>' +
-      '<button data-m="langs">اللغات (10)</button>' +
+      '<button data-m="langs">اللغات (11)</button>' +
       '<button data-m="save">حفظ في المشروع</button>' +
       '<button data-m="find">بحث واستبدال</button>' +
       '<button data-m="split">معاينة مقسومة</button>' +
+      '<button data-m="prefs">إعدادات المحرر</button>' +
       '<button data-m="zip">تنزيل ZIP</button>' +
       '<button data-m="console">الكونسول</button>' +
       '<button data-m="clear">تفريغ الكونسول</button>' +
@@ -340,6 +372,91 @@
     }
     if (cm) cm.on('change', autosave);
 
+    // ---- إعدادات المحرر: بتتحفظ على جهاز المستخدم ----
+    const prefStyle = document.createElement('style');
+    prefStyle.id = 'edPrefCss';
+    root.appendChild(prefStyle);
+    const PREF_KEY = 'ed.prefs';
+    const prefs = { fs: 15, tab: 4, wrap: true, nums: true, active: true };
+    try { Object.assign(prefs, JSON.parse(localStorage.getItem(PREF_KEY) || '{}') || {}); } catch (e) {}
+    function savePrefs() { try { localStorage.setItem(PREF_KEY, JSON.stringify(prefs)); } catch (e) {} }
+    function applyPrefs() {
+      if (!cm) return;
+      cm.setOption('tabSize', prefs.tab);
+      cm.setOption('indentUnit', prefs.tab);
+      cm.setOption('lineWrapping', !!prefs.wrap);
+      cm.setOption('lineNumbers', !!prefs.nums);
+      cm.setOption('styleActiveLine', !!prefs.active);
+      const fs = Math.max(10, Math.min(22, Number(prefs.fs) || 15));
+      prefStyle.textContent = '.ed-root .CodeMirror{font-size:' + fs + 'px;line-height:' + Math.round(fs * 1.18) + 'px}' +
+        '.ed-root .CodeMirror-linenumber{font-size:' + fs + 'px}';
+      try { cm.refresh(); } catch (e) {}
+    }
+    function openPrefs() {
+      const old = $('#edPrefs');
+      if (old) old.remove();
+      const box = document.createElement('div');
+      box.id = 'edPrefs';
+      box.style.cssText = 'position:absolute;inset:auto 8px 56px 8px;background:#1d2b36;border:1px solid #2b3d4d;border-radius:12px;padding:10px;z-index:12;max-height:70%;overflow:auto;font:13px system-ui';
+      const row = function (label, inner) {
+        return '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin:9px 0"><span>' + label + '</span><span style="display:flex;gap:6px;align-items:center">' + inner + '</span></div>';
+      };
+      const btn = function (p, text, on) {
+        return '<button type="button" class="ghost" data-p="' + p + '" style="width:auto;padding:4px 10px' +
+          (on ? ';border-color:#FFDC68;color:#FFDC68;font-weight:700' : '') + '">' + text + '</button>';
+      };
+      box.innerHTML = '<div style="font-weight:700">إعدادات المحرر</div>' +
+        row('حجم الخط', btn('fs-', '−') + '<b>' + prefs.fs + '</b>' + btn('fs+', '+')) +
+        row('مسافة التبويب', btn('tab2', '2', prefs.tab === 2) + btn('tab4', '4', prefs.tab === 4)) +
+        row('التفاف السطور', btn('wrap', prefs.wrap ? 'مفعّل' : 'مقفول')) +
+        row('أرقام الأسطر', btn('nums', prefs.nums ? 'مفعّل' : 'مقفول')) +
+        row('تمييز السطر', btn('active', prefs.active ? 'مفعّل' : 'مقفول')) +
+        '<div style="font-size:11.5px;opacity:.7;margin-top:6px">بتتحفظ على جهازك.</div>';
+      box.querySelectorAll('[data-p]').forEach(function (b) {
+        b.onclick = function () {
+          const k2 = b.getAttribute('data-p');
+          if (k2 === 'fs-') prefs.fs = Math.max(10, prefs.fs - 1);
+          else if (k2 === 'fs+') prefs.fs = Math.min(22, prefs.fs + 1);
+          else if (k2 === 'tab2') prefs.tab = 2;
+          else if (k2 === 'tab4') prefs.tab = 4;
+          else if (k2 === 'wrap') prefs.wrap = !prefs.wrap;
+          else if (k2 === 'nums') prefs.nums = !prefs.nums;
+          else if (k2 === 'active') prefs.active = !prefs.active;
+          savePrefs(); applyPrefs(); openPrefs();
+        };
+      });
+      root.appendChild(box);
+    }
+
+    // ---- لوحة الرموز: الشريط السفلي بيتغيّر حسب لغة الملف المفتوح ----
+    function renderKeys(lang) {
+      const keysEl = $('#edKeys');
+      if (!keysEl) return;
+      const list = KEYS[lang] || KEYS.js;
+      keysEl.innerHTML = list.map(function (k) { return '<button data-k="' + k + '">' + k + '</button>'; }).join('') +
+        '<button data-a="syms" aria-label="الرموز">⌨</button>';
+    }
+    function symbolsSheet() {
+      const old = $('#edSyms');
+      if (old) { old.remove(); return; }
+      const lang = (tabs[active] && tabs[active].lang) || 'js';
+      const list = SYMBOLS[lang] || SYMBOLS.js;
+      const box = document.createElement('div');
+      box.id = 'edSyms';
+      box.style.cssText = 'position:absolute;inset:auto 8px 56px 8px;background:#1d2b36;border:1px solid #2b3d4d;border-radius:12px;padding:8px;z-index:12;max-height:55%;overflow:auto;display:flex;flex-wrap:wrap;gap:6px';
+      box.innerHTML = list.map(function (x, i) { return '<button type="button" class="ghost" data-sym="' + i + '" style="width:auto;flex:0 0 auto;font-size:12px;padding:6px 10px">' + x[0] + '</button>'; }).join('');
+      box.querySelectorAll('[data-sym]').forEach(function (b) {
+        b.onclick = function () {
+          const x = list[Number(b.getAttribute('data-sym'))];
+          if (cm && x) { cm.replaceSelection(x[1]); cm.focus(); }
+          box.remove();
+        };
+      });
+      root.appendChild(box);
+    }
+    applyPrefs();
+    renderKeys(tabs[active].lang);
+
     function renderTabs() {
       tabsEl.innerHTML = '';
       tabs.forEach(function (t, i) {
@@ -356,6 +473,8 @@
       if (cm) tabs[active].content = cm.getValue();
       active = i;
       await loadMode(tabs[i].lang);
+      renderKeys(tabs[i].lang);
+      const syms = $('#edSyms'); if (syms) syms.remove();
       if (cm) {
         cm.setValue(tabs[i].content);
         cm.setOption('mode', MODES[tabs[i].lang][1]);
@@ -512,6 +631,7 @@
           openConsole();
           say('اتنزّل project.zip فيه ' + tabs.length + ' ملف.');
         }
+        if (m === 'prefs') openPrefs();
         if (m === 'find') toggleFind(true);
         if (m === 'split') { root.classList.toggle('wide'); if (cm) setTimeout(function () { cm.refresh(); }, 60); }
         if (m === 'console') openConsole();
@@ -521,6 +641,7 @@
       }
       if (a === 'menu') $('#edMenu').classList.toggle('on');
       if (a === 'files') { showSide(); }
+      if (a === 'syms') { symbolsSheet(); return; }
       if (a === 'hint') { aiAsk(); }
       if (a === 'more') $('#edMenu').classList.toggle('on');
       if (a === 'console') { openConsole(); return; }
@@ -534,6 +655,7 @@
         const lang = tabs[active].lang;
         openConsole();
         out.innerHTML = '';
+        if (lang === 'ts') { runTs(code); return; }
         if (lang === 'js') {
           const se = jsSyntaxError(code);
           if (se) { say('✖ خطأ في الصياغة (SyntaxError): ' + se, true); return; }
@@ -575,6 +697,40 @@
       }
     });
 
+    // TypeScript: بنشيل الأنواع ونشغّل الناتج في نفس الـiframe المعزول بتاع JS.
+    // المحرك (@babel/standalone من jsDelivr) بيتحمّل أول مرة بس (~2.8 ميجا).
+    // ده ترجمة، مش فحص أنواع: مفيش رسائل عن نوع غلط — وده مكتوب للمستخدم في الرسالة.
+    let babelLoader = null;
+    function loadBabel() {
+      if (babelLoader) return babelLoader;
+      babelLoader = new Promise(function (resolve, reject) {
+        if (window.Babel && window.Babel.transform) return resolve(window.Babel);
+        const sc = document.createElement('script');
+        sc.src = 'https://cdn.jsdelivr.net/npm/@babel/standalone@7.24.7/babel.min.js';
+        sc.onload = function () { (window.Babel && window.Babel.transform) ? resolve(window.Babel) : reject(new Error('محرك TypeScript مش اتعرّف')); };
+        sc.onerror = function () { reject(new Error('مش قادر أحمّل محرك TypeScript من الشبكة')); };
+        document.head.appendChild(sc);
+      });
+      return babelLoader;
+    }
+    async function runTs(code) {
+      say('▶ TypeScript → JavaScript ...');
+      try {
+        note('بيحمّل محرك TypeScript أول مرة (~2.8 ميجا) — بعد كده بيفضل جاهز.');
+        const B = await loadBabel();
+        let js = '';
+        try {
+          js = String(B.transform(code, { presets: [['typescript', { allExtensions: true, isTSX: false }]], filename: 'main.ts', sourceType: 'script' }).code || '');
+        } catch (e) {
+          say('✖ خطأ في TypeScript: ' + window.arErr(e), true);
+          return;
+        }
+        if (!js.trim()) { say('مفيش كود يتنفّذ.', true); return; }
+        runJs(js, out);
+        note('✓ اتشال منه الأنواع واتنفّذ. ملاحظة: ده تحويل مش فحص أنواع — مفيش تحذير لو النوع غلط.');
+      } catch (e) { say('✖ ' + window.arErr(e), true); }
+    }
+
     // C/C++/Java/C#/PHP: بتتنفّذ على Wandbox (مجاني، من غير مفتاح) عن طريق سيرفر المنصة،
     // لأن CSP بيمنع المتصفح يكلمه مباشرة. لو الخدمة وقعت بنقول الحقيقة مش «محتاج فلوس».
     async function runRemote(lang, code) {
@@ -612,7 +768,7 @@
       return sqlLoader;
     }
     async function runSql(code) {
-      say('▶ SQL ...');
+      say('▶ SQL · SQLite ...');
       try {
         if (!window.__sqldb) {
           note('بيحمّل محرك SQLite (~660 كيلو) أول مرة… بعد كده بيفضل جاهز.');
@@ -804,7 +960,8 @@
   window.codeLangOf = function (path) {
     const p = String(path || '').toLowerCase();
     if (/\.py$/.test(p)) return 'py';
-    if (/\.(js|mjs|cjs|jsx|ts|tsx)$/.test(p)) return 'js';
+    if (/\.(ts|tsx)$/.test(p)) return 'ts';
+    if (/\.(js|mjs|cjs|jsx)$/.test(p)) return 'js';
     if (/\.(cpp|cc|cxx|hpp)$/.test(p)) return 'cpp';
     if (/\.java$/.test(p)) return 'java';
     if (/\.c$/.test(p)) return 'c';
