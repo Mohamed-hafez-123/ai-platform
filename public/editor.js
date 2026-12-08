@@ -571,7 +571,14 @@
         await window.__pyodide.runPythonAsync(code);
         note('✓ خلص.');
       } catch (e) {
-        say('✖ ' + String((e && e.message) || e), true);
+        const msg = String((e && e.message) || e);
+        // turtle محتاج شاشة رسم مش موجودة في بيئة المتصفح، فبنقول الحقيقة بدل خطأ غامض.
+        if (/turtle|tkinter|No module named/i.test(msg)) {
+          say('✖ ' + msg, true);
+          note('الرسم (turtle/tkinter) لسه مش مدعوم في المتصفح — الأكواد العادية (طباعة، حسابات، نصوص، قوائم) شغالة.');
+        } else {
+          say('✖ ' + msg, true);
+        }
       }
     }
 
