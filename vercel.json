@@ -37,5 +37,10 @@
       "source": "/privacy",
       "destination": "/privacy.html"
     }
-  ]
+  ],
+  "functions": {
+    "api/**/*.js": {
+      "maxDuration": 60
+    }
+  }
 }
