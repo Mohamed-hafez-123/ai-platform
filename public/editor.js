@@ -201,10 +201,11 @@
   .ed-status.ok{color:#7BE3A6}
   .ed-status.bad{color:#ff8f8f}
   /* الفلترة بين تابات النتيجة */
-  .ed-console[data-v="ready"] .ed-con-out>div:not(.note),
+  /* سطر الخطأ بيفضل ظاهر في أي تاب: المستخدم مايتحبسش في تاب فاضي ويشوف «details in Errors» بس */
+  .ed-console[data-v="ready"] .ed-con-out>div:not(.note):not(.err),
   .ed-console[data-v="errors"] .ed-con-out>div:not(.err),
-  .ed-console[data-v="terminal"] .ed-con-out>div:not(.out),
-  .ed-console[data-v="debug"] .ed-con-out>div:not(.dbg){display:none}
+  .ed-console[data-v="terminal"] .ed-con-out>div:not(.out):not(.err),
+  .ed-console[data-v="debug"] .ed-con-out>div:not(.dbg):not(.err){display:none}
   /* لوحة النتيجة على الجنب */
   .ed-prev-h{display:flex;align-items:center;gap:9px;padding:9px 12px;border-bottom:1px solid var(--ed-line);background:var(--ed-panel);font:600 13px system-ui,sans-serif;color:#FBFAFF;flex:0 0 auto}
   .ed-prev-h .pic{width:22px;height:22px;border-radius:7px;background:var(--ed-acc);display:grid;place-items:center;color:#fff;font-size:12px}
@@ -1634,6 +1635,10 @@
         else { const okd = document.createElement('div'); okd.className = 'out ok'; okd.textContent = '✓ Execution completed successfully!'; out.appendChild(okd); updateEmpty(); }
       } catch (e) {
         const msg = String((e && e.message) || e);
+        // لو الفشل في تحميل بيئة بايثون نفسها (شبكة/CDN) بنقول السبب بلغة مفهومة فوق الخطأ.
+        if (!window.__pyodide && /fetch|network|loadpyodide|import|wasm|timeout/i.test(msg)) {
+          say('✖ مش قادر أحمّل بيئة بايثون من الإنترنت. اتأكد من الاتصال وجرّب تحديث الصفحة.', true);
+        }
         say('✖ ' + msg, true);
         // الرسمة الفاضية فوق الخطأ بتخلي الواحد يفتكر إن الرسم نفسه بايظ، فنكتب سبب التوقف جوه اللوحة.
         try {

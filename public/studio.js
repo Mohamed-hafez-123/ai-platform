@@ -316,7 +316,23 @@
     }
     if (!files.length) files.push({ path: (byId[langOf(g.project)] || byId.python).file, value: '' });
     if (!window.editorOpen) { alert('المحرر مش متحمّل. حدّث الصفحة وجرب.'); return; }
+    // محرر قديم مفتوح لازم يتقفل الأول: نسختين في نفس الصفحة بيخلوا #edOut يشاور على واحدة
+    // مخفية والنتيجة تروح لها، والمستخدم يشوف «Execution stopped» أو نتيجة فاضية.
+    try { if (window.editorClose) window.editorClose(); } catch (e) {}
     studioHide();
+    // رجوع من المحرر يرجّع الاستوديو بدل ما يرمي المستخدم على الشاشة الرئيسية.
+    try {
+      if (!window.__stCloseWrapped && window.editorClose) {
+        var orig = window.editorClose;
+        window.editorClose = function () {
+          var r = orig.apply(this, arguments);
+          var el = document.getElementById('stRoot');
+          if (el && el.style.display === 'none') el.style.display = 'flex';
+          return r;
+        };
+        window.__stCloseWrapped = 1;
+      }
+    } catch (e) {}
     window.editorOpen({
       files: files, projectId: String(id), projectName: String(g.project.name || ''),
       onSave: async function (rows) {
