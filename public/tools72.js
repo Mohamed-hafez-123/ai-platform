@@ -16,13 +16,13 @@
   const mmss = (s) => String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(Math.floor(s % 60)).padStart(2, '0');
 
   // ── مسجل الصوت ───────────────────────────────────────────────────────────
-  reg('voicerec', 'مسجل الصوت', 'voice', {
+  reg('voicerec', 'مسجل الصوت', '🎙', {
     body: function () {
       return '<div class="hint">تسجيل من ميكروفون الجهاز، بمؤقّت، وتشغيل ونزول الملف. التسجيل بيتم جوه المتصفح — مفيش صوت بيترفع لأي سيرفر.</div>' +
         '<div class="filerow" style="gap:8px;align-items:center">' +
-        '<button type="button" id="vrRec" class="genbtn">● ابدأ التسجيل</button>' +
-        '<button type="button" id="vrStop" class="ghost">■ وقف</button>' +
-        '<span id="vrTime" class="hint" style="font-variant-numeric:tabular-nums">00:00</span></div>' +
+        '<button type="button" id="vrRec" class="genbtn" style="flex:1;min-width:0">● ابدأ التسجيل</button>' +
+        '<button type="button" id="vrStop" class="ghost" style="flex:0 0 auto;width:auto">■ وقف</button>' +
+        '<span id="vrTime" class="hint" style="flex:0 0 auto;font-variant-numeric:tabular-nums">00:00</span></div>' +
         '<div class="pbox"><b>التسجيلات</b><div id="vrList" class="hint">لسه مفيش تسجيلات.</div></div>' +
         '<div id="vrMsg" class="hint"></div>';
     },
@@ -111,14 +111,14 @@
   });
 
   // ── النص لصوت ────────────────────────────────────────────────────────────
-  reg('tts', 'النص لصوت', 'speaker', {
+  reg('tts', 'النص لصوت', '🔊', {
     body: function () {
       return '<div class="hint">اكتب نص واسمع نطقه بالعربي أو الإنجليزي. الصوت بيتولد على سيرفر المنصة (مجاني، بدون مفتاح) — ولو السيرفر مش متاح بيستخدم صوت المتصفح.</div>' +
         '<textarea id="tsText" rows="4" style="' + INP + '" placeholder="اكتب النص هنا…">أهلاً بيك في منصتي الذكية.</textarea>' +
         '<div class="filerow" style="gap:8px;margin-top:8px;align-items:center">' +
         '<select id="tsLang" style="' + INP + ';max-width:140px"><option value="ar">عربي</option><option value="en">إنجليزي</option><option value="fr">فرنسي</option><option value="es">إسباني</option><option value="de">ألماني</option></select>' +
-        '<button type="button" id="tsPlay" class="genbtn">▶ اسمَع</button>' +
-        '<button type="button" id="tsStop" class="ghost">■ وقف</button></div>' +
+        '<button type="button" id="tsPlay" class="genbtn" style="flex:1;min-width:0">▶ اسمَع</button>' +
+        '<button type="button" id="tsStop" class="ghost" style="flex:0 0 auto;width:auto">■ وقف</button></div>' +
         '<div class="pbox"><b>أجزاء الصوت</b><div id="tsParts" class="hint">لسه مفيش صوت.</div></div>' +
         '<div class="filerow"><button type="button" id="tsDl" class="ghost">⬇ نزّل الصوت</button></div>' +
         '<div id="tsMsg" class="hint"></div>';
@@ -227,7 +227,7 @@
     return (p[0] || 0) * 3600 + (p[1] || 0) * 60 + (p[2] || 0);
   };
 
-  reg('subtitles', 'مولّد SRT', 'subs', {
+  reg('subtitles', 'مولّد SRT', '💬', {
     body: function () {
       return '<div class="hint">حوّل نص لمقطع إلى ملف ترجمة SRT أو VTT، بمواعيد بتتحسب تلقائيًا من مدة كل سطر — وتقدر تعدّل مدة أي سطر.</div>' +
         '<textarea id="sbText" rows="5" style="' + INP + '" placeholder="كل سطر = ترجمة واحدة">أهلاً بيكم في الفيديو\nالنهارده هنتكلم عن الذكاء الاصطناعي\nخلينا نبدأ</textarea>' +
