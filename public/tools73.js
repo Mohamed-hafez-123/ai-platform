@@ -293,15 +293,15 @@
             const max = Math.max.apply(null, vals) || 1;
             const w = Math.floor((cv.width - 20) / Math.max(1, vals.length));
             vals.forEach(function (v, i) {
-              const h = Math.round((v / max) * (cv.height - 40));
-              const g = ctx.createLinearGradient(0, cv.height - 20 - h, 0, cv.height - 20);
+              const h = Math.round((v / max) * (cv.height - 64));
+              const g = ctx.createLinearGradient(0, cv.height - 24 - h, 0, cv.height - 24);
               g.addColorStop(0, '#a78bfa'); g.addColorStop(1, '#7c3aed');
               ctx.fillStyle = g;
-              ctx.fillRect(10 + i * w, cv.height - 20 - h, Math.max(3, w - 4), h);
+              ctx.fillRect(10 + i * w, cv.height - 24 - h, Math.max(3, w - 4), h);
             });
             ctx.fillStyle = 'rgba(255,255,255,.65)';
             ctx.font = '13px system-ui';
-            ctx.fillText(cols[ci].name + ' — أعلى قيمة ' + max, cv.width - 10, 18);
+            ctx.fillText(cols[ci].name + ' — أعلى قيمة ' + max, cv.width - 10, 20);
           }
         }
         say('#daMsg', 'خلص التحليل.');
