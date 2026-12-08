@@ -28,10 +28,23 @@ class Turtle:
         self.h = 90.0
         self.pen = True
         self.w = 2.0
-        self.col = '#e5e7eb'
+        self.PALETTE = ['#ff3b30', '#ff9500', '#ffcc00', '#34c759', '#00c7be', '#007aff', '#5856d6', '#af52de', '#ff2d55', '#ffffff']
+        self.pi = 0
+        self.col = self.PALETTE[0]
+        self.fill = self.PALETTE[0]
+        # لو المستخدم كتب color/pencolor بنوقف التدوير خالص ونمشي على اختياره.
+        self.user_col = False
         self.fill = '#f59e0b'
         self.filling = False
         self.pts = []
+        self._apply()
+
+    def _next_color(self):
+        if self.user_col:
+            return
+        self.pi = (self.pi + 1) % len(self.PALETTE)
+        self.col = self.PALETTE[self.pi]
+        self.fill = self.col
         self._apply()
 
     def _apply(self):
@@ -113,6 +126,9 @@ class Turtle:
     up = penup
 
     def pendown(self):
+        # قلم جديد بعد رفعة = لون جديد، مش كل خط بيفتح لون تاني (عشان الرسمة ما تبقاش مندية).
+        if not self.pen:
+            self._next_color()
         self.pen = True
 
     pd = pendown
@@ -132,6 +148,7 @@ class Turtle:
     def color(self, c=None, *a):
         if c is None:
             return self.col
+        self.user_col = True
         if a:
             self.col = c
             self.fill = a[0]
@@ -171,6 +188,7 @@ class Turtle:
         self.g.fill()
 
     def circle(self, r, steps=None):
+        self._next_color()
         r = float(r)
         n = int(steps) if steps else max(36, int(abs(r) * 1.2))
         step = 360.0 / n

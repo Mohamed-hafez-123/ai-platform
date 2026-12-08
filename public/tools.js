@@ -609,11 +609,24 @@
           '\nاكتب بالعربي المصري الواضح، من غير حشو ولا كلام عن نفسك، ومن غير أي شرح قبل النص أو بعده. متخترعش أرقام أو أسماء مش موجودة في الموضوع.';
         try {
           const h = { 'Content-Type': 'application/json', ...(window.authHdr ? await window.authHdr() : {}) };
-          const r = await fetch(window.apiUrl ? window.apiUrl('/api/chat') : '/api/chat', { method: 'POST', headers: h, body: JSON.stringify({ messages: [{ role: 'user', content: prompt }], tool: true }) });
-          const j = await r.json().catch(() => ({}));
+          // /api/chat بيرجع 504 لو التوليد طال، فبنحاول مرة تانية بدل ما نستسلم من أول مرة.
+          let r, j = {};
+          for (let attempt = 0; attempt < 2; attempt++) {
+            r = await fetch(window.apiUrl ? window.apiUrl('/api/chat') : '/api/chat', { method: 'POST', headers: h, body: JSON.stringify({ messages: [{ role: 'user', content: prompt }], tool: true }) });
+            j = await r.json().catch(() => ({}));
+            if (r.ok && String(j.reply || '').trim()) break;
+            if (r.ok && !String(j.reply || '').trim()) break;
+            if (r.status !== 504 && r.status !== 502 && r.status !== 503) break;
+            say('#cnMsg', 'خد وقت أطول من المعتاد، بحاول تاني...');
+          }
           go.disabled = false;
-          if (!r.ok || !j.reply) { say('#cnMsg', j.error || 'مش قادر أكتب دلوقتي، جرب تاني.'); return; }
-          $('#cnOut').value = j.reply.trim();
+          const text = String(j.reply || '').trim();
+          // كان بيفتح الكارت فاضي لو الرد وصل مسافات/سطور بس — الفاضي مش نص.
+          if (!r.ok || !text) {
+            say('#cnMsg', !r.ok ? ((j.error && !/^</.test(j.error)) ? j.error : 'الخدمة خدت وقت أطول من المسموح. جرّب تاني بعد شوية.') : 'الرد رجع فاضي، جرّب تاني.');
+            return;
+          }
+          $('#cnOut').value = text;
           box.hidden = false;
           say('#cnMsg', '');
         } catch (e) { go.disabled = false; say('#cnMsg', 'مش قادر أكتب دلوقتي، جرب تاني.'); }

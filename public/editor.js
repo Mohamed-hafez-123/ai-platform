@@ -653,7 +653,7 @@
         cv.width = 520;
         cv.height = 380;
         cv.style.maxWidth = '100%';
-        cv.style.background = '#0b1220';
+        cv.style.background = '#000';
         cv.style.borderRadius = '10px';
         cv.style.display = 'block';
         wrap.appendChild(cv);
@@ -674,7 +674,7 @@
     function ensureTurtle() {
       if (window.__turtleShimmed) return Promise.resolve();
       if (turtleLoading) return turtleLoading;
-      turtleLoading = fetch('turtle.py?v=3').then(function (r) { return r.text(); }).then(function (src) {
+      turtleLoading = fetch('turtle.py?v=4').then(function (r) { return r.text(); }).then(function (src) {
         window.__pyodide.runPython(src);
         window.__turtleShimmed = true;
       }).catch(function (err) { turtleLoading = null; throw err; });
