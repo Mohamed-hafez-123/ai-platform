@@ -1488,7 +1488,9 @@
   }
   function edTabsRender() {
     const inst = edMount(); if (!inst) return;
-    const box = inst.el.tabs; if (!box) return;
+    // The editor instance can be the CodeMirror one, which has no plain tab box: without this
+    // guard the whole project screen throws and the saved versions never load.
+    const box = (inst.el && inst.el.tabs) || null; if (!box) return;
     box.innerHTML = '';
     edOpen.forEach(function (p) {
       const b = document.createElement('button');
