@@ -266,7 +266,9 @@
   // نفس /api/chat على مسار البث: بيرجّع النص كامل وبيبلّغ كل جزء بيوصل،
   // فمساعد الأكواد بيكتب قدام المستخدم بدل ما يقعد فاضي ١٥ ثانية.
   async function streamChat(body, onText) {
-    const r = await fetch('/api/chat', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(Object.assign({}, body, { stream: true })) });
+    // هيدر الجلسة: من غيره السيرفر بيحسب المستخدم المسجّل ضيف.
+    const h = { 'content-type': 'application/json', ...(window.authHdr ? await window.authHdr() : {}) };
+    const r = await fetch('/api/chat', { method: 'POST', headers: h, body: JSON.stringify(Object.assign({}, body, { stream: true })) });
     const ct = String(r.headers.get('content-type') || '');
     if (ct.indexOf('ndjson') < 0) {
       const j = await r.json().catch(function () { return null; });

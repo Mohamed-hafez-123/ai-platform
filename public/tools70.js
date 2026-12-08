@@ -23,7 +23,8 @@
     try {
       const res = await fetch('/api/reply', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        // هيدر الجلسة: من غيره السيرفر بيحسب المستخدم المسجّل ضيف.
+        headers: { 'Content-Type': 'application/json', ...(window.authHdr ? await window.authHdr() : {}) },
         body: JSON.stringify({ mode: mode, question: '', answer: String(text || '').slice(0, 6000) })
       });
       if (!res.ok || !res.body) throw new Error('الخدمة رجّعت ' + res.status);

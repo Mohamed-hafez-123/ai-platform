@@ -20,8 +20,10 @@
   const INP = 'width:100%;box-sizing:border-box;padding:10px 12px;border-radius:12px;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.04);color:inherit;font:inherit;font-size:13px';
   const TA = INP + ';min-height:90px;resize:vertical;line-height:1.7';
   // الرسالة دي كانت بتتطبع مع أي خطأ حتى وإحنا على اللايف، فالمستخدم بيقرا «جرّبها بعد النشر» وهو على الموقع.\n  const LIVE = 'السيرفر اتأخر في الرد — جرّب تاني بعد شوية.';
+  // هيدر الجلسة لازم يتبعت، وإلا السيرفر بيحسب المستخدم المسجّل ضيف ويحسبله من حد ١٠ طلبات.
+  const authHeaders = async () => ({ 'content-type': 'application/json', ...(window.authHdr ? await window.authHdr() : {}) });
   const post = async (url, body) => {
-    const r = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body || {}) });
+    const r = await fetch(url, { method: 'POST', headers: await authHeaders(), body: JSON.stringify(body || {}) });
     const j = await r.json().catch(function () { return null; });
     if (!r.ok || !j) throw new Error((j && (j.error || j.reply)) || ('HTTP ' + r.status));
     return j;
@@ -29,7 +31,7 @@
   // بث: الموجز بيظهر وهو بيتكتب بدل مربع فاضي + زرار عالق لحد ما التوليد يخلص.
   // لو السيرفر رجّع رد عادي (خطأ قبل البث) بنقراه عادي، فمفيش مسار بيتكسر.
   const streamChat = async (body, onText) => {
-    const r = await fetch('/api/chat', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(Object.assign({}, body, { stream: true })) });
+    const r = await fetch('/api/chat', { method: 'POST', headers: await authHeaders(), body: JSON.stringify(Object.assign({}, body, { stream: true })) });
     const ct = String(r.headers.get('content-type') || '');
     if (ct.indexOf('ndjson') < 0) {
       const j = await r.json().catch(function () { return null; });
