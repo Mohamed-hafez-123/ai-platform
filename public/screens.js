@@ -369,6 +369,11 @@
       ['تحليل البيانات', 'dataanalyzer', 'chart'], ['بناء برومبت', 'promptstudio', 'sparkle'], ['ملخّص الملفات', 'filesummary', 'note'],
       ['تنظيم المعرفة', 'knowledgeorg', 'folder']
     ]],
+    ['أعمال وإدارة', 'briefcase', 'blue', [
+      ['صانع الفواتير', 'invoice', 'file'], ['عرض السعر', 'proposal', 'note'], ['تتبع المصاريف', 'expenses', 'chart'],
+      ['تحليل SWOT', 'swot', 'grid'], ['لوحة مؤشرات', 'kpi', 'chart'], ['مولّد خطط العمل', 'businessplan', 'briefcase'],
+      ['إدارة المشاريع', 'projectmgmt', 'clipboard']
+    ]],
   ];
   MORE_TOOLS.forEach(function (sec) {
     ALL_FEATURES.push({
