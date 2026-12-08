@@ -634,6 +634,7 @@
       '<button data-m="save">حفظ في المشروع</button>' +
       '<button data-m="hist">سجل الإصدارات</button>' +
       '<button data-m="aiproj">مساعد المشروع (AI)</button>' +
+      '<button data-m="runproj">تشغيل المشروع كله</button>' +
       '<button data-m="find">بحث واستبدال</button>' +
       '<button data-m="split">معاينة مقسومة</button>' +
       '<button data-m="prefs">إعدادات المحرر</button>' +
@@ -758,6 +759,52 @@
         verWrite(arr);
       } catch (e) {}
     }
+    // ---- تشغيل المشروع ككل: بيدوّر على ملف HTML وبيحقن CSS/JS من ملفات المشروع نفسه ----
+    function projEntry() {
+      if (cm) tabs[active].content = cm.getValue();
+      const byName = {};
+      tabs.forEach(function (t) { byName[String(t.name).replace(/^\.?\//, '')] = String(t.content || ''); });
+      let entry = null;
+      ['index.html', 'main.html', 'app.html'].forEach(function (n) { if (!entry && byName[n] != null) entry = n; });
+      if (!entry) {
+        for (let i = 0; i < tabs.length; i++) {
+          if (/\.html?$/i.test(tabs[i].name)) { entry = String(tabs[i].name).replace(/^\.?\//, ''); break; }
+        }
+      }
+      if (!entry) return null;
+      let html = String(byName[entry] || '');
+      html = html.replace(/<link\b[^>]*href=["']([^"']+\.css)["'][^>]*>/gi, function (m, href) {
+        const k = String(href).replace(/^\.?\//, '');
+        return byName[k] != null ? '<style>\n' + byName[k] + '\n</style>' : m;
+      });
+      html = html.replace(/<script\b[^>]*src=["']([^"']+\.m?js)["'][^>]*>\s*<\/script>/gi, function (m, src) {
+        const k = String(src).replace(/^\.?\//, '');
+        return byName[k] != null ? '<script>\n' + byName[k] + '\n<\/script>' : m;
+      });
+      return { entry: entry, html: html };
+    }
+    function runProject() {
+      const p = projEntry();
+      openConsole();
+      out.innerHTML = '';
+      setView('terminal');
+      if (!p) {
+        say('مفيش ملف HTML في المشروع — «تشغيل المشروع كله» للمشاريع اللي فيها صفحة. للملف الحالي دوس Run.', true);
+        return;
+      }
+      const box = document.createElement('div');
+      box.className = 'out';
+      box.style.cssText = 'min-height:0;display:flex;flex:1';
+      const fr = document.createElement('iframe');
+      fr.setAttribute('sandbox', 'allow-scripts');
+      fr.style.cssText = 'width:100%;border:0;background:#fff;border-radius:8px;height:' + Math.max(300, out.clientHeight - 8) + 'px';
+      fr.srcdoc = p.html;
+      box.appendChild(fr);
+      out.appendChild(box);
+      const linked = tabs.length - 1;
+      say('▶ تشغيل المشروع من ' + p.entry + ' — ' + tabs.length + ' ملف في المشروع' + (linked > 0 ? ' (الـCSS/JS المربوطة بالصفحة اتحقنت من ملفات المشروع)' : '') + '.');
+    }
+
     // ---- مساعد المشروع: بيقترح إنشاء/تعديل ملفات، ومفيش أي كتابة قبل موافقة صريحة ----
     function projectBrief() {
       if (cm) tabs[active].content = cm.getValue();
@@ -1338,6 +1385,7 @@
         if (String(m).indexOf('v:') === 0) { openConsole(); setView(String(m).slice(2)); $('#edMenu').classList.remove('on'); return; }
         if (m === 'hist') { $('#edMenu').classList.remove('on'); openHist(); return; }
         if (m === 'aiproj') { $('#edMenu').classList.remove('on'); aiProject(); return; }
+        if (m === 'runproj') { $('#edMenu').classList.remove('on'); runProject(); return; }
         if (m === 'save') {
           if (!save) { openConsole(); say('افتح المشروع الأول من «مشاريعي» عشان أحفظ الملفات فيه.', true); return; }
           if (cm) tabs[active].content = cm.getValue();
