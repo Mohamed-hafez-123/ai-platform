@@ -50,14 +50,16 @@ export default async function handler(req, res) {
   // تاني أو على ولا حاجة، والعدد ما كانش بيطابق.
   const panelSources = () => sources.slice(0, 8);
   // تنظيف الاستشهادات: أي رقم برّه نطاق المصادر الحقيقية بيتشال. صفر مصادر = مفيش أي [n] خالص.
+  // تنضيف خفيف جدًا: ممنوع نلمس المسافات المتكررة، لأنها هي مسافات تنسيق الكود (بايثون)
+  // في ردود الشات. بنشيل بس المسافة اللي فضلت مكان الاستشهاد والمسافة اللي قبل علامة الترقيم.
   const tidy = (t) => String(t || '')
-    .replace(/[ \t]{2,}/g, ' ')
-    .replace(/\s+([.،,؛:!؟])/g, '$1')
-    .replace(/([.،,؛])\s*و\s*([.،])/g, '$2')
-    .replace(/\s+و\s*([.،])/g, '$1');
-  const stripCites = (text, max) => tidy(String(text || '').replace(/\[(\d{1,2}(?:\s*[,،]\s*\d{1,2})*)\]/g, (m, inner) => {
+    .replace(/[ \t]+([.،,؛:!؟])/g, '$1')
+    .replace(/([.،,؛])[ \t]*و[ \t]*([.،])/g, '$2')
+    .replace(/[ \t]+و[ \t]*([.،])/g, '$1');
+  const stripCites = (text, max) => tidy(String(text || '').replace(/([ \t]?)\[(\d{1,2}(?:\s*[,،]\s*\d{1,2})*)\]/g, (m, sp, inner) => {
     const keep = inner.split(/\s*[,،]\s*/).map(Number).filter(n => max > 0 && n >= 1 && n <= max);
-    return keep.length ? '[' + keep.join(', ') + ']' : '';
+    // الاستشهاد الصحيح بيرجع بمسافته زي ما كانت، والمتشال بياخد المسافة اللي قبله معاه.
+    return keep.length ? sp + '[' + keep.join(', ') + ']' : '';
   }));
   // عبارات «بحسب المصدر الرسمي» من غير أي مصدر: بتتشال، لأنها بتوحي بمصدر مش موجود.
   const stripClaims = (text) => String(text || '')
