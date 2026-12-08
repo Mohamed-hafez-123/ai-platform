@@ -601,7 +601,9 @@
           logEvent('summary', 'اتولّد ملخص من ' + n + ' نقاط (' + text2.length + ' حرف)');
         } catch (e) {
           box.hidden = true;
-          say('#smMsg', 'مش قادر ألخّص دلوقتي، جرب تاني.');
+          // سبب واضح من السيرفر (زي الحد اليومي) أهم من «جرب تاني».
+          const m = String((e && e.message) || '').trim();
+          say('#smMsg', m && m.length < 200 ? m : 'مش قادر ألخّص دلوقتي، جرب تاني.');
         } finally { go.disabled = false; }
       };
       const cp = $('#smCopy');
@@ -664,7 +666,8 @@
           say('#cnMsg', '');
         } catch (e) {
           box.hidden = true;
-          say('#cnMsg', 'مش قادر أكتب دلوقتي، جرب تاني.');
+          const m = String((e && e.message) || '').trim();
+          say('#cnMsg', m && m.length < 200 ? m : 'مش قادر أكتب دلوقتي، جرب تاني.');
         } finally { go.disabled = false; }
       };
       const cp = $('#cnCopy');

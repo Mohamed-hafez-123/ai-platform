@@ -129,7 +129,9 @@
           $('#rsOut').innerHTML = '<div style="white-space:pre-wrap;font-size:13px;line-height:1.8">' + esc(brief) + '</div>';
           say('#rsMsg', paintSources('#rsSrc', r));
         } catch (e) {
-          say('#rsMsg', LIVE + ' — ' + window.arErr(e));
+          // السبب الحقيقي (حد يومي/خدمة مشغولة) بيظهر زي ما هو بدل ما نقول «جرّب تاني».
+          const m = String(window.arErr(e) || '');
+          say('#rsMsg', /^HTTP\s*\d/.test(m) || !m ? LIVE : m);
         }
       };
       $('#rsDl').onclick = function () {
@@ -266,7 +268,8 @@
           say('#wrMsg', msg);
         } catch (e) {
           say('#wrOut', '—');
-          say('#wrMsg', LIVE + ' — ' + window.arErr(e));
+          const m = String(window.arErr(e) || '');
+          say('#wrMsg', /^HTTP\s*\d/.test(m) || !m ? LIVE : m);
         }
       };
       paintHist();
