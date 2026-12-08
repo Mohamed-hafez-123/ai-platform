@@ -1052,7 +1052,10 @@
     t.status = TASK_STEPS[(i + 1) % TASK_STEPS.length];
     pbRenderTasks();
     const r = await projApi({ action: 'tasksSave', id: projCur, tasks: boardTasks });
-    if (!r.body || !r.body.ok) { const ac = $('#pbact'); if (ac) ac.innerHTML = '<div>مش قادر أحفظ المهام دلوقتي.</div>'; }
+    if (!r.body || !r.body.ok) { const ac = $('#pbact'); if (ac) ac.innerHTML = '<div>مش قادر أحفظ المهام دلوقتي.</div>'; return; }
+    // عدّاد التقدّم في الهيدر كان بيقرا من رد السيرفر، فكان بيفضل «٠ من ٧» لحد ما الصفحة تتعملها reload.
+    // بعد الحفظ الناجح بنعيد تحميل اللوحة من السيرفر، فالعدّاد يتحدّث فورًا.
+    try { await projLoadSection('board'); } catch (e) {}
   }
   // The drawer and the command palette reach the board through these two hooks.
   window.openBoard = function (section) {
