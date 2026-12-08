@@ -633,6 +633,7 @@
       '<button data-m="v:debug">النتيجة · Debug</button>' +
       '<button data-m="save">حفظ في المشروع</button>' +
       '<button data-m="hist">سجل الإصدارات</button>' +
+      '<button data-m="aiproj">مساعد المشروع (AI)</button>' +
       '<button data-m="find">بحث واستبدال</button>' +
       '<button data-m="split">معاينة مقسومة</button>' +
       '<button data-m="prefs">إعدادات المحرر</button>' +
@@ -756,6 +757,116 @@
         arr.push({ t: Date.now(), sig: sig, reason: reason === 'manual' ? 'manual' : 'auto', files: rows });
         verWrite(arr);
       } catch (e) {}
+    }
+    // ---- مساعد المشروع: بيقترح إنشاء/تعديل ملفات، ومفيش أي كتابة قبل موافقة صريحة ----
+    function projectBrief() {
+      if (cm) tabs[active].content = cm.getValue();
+      const actName = (tabs[active] || {}).name;
+      let budget = 160000, outTxt = '';
+      const rows = tabs.slice().sort(function (a, b) {
+        return (b.name === actName ? 1 : 0) - (a.name === actName ? 1 : 0);
+      });
+      rows.forEach(function (t) {
+        const c = String(t.content || '');
+        const take = Math.min(c.length, t.name === actName ? 8000 : 600);
+        if (take > budget) { outTxt += '--- ' + t.name + ' (اتخطّى: المشروع أكبر من حد الإرسال) ---\n'; return; }
+        budget -= take;
+        outTxt += '--- ' + t.name + (take < c.length ? ' (أول ' + take + ' حرف من ' + c.length + ')' : '') + ' ---\n' + c.slice(0, take) + '\n';
+      });
+      return outTxt;
+    }
+    function parsePlan(txt) {
+      const t = String(txt || '').replace(/```[a-zA-Z0-9+#-]*\n?/g, '').trim();
+      const i = t.indexOf('{'), j = t.lastIndexOf('}');
+      if (i < 0 || j <= i) return null;
+      let o = null;
+      try { o = JSON.parse(t.slice(i, j + 1)); } catch (e) { return null; }
+      if (!o || typeof o !== 'object') return null;
+      const ops = Array.isArray(o.ops) ? o.ops.filter(function (x) {
+        return x && x.path && (x.op === 'create' || x.op === 'update') && typeof x.content === 'string';
+      }).slice(0, 10) : [];
+      return { say: String(o.say || ''), ops: ops };
+    }
+    function openPlanSheet(plan) {
+      const old = $('#edAiPlan');
+      if (old) old.remove();
+      const box = document.createElement('div');
+      box.id = 'edAiPlan';
+      box.style.cssText = 'position:absolute;inset:8px 8px 56px 8px;background:#1d2b36;border:1px solid #2b3d4d;border-radius:12px;padding:10px;z-index:14;max-height:80%;overflow:auto;font:13px system-ui;color:#E9EDF2;direction:rtl;text-align:right';
+      const rows = plan.ops.map(function (o) {
+        const lines = String(o.content || '').split('\n');
+        return '<div style="border-top:1px solid #2b3d4d;padding:8px 0">' +
+          '<div style="display:flex;justify-content:space-between;gap:8px"><b>' + (o.op === 'create' ? 'إنشاء' : 'تعديل') + ' · ' + escH(o.path) + '</b>' +
+          '<span style="color:#8E8B9C">' + lines.length + ' سطر</span></div>' +
+          '<pre style="margin:6px 0 0;white-space:pre-wrap;color:#9fb3c8;font-size:11.5px;max-height:72px;overflow:hidden">' + escH(lines.slice(0, 3).join('\n')) + '</pre></div>';
+      }).join('');
+      box.innerHTML = '<div style="font-weight:700">اقتراح المساعد — ' + plan.ops.length + ' ملف</div>' +
+        '<div style="color:#8E8B9C;margin:4px 0 6px">مفيش أي حاجة هتتغيّر غير لما تدوس «طبّق».</div>' +
+        (plan.say ? '<div style="color:#c9d6e2;line-height:1.7;margin-bottom:6px">' + escH(plan.say) + '</div>' : '') + rows +
+        '<div style="display:flex;gap:8px;margin-top:10px">' +
+        '<button type="button" class="ghost" id="edAiApply" style="flex:1">طبّق التعديلات</button>' +
+        '<button type="button" class="ghost" id="edAiCancel" style="flex:1">إلغاء</button></div>';
+      root.appendChild(box);
+      box.querySelector('#edAiCancel').onclick = function () { box.remove(); say('اتلغى — مفيش أي ملف اتغيّر.'); };
+      box.querySelector('#edAiApply').onclick = function () { box.remove(); applyOps(plan.ops); };
+    }
+    function applyOps(ops) {
+      verPush('manual'); // نسخة من الحالة قبل التعديل، عشان الاستعادة ترجّعها
+      let made = 0, upd = 0, first = -1;
+      ops.forEach(function (o) {
+        const path = String(o.path || '').replace(/^\/+/, '');
+        let idx = -1;
+        for (let i = 0; i < tabs.length; i++) { if (tabs[i].name === path) { idx = i; break; } }
+        if (idx >= 0) { tabs[idx].content = String(o.content); upd++; if (first < 0) first = idx; }
+        else { tabs.push({ name: path, content: String(o.content), lang: codeLangOf(path) }); made++; if (first < 0) first = tabs.length - 1; }
+      });
+      const fi = first < 0 ? 0 : first;
+      switchTo(fi);
+      // نفس مشكلة switchTo: لو الملف النشط هو نفسه اللي بيتغيّر، المحرر ما بيعيدش تحميل المحتوى
+      if (cm && tabs[fi]) {
+        cm.setValue(tabs[fi].content || '');
+        try { cm.setOption('mode', (MODES[tabs[fi].lang] || [])[1] || null); } catch (e) {}
+        cm.clearHistory && cm.clearHistory();
+      }
+      renderTabs();
+      updateStatus();
+      updateEmpty();
+      autosave();
+      openConsole();
+      say('تم: ' + (made ? made + ' ملف جديد' : '') + (made && upd ? ' · ' : '') + (upd ? upd + ' ملف اتعدّل' : '') +
+        '. راجع الكود، ولو مش عاجبك ارجع من «سجل الإصدارات».');
+    }
+    async function aiProject() {
+      openConsole();
+      if (!cm) { say('المحرر لسه بيحمّل — جرّب تاني بعد لحظة.', true); return; }
+      const want = String(window.prompt('عايز المساعد يعمل إيه في المشروع؟\nمثال: ضيف ملف utils.js فيه دالتين جمع وطرح') || '').trim();
+      if (!want) return;
+      say('مساعد المشروع بيفكر…');
+      const line = document.createElement('div');
+      line.className = 'out';
+      out.appendChild(line);
+      const prompt = 'انت مساعد برمجة جوه محرر أكواد. المشروع فيه الملفات دي:\n' + projectBrief() +
+        '\nالمطلوب من المستخدم: ' + want +
+        '\nارجع JSON صرف بالشكل ده بالظبط ومن غير أي كلام قبله أو بعده:\n' +
+        '{"say":"شرح قصير بالعربي","ops":[{"op":"create","path":"utils.js","content":"محتوى الملف كامل"}]}\n' +
+        'قواعد: op تكون create أو update · المسار بأحرف إنجليزي وامتداد صح · content كامل للملف مش جزء منه · أقصى ١٠ عمليات · لو مفيش داعي لتعديل ارجع ops فاضية.';
+      let txt = '';
+      try {
+        const res = await streamChat({ tool: true, messages: [{ role: 'user', content: prompt }] }, function (t) {
+          line.textContent = String(t || '').slice(-300);
+          try { out.scrollTop = out.scrollHeight; } catch (e2) {}
+        });
+        txt = String((res && res.reply) || '');
+      } catch (e) {
+        line.remove();
+        say('مساعد المشروع مش متاح دلوقتي — جرّب تاني بعد شوية.', true);
+        return;
+      }
+      line.remove();
+      const plan = parsePlan(txt);
+      if (!plan) { say('المساعد رد بشكل مش مفهوم (مش JSON) — مفيش أي ملف اتغيّر. جرّب تكتب طلبك أوضح.', true); return; }
+      if (!plan.ops.length) { say(plan.say ? ('المساعد: ' + plan.say) : 'المساعد مرجّعش أي تعديلات.'); return; }
+      openPlanSheet(plan);
     }
     function verWhen(t) {
       try { return new Date(t).toLocaleString('ar-EG', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }); }
@@ -1226,6 +1337,7 @@
         }
         if (String(m).indexOf('v:') === 0) { openConsole(); setView(String(m).slice(2)); $('#edMenu').classList.remove('on'); return; }
         if (m === 'hist') { $('#edMenu').classList.remove('on'); openHist(); return; }
+        if (m === 'aiproj') { $('#edMenu').classList.remove('on'); aiProject(); return; }
         if (m === 'save') {
           if (!save) { openConsole(); say('افتح المشروع الأول من «مشاريعي» عشان أحفظ الملفات فيه.', true); return; }
           if (cm) tabs[active].content = cm.getValue();
