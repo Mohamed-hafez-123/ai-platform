@@ -149,6 +149,10 @@
   .ed-curfile{font:600 12px ui-monospace,Menlo,monospace;color:#EDE9FE;background:rgba(139,92,246,.16);border:1px solid rgba(139,92,246,.45);border-radius:999px;padding:4px 10px;max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;direction:ltr}
   .ed-savestate{font:11.5px system-ui,sans-serif;color:var(--ed-mute);white-space:nowrap;max-width:132px;overflow:hidden;text-overflow:ellipsis;min-width:0;flex:0 1 auto}
   .ed-savestate.bad{color:#fca5a5}
+  .ed-idx{font:11.5px system-ui,sans-serif;color:var(--ed-mute);white-space:nowrap;max-width:190px;overflow:hidden;text-overflow:ellipsis;min-width:0;flex:0 1 auto}
+  .ed-idx.wait{color:#fbbf24}
+  .ed-idx.ok{color:#37d67a}
+  .ed-idx.bad{color:#fca5a5}
   .ed-save.dirty{border-color:var(--ed-acc);color:#fff;background:rgba(139,92,246,.18)}
   .ed-plus{flex:0 0 auto;background:none;border:0;color:var(--ed-mute);font-size:18px;line-height:1;padding:0 13px;cursor:pointer}
   .ed-plus:hover{color:#FBFAFF}
@@ -579,6 +583,7 @@
       '<button type="button" class="ed-lang" data-a="lang" aria-label="اللغة"><span class="fi" id="edTopLangIco"><svg viewBox="0 0 24 24" aria-hidden="true" style="width:16px;height:16px;display:block"><path fill="#3776AB" d="M11.9 2.2c-1.9 0-3.3.3-3.3 2.3v1.9h5v.9H6.5C4.5 7.3 3.8 8.9 3.8 10.8s.7 3.4 2.7 3.4h1.5v-2.2c0-1.9 1.2-3 3.1-3h3.2c1.6 0 2.7-1 2.7-2.7V4.5c0-1.4-1.7-2.3-3.6-2.3z"/><path fill="#FFD43B" d="M12.1 21.8c1.9 0 3.3-.3 3.3-2.3v-1.9h-5v-.9h7.1c2 0 2.7-1.6 2.7-3.5s-.7-3.4-2.7-3.4h-1.5v2.2c0 1.9-1.2 3-3.1 3H9.7c-1.6 0-2.7 1-2.7 2.7v1.8c0 1.4 1.7 2.3 3.6 2.3z"/></svg></span><span id="edLangName">Python</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>' +
       '<div class="ed-acts">' +
       '<span class="ed-savestate" id="edSaveState"></span>' +
+      '<span class="ed-idx" id="edIdx" hidden></span>' +
       '<button type="button" class="ed-save" data-a="save"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4.8h11.2L20 8.6V19.2H5z"/><path d="M9 4.8v4.6h6V4.8"/><path d="M9 19.2v-5.6h6v5.6"/></svg>Save</button>' +
       '<button type="button" class="ed-runbtn" data-a="run"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5l11 7-11 7z" fill="currentColor" stroke="none"/></svg>Run</button>' +
       '<button type="button" class="ed-ic" data-a="more" aria-label="المزيد">⋯</button>' +
@@ -778,6 +783,58 @@
       markDirty(true);
       clearTimeout(autoT); autoT = setTimeout(writeDraft, 250);
       if (save) { clearTimeout(pushT); pushT = setTimeout(pushNow, 1500); }
+      idxSchedule();
+    }
+
+    // ---- فهرسة الملف للمعرفة (RAG): بصمة + خطة شرائح من السيرفر ----
+    // الكتابة في قاعدة البيانات مقفولة دلوقتي (محتاجة موافقة على الـmigration)،
+    // فالمؤشر بيقول الحقيقة: «مستنية الموافقة» مش «اتفهرس».
+    const IDX_KEY = 'ed.idx.' + (pid || 'draft');
+    let idxT = 0, idxBusy = false;
+    function fnv(s) {
+      let h = 0x811c9dc5;
+      const t = String(s || '');
+      for (let i = 0; i < t.length; i++) { h ^= t.charCodeAt(i); h = (h * 0x01000193) >>> 0; }
+      return ('0000000' + h.toString(16)).slice(-8) + '.' + t.length;
+    }
+    function idxChip(txt, cls) {
+      const el = $('#edIdx');
+      if (!el) return;
+      el.hidden = !txt;
+      el.textContent = txt || '';
+      el.className = 'ed-idx' + (cls ? ' ' + cls : '');
+      if (txt) el.title = txt;
+    }
+    function idxSchedule() {
+      clearTimeout(idxT);
+      idxT = setTimeout(idxCheck, 6000);
+    }
+    async function idxCheck() {
+      if (idxBusy) return;
+      const f = tabs[active];
+      if (!f) return;
+      const content = String(f.content || '');
+      if (!content.trim()) { idxChip(''); return; }
+      const sig = fnv(f.name + ':' + content);
+      let done = '';
+      try { done = localStorage.getItem(IDX_KEY + '.' + f.name) || ''; } catch (e) {}
+      if (done === sig) { idxChip('اتفهرس · ' + f.name, 'ok'); return; }
+      idxBusy = true;
+      idxChip('بيفحص ' + f.name + '…');
+      try {
+        const r = await fetch('/api/kb', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: 'index', path: f.name, content: content }) });
+        const j = await r.json().catch(function () { return null; });
+        if (!r.ok || !j || !j.ok) throw new Error((j && j.error) || ('HTTP ' + r.status));
+        if (j.write) {
+          try { localStorage.setItem(IDX_KEY + '.' + f.name, sig); } catch (e) {}
+          idxChip('اتفهرس · ' + j.chunks + ' شريحة', 'ok');
+        } else {
+          idxChip('الفهرسة مستنية الموافقة · ' + j.chunks + ' شريحة', 'wait');
+        }
+      } catch (e) {
+        idxChip('الفهرسة فشلت', 'bad');
+      }
+      idxBusy = false;
     }
 
     // ---- سجل الإصدارات: نسخة عند الحفظ، واستعادة بضغطة ----

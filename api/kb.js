@@ -1,7 +1,8 @@
 // Knowledge engine endpoint: explicit add / search / ingest actions.
 // The retrieval core lives in _kb.js and is shared with /api/chat.
 import { rateLimit, quota, cors } from './_lib.js';
-import { RELIABILITY, SOURCE_NAMES, embed, chunk, store, rpc, kbSearch, kbIngest } from './_kb.js';
+import { RELIABILITY, SOURCE_NAMES, embed, chunk, chunkCode, store, rpc, kbSearch, kbIngest } from './_kb.js';
+import { createHash } from 'node:crypto';
 
 export const config = { maxDuration: 60, api: { bodyParser: { sizeLimit: '2mb' } } };
 
@@ -44,6 +45,24 @@ export default async function handler(req, res) {
       if (!SOURCE_NAMES.includes(src)) return res.status(400).json({ error: 'مصدر غير مدعوم', allowed: SOURCE_NAMES });
       const out = await kbIngest(q, src);
       return res.json({ ok: true, ...out });
+    }
+    if (action === 'index') {
+      // خطة الفهرسة بس: التقطيع والبصمة على السيرفر، ومفيش أي كتابة لحد ما الـmigration تتوافق عليها.
+      const pPath = String(b.path || '').slice(0, 300);
+      const content = String(b.content || '');
+      if (!pPath || !content.trim()) return res.status(400).json({ ok: false, error: 'محتاج path و content' });
+      if (content.length > 400000) return res.status(413).json({ ok: false, error: 'الملف كبير أوي للفهرسة' });
+      const hash = createHash('sha1').update(pPath + '\n' + content).digest('hex').slice(0, 16);
+      const parts = chunkCode(content, pPath);
+      const canWrite = process.env.KB_INDEX_WRITE === '1';
+      return res.json({
+        ok: true, write: false, canWrite, path: pPath, hash, chunks: parts.length,
+        symbols: parts.map(c => c.symbol).filter(Boolean).slice(0, 20),
+        chars: parts.reduce((n, c) => n + c.text.length, 0),
+        reason: canWrite
+          ? 'دوال التخزين لسه مش موجودة في قاعدة البيانات: لازم موافقة على الـmigration الأول'
+          : 'الفهرسة الحقيقية مقفولة بـKB_INDEX_WRITE — مفيش كتابة قبل موافقة محمد',
+      });
     }
     if (action === 'stats') {
       if (!isAdmin(req)) return res.status(403).json({ ok: false, error: 'غير مصرح: إحصائيات المكتبة تحتاج مفتاح إدارة.' });

@@ -389,3 +389,59 @@ async function doajSearch(q) {
 
 const SOURCE_FN = { openalex: openalexSearch, crossref: crossrefSearch, pubmed: europePmcSearch, nasa: nasaSearch, wikidata: wikidataSearch, wikibooks: wikibooksSearch, doaj: doajSearch };
 export const SOURCE_NAMES = ['wikipedia', 'arxiv', 'news', 'wikidata', 'openalex', 'crossref', 'pubmed', 'nasa', 'wikibooks', 'doaj'];
+
+// ---- تقطيع كود لشرائح للمعرفة (RAG) ----
+// التقطيع على حدود الدوال/الكلاسات: كل شريحة تبقى قطعة مفهومة، مش نص مقطوع في نص سطر.
+// السقف ٩٠٠ حرف بتداخل ١٢٠، وكل شريحة معاها اسم الملف والرمز عشان الاقتباس يبقى «main.js › run()».
+export function chunkCode(text, path, size = 900, overlap = 120) {
+  const src = String(text || '');
+  if (!src.trim()) return [];
+  const ext = (String(path || '').split('.').pop() || '').toLowerCase();
+  const lines = src.split('\n');
+  const blocks = [];
+  // التقطيع بالدالة/الكلاس للغات اللي فيها أقواس بس. HTML/CSS/نصوص: الملف كله نافذة واحدة،
+  // وإلا كل سطر يطلع شريحة لوحده (ملف نصي ١٨٠٠ حرف طلع ٣٠٠ شريحة في الاختبار).
+  const BRACED = ['js', 'mjs', 'cjs', 'jsx', 'ts', 'tsx', 'java', 'c', 'h', 'cpp', 'cc', 'hpp', 'cs', 'go', 'rs', 'php', 'kt', 'swift'];
+  if (BRACED.indexOf(ext) < 0 && ext !== 'py') {
+    blocks.push({ lines: lines, symbol: '' });
+  } else if (ext === 'py') {
+    let cur = [], sym = '';
+    for (const ln of lines) {
+      const m = ln.match(/^(?:async\s+)?(?:def|class)\s+([A-Za-z_]\w*)/);
+      if (m && cur.some(l => l.trim())) { blocks.push({ lines: cur, symbol: sym }); cur = []; sym = ''; }
+      if (m && !sym) sym = m[1];
+      cur.push(ln);
+    }
+    if (cur.some(l => l.trim())) blocks.push({ lines: cur, symbol: sym });
+  } else {
+    let depth = 0, cur = [], sym = '';
+    for (const ln of lines) {
+      if (!cur.length) {
+        const m = ln.match(/(?:function\s+|class\s+|const\s+|let\s+|var\s+|interface\s+|type\s+)([A-Za-z_$][\w$]*)/);
+        if (m) sym = m[1];
+      }
+      cur.push(ln);
+      for (const ch of ln) { if (ch === '{') depth++; else if (ch === '}') depth--; }
+      if (depth <= 0 && ln.trim() !== '') { blocks.push({ lines: cur, symbol: sym }); cur = []; sym = ''; depth = 0; }
+    }
+    if (cur.some(l => l.trim())) blocks.push({ lines: cur, symbol: sym });
+  }
+  const out = [];
+  blocks.forEach(function (b) {
+    const body = b.lines.join('\n');
+    if (!body.trim()) return;
+    if (body.length <= size) { out.push({ text: body, symbol: b.symbol || '' }); return; }
+    let i = 0;
+    while (i < body.length) {
+      let end = Math.min(body.length, i + size);
+      if (end < body.length) {
+        const nl = body.lastIndexOf('\n', end);
+        if (nl > i + Math.floor(size / 2)) end = nl;
+      }
+      out.push({ text: body.slice(i, end), symbol: b.symbol || '' });
+      if (end >= body.length) break;
+      i = Math.max(i + 1, end - overlap);
+    }
+  });
+  return out.map(function (c, i) { return { text: c.text, symbol: c.symbol, ix: i, path: String(path || '') }; });
+}
