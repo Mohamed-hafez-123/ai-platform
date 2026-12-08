@@ -290,17 +290,15 @@ html{--kb:0px}
 .domic svg{width:16px;height:16px;fill:none;stroke:#fff;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
 .allrows{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 @media (min-width:760px){.allrows{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}}
-.allpill{min-width:0;display:flex;align-items:center;gap:8px;padding:11px 10px;border-radius:18px;border:1px solid rgba(139,92,246,.42);background:linear-gradient(150deg,rgba(38,32,66,.92),rgba(20,18,34,.95));box-shadow:0 10px 26px rgba(0,0,0,.38),0 0 18px rgba(139,92,246,.18),inset 0 1px 0 rgba(255,255,255,.05);color:#fff;font:inherit;text-align:start;position:relative;overflow:hidden;transition:transform .14s,border-color .14s}
+.allpill{min-width:0;min-height:58px;display:flex;align-items:center;gap:8px;padding:11px 10px;border-radius:18px;border:1px solid rgba(139,92,246,.42);background:radial-gradient(130% 150% at 100% 45%,rgba(146,96,255,.42),rgba(120,80,220,.16) 48%,rgba(0,0,0,0) 72%),linear-gradient(160deg,rgba(44,34,76,.96),rgba(21,19,36,.98));box-shadow:0 10px 26px rgba(0,0,0,.40),0 0 20px rgba(139,92,246,.22),inset 0 1px 0 rgba(255,255,255,.06);color:#fff;font:inherit;text-align:start;position:relative;overflow:hidden;transition:transform .14s,border-color .14s}
 .allpill:before{content:"";position:absolute;inset:0;background:radial-gradient(120px 60px at 100% 0,rgba(139,92,246,.20),transparent 70%);pointer-events:none}
 .allpill:hover{transform:translateY(-1px);border-color:rgba(139,92,246,.58)}
 .pill-tx{overflow:hidden}
 .pill-ic{width:34px;height:34px;border-radius:11px;display:grid;place-items:center;flex:none;line-height:0;box-shadow:0 4px 14px rgba(0,0,0,.35)}
 .pill-ic svg{width:19px;height:19px;fill:none;stroke:#fff;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
 .pill-tx{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
-.pill-tx b{font-size:12.5px;font-weight:700;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.pill-tx small{font-size:10px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.pill-fav{position:absolute;left:6px;top:5px;font-style:normal;color:rgba(255,255,255,.14);font-size:11px;line-height:1;padding:2px;cursor:pointer}
-.pill-fav.on{color:#ff5d8f}
+.pill-tx b{font-size:12.5px;font-weight:700;line-height:1.3;white-space:normal;overflow-wrap:anywhere}
+.pill-tx small{font-size:10px;color:var(--mute);white-space:normal}
 .pill-go{font-style:normal;color:rgba(255,255,255,.45);font-size:13px;line-height:1;flex:none}
 .tone-blue{background:linear-gradient(135deg,#3b82f6,#1d4ed8)}
 .tone-violet{background:linear-gradient(135deg,#a855f7,#7c3aed)}
@@ -309,7 +307,7 @@ html{--kb:0px}
 .tone-pink{background:linear-gradient(135deg,#ec4899,#be185d)}
 .tone-indigo{background:linear-gradient(135deg,#6366f1,#4338ca)}
 .tone-cyan{background:linear-gradient(135deg,#06b6d4,#0e7490)}
-.allnav{position:relative;margin:0 12px 12px;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;background:rgba(18,20,30,.92);border:1px solid rgba(139,92,246,.28);border-radius:22px;padding:8px 6px;box-shadow:0 12px 34px rgba(0,0,0,.55);z-index:9}
+.allnav{position:relative;margin:0 16px 16px;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;background:rgba(20,18,34,.86);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);border:1px solid rgba(139,92,246,.32);border-radius:24px;padding:9px 6px;box-shadow:0 14px 38px rgba(0,0,0,.6),0 0 22px rgba(139,92,246,.18);z-index:9}
 .allnav button{min-width:0;border:0;background:none;color:var(--mute);display:flex;flex-direction:column;align-items:center;gap:3px;font:600 10.5px Tajawal,system-ui;padding:6px 0;border-radius:16px;overflow:hidden}
 .allnav button span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
 .allnav button i{display:grid;place-items:center;height:22px}
@@ -318,4 +316,4 @@ html{--kb:0px}
 .allnav button.on:after{content:"";position:absolute;bottom:3px;left:50%;transform:translateX(-50%);width:26px;height:2px;border-radius:2px;background:#c4b5fd;box-shadow:0 0 8px rgba(196,181,253,.95)}
 .allnav button.on svg{stroke:#d8ccff;filter:drop-shadow(0 0 6px rgba(139,92,246,.85))}
 .allart{margin:6px 0 4px;display:flex;justify-content:flex-end}
-.allart svg{width:120px;height:76px;opacity:.95}
+.allart svg{width:168px;height:104px;filter:drop-shadow(0 0 18px rgba(139,92,246,.55))}

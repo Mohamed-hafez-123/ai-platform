@@ -169,7 +169,7 @@
   const allScr = mk('<section id="allScr" class="view" hidden>' +
     '<div class="allhead">' +
     '<button type="button" class="allback vback" aria-label="رجوع">‹</button>' +
-    '<div class="allttl"><b>كل <span class="allgrad">المزايا</span></b><small>أدوات ذكية .. في مكان واحد</small><i class="allsq"><svg viewBox="0 0 60 8" aria-hidden="true"><path d="M2 5c6-4 12 4 18 0s12-4 18 0 12 4 18 0" fill="none" stroke="url(#plg)" stroke-width="2.4" stroke-linecap="round"/></svg></i></div>' +
+    '<div class="allttl"><b>كل المزايا</b><small>أدوات ذكية .. في مكان واحد</small><i class="allsq"><svg viewBox="0 0 60 8" aria-hidden="true"><path d="M2 5c6-4 12 4 18 0s12-4 18 0 12 4 18 0" fill="none" stroke="url(#plg)" stroke-width="2.4" stroke-linecap="round"/></svg></i></div>' +
     '<span class="allplanet" aria-hidden="true"><svg viewBox="0 0 48 48"><defs><linearGradient id="plg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#a78bfa"/><stop offset="1" stop-color="#3b82f6"/></linearGradient></defs><circle cx="24" cy="21" r="11.5" fill="url(#plg)"/><ellipse cx="24" cy="26" rx="19" ry="6.5" fill="none" stroke="url(#plg)" stroke-width="2.4" transform="rotate(-16 24 26)"/><circle cx="18.5" cy="16" r="2" fill="#fff" opacity=".85"/></svg></span>' +
     '</div>' +
     '<div class="allscroll">' +
@@ -177,8 +177,8 @@
     '<div id="allBody"></div>' +
     '</div>' +
     '<nav class="allnav">' +
-    '<button type="button" data-n="hub"><i data-ic="home"></i><span>الرئيسية</span></button>' +
-    '<button type="button" data-n="all" class="on"><i data-ic="grid"></i><span>الأدوات</span></button>' +
+    '<button type="button" data-n="hub" class="on"><i data-ic="home"></i><span>الرئيسية</span></button>' +
+    '<button type="button" data-n="all"><i data-ic="grid"></i><span>الأدوات</span></button>' +
     '<button type="button" data-n="fav"><i data-ic="heart"></i><span>المفضلة</span></button>' +
     '<button type="button" data-n="set"><i data-ic="gear"></i><span>الإعدادات</span></button>' +
     '</nav></section>');
@@ -233,21 +233,21 @@
   // بينفّذه (نفس الأزرار المخفية أو نفس الأداة)، فمفيش وظيفة اتشالت.
   // الأقسام زي الصفحة المرجعية: كل أداة في مكانها، ومفيش أداة من الـ22 الشغالة اتشالت.
   const ALL_FEATURES = [
-    { g: 'المصادقة والتسجيل', ic: 'agent', tone: 'blue', items: [
-      { t: 'تسجيل الدخول', ic: 'agent', tone: 'blue', auth: 1 },
-      { t: 'تحليل ملف', ic: 'file', tone: 'violet', row: 'drFile' },
-      { t: 'المكتبة', ic: 'grid', tone: 'amber', row: 'drLib' },
-      { t: 'الملخص الذكي', ic: 'memory', tone: 'teal', tool: 'sum' },
+    { g: 'المصادقة والتسجيل', ic: 'shield', tone: 'blue', items: [
+      { t: 'تسجيل الدخول', ic: 'person', tone: 'blue', auth: 1 },
+      { t: 'تحليل ملف', ic: 'note', tone: 'violet', row: 'drFile' },
+      { t: 'الملخص الذكي', ic: 'sparkle', tone: 'teal', tool: 'sum' },
+      { t: 'المكتبة', ic: 'folder', tone: 'amber', row: 'drLib' },
       { t: 'محادثة جديدة', ic: 'chat', tone: 'violet', row: 'new' },
     ] },
-    { g: 'المشاريع', ic: 'grid', tone: 'violet', art: 1, items: [
+    { g: 'المشاريع', ic: 'briefcase', tone: 'violet', art: 1, items: [
       { t: 'مشاريعي', ic: 'grid', tone: 'blue', row: 'drProj' },
-      { t: 'لوحة المهام', ic: 'memory', tone: 'amber', psec: 'tasks' },
-      { t: 'لوحة المشروع', ic: 'grid', tone: 'teal', row: 'drBoard' },
-      { t: 'مركز النشاط', ic: 'clock', tone: 'pink', psec: 'act' },
+      { t: 'لوحة المشروع', ic: 'chart', tone: 'teal', row: 'drBoard' },
+      { t: 'لوحة المهام', ic: 'clipboard', tone: 'amber', psec: 'tasks' },
+      { t: 'مركز النشاط', ic: 'pulse', tone: 'pink', psec: 'act' },
       { t: 'محرر الأكواد', ic: 'code', tone: 'indigo', row: 'drProj', note: 'داخل المشروع' },
-      { t: 'الاختبارات الآلية', ic: 'code', tone: 'cyan', tool: 'tests' },
-      { t: 'استوديو الملاحظات', ic: 'chat', tone: 'violet', row: 'drProj', note: 'داخل المشروع' },
+      { t: 'الاختبارات الآلية', ic: 'clipboard', tone: 'cyan', tool: 'tests' },
+      { t: 'استوديو الملاحظات', ic: 'note', tone: 'violet', row: 'drProj', note: 'داخل المشروع' },
     ] },
     { g: 'التصميم', ic: 'image', tone: 'pink', items: [
       { t: 'استوديو الألوان', ic: 'image', tone: 'pink', tool: 'color' },
@@ -268,7 +268,7 @@
       { t: 'الوكيل الذكي', ic: 'agent', tone: 'teal', row: 'drAgent' },
       { t: 'الوكلاء المتخصصون', ic: 'agent', tone: 'violet', tool: 'agents' },
       { t: 'فاحص المواقع', ic: 'web', tone: 'blue', sec: 'inspect' },
-      { t: 'مختبر الأفكار', ic: 'agent', tone: 'amber', tool: 'idea' },
+      { t: 'مختبر الأفكار', ic: 'sparkle', tone: 'amber', tool: 'idea' },
     ] },
     { g: 'يومية', ic: 'clock', tone: 'amber', items: [
       { t: 'مولّد QR', ic: 'grid', tone: 'blue', tool: 'qr' },
@@ -276,8 +276,12 @@
   ];
   const FAV_KEY = 'allFavs';
   let allMode = 'all';
-  function favsGet() { try { return JSON.parse(localStorage.getItem(FAV_KEY) || '[]'); } catch (e) { return []; } }
-  function favsSet(a) { try { localStorage.setItem(FAV_KEY, JSON.stringify(a)); } catch (e) {} }
+  function useGet() { try { return JSON.parse(localStorage.getItem(FAV_KEY) || '{}'); } catch (e) { return {}; } }
+  function useBump(name) {
+    const u = useGet();
+    u[name] = (u[name] || 0) + 1;
+    try { localStorage.setItem(FAV_KEY, JSON.stringify(u)); } catch (e) {}
+  }
   function laptopArt() {
     const d = document.createElement('div');
     d.className = 'allart';
@@ -301,26 +305,13 @@
     b.textContent = it.t;
     tx.appendChild(b);
     if (it.note) { const sm = document.createElement('small'); sm.textContent = it.note; tx.appendChild(sm); }
-    const fav = document.createElement('i');
-    fav.className = 'pill-fav' + (favsGet().indexOf(it.t) >= 0 ? ' on' : '');
-    fav.setAttribute('role', 'button');
-    fav.setAttribute('aria-label', 'مفضلة');
-    fav.textContent = '♥';
-    fav.onclick = function (ev) {
-      ev.stopPropagation();
-      const a = favsGet();
-      const i = a.indexOf(it.t);
-      if (i >= 0) a.splice(i, 1); else a.push(it.t);
-      favsSet(a);
-      fav.classList.toggle('on', a.indexOf(it.t) >= 0);
-      if (allMode === 'fav') redraw();
-    };
     const go = document.createElement('i');
     go.className = 'pill-go';
     go.textContent = '‹';
-    c.appendChild(ic); c.appendChild(tx); c.appendChild(fav); c.appendChild(go);
+    c.appendChild(ic); c.appendChild(tx); c.appendChild(go);
     c.onclick = function () {
       try { side(false); } catch (e) {}
+      try { useBump(it.t); } catch (e) {}
       if (it.auth) { const m = document.getElementById('authModal'); if (m) m.hidden = false; return; }
       if (it.psec) { if (window.showView) window.showView('proj'); if (window.projShowSection) window.projShowSection(it.psec); return; }
       if (it.sec) { if (window.openProjSection) return window.openProjSection(it.sec); return; }
@@ -340,9 +331,38 @@
       wrap.innerHTML = '';
       const f = String(filter || '').trim().toLowerCase();
       let shown = 0;
+      if (allMode === 'fav') {
+        const u = useGet();
+        const all = [];
+        ALL_FEATURES.forEach(function (grp) { (grp.items || []).forEach(function (it) { all.push(it); }); });
+        const used = all.filter(function (it) { return (u[it.t] || 0) > 0 && (!f || it.t.toLowerCase().indexOf(f) >= 0); })
+          .sort(function (a, b) { return (u[b.t] || 0) - (u[a.t] || 0); });
+        const h0 = document.createElement('div');
+        h0.className = 'domh';
+        const di0 = document.createElement('span');
+        di0.className = 'domic tone-pink';
+        di0.setAttribute('data-ic', 'heart');
+        const hb0 = document.createElement('b');
+        hb0.textContent = 'الأكثر استخدامًا';
+        h0.appendChild(di0); h0.appendChild(hb0);
+        wrap.appendChild(h0);
+        if (!used.length) {
+          const n0 = document.createElement('div');
+          n0.className = 'hint';
+          n0.textContent = 'لسه مفيش استخدامات. أول ما تفتح أدوات هتظهر هنا مرتبة بالأكثر استخدامًا.';
+          wrap.appendChild(n0);
+        } else {
+          const rows0 = document.createElement('div');
+          rows0.className = 'allrows';
+          used.slice(0, 12).forEach(function (it) { rows0.appendChild(allPill(it, function () { draw(q ? q.value : ''); })); });
+          wrap.appendChild(rows0);
+        }
+        if (window.fillIcons) fillIcons();
+        return;
+      }
       ALL_FEATURES.forEach(function (grp) {
         let items = (grp.items || []).filter(function (it) { return !f || it.t.toLowerCase().indexOf(f) >= 0; });
-        if (allMode === 'fav') items = items.filter(function (it) { return favsGet().indexOf(it.t) >= 0; });
+  
         if (!items.length) return;
         const h = document.createElement('div');
         h.className = 'domh';

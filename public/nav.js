@@ -17,7 +17,16 @@
     help: '<path d="M4.5 13v-1a7.5 7.5 0 0 1 15 0v1"/><rect x="3" y="13" width="4" height="6" rx="2"/><rect x="17" y="13" width="4" height="6" rx="2"/>',
     info: '<circle cx="12" cy="12" r="8.5"/><path d="M12 11v5.5M12 7.8v.6"/>',
     home: '<path d="M4 10.5L12 4l8 6.5V20H4z"/>',
-    heart: '<path d="M12 20s-7-4.4-7-9.3A4 4 0 0 1 12 7.6a4 4 0 0 1 7 3.1C19 15.6 12 20 12 20z"/>'
+    heart: '<path d="M12 20s-7-4.4-7-9.3A4 4 0 0 1 12 7.6a4 4 0 0 1 7 3.1C19 15.6 12 20 12 20z"/>',
+    person: '<circle cx="12" cy="8" r="3.6"/><path d="M4.8 20c.6-3.6 3.6-5.6 7.2-5.6s6.6 2 7.2 5.6"/>',
+    sparkle: '<path d="M12 3.4l1.9 5.2 5.2 1.9-5.2 1.9L12 17.6l-1.9-5.2L4.9 10.5l5.2-1.9z"/><path d="M18.6 15.4l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8z"/>',
+    folder: '<path d="M3.6 7.6a2 2 0 0 1 2-2h3.6l1.8 2.2h7.4a2 2 0 0 1 2 2v7.6a2 2 0 0 1-2 2H5.6a2 2 0 0 1-2-2z"/>',
+    note: '<path d="M6 3.6h8.2L19 8.4v12H6z"/><path d="M14 3.6v5h5"/><path d="M9 13.4h6M9 16.6h4"/>',
+    chart: '<path d="M5 20V12M10 20V6M15 20V9M20 20V4"/>',
+    pulse: '<path d="M3 12.4h4l2.2-5.2 3.4 10.4 2.4-6.4 1.8 3.2H21"/>',
+    clipboard: '<rect x="6" y="4.4" width="12" height="15.6" rx="2.4"/><path d="M9.4 4.4V3.2h5.2v1.2"/><path d="M9.2 11.2l1.8 1.8 3.4-3.4"/>',
+    shield: '<path d="M12 3.4l7.2 2.8v5.4c0 4-3 7.4-7.2 8.6-4.2-1.2-7.2-4.6-7.2-8.6V6.2z"/><path d="M9.2 12.2l2 2 3.6-3.8"/>',
+    briefcase: '<rect x="3.4" y="7.6" width="17.2" height="11.6" rx="2.6"/><path d="M9 7.6V6a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v1.6"/><path d="M3.4 12.6h17.2"/>'
   };
   window.ico = n => '<svg viewBox="0 0 24 24" aria-hidden="true">' + (ICONS[n] || '') + '</svg>';
   window.fillIcons = root => (root || document).querySelectorAll('[data-ic]').forEach(el => { if (!el.firstChild) el.innerHTML = window.ico(el.dataset.ic); });
