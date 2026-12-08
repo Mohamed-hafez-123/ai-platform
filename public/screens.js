@@ -166,7 +166,22 @@
     '<div class="sty-h" id="pbactH">النشاط</div><div id="pbact" class="facts"><div>مفيش نشاط بعد.</div></div>' +
     '</div></section>');
   // كل المزايا: كل الأدوات والمزايا في شاشة واحدة مجموعات، عشان القايمة الجانبية تفضل قصيرة.
-  const allScr = mk('<section id="allScr" class="view" hidden><div class="vhead">' + back + '<b>كل المزايا</b><span></span></div><div class="vbody"><div id="allBody"></div></div></section>');
+  const allScr = mk('<section id="allScr" class="view" hidden>' +
+    '<div class="allhead">' +
+    '<button type="button" class="allback vback" aria-label="رجوع">‹</button>' +
+    '<div class="allttl"><b>كل <span class="allgrad">المزايا</span></b><small>أدوات ذكية .. في مكان واحد</small><i class="allsq"><svg viewBox="0 0 60 8" aria-hidden="true"><path d="M2 5c6-4 12 4 18 0s12-4 18 0 12 4 18 0" fill="none" stroke="url(#plg)" stroke-width="2.4" stroke-linecap="round"/></svg></i></div>' +
+    '<span class="allplanet" aria-hidden="true"><svg viewBox="0 0 48 48"><defs><linearGradient id="plg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#a78bfa"/><stop offset="1" stop-color="#3b82f6"/></linearGradient></defs><circle cx="24" cy="21" r="11.5" fill="url(#plg)"/><ellipse cx="24" cy="26" rx="19" ry="6.5" fill="none" stroke="url(#plg)" stroke-width="2.4" transform="rotate(-16 24 26)"/><circle cx="18.5" cy="16" r="2" fill="#fff" opacity=".85"/></svg></span>' +
+    '</div>' +
+    '<div class="allscroll">' +
+    '<label class="allsearch2"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input id="allQ" placeholder="ابحث عن أي أداة..." autocomplete="off"></label>' +
+    '<div id="allBody"></div>' +
+    '</div>' +
+    '<nav class="allnav">' +
+    '<button type="button" data-n="hub"><i data-ic="home"></i><span>الرئيسية</span></button>' +
+    '<button type="button" data-n="all" class="on"><i data-ic="grid"></i><span>الأدوات</span></button>' +
+    '<button type="button" data-n="fav"><i data-ic="heart"></i><span>المفضلة</span></button>' +
+    '<button type="button" data-n="set"><i data-ic="gear"></i><span>الإعدادات</span></button>' +
+    '</nav></section>');
   const tabs = mk('<nav id="tabs" hidden><button type="button" data-t="home" class="on"><i data-ic="home"></i>الرئيسية</button><button type="button" data-t="chat"><i data-ic="chat"></i>المحادثات</button><button type="button" data-t="lib"><i data-ic="grid"></i>المكتبة</button><button type="button" data-t="set"><i data-ic="gear"></i>الإعدادات</button></nav>');
   main.append(hub, img, lib, proj, projDet, board, allScr, tabs);
   // suggestion chips live in the hub now (the home screen is clean like the mockup)
@@ -216,121 +231,159 @@
   }
   // كل ميزة موجودة في مكان واحد: المجموعات زي ما هي، وكل كارت بينفّذ نفس اللي كان الصف القديم
   // بينفّذه (نفس الأزرار المخفية أو نفس الأداة)، فمفيش وظيفة اتشالت.
-  // المجالات الثمانية: كل أداة موجودة في مجالها، ومفيش أداة اتشالت — نفس الأزرار بنفس الوظائف.
+  // الأقسام زي الصفحة المرجعية: كل أداة في مكانها، ومفيش أداة من الـ22 الشغالة اتشالت.
   const ALL_FEATURES = [
-    { g: 'البرمجة', ic: 'code', items: [
-      { t: 'محرر الأكواد', ic: 'code', row: 'drProj', note: 'داخل المشروع' },
-      { t: 'منسّق الأكواد', ic: 'code', tool: 'fmt' },
-      { t: 'مكتبة الأكواد', ic: 'code', tool: 'snip' },
-      { t: 'الاختبارات الآلية', ic: 'code', tool: 'tests' },
-      { t: 'مختبر API', ic: 'web', sec: 'api' },
+    { g: 'المصادقة والتسجيل', ic: 'agent', tone: 'blue', items: [
+      { t: 'تسجيل الدخول', ic: 'agent', tone: 'blue', auth: 1 },
+      { t: 'تحليل ملف', ic: 'file', tone: 'violet', row: 'drFile' },
+      { t: 'المكتبة', ic: 'grid', tone: 'amber', row: 'drLib' },
+      { t: 'الملخص الذكي', ic: 'memory', tone: 'teal', tool: 'sum' },
+      { t: 'محادثة جديدة', ic: 'chat', tone: 'violet', row: 'new' },
     ] },
-    { g: 'الدراسة', ic: 'memory', items: [
-      { t: 'الملخص الذكي', ic: 'memory', tool: 'sum' },
-      { t: 'استوديو الملاحظات', ic: 'chat', row: 'drProj', note: 'داخل المشروع' },
-      { t: 'المكتبة', ic: 'grid', row: 'drLib' },
+    { g: 'المشاريع', ic: 'grid', tone: 'violet', art: 1, items: [
+      { t: 'مشاريعي', ic: 'grid', tone: 'blue', row: 'drProj' },
+      { t: 'لوحة المهام', ic: 'memory', tone: 'amber', psec: 'tasks' },
+      { t: 'لوحة المشروع', ic: 'grid', tone: 'teal', row: 'drBoard' },
+      { t: 'مركز النشاط', ic: 'clock', tone: 'pink', psec: 'act' },
+      { t: 'محرر الأكواد', ic: 'code', tone: 'indigo', row: 'drProj', note: 'داخل المشروع' },
+      { t: 'الاختبارات الآلية', ic: 'code', tone: 'cyan', tool: 'tests' },
+      { t: 'استوديو الملاحظات', ic: 'chat', tone: 'violet', row: 'drProj', note: 'داخل المشروع' },
     ] },
-    { g: 'التصميم', ic: 'image', items: [
-      { t: 'استوديو الألوان', ic: 'image', tool: 'color' },
-      { t: 'إنشاء صورة', ic: 'image', row: 'drImg' },
-      { t: 'استوديو الهوية', ic: 'image', sec: 'brand' },
-      { t: 'مصمم الواجهات', ic: 'grid', sec: 'ui' },
+    { g: 'التصميم', ic: 'image', tone: 'pink', items: [
+      { t: 'استوديو الألوان', ic: 'image', tone: 'pink', tool: 'color' },
+      { t: 'إنشاء صورة', ic: 'image', tone: 'violet', row: 'drImg' },
+      { t: 'استوديو الهوية', ic: 'image', tone: 'amber', sec: 'brand' },
+      { t: 'مصمم الواجهات', ic: 'grid', tone: 'blue', sec: 'ui' },
     ] },
-    { g: 'الكتابة', ic: 'file', items: [
-      { t: 'استوديو المحتوى', ic: 'file', tool: 'content' },
-      { t: 'استوديو العروض', ic: 'file', sec: 'slides' },
-      { t: 'محادثة جديدة', ic: 'chat', row: 'new' },
+    { g: 'الكتابة', ic: 'file', tone: 'amber', items: [
+      { t: 'استوديو المحتوى', ic: 'file', tone: 'amber', tool: 'content' },
+      { t: 'استوديو العروض', ic: 'file', tone: 'violet', sec: 'slides' },
     ] },
-    { g: 'الأعمال', ic: 'grid', items: [
-      { t: 'مشاريعي', ic: 'grid', row: 'drProj' },
-      { t: 'لوحة المشروع', ic: 'grid', row: 'drBoard' },
-      { t: 'لوحة المهام', ic: 'memory', psec: 'tasks' },
-      { t: 'مركز النشاط', ic: 'clock', psec: 'act' },
+    { g: 'البرمجة', ic: 'code', tone: 'indigo', items: [
+      { t: 'منسّق الأكواد', ic: 'code', tone: 'indigo', tool: 'fmt' },
+      { t: 'مكتبة الأكواد', ic: 'code', tone: 'cyan', tool: 'snip' },
+      { t: 'مختبر API', ic: 'web', tone: 'blue', sec: 'api' },
     ] },
-    { g: 'الصوت والفيديو', ic: 'voice', soon: 'أدوات الصوت والفيديو في الدفعة الجاية', items: [] },
-    { g: 'البحث والذكاء الاصطناعي', ic: 'web', items: [
-      { t: 'الوكيل الذكي', ic: 'agent', row: 'drAgent' },
-      { t: 'الوكلاء المتخصصون', ic: 'agent', tool: 'agents' },
-      { t: 'فاحص المواقع', ic: 'web', sec: 'inspect' },
-      { t: 'مختبر الأفكار', ic: 'agent', tool: 'idea' },
+    { g: 'البحث والذكاء الاصطناعي', ic: 'web', tone: 'teal', items: [
+      { t: 'الوكيل الذكي', ic: 'agent', tone: 'teal', row: 'drAgent' },
+      { t: 'الوكلاء المتخصصون', ic: 'agent', tone: 'violet', tool: 'agents' },
+      { t: 'فاحص المواقع', ic: 'web', tone: 'blue', sec: 'inspect' },
+      { t: 'مختبر الأفكار', ic: 'agent', tone: 'amber', tool: 'idea' },
     ] },
-    { g: 'يومية', ic: 'clock', items: [
-      { t: 'تحليل ملف', ic: 'file', row: 'drFile' },
-      { t: 'مولّد QR', ic: 'grid', tool: 'qr' },
+    { g: 'يومية', ic: 'clock', tone: 'amber', items: [
+      { t: 'مولّد QR', ic: 'grid', tone: 'blue', tool: 'qr' },
     ] },
   ];
+  const FAV_KEY = 'allFavs';
+  let allMode = 'all';
+  function favsGet() { try { return JSON.parse(localStorage.getItem(FAV_KEY) || '[]'); } catch (e) { return []; } }
+  function favsSet(a) { try { localStorage.setItem(FAV_KEY, JSON.stringify(a)); } catch (e) {} }
+  function laptopArt() {
+    const d = document.createElement('div');
+    d.className = 'allart';
+    d.innerHTML = '<svg viewBox="0 0 120 76" aria-hidden="true">' +
+      '<defs><linearGradient id="lapg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#8b5cf6"/><stop offset="1" stop-color="#3b82f6"/></linearGradient></defs>' +
+      '<rect x="24" y="12" width="72" height="46" rx="6" fill="rgba(139,92,246,.14)" stroke="url(#lapg)" stroke-width="2"/>' +
+      '<path d="M40 30l-6 6 6 6M80 30l6 6-6 6M68 26l-12 22" fill="none" stroke="url(#lapg)" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>' +
+      '<path d="M14 62h92l-6 6H20z" fill="rgba(59,130,246,.22)" stroke="url(#lapg)" stroke-width="2" stroke-linejoin="round"/></svg>';
+    return d;
+  }
+  function allPill(it, redraw) {
+    const c = document.createElement('button');
+    c.type = 'button';
+    c.className = 'allpill';
+    const ic = document.createElement('span');
+    ic.className = 'pill-ic tone-' + (it.tone || 'violet');
+    ic.setAttribute('data-ic', it.ic || 'grid');
+    const tx = document.createElement('span');
+    tx.className = 'pill-tx';
+    const b = document.createElement('b');
+    b.textContent = it.t;
+    tx.appendChild(b);
+    if (it.note) { const sm = document.createElement('small'); sm.textContent = it.note; tx.appendChild(sm); }
+    const fav = document.createElement('i');
+    fav.className = 'pill-fav' + (favsGet().indexOf(it.t) >= 0 ? ' on' : '');
+    fav.setAttribute('role', 'button');
+    fav.setAttribute('aria-label', 'مفضلة');
+    fav.textContent = '♥';
+    fav.onclick = function (ev) {
+      ev.stopPropagation();
+      const a = favsGet();
+      const i = a.indexOf(it.t);
+      if (i >= 0) a.splice(i, 1); else a.push(it.t);
+      favsSet(a);
+      fav.classList.toggle('on', a.indexOf(it.t) >= 0);
+      if (allMode === 'fav') redraw();
+    };
+    const go = document.createElement('i');
+    go.className = 'pill-go';
+    go.textContent = '‹';
+    c.appendChild(ic); c.appendChild(tx); c.appendChild(fav); c.appendChild(go);
+    c.onclick = function () {
+      try { side(false); } catch (e) {}
+      if (it.auth) { const m = document.getElementById('authModal'); if (m) m.hidden = false; return; }
+      if (it.psec) { if (window.showView) window.showView('proj'); if (window.projShowSection) window.projShowSection(it.psec); return; }
+      if (it.sec) { if (window.openProjSection) return window.openProjSection(it.sec); return; }
+      if (it.tool && window.openTool) return window.openTool(it.tool);
+      const row = it.row ? document.getElementById(it.row) : null;
+      if (row) row.click();
+    };
+    return c;
+  }
   function allRender() {
     const box = $('#allBody'); if (!box) return;
     box.innerHTML = '';
-    const bar = document.createElement('div');
-    bar.className = 'allsearch';
-    bar.innerHTML = '<i data-ic="web"></i><input id="allQ" placeholder="دوّر على أداة..." autocomplete="off">';
-    box.appendChild(bar);
     const wrap = document.createElement('div');
-    wrap.id = 'allGroups';
     box.appendChild(wrap);
+    const q = $('#allQ');
     function draw(filter) {
       wrap.innerHTML = '';
       const f = String(filter || '').trim().toLowerCase();
       let shown = 0;
       ALL_FEATURES.forEach(function (grp) {
-        const items = (grp.items || []).filter(function (it) { return !f || it.t.toLowerCase().indexOf(f) >= 0; });
-        if (f && !items.length && !grp.soon) return;
+        let items = (grp.items || []).filter(function (it) { return !f || it.t.toLowerCase().indexOf(f) >= 0; });
+        if (allMode === 'fav') items = items.filter(function (it) { return favsGet().indexOf(it.t) >= 0; });
+        if (!items.length) return;
         const h = document.createElement('div');
         h.className = 'domh';
-        h.innerHTML = '<i data-ic="' + (grp.ic || 'grid') + '"></i><b></b><span></span>';
-        h.querySelector('b').textContent = grp.g;
-        h.querySelector('span').textContent = grp.soon ? 'قريبًا' : (items.length + ' أداة');
+        const di = document.createElement('span');
+        di.className = 'domic tone-' + (grp.tone || 'violet');
+        di.setAttribute('data-ic', grp.ic || 'grid');
+        const hb = document.createElement('b');
+        hb.textContent = grp.g;
+        h.appendChild(di); h.appendChild(hb);
         wrap.appendChild(h);
-        if (!items.length) {
-          const n = document.createElement('div');
-          n.className = 'hint';
-          n.textContent = grp.soon || 'مفيش أدوات هنا لسه.';
-          wrap.appendChild(n);
-          return;
-        }
-        const grid = document.createElement('div');
-        grid.className = 'allgrid';
-        items.forEach(function (it) {
-          if (it.hide) return;
-          const c = document.createElement('button');
-          c.type = 'button';
-          c.className = 'allcard' + (it.soon ? ' soon' : '');
-          const ic = document.createElement('i');
-          ic.setAttribute('data-ic', it.ic || 'grid');
-          const t = document.createElement('b');
-          t.textContent = it.t;
-          c.appendChild(ic);
-          c.appendChild(t);
-          if (it.soon || it.note) {
-            const sm = document.createElement('small');
-            sm.textContent = it.soon ? 'قريبًا' : it.note;
-            c.appendChild(sm);
-          }
-          c.onclick = function () {
-            if (it.soon) return;
-            if (it.psec) { try { side(false); } catch (e) {} if (window.showView) window.showView('proj'); if (window.projShowSection) window.projShowSection(it.psec); return; }
-            if (it.sec) { try { side(false); } catch (e) {} if (window.openProjSection) return window.openProjSection(it.sec); return; }
-            if (it.tool && window.openTool) { try { side(false); } catch (e) {} return window.openTool(it.tool); }
-            const row = it.row ? document.getElementById(it.row) : null;
-            if (row) row.click();
-          };
-          grid.appendChild(c);
-        });
-        wrap.appendChild(grid);
+        const rows = document.createElement('div');
+        rows.className = 'allrows';
+        items.forEach(function (it) { rows.appendChild(allPill(it, function () { draw(q ? q.value : ''); })); });
+        wrap.appendChild(rows);
+        if (grp.art) wrap.appendChild(laptopArt());
         shown += items.length;
       });
-      if (f && !shown) {
+      if (!shown) {
         const n = document.createElement('div');
         n.className = 'hint';
-        n.textContent = 'مفيش أداة بالاسم ده.';
+        n.textContent = allMode === 'fav' ? 'مفيش أدوات في المفضلة لسه. دوس على القلب ♥ في أي أداة.' : 'مفيش أداة بالاسم ده.';
         wrap.appendChild(n);
       }
       if (window.fillIcons) fillIcons();
     }
-    draw('');
-    const inp = bar.querySelector('#allQ');
-    if (inp) inp.addEventListener('input', function () { draw(inp.value); });
+    draw(q ? q.value : '');
+    allScr.querySelectorAll('.allnav [data-n]').forEach(function (btn) {
+      btn.onclick = function () {
+        const n = btn.dataset.n;
+        if (n === 'hub') { if (window.showView) window.showView('hub'); return; }
+        if (n === 'set') { const m = document.getElementById('setModal'); if (m) m.hidden = false; return; }
+        allMode = n === 'fav' ? 'fav' : 'all';
+        allScr.querySelectorAll('.allnav [data-n]').forEach(function (x) { x.classList.toggle('on', x === btn); });
+        draw(q ? q.value : '');
+        const sc = allScr.querySelector('.allscroll'); if (sc) sc.scrollTop = 0;
+      };
+    });
+    if (q && !q.dataset.wired) {
+      q.dataset.wired = '1';
+      q.addEventListener('input', function () { draw(q.value); });
+    }
   }
   window.openAllFeatures = function () { allRender(); view('all'); };
 
