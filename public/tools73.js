@@ -19,7 +19,7 @@
   const copy = async (t) => { try { await navigator.clipboard.writeText(t); return true; } catch (e) { return false; } };
   const INP = 'width:100%;box-sizing:border-box;padding:10px 12px;border-radius:12px;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.04);color:inherit;font:inherit;font-size:13px';
   const TA = INP + ';min-height:90px;resize:vertical;line-height:1.7';
-  const LIVE = 'محرك البحث والذكاء شغال على اللايف بس — جرّبها بعد النشر.';
+  // الرسالة دي كانت بتتطبع مع أي خطأ حتى وإحنا على اللايف، فالمستخدم بيقرا «جرّبها بعد النشر» وهو على الموقع.\n  const LIVE = 'السيرفر اتأخر في الرد — جرّب تاني بعد شوية.';
   const post = async (url, body) => {
     const r = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body || {}) });
     const j = await r.json().catch(function () { return null; });
