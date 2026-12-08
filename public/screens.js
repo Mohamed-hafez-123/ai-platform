@@ -269,7 +269,7 @@
     ] },
     { g: 'البحث والذكاء الاصطناعي', ic: 'web', tone: 'teal', items: [
       { t: 'الوكيل الذكي', ic: 'agent', tone: 'teal', row: 'drAgent' },
-      { t: 'الوكلاء المتخصصون', ic: 'agent', tone: 'violet', tool: 'agents' },
+      { t: 'الوكلاء', ic: 'agent', tone: 'violet', tool: 'agents' },
       { t: 'فاحص المواقع', ic: 'web', tone: 'blue', sec: 'inspect' },
       { t: 'مختبر الأفكار', ic: 'sparkle', tone: 'amber', tool: 'idea' },
     ] },
@@ -281,16 +281,16 @@
   // مفيش أداة من غير كارت، ومفيش كارت من غير أداة.
   const MORE_TOOLS = [
     ['حساب وأرقام', 'chart', 'blue', [
-      ['حاسبة علمية', 'calc', 'chart'], ['محوّل الوحدات', 'units', 'grid'], ['حاسبة النسبة المئوية', 'pct', 'chart'],
+      ['حاسبة علمية', 'calc', 'chart'], ['محوّل الوحدات', 'units', 'grid'], ['حاسبة النسبة', 'pct', 'chart'],
       ['حاسبة القسط', 'loan', 'briefcase'], ['حاسبة الضريبة', 'vat', 'file'], ['حاسبة العمر', 'age', 'clock'],
-      ['تحويل أنظمة العد', 'radix', 'code'], ['رقم بالحروف', 'numwords', 'note'], ['قاعدة 50/30/20', 'budget', 'briefcase'],
-      ['متوسط الدرجات', 'grades', 'chart'], ['حاسبة كتلة الجسم', 'bmi', 'pulse'], ['قسمة الحساب', 'tip', 'person'],
+      ['أنظمة العد', 'radix', 'code'], ['رقم بالحروف', 'numwords', 'note'], ['قاعدة 50/30/20', 'budget', 'briefcase'],
+      ['متوسط الدرجات', 'grades', 'chart'], ['كتلة الجسم', 'bmi', 'pulse'], ['قسمة الحساب', 'tip', 'person'],
       ['حاسبة النوم', 'sleep', 'clock'],
     ]],
     ['نصوص ولغات', 'note', 'violet', [
-      ['عدّاد الكلمات', 'wc', 'note'], ['تغيير حالة الأحرف', 'case', 'file'], ['تنظيف النص', 'clean', 'note'],
-      ['مقارنة نصين', 'diff', 'clipboard'], ['ترتيب الأسطر', 'sortlines', 'grid'], ['مولّد الروابط (Slug)', 'slug', 'web'],
-      ['نص تجريبي', 'lorem', 'file'], ['معاينة Markdown', 'markdown', 'note'], ['رموز HTML', 'entities', 'code'],
+      ['عدّاد الكلمات', 'wc', 'note'], ['حالة الأحرف', 'case', 'file'], ['تنظيف النص', 'clean', 'note'],
+      ['مقارنة نصين', 'diff', 'clipboard'], ['ترتيب الأسطر', 'sortlines', 'grid'], ['مولّد الروابط', 'slug', 'web'],
+      ['نص تجريبي', 'lorem', 'file'], ['Markdown', 'markdown', 'note'], ['رموز HTML', 'entities', 'code'],
     ]],
     ['تحويل وترميز', 'code', 'indigo', [
       ['Base64', 'b64', 'shield'], ['ترميز الروابط', 'url', 'web'], ['منسّق JSON', 'json', 'code'],
@@ -300,7 +300,7 @@
       ['مولّد كلمة سر', 'pass', 'shield'],
     ]],
     ['أدوات المطوّر', 'code', 'teal', [
-      ['مختبر Regex', 'regex', 'code'], ['منسّق SQL', 'sqlfmt', 'file'], ['مولّد .gitignore', 'gitignore', 'folder'],
+      ['مختبر Regex', 'regex', 'code'], ['منسّق SQL', 'sqlfmt', 'file'], ['.gitignore', 'gitignore', 'folder'],
       ['وسوم المشاركة', 'metatags', 'web'], ['شرح Cron', 'cron', 'clock'],
     ]],
     ['تصميم وألوان', 'image', 'pink', [
@@ -310,17 +310,17 @@
       ['نمط خلفية', 'pattern', 'grid'], ['معاينة الخطوط', 'fontpreview', 'note'],
     ]],
     ['وقت وتنظيم', 'clock', 'amber', [
-      ['المناطق الزمنية', 'tz', 'clock'], ['مؤقّت التركيز', 'timer', 'clock'], ['حساب التواريخ', 'dates', 'clock'],
+      ['مناطق زمنية', 'tz', 'clock'], ['مؤقّت التركيز', 'timer', 'clock'], ['حساب التواريخ', 'dates', 'clock'],
       ['التاريخ الهجري', 'hijri', 'clock'], ['اختيار عشوائي', 'picker', 'sparkle'], ['ملاحظات سريعة', 'notes', 'note'],
       ['قائمة مهام', 'checklist', 'clipboard'],
     ]],
     ['صور', 'image', 'cyan', [
-      ['تصغير الصور', 'imgresize', 'image'], ['صورة إلى Base64', 'img2b64', 'code'], ['سحب لون من صورة', 'colorpick', 'image'],
+      ['تصغير الصور', 'imgresize', 'image'], ['صورة Base64', 'img2b64', 'code'], ['سحب لون', 'colorpick', 'image'],
     ]],
     ['البرمجة والتقنية', 'code', 'indigo', [
-      ['تجربة الأكواد مباشرة', 'playground', 'code'], ['محرر JSON', 'jsonedit', 'code'],
-      ['مختبر SQL', 'sqlplay', 'grid'], ['مختبر واجهات API', 'apitest', 'web'],
-      ['مستعرض تغييرات Git', 'gitviz', 'folder'], ['مصمم قواعد البيانات', 'dbdesign', 'grid'],
+      ['تشغيل الأكواد', 'playground', 'code'], ['محرر JSON', 'jsonedit', 'code'],
+      ['مختبر SQL', 'sqlplay', 'grid'], ['مختبر API', 'apitest', 'web'],
+      ['مستعرض Git', 'gitviz', 'folder'], ['مصمم الجداول', 'dbdesign', 'grid'],
       ['معاينة المواقع', 'webpreview', 'web'],
     ]]
   ];
