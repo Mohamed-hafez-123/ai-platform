@@ -157,38 +157,8 @@
     };
   });
 
-  const go = (fn) => { closePal(); try { fn(); } catch (e) {} };
-  const TOOLS = [
-    { t: 'مشاريعي', ic: 'grid', fn: () => window.showView && window.showView('proj') },
-    { t: 'لوحة المشروع', ic: 'grid', fn: () => window.openBoard && window.openBoard('top') },
-    { t: 'لوحة المهام', ic: 'memory', fn: () => { if (window.showView) window.showView('proj'); if (window.projShowSection) window.projShowSection('tasks'); } },
-    { t: 'مركز النشاط', ic: 'clock', fn: () => { if (window.showView) window.showView('proj'); if (window.projShowSection) window.projShowSection('act'); } },
-    { t: 'الوكيل الذكي', ic: 'agent', fn: () => window.__agentOpen && window.__agentOpen() },
-    { t: 'محادثة جديدة', ic: 'chat', fn: () => { const n = $('#new'); if (n) n.click(); window.showView && window.showView('chat'); } },
-    { t: 'المكتبة', ic: 'grid', fn: () => window.showView && window.showView('lib') },
-    { t: 'إنشاء صورة', ic: 'image', fn: () => window.showView && window.showView('img') },
-    { t: 'تحليل ملف', ic: 'file', fn: () => { const f = $('#file'); if (f) f.click(); } },
-    { t: 'الوكلاء المتخصصون', ic: 'agent', fn: () => window.openTool && window.openTool('agents') },
-    { t: 'كل المزايا', ic: 'home', fn: () => window.showView && window.showView('hub') },
-    { t: 'فاحص المواقع', ic: 'web', fn: () => window.openProjSection && window.openProjSection('inspect') },
-    { t: 'مختبر الأفكار', ic: 'agent', fn: () => window.openTool && window.openTool('idea') },
-    { t: 'استوديو الألوان', ic: 'image', fn: () => window.openTool && window.openTool('color') },
-    { t: 'مصمم الواجهات', ic: 'grid', fn: () => window.openProjSection && window.openProjSection('ui') },
-    { t: 'استوديو الهوية', ic: 'image', fn: () => window.openProjSection && window.openProjSection('brand') },
-    { t: 'استوديو العروض', ic: 'file', fn: () => window.openProjSection && window.openProjSection('slides') },
-    { t: 'استوديو المحتوى', ic: 'file', fn: () => window.openTool && window.openTool('content') },
-    { t: 'منسّق الأكواد', ic: 'code', fn: () => window.openTool && window.openTool('fmt') },
-    { t: 'مكتبة الأكواد', ic: 'code', fn: () => window.openTool && window.openTool('snip') },
-    { t: 'مختبر API', ic: 'web', fn: () => window.openProjSection && window.openProjSection('api') },
-    { t: 'مولّد QR', ic: 'grid', fn: () => window.openTool && window.openTool('qr') },
-    { t: 'مكتبة الأصول', ic: 'image', soon: 'مكتبة الأصول' },
-
-    { t: 'الاختبارات الآلية', ic: 'code', fn: () => window.openTool && window.openTool('tests') },
-    { t: 'مركز النشر', ic: 'web', soon: 'مركز النشر' },
-    { t: 'استوديو الملاحظات', ic: 'chat', soon: 'استوديو الملاحظات' },
-    { t: 'السبورة', ic: 'grid', soon: 'السبورة' },
-    { t: 'الملخص الذكي', ic: 'memory', fn: () => window.openTool && window.openTool('sum') }
-  ];
+  // قايمة أوامر قديمة (TOOLS + go + closePal) اتشالت: الصفوف في الدُرج كلها متوصّلة لوحدها تحت،
+  // وكانت بتنادي closePal اللي مش موجودة في أي ملف.
 
   const wire = (id, fn) => { const el = $('#' + id); if (el) el.onclick = fn; };
   const shut = () => { if (window.side) try { side(false); } catch (e) {} };

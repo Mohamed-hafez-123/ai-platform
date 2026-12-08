@@ -26,6 +26,8 @@
       el._t = setTimeout(function () { el.style.opacity = '0'; }, 2800);
     } catch (e) {}
   };
+  // بعض الملفات (tools60.js) بتنادي window.toast، وكانت مش موجودة فكانت الرسائل بتضيع في صمت.
+  window.toast = toast;
   const hub = mk('<section id="hub" class="view" hidden><div class="vhead">' + back + '<b>منصتي الذكية</b><span></span></div><div class="vbody">' +
     '<div class="hintro"><b>كل المزايا</b><p>اختر أداة، أو اكتب في المحادثة مباشرة.</p></div>' +
     '<div class="fgrid" id="fgrid">' +
