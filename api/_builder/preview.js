@@ -150,10 +150,78 @@ btn.addEventListener('click', function () {
 });
 `;
   const readme = '# ' + name + '\n\n' + (idea || '') + '\n\n## الملفات\n- index.html — الصفحة\n- styles.css — التنسيق\n- app.js — التفاعل\n\n## التشغيل\nافتح index.html في أي متصفح.\n';
+  // إعداد البيئة: قالب فاضي بالمفاتيح المطلوبة بس — مفيش أي قيمة حقيقية جواه.
+  const envExample = [
+    '# إعدادات ' + name + ' — انسخ الملف ده لـ .env واملا القيم.',
+    '# مفيش أي مفتاح حقيقي في الملف ده ولا في الكود. .env نفسه مش بيتصدّر ولا بيتحفظ في المشروع.',
+    'APP_NAME=' + name,
+    'API_BASE=',
+    'NODE_ENV=development',
+    '# DATABASE_URL=',
+    '',
+  ].join('\n');
+  // القراءة من window.__ENV__ (أو ملف .env على السيرفر) — عشان مفيش قيمة مكتوبة في الكود.
+  const config = [
+    '// إعدادات المشروع. القيم بتيجي من window.__ENV__ أو من البيئة — متكتبش مفتاح هنا أبدًا.',
+    'window.APP_CONFIG = (function (env) {',
+    '  env = env || {};',
+    '  return {',
+    "    appName: env.APP_NAME || " + JSON.stringify(name) + ',',
+    "    apiBase: env.API_BASE || '',",
+    "    isProd: env.NODE_ENV === 'production',",
+    '  };',
+    '})(window.__ENV__);',
+    '',
+  ].join('\n');
+  // ملف نشر جاهز: Vercel بيفهمه من غير أي إعداد يدوي.
+  const slug = (String(name).toLowerCase().replace(/[^a-z0-9\u0600-\u06FF]+/g, '-').replace(/^-+|-+$/g, '') || 'my-project').slice(0, 40);
+  const vercelJson = JSON.stringify({
+    version: 2,
+    name: slug,
+    cleanUrls: true,
+    trailingSlash: false,
+    headers: [{
+      source: '/(.*)',
+      headers: [
+        { key: 'X-Content-Type-Options', value: 'nosniff' },
+        { key: 'X-Frame-Options', value: 'SAMEORIGIN' },
+        { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
+      ],
+    }],
+  }, null, 2) + '\n';
+  // توثيق بيتولّد من الملفات نفسها اللي اتكتبت فوق، مش كلام مكتوب بإيد.
+  const docs = [
+    '# توثيق ' + name,
+    '',
+    (idea || 'مشروع من منصتي الذكية') ,
+    '',
+    '## الملفات',
+    '| الملف | وظيفته |',
+    '| --- | --- |',
+    '| index.html | صفحة المشروع الأساسية |',
+    '| styles.css | تنسيق الصفحة (متجاوب من 720px) |',
+    '| app.js | تفاعل الصفحة |',
+    '| config.js | الإعدادات المقروءة من البيئة |',
+    '| .env.example | أسماء متغيرات البيئة المطلوبة (من غير قيم) |',
+    '| vercel.json | إعداد النشر |',
+    '',
+    '## خطوات التشغيل',
+    '1. افتح index.html في المتصفح — كفاية كده للتجربة.',
+    '2. عشان تنشر: ارفع فولدر المشروع على Vercel أو أي هوست ستاتيك، ملف vercel.json جاهز.',
+    '3. أي إعداد خاص: انسخ .env.example لـ .env واملا القيم، ومتحطش أي مفتاح في الكود.',
+    '',
+    '## خطوات المشروع',
+    ...(steps.length ? steps.map((s, i) => (i + 1) + '. **' + String(s.title || '') + '** — ' + String(s.doneWhen || '')) : ['1. لسه مفيش خطوات محفوظة.']),
+    '',
+  ].join('\n');
   return [
     { path: 'index.html', content: html },
     { path: 'styles.css', content: css },
     { path: 'app.js', content: js },
+    { path: 'config.js', content: config },
+    { path: '.env.example', content: envExample },
+    { path: 'vercel.json', content: vercelJson },
     { path: 'README.md', content: readme },
+    { path: 'docs/README.md', content: docs },
   ];
 }
