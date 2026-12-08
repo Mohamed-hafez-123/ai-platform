@@ -83,6 +83,9 @@
   .ed-con-out{flex:1;overflow:auto;padding:10px 12px;color:#fff;font-size:13px;line-height:1.55;white-space:pre-wrap;word-break:break-word}
   .ed-con-out .err{color:#ff8f8f}
   .ed-con-out .note{color:#FFDC68}
+  /* رد عربي جواه أسماء وكود إنجليزي: كل سطر ياخد اتجاهه من أول حرف فيه، فالسطر العربي
+     يتقرا صح من اليمين والكود يفضل من الشمال بدل ما الكلمتين يتلخبطوا في بعض. */
+  .ed-con-out>div{unicode-bidi:plaintext;text-align:start}
   .ed-menu{position:absolute;right:10px;top:56px;background:#1d2b36;border:1px solid #2b3d4d;border-radius:10px;padding:6px;z-index:9;display:none;min-width:190px}
   .ed-menu.on{display:block}
   .ed-menu button{display:block;width:100%;text-align:right;background:none;border:0;color:#EAF1F7;padding:9px 10px;border-radius:8px;font-size:13px;font-family:system-ui,sans-serif;cursor:pointer}
