@@ -312,8 +312,16 @@
     .ed-keys{display:none}
     .ed-keys.on{display:flex}
     .ed-root:has(.ed-console.on) .ed-mbot{display:none}
+    .ed-root:has(.ed-console.on) .ed-mpillrow{display:none}
+    .ed-console .ed-con-h>.ed-ic{display:none}
+    .ed-console .ed-con-h>.ed-ic[data-a="conback"]{display:grid;place-items:center;width:34px;height:34px;font-size:20px;color:#fff;background:none;border:0}
+    .ed-console .ed-status{display:none}
+    .ed-console .ed-con-h .ed-mgfx .ed-ic{display:grid;width:32px;height:32px;place-items:center;background:none;border:0;color:#C9C4DC}
+    .ed-console .ed-con-h .ed-mgfx .ed-ic svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
     .ed-right{display:contents}
-    .CodeMirror pre.CodeMirror-line,.CodeMirror pre.CodeMirror-line-like{white-space:pre-wrap;word-break:break-all}
+    .CodeMirror pre.CodeMirror-line,.CodeMirror pre.CodeMirror-line-like{white-space:pre-wrap;word-break:break-word}
+    /* السطر الملفوف بيكمّل بمسافة بادئة تحت التعبير نفسه، مش بيرجع لأول عمود (hanging indent) */
+    .CodeMirror pre.CodeMirror-line,.CodeMirror pre.CodeMirror-line-like{padding-left:3.2ch;text-indent:-3.2ch}
     .ed-root:has(.ed-console.on) .ed-rowtop{display:none}
     .ed-root:has(.ed-console.on) .ed-console{display:flex;flex:1 1 auto}
     .ed-root:has(.ed-console.on) .ed-keys{display:none}
@@ -475,7 +483,6 @@
       '<style>' + CSS + '</style>' +
       '<div class="ed-top">' +
       '<div class="ed-brand"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 7 4.5 12 9 17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M15 7l4.5 5-4.5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><b>Code Editor</b></div>' +
-      '<span class="ed-curfile" id="edCurFile">—</span>' +
       '<button type="button" class="ed-lang" data-a="lang" aria-label="اللغة"><span id="edLangName">Python</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>' +
       '<div class="ed-acts">' +
       '<span class="ed-savestate" id="edSaveState"></span>' +
@@ -891,7 +898,7 @@
     }
     function openConsole() {
       cons.classList.add('on');
-      cons.classList.toggle('gfx', !!document.getElementById('edTurtle'));
+      cons.classList.toggle('gfx', root.dataset.wantgfx === '1');
       updateEmpty();
     }
     // كارت النتيجة على الموبايل: «Execution completed successfully» + الزمن، أو الخطأ.
@@ -899,6 +906,10 @@
     function mCard(ok) {
       const c = $('#edMCard');
       if (!c) return;
+      // وضع «رسم» بس لما يكون فيه كانفس رسم حقيقي — من غيره شاشة النتيجة النصية بتفضل فاضية.
+      if (cons) cons.classList.toggle('gfx', root.dataset.wantgfx === '1');
+      const tw = document.getElementById('edTurtle');
+      if (tw && window.innerWidth < 720) tw.style.display = (root.dataset.wantgfx === '1') ? 'flex' : 'none';
       c.hidden = false;
       c.classList.toggle('bad', !ok);
       c.querySelector('.ed-mok').textContent = ok ? '\u2713' : '!';
@@ -909,7 +920,7 @@
     function mFinish() {
       if (out.querySelector('.ed-mfin')) return;
       const d = document.createElement('div');
-      d.className = 'ed-mfin';
+      d.className = 'ed-mfin out';
       d.innerHTML = '[Program finished] <span class="ed-cur"></span>';
       out.appendChild(d);
     }
@@ -1176,7 +1187,15 @@
       if (a === 'run') {
         if (!cm) return;
         RUN_T0 = Date.now();
+        // كل تشغيلة بتبدأ من غير سطح رسم قديم، عشان النتيجة النصية تطلع نص مش كانفس فاضي.
+        try {
+          const oldT = document.getElementById('edTurtle');
+          if (oldT) oldT.remove();
+          root.dataset.turtle = '';
+        } catch (e) {}
         const code = cm.getValue();
+        // سطح الرسم بيتفتح لما الكود يستورد turtle بس؛ غير كده النتيجة صفحة نص عادية.
+        try { root.dataset.wantgfx = /(^|[^\w.])import\s+turtle\b|from\s+turtle\b/.test(code) ? '1' : ''; cons.classList.toggle('gfx', root.dataset.wantgfx === '1'); } catch (e) {}
         const lang = tabs[active].lang;
         openConsole();
         out.innerHTML = '';
@@ -1372,6 +1391,11 @@
         }
       }
       const canvas = wrap.querySelector('canvas');
+      // علامة إن التشغيلة دي رسمت فعلًا — من غيرها شاشة النتيجة النصية بتطلع فاضية.
+      root.dataset.turtle = '1';
+      // على الموبايل السطح ده بيتحط جوه صفحة النتيجة قبل النص، فلو الكود مش بيرسم بيتشال
+      // بدل ما ياخد الشاشة ويطلّع الناتج تحت الطية.
+      if (window.innerWidth < 720) wrap.style.display = (root.dataset.wantgfx === '1') ? 'flex' : 'none';
       try { cons.classList.add('gfx'); } catch (e) {}
       return { canvas: canvas, ctx: canvas.getContext('2d') };
     }
