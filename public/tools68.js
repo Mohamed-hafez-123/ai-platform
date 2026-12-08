@@ -90,6 +90,9 @@
         '<label class="hint">تدوير <input id="ieR" type="range" min="-180" max="180" value="0" style="width:100%" /></label>' +
         '</div>' +
         '<div class="filerow"><button type="button" id="ieFlip" class="ghost">↔ اقلب أفقي</button><button type="button" id="ieFlipV" class="ghost">↕ اقلب رأسي</button><button type="button" id="ieReset" class="ghost">رجّع</button><button type="button" id="ieDl" class="genbtn">⬇ نزّل PNG</button></div>' +
+        '<div class="pbox"><b>تعديل بالـAI</b><input id="ieAiT" style="' + INP + '" value="خلي الخلفية بيضا" />' +
+        '<button type="button" id="ieAiGo" class="genbtn" style="margin-top:6px">طبّق التعديل بالـAI</button>' +
+        '<div class="hint">بيعدّل الصورة اللي فاتحة فعلًا (مش يولّد واحدة جديدة) — Cloudflare FLUX. لو مش عاجبك، ارفع الصورة تاني.</div></div>' +
         '<div class="pbox"><b>المعاينة</b><div id="ieWrap" style="overflow:auto;text-align:center"><span class="hint">افتح صورة الأول.</span></div></div>' +
         '<div id="ieMsg" class="hint"></div>';
     },
@@ -134,6 +137,42 @@
         ['#ieB', '#ieC', '#ieS'].forEach(function (s) { const e = $(s); if (e) e.value = '100'; });
         const bl = $('#ieBl'), r = $('#ieR'); if (bl) bl.value = '0'; if (r) r.value = '0';
         fx = fy = 1; paint();
+      };
+      const ieAi = $('#ieAiGo');
+      if (ieAi) ieAi.onclick = async function () {
+        if (!img) { say('#ieMsg', 'افتح صورة الأول.'); return; }
+        const ins = String(val('#ieAiT') || '').trim();
+        if (!ins) { say('#ieMsg', 'اكتب التعديل المطلوب.'); return; }
+        ieAi.disabled = true;
+        say('#ieMsg', 'بيعدّل بالـAI… (التعديل بياخد من ثانية لعشر)');
+        try {
+          // الموديل بيقص أي صورة أكبر من 512، فبنصغّرها هنا الأول عشان الناتج يطلع صح
+          const t = document.createElement('canvas');
+          const sc = Math.min(1, 512 / Math.max(img.naturalWidth, img.naturalHeight));
+          t.width = Math.max(1, Math.round(img.naturalWidth * sc));
+          t.height = Math.max(1, Math.round(img.naturalHeight * sc));
+          t.getContext('2d').drawImage(img, 0, 0, t.width, t.height);
+          const h = { 'Content-Type': 'application/json', ...(window.authHdr ? await window.authHdr() : {}) };
+          const r = await fetch(window.apiUrl ? window.apiUrl('/api/image') : '/api/image', {
+            method: 'POST', headers: h,
+            body: JSON.stringify({ prompt: ins, image: t.toDataURL('image/jpeg', 0.9) })
+          });
+          const j = await r.json().catch(function () { return null; });
+          if (!j || !j.data) { say('#ieMsg', 'مش قادر أعدّل دلوقتي: ' + ((j && j.error) || ('HTTP ' + r.status))); ieAi.disabled = false; return; }
+          const nimg = new Image();
+          nimg.onload = function () {
+            img = nimg; fx = 1; fy = 1;
+            const rr = $('#ieR'); if (rr) rr.value = '0';
+            paint();
+            say('#ieMsg', 'التعديل اتعمل بالـAI (' + (j.provider || 'cloudflare') + '). تقدر تنزّل PNG.');
+            ieAi.disabled = false;
+          };
+          nimg.onerror = function () { say('#ieMsg', 'وصلت صورة بس مش قادر أقراها — جرّب تاني.'); ieAi.disabled = false; };
+          nimg.src = j.data;
+        } catch (e) {
+          say('#ieMsg', 'مش قادر أعدّل دلوقتي — جرّب تاني بعد شوية.');
+          ieAi.disabled = false;
+        }
       };
       $('#ieDl').onclick = function () {
         if (!img) { say('#ieMsg', 'افتح صورة الأول.'); return; }
