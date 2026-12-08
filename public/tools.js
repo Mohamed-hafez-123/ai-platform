@@ -428,11 +428,13 @@
       async function pull() {
         let r;
         try { r = await api({ action: 'snipsGet' }); } catch (e) { r = { body: {} }; }
-        if (r.body && r.body.ok && Array.isArray(r.body.snippets)) {
-          list = r.body.snippets;
-          snipLocalSave(list);
-          render();
-        }
+        if (!r.body || !r.body.ok || !Array.isArray(r.body.snippets)) return;
+        const server = r.body.snippets;
+        // لو الحساب فاضي والجهاز فيه مقتطفات قديمة، بنرفعها بدل ما نمسحها.
+        if (!server.length && list.length) { await push(); render(); return; }
+        list = server;
+        snipLocalSave(list);
+        render();
       }
       const row = $('#snLang');
       if (row) row.querySelectorAll('button').forEach((b) => {

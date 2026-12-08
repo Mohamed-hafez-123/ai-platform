@@ -502,11 +502,13 @@ export default async function handler(req, res) {
   // مكتبة الأكواد: بتتحفظ على حساب المستخدم، مش على الجهاز. التخزين في مشروع مخفي حالته
   // 'library' (ملف .builder/snippets.json) فبياخد نفس عزل RLS بتاع المشاريع، ومش بيظهر في «مشاريعي».
   const SNIPS_PATH = '.builder/snippets.json';
-  const libraryProject = async () => {
-    const r = await rest('builder_projects?status=eq.library&select=id&limit=1');
+  const libraryProject = async (create) => {
+    const r = await rest('builder_projects?status=eq.library&select=id&order=created_at.asc&limit=5');
     const rows = await r.json().catch(() => null);
     if (!r.ok) return { err: 'مش قادر أوصل للمكتبة دلوقتي' };
-    if (Array.isArray(rows) && rows[0]) return { id: rows[0].id };
+    const list = Array.isArray(rows) ? rows : [];
+    if (list.length) return { id: list[0].id, all: list.map(x => x.id) };
+    if (!create) return { none: true };
     const c = await rest('builder_projects', {
       method: 'POST',
       headers: { Prefer: 'return=representation' },
@@ -514,18 +516,24 @@ export default async function handler(req, res) {
     });
     const crows = await c.json().catch(() => null);
     if (!c.ok || !Array.isArray(crows) || !crows[0]) return { err: 'مش قادر أعمل مكتبة على حسابك' };
-    return { id: crows[0].id };
+    return { id: crows[0].id, all: [crows[0].id] };
   };
 
   if (action === 'snipsGet') {
-    const lib = await libraryProject();
+    const lib = await libraryProject(false);
     if (lib.err) return res.status(502).json({ ok: false, error: lib.err });
-    const r = await rest('builder_files?project_id=eq.' + lib.id + '&path=eq.' + encodeURIComponent(SNIPS_PATH) + '&select=content&limit=1');
-    const rows = await r.json().catch(() => null);
-    if (!r.ok || !Array.isArray(rows)) return res.status(502).json({ ok: false, error: 'مش قادر أقرا المكتبة' });
-    let list = [];
-    if (rows[0]) { try { const j = JSON.parse(rows[0].content || '[]'); list = Array.isArray(j) ? j : []; } catch { list = []; } }
-    return res.json({ ok: true, snippets: list.slice(0, 300) });
+    if (lib.none) return res.json({ ok: true, snippets: [] });
+    // لو فيه أكتر من مكتبة (اتعملت مرتين بالغلط)، بنقرا اللي فيها مقتطفات فعلًا.
+    for (const pid of (lib.all || [lib.id])) {
+      const r = await rest('builder_files?project_id=eq.' + pid + '&path=eq.' + encodeURIComponent(SNIPS_PATH) + '&select=content&limit=1');
+      const rows = await r.json().catch(() => null);
+      if (!r.ok || !Array.isArray(rows)) continue;
+      if (!rows[0]) continue;
+      let list = [];
+      try { const j = JSON.parse(rows[0].content || '[]'); list = Array.isArray(j) ? j : []; } catch { list = []; }
+      if (list.length) return res.json({ ok: true, snippets: list.slice(0, 300) });
+    }
+    return res.json({ ok: true, snippets: [] });
   }
 
   if (action === 'snipsSave') {
@@ -539,7 +547,7 @@ export default async function handler(req, res) {
         at: Number(x.at) || Date.now(),
       };
     }).filter(x => x.title);
-    const lib = await libraryProject();
+    const lib = await libraryProject(true);
     if (lib.err) return res.status(502).json({ ok: false, error: lib.err });
     const payload = JSON.stringify({ snippets: clean });
     const w = await rest('builder_files?on_conflict=project_id,path', {
