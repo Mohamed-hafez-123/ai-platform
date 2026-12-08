@@ -23,7 +23,7 @@
       return '<div class="hint">اكتب HTML وCSS وJS وشوف النتيجة فورًا. الكود بيشتغل في إطار معزول: مش بيوصل لحسابك ولا لبياناتك.</div>' +
         '<div class="pbox"><b>HTML</b><textarea id="pgHtml" rows="4" spellcheck="false"><h1>مرحبا</h1>\n<button id="b">اضغط</button>\n<p id="out"></p></textarea></div>' +
         '<div class="pbox"><b>CSS</b><textarea id="pgCss" rows="3" spellcheck="false">h1{color:#7c5cff}\nbutton{padding:8px 14px;border-radius:10px;border:0;background:#7c5cff;color:#fff}</textarea></div>' +
-        '<div class="pbox"><b>JavaScript</b><textarea id="pgJs" rows="4" spellcheck="false">document.getElementById("b").onclick = function () {\n  document.getElementById("out").textContent = "شغال ✅";\n};</textarea></div>' +
+        '<div class="pbox"><b>JavaScript</b><textarea id="pgJs" rows="4" spellcheck="false">var b = document.getElementById("b");\nvar out = document.getElementById("out");\nout.textContent = "الكود شغال — اضغط الزر.";\nb.onclick = function () {\n  out.textContent = "اتضغط — الساعة " + new Date().toLocaleTimeString("ar-EG");\n};</textarea></div>' +
         '<div class="filerow"><button type="button" id="pgRun" class="genbtn">▶ شغّل</button><button type="button" id="pgClear" class="ghost">امسح النتيجة</button></div>' +
         '<div class="pbox"><b>النتيجة</b><div id="pgWrap" style="background:#fff;border-radius:12px;overflow:hidden;min-height:80px"></div></div>' +
         '<div class="pbox"><b>الكونسول</b><pre id="pgLog" class="snpre" style="max-height:160px;overflow:auto">جاهز.</pre></div>' +
@@ -32,7 +32,7 @@
     bind: function () {
       const run = $('#pgRun');
       if (!run) return;
-      let lastUrl = null;
+      let runId = 0;
       run.onclick = function () {
         const html = val('#pgHtml'), css = val('#pgCss'), js = val('#pgJs');
         const doc = '<!doctype html><meta charset="utf-8"><style>body{font-family:system-ui,Tahoma,sans-serif;padding:14px;margin:0}' + css + '</style>' + html +
@@ -41,16 +41,19 @@
           'window.onerror=function(m){send("error: "+m)};try{' + js + '}catch(e){send("error: "+e.message)}})();<\/script>';
         const wrap = $('#pgWrap');
         if (!wrap) return;
-        if (lastUrl) URL.revokeObjectURL(lastUrl);
-        lastUrl = URL.createObjectURL(new Blob([doc], { type: 'text/html' }));
+        const myRun = ++runId;
         const f = document.createElement('iframe');
-        f.src = lastUrl;
+        f.srcdoc = doc;
         f.style.cssText = 'width:100%;height:240px;border:0;background:#fff';
         f.setAttribute('sandbox', 'allow-scripts');
         wrap.innerHTML = '';
         wrap.appendChild(f);
         say('#pgLog', 'بيشتغل...');
         say('#pgMsg', '');
+        setTimeout(function () {
+          const lg = $('#pgLog');
+          if (myRun === runId && lg && lg.textContent === 'بيشتغل...') lg.textContent = 'مفيش أخطاء — الكود اشتغل';
+        }, 1500);
       };
       window.addEventListener('message', function (e) {
         const d = e.data || {};
@@ -140,6 +143,9 @@
         say('#jsMsg', 'اتفتحت الشجرة. التعديل بيتحفظ في الذاكرة — اضغط «رجّع للنص» عشان تاخد الناتج.');
         jDraw();
       };
+      // مثال جاهز بدل صندوق فاضي بيرمي «JSON غلط» من أول ضغطة.
+      const ta0 = $('#jsIn');
+      if (ta0 && !ta0.value) { ta0.value = '{"الاسم":"محمد","المهارات":["JavaScript","Python"],"عدد المشاريع":2,"نشط":true}'; load.click(); }
       const save = $('#jsSave');
       if (save) save.onclick = function () { const t = $('#jsIn'); if (t) t.value = JSON.stringify(jTree.data, null, 2); say('#jsMsg', 'رجّع للنص المحدّث.'); };
       const cp = $('#jsCopy');

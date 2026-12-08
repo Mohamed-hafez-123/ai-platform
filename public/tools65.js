@@ -256,7 +256,7 @@
     body: function () {
       return '<div class="hint">محرّك SQL شغال جوه الصفحة على جدولين في الذاكرة (<b>users</b> و<b>orders</b>). المدعوم: SELECT · WHERE · GROUP BY · ORDER BY · LIMIT · COUNT/SUM/AVG/MIN/MAX · CREATE TABLE · INSERT · DELETE. الجمل المتقدمة (JOIN · Subquery · Window) مش مدعومة في النسخة دي.</div>' +
         '<div class="pbox"><b>الجداول الحالية</b><div id="sqTables"></div></div>' +
-        '<div class="pbox"><b>الاستعلام</b><textarea id="sqIn" rows="4" spellcheck="false" style="' + INP + ';' + MONO + '">SELECT name, city FROM users WHERE age > 25 ORDER BY age DESC;</textarea></div>' +
+        '<div class="pbox"><b>الاستعلام</b><textarea id="sqIn" rows="4" spellcheck="false" style="' + INP + ';' + MONO + '">SELECT name, city, age FROM users WHERE age > 25 ORDER BY age DESC;</textarea></div>' +
         '<div class="filerow"><button type="button" id="sqGo" class="genbtn">▶ شغّل</button><button type="button" id="sqReset" class="ghost">رجّع الجداول لأصلها</button></div>' +
         '<div class="filerow" style="flex-wrap:wrap;gap:6px">' +
         '<button type="button" class="ghost" data-q="SELECT city, COUNT(*) AS people FROM users GROUP BY city ORDER BY people DESC;">عدد الناس في كل مدينة</button>' +
@@ -312,6 +312,9 @@
     bind: function () {
       const go = $('#atGo');
       if (!go) return;
+      // أول تجربة لازم تطلع نتيجة من غير ما المستخدم يكتب أي حاجة: عنوان حقيقي على نفس الهوست بيرجّع JSON.
+      const uEl = $('#atU');
+      if (uEl && !uEl.value) uEl.value = location.origin + '/api/version';
       go.onclick = async function () {
         const url = val('#atU').trim();
         if (!url) { say('#atMsg', 'اكتب عنوان الأول.'); return; }
