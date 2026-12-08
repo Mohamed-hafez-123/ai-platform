@@ -310,6 +310,17 @@ export default async function handler(req, res) {
     body: JSON.stringify([{ project_id: id, path: TASKS_PATH, content: JSON.stringify({ tasks: tasks.slice(0, 200), at: new Date().toISOString() }), bytes: JSON.stringify({ tasks }).length }]),
   });
 
+  // لوحة المهام بتعرض مهام الخطة حتى لو مفيش ملف مهام محفوظ. أي كاتب على قايمة المهام
+  // لازم يبدأ من نفس القايمة دي، وإلا أول كتابة بتمسح المهام اللي المستخدم شايفها.
+  const tasksSeed = async (id, project) => {
+    const saved = await readTasks(id);
+    if (saved && saved.length) return saved;
+    const custom = await readPlan(id);
+    const p = plan(project.idea, { name: project.name });
+    const src = custom && custom.length ? custom : (p.steps || []);
+    return src.map((st, i) => ({ id: 's' + i, title: String(st.title || '').slice(0, 200), status: 'new' }));
+  };
+
   // التنفيذ الذاتي: بيمشي على خطوات الخطة واحدة واحدة من غير ما تسأله، بيكتب ملفات كل خطوة
   // اللي ليها ملف بداية، ويعلّم مهمتها خلصت — وبيقف فورًا لو المشروع متوقف مؤقتًا أو نهائيًا.
   if (action === 'autoRun') {
@@ -329,7 +340,7 @@ export default async function handler(req, res) {
     if (beforeA && beforeA.length) await snapshot(id, 'قبل التنفيذ الذاتي');
     const scaf = scaffold(project, p);
     const scafMap = new Map(scaf.map(f => [String(f.path), String(f.content)]));
-    const tasks = (await readTasks(id)) || [];
+    const tasks = await tasksSeed(id, project);
     const results = [];
     let stopped = null;
     for (const step of steps) {
@@ -376,7 +387,7 @@ export default async function handler(req, res) {
     const custom = await readPlan(id);
     const steps = custom && custom.length ? custom : (p.steps || []);
     if (!steps.length) return res.status(400).json({ ok: false, error: 'مفيش خطة في المشروع ده' });
-    const tasks = (await readTasks(id)) || [];
+    const tasks = await tasksSeed(id, project);
     const have = new Set(((await codeFiles(id)) || []).map(f => String(f.path)));
     const scaf = scaffold(project, p);
     const scafMap = new Map(scaf.map(f => [String(f.path), String(f.content)]));
@@ -845,7 +856,10 @@ export default async function handler(req, res) {
     const notes = await readNotes(id);
     const note = notes.find(n => n && n.id === nid);
     if (!note) return res.status(404).json({ ok: false, error: 'الملاحظة دي مش موجودة' });
-    const tasks = (await readTasks(id)) || [];
+    const pjN = await rest('builder_projects?id=eq.' + id + '&select=id,name,idea');
+    const pjNRows = await pjN.json().catch(() => null);
+    const projN = (pjN.ok && Array.isArray(pjNRows) && pjNRows[0]) ? pjNRows[0] : { name: 'مشروع', idea: '' };
+    const tasks = await tasksSeed(id, projN);
     const task = { id: 't' + Date.now(), title: String(note.text || '').slice(0, 200), status: 'new' };
     const w = await writeTasks(id, [...tasks, task]);
     if (!w.ok) return res.status(502).json({ ok: false, error: 'مش قادر أضيف المهمة دلوقتي' });
@@ -1534,7 +1548,7 @@ export default async function handler(req, res) {
     const project = pjRows[0];
     const files = (await codeFiles(id)) || [];
     if (!files.length) return res.status(400).json({ ok: false, error: 'المشروع مفيهوش ملفات لسه — مفيش حاجة أتقرير عنها' });
-    const tasks = (await readTasks(id)) || [];
+    const tasks = await tasksSeed(id, project);
     const q = qualityScore(files);
     const sec = security(files);
     const pf = perf(files);
@@ -1681,7 +1695,7 @@ export default async function handler(req, res) {
       });
       fileChecks(files).filter(r => !r.ok).forEach(r => gaps.push({ title: 'إصلاح ' + r.file + ': ' + r.what }));
       if (!gaps.length) return res.json({ ok: true, role, name, title: 'وكيل مدير المشروع: مفيش فجوات', lines: ['مفيش TODO/FIXME ولا فحص فاشل في الملفات دي — مفيش مهام جديدة تتحط.'], added: 0 });
-      const tasks = (await readTasks(id)) || [];
+      const tasks = await tasksSeed(id, project);
       const have = new Set(tasks.map(t => String(t.title || '')));
       const fresh = gaps.filter(g => !have.has(g.title)).slice(0, 20);
       fresh.forEach(function (g, i) { tasks.push({ id: 'ag' + Date.now().toString(36) + i, title: g.title.slice(0, 200), status: 'new' }); });
@@ -1693,7 +1707,7 @@ export default async function handler(req, res) {
     }
 
     // النتيجة بتتسجّل في لوحة المشروع كصف مكتمل، فتبقى موجودة بعد ما تقفل الصفحة.
-    const tasks = (await readTasks(id)) || [];
+    const tasks = await tasksSeed(id, project);
     tasks.push({ id: 'run-' + role + '-' + Date.now().toString(36), title: title.slice(0, 200), status: 'done' });
     await writeTasks(id, tasks);
     return res.json({ ok: true, role, name, title, lines: lines.slice(0, 40), added, tasks: tasks.length });
