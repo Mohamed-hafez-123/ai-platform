@@ -37,7 +37,7 @@
   }).join('');
 
   // ── مساعد البحث ──────────────────────────────────────────────────────────
-  reg('research', 'مساعد البحث', '🔎', {
+  reg('research', 'مساعد البحث', '✦', {
     body: function () {
       return '<div class="hint">اكتب الموضوع، وهو يبني خطة بحث (أسئلة) وينفّذها ويرجّعلك موجز منظّم بمصادره. البحث بيشتغل على محرك المنصة (بدون مفتاح).</div>' +
         '<input id="rsTopic" style="' + INP + '" placeholder="الموضوع (مثال: أثر الذكاء الاصطناعي على التعليم في مصر)" />' +
@@ -93,7 +93,7 @@
   });
 
   // ── استوديو PDF ──────────────────────────────────────────────────────────
-  reg('pdfstudio', 'استوديو PDF', '📄', {
+  reg('pdfstudio', 'استوديو PDF', '▤', {
     body: function () {
       return '<div class="hint">افتح PDF أو DOCX أو TXT، يطلعلك نصه كامل تقدر تبحث جواه وتنزّله، وتلخّصه. الملفات الكبيرة بيتقرا منها أول 60 ألف حرف (حد السيرفر).</div>' +
         '<div class="filerow"><input type="file" id="pdFile" accept=".pdf,.docx,.txt,.md,.csv" style="' + INP + ';padding:8px" /></div>' +
@@ -174,7 +174,7 @@
   });
 
   // ── بحث ويب ──────────────────────────────────────────────────────────────
-  reg('webresearch', 'بحث ويب', '🌐', {
+  reg('webresearch', 'بحث ويب', '▦', {
     body: function () {
       return '<div class="hint">سؤال واحد، وإجابة مختصرة بمصادرها مع اللينكات. الأسئلة اللي سألتها بتتحفظ عندك.</div>' +
         '<div class="filerow" style="gap:6px;align-items:center"><input id="wrQ" style="' + INP + ';flex:1;min-width:0" placeholder="اكتب سؤالك…" /><button type="button" id="wrGo" class="genbtn" style="flex:0 0 auto;width:auto">ابحث</button></div>' +
@@ -323,7 +323,7 @@
   });
 
   // ── استوديو البرومبت ─────────────────────────────────────────────────────
-  reg('promptstudio', 'استوديو برومبت', '🧠', {
+  reg('promptstudio', 'استوديو برومبت', '✎', {
     body: function () {
       return '<div class="hint">املا الخانات وهو يبني برومبت مرتّب ويقيّم قوته، وتقدر تحفظه كقالب ترجعله.</div>' +
         '<input id="psRole" style="' + INP + ';margin-bottom:6px" placeholder="الدور (مثال: مدرّس رياضيات للمرحلة الثانوية)" />' +
@@ -398,7 +398,7 @@
   });
 
   // ── ملخّص الملفات ────────────────────────────────────────────────────────
-  reg('filesummary', 'ملخّص الملفات', '📝', {
+  reg('filesummary', 'ملخّص الملفات', '🗒', {
     body: function () {
       return '<div class="hint">الصق نص أو افتح ملف (TXT · MD · PDF · DOCX) وهو يطلعلك أهم الجمل بترتيبها في النص، وبنسبة اختصار. التلخيص ده بيشتغل من غير إنترنت.</div>' +
         '<textarea id="fsText" rows="6" style="' + INP + '" placeholder="الصق النص هنا…"></textarea>' +

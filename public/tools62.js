@@ -269,7 +269,7 @@
   // ---- وقت -----------------------------------------------------------------------------------
   reg('tz', 'المناطق الزمنية', '🌍', {
     body: function () {
-      const zones = ['Africa/Cairo', 'Europe/London', 'Europe/Paris', 'Asia/Riyadh', 'Asia/Dubai', 'Asia/Karachi', 'Asia/Kolkata', 'Asia/Tokyo', 'America/New_York', 'America/Los_Angeles', 'Australia/Sydney', 'UTC'];
+      const zones = ['Africa/Cairo', 'Europe/London', 'Europe/Paris', 'Europe/Berlin', 'Europe/Istanbul', 'Asia/Riyadh', 'Asia/Dubai', 'Asia/Karachi', 'Asia/Kolkata', 'Asia/Shanghai', 'Asia/Tokyo', 'America/New_York', 'America/Los_Angeles', 'America/Sao_Paulo', 'Australia/Sydney', 'UTC'];
       return '<div class="pbox"><b>الساعة في العالم دلوقتي</b></div>' +
         '<div class="facts" id="tzNow"></div>' +
         '<div class="sty-h">حوّل وقت بين منطقتين</div>' +
@@ -280,14 +280,28 @@
         '<div class="facts" id="tzOut" hidden></div><div id="tzMsg" class="hint"></div>';
     },
     bind: function () {
-      const zones = ['Africa/Cairo', 'Europe/London', 'Asia/Riyadh', 'Asia/Dubai', 'America/New_York', 'America/Los_Angeles', 'Asia/Tokyo'];
+      const zones = [
+        ['Africa/Cairo', 'القاهرة'], ['Europe/London', 'لندن'], ['Europe/Paris', 'باريس'], ['Europe/Berlin', 'برلين'],
+        ['Europe/Istanbul', 'إسطنبول'], ['Asia/Riyadh', 'الرياض'], ['Asia/Dubai', 'دبي'], ['Asia/Karachi', 'كراتشي'],
+        ['Asia/Kolkata', 'دلهي'], ['Asia/Shanghai', 'بكين'], ['Asia/Tokyo', 'طوكيو'], ['America/New_York', 'نيويورك'],
+        ['America/Los_Angeles', 'لوس أنجلوس'], ['America/Sao_Paulo', 'ساو باولو'], ['Australia/Sydney', 'سيدني'], ['UTC', 'UTC']
+      ];
+      const dayKey = function (d, zone) {
+        try { return new Intl.DateTimeFormat('en-CA', { timeZone: zone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(d); } catch (e) { return ''; }
+      };
       const tick = function () {
         const box = $('#tzNow'); if (!box) return;
         const now = new Date();
+        const here = dayKey(now, 'Africa/Cairo');
         box.innerHTML = zones.map(function (z) {
-          let t = '—';
-          try { t = now.toLocaleTimeString('ar-EG', { timeZone: z, hour: '2-digit', minute: '2-digit' }); } catch (e) {}
-          return '<div>' + esc(z.split('/').pop().replace('_', ' ')) + ': <b>' + esc(t) + '</b></div>';
+          let t = '—', mark = '';
+          try { t = now.toLocaleTimeString('en-GB', { timeZone: z[0], hour: '2-digit', minute: '2-digit', hour12: false }); } catch (e) {}
+          const there = dayKey(now, z[0]);
+          if (here && there && there !== here) {
+            const diff = (new Date(there + 'T00:00:00Z') - new Date(here + 'T00:00:00Z')) / 86400000;
+            mark = diff > 0 ? ' <span class="hint">(بكرة)</span>' : ' <span class="hint">(امبارح)</span>';
+          }
+          return '<div style="display:flex;justify-content:space-between;gap:8px"><span>' + esc(z[1]) + '</span><b style="font-variant-numeric:tabular-nums">' + esc(t) + mark + '</b></div>';
         }).join('');
       };
       tick();

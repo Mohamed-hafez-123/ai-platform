@@ -2,7 +2,7 @@
 // dark page. Every file input becomes a platform button plus the chosen file's name, wherever it
 // appears — including tools written before this rule existed.
 (function () {
-  const LABEL = '＋ اختار ملف';
+  const LABEL = 'اختار ملف';
   const convert = function (inp) {
     if (!inp || inp.getAttribute('data-fancy') === '1') return;
     inp.setAttribute('data-fancy', '1');

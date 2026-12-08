@@ -51,6 +51,13 @@ async function table() {
   }
 }
 
+// The whole daily table, for the currency tool: one fetch, then the browser converts any pair.
+export async function ratesTable() {
+  const t = await table();
+  if (!t || !t.rates) return { ok: false };
+  return { ok: true, base: t.base_code || 'USD', rates: t.rates, updated: t.time_last_update_utc || '', next: t.time_next_update_utc || '', source: SOURCE_URL };
+}
+
 // Returns { ok, base, target, rate, updated, source } or { ok:false } — never a made-up number.
 export async function exchangeRate(question) {
   const q = rateQuestion(question);

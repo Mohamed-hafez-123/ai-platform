@@ -275,6 +275,8 @@
     ] },
     { g: 'يومية', ic: 'clock', tone: 'amber', items: [
       { t: 'مولّد QR', ic: 'grid', tone: 'blue', tool: 'qr' },
+      { t: 'محوّل العملات', ic: 'chart', tone: 'amber', tool: 'currency' },
+      { t: 'تقويم', ic: 'clock', tone: 'amber', tool: 'calendar' },
     ] },
   ];
   // الأدوات الجديدة (61 أداة): كل واحدة ليها كارت هنا، والكارت بيفتح الأداة نفسها.
