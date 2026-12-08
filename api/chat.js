@@ -112,7 +112,9 @@ export default async function handler(req, res) {
     if (hits.length) {
       const floor = [q];
       if (/[\u0600-\u06ff]/.test(q)) { try { const enq = await englishTopic(q); if (enq) floor.push(enq); } catch {} }
-      hits = hits.filter(h => floor.some(f => relevantOnly(f, [h]).length));
+      // عنوان خبر إنجليزي عن نفس الموضوع مالوش كلمة عربية مشتركة مع السؤال، فكان بيتشال هنا
+      // وده كان بيسيب المستخدم بمصادر صفر. فيد البحث نفسه اختار الخبر للسؤال، فبيفضل.
+      hits = hits.filter(h => h.src === 'rss' || floor.some(f => relevantOnly(f, [h]).length));
     }
     // Only documents ingested for this question, or genuinely similar hits, may be used as evidence.
     if (hits.length) hits = hits.filter(h => h.src === 'rss' || ownIds.has(h.doc_id) || (Number(h.score) || 0) >= 0.38);
