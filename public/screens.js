@@ -326,6 +326,8 @@
     ['الدراسة والتعليم', 'note', 'violet', [
       ['حل المسائل', 'mathsolve', 'chart'], ['المعادلات', 'eqedit', 'code'],
       ['بطاقات مذاكرة', 'flashcards', 'note'], ['صانع اختبارات', 'quizmaker', 'clipboard'],
+      ['مخطط الدراسة', 'studyplan', 'clock'], ['خرائط ذهنية', 'mindmap', 'grid'],
+      ['دفتر ملاحظات', 'notesstudio', 'note'], ['مولد المراجع', 'citations', 'file'],
     ]]
   ];
   MORE_TOOLS.forEach(function (sec) {
