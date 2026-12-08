@@ -389,8 +389,15 @@ export default async function handler(req, res) {
         if (!w.ok) { results.push({ title: step.title, status: 'failed', files: [], why: 'الكتابة على قاعدة البيانات فشلت' }); break; }
       }
       const idx = tasks.findIndex(t => String(t.title || '').trim() === String(step.title || '').trim());
-      if (idx > -1 && tasks[idx].status !== 'done') { tasks[idx].status = 'done'; tasks[idx].doneAt = new Date().toISOString(); }
-      results.push({ title: step.title, status: want.length ? 'done' : 'skipped', files: want });
+      // A step with nothing left to write is skipped, not finished. Marking it done told the board the
+      // work happened when nothing ran, so «اتخطّى 1» and a full ✅ row contradicted each other.
+      const stepStatus = want.length ? 'done' : 'skipped';
+      if (idx > -1 && tasks[idx].status !== 'done') {
+        tasks[idx].status = stepStatus;
+        if (stepStatus === 'done') tasks[idx].doneAt = new Date().toISOString();
+        else { tasks[idx].skippedAt = new Date().toISOString(); delete tasks[idx].doneAt; }
+      }
+      results.push({ title: step.title, status: stepStatus, files: want });
       await touchProject(id);
     }
     if (tasks.length) await writeTasks(id, tasks);
@@ -445,8 +452,13 @@ export default async function handler(req, res) {
         want.forEach(fp => have.add(fp));
       }
       const idx = tasks.findIndex(t => String(t.title || '').trim() === String(step.title || '').trim());
-      if (idx > -1 && tasks[idx].status !== 'done') { tasks[idx].status = 'done'; tasks[idx].doneAt = nowIso; }
-      results.push({ title: step.title, status: want.length ? 'done' : 'skipped', files: want });
+      const stepStatus = want.length ? 'done' : 'skipped';
+      if (idx > -1 && tasks[idx].status !== 'done') {
+        tasks[idx].status = stepStatus;
+        if (stepStatus === 'done') tasks[idx].doneAt = nowIso;
+        else { tasks[idx].skippedAt = nowIso; delete tasks[idx].doneAt; }
+      }
+      results.push({ title: step.title, status: stepStatus, files: want });
       await touchProject(id);
     }
     if (tasks.length) await writeTasks(id, tasks);
@@ -687,7 +699,9 @@ export default async function handler(req, res) {
     const clean = tasks.map((t, i) => ({
       id: String(t.id || ('t' + i)).slice(0, 40),
       title: String(t.title || '').slice(0, 200),
-      status: ['new', 'doing', 'done'].includes(t.status) ? t.status : 'new',
+      status: ['new', 'doing', 'done', 'skipped'].includes(t.status) ? t.status : 'new',
+      ...(t.doneAt ? { doneAt: String(t.doneAt).slice(0, 40) } : {}),
+      ...(t.skippedAt ? { skippedAt: String(t.skippedAt).slice(0, 40) } : {}),
     })).filter(t => t.title);
     const w = await writeTasks(id, clean);
     if (!w.ok) return res.status(502).json({ ok: false, error: 'مش قادر أحفظ المهام' });
@@ -749,11 +763,12 @@ export default async function handler(req, res) {
       ...(Array.isArray(runs) ? runs : []).map(r => ({ at: r.ended_at || r.started_at, kind: 'run', text: (r.status === 'ok' ? '✅ ' : r.status === 'failed' ? '❌ ' : '⏳ ') + r.command + (r.exit_code !== null && r.exit_code !== undefined ? ' · خروج ' + r.exit_code : '') })),
     ].filter(a => a.at && a.text).sort((a, b) => String(b.at).localeCompare(String(a.at))).slice(0, 30);
     const done = tasks.filter(t => t.status === 'done').length;
+    const skippedN = tasks.filter(t => t.status === 'skipped').length;
     return res.json({
       ok: true, seeded,
       project: { id: project.id, name: project.name, status: project.status },
       tasks,
-      counts: { files: codeFiles.length, bytes: codeFiles.reduce((n, x) => n + (x.bytes || 0), 0), runs: Array.isArray(runs) ? runs.length : 0, tasks: tasks.length, done, percent: tasks.length ? Math.round((done / tasks.length) * 100) : 0 },
+      counts: { files: codeFiles.length, bytes: codeFiles.reduce((n, x) => n + (x.bytes || 0), 0), runs: Array.isArray(runs) ? runs.length : 0, tasks: tasks.length, done, skipped: skippedN, percent: tasks.length ? Math.round((done / tasks.length) * 100) : 0 },
       lastRun: Array.isArray(runs) && runs[0] ? { status: runs[0].status, command: runs[0].command, exit: runs[0].exit_code, at: runs[0].ended_at || runs[0].started_at } : null,
       activity,
       hasHtml: codeFiles.some(x => /\.html?$/i.test(String(x.path))),

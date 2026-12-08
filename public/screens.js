@@ -719,7 +719,8 @@
           row.className = 'facts';
           row.style.margin = '0 0 6px';
           row.innerHTML = '<div></div>';
-          row.firstChild.textContent = (st === 'done' ? '✅ ' : st === 'doing' ? '⏳ ' : '• ') + t.title;
+          row.firstChild.textContent = taskLabel(st, t.title);
+          taskDim(row, st);
           box.appendChild(row);
         });
       });
@@ -881,8 +882,11 @@
   };
 
   // ---- project board: progress, tasks, activity ---------------------------------------------
-  const TASK_STEPS = ['new', 'doing', 'done'];
-  const TASK_AR = { new: 'جديدة', doing: 'قيد التنفيذ', done: 'مكتملة' };
+  const TASK_STEPS = ['new', 'doing', 'done', 'skipped'];
+  const TASK_AR = { new: 'جديدة', doing: 'قيد التنفيذ', done: 'مكتملة', skipped: 'اتخطّت' };
+  // «اتخطّت» لازم تبان مختلفة عن «مكتملة» في النص واللون، وإلا اللي اتخطّى يتحسب إنه اتعمل.
+  const taskLabel = (st, title) => (st === 'done' ? '✅ ' : st === 'doing' ? '⏳ ' : st === 'skipped' ? '➖ اتخطّت · ' : '• ') + title;
+  const taskDim = (el, st) => { if (st === 'skipped') { el.style.opacity = '.68'; el.title = 'الخطوة دي اتخطّت — مفيش ملفات اتكتبت لها'; } };
   let boardTasks = [];
   // section: 'top' (everything), 'tasks' (the board on its task list), 'activity' (only the log).
   // The drawer has three entries and each one has to look like what it says.
@@ -905,7 +909,7 @@
     if (st) {
       const c2 = b.counts || {};
       st.innerHTML = '';
-      [['الإنجاز', (c2.percent || 0) + '% · ' + (c2.done || 0) + ' من ' + (c2.tasks || 0) + ' مهمة'],
+      [['الإنجاز', (c2.percent || 0) + '% · ' + (c2.done || 0) + ' من ' + (c2.tasks || 0) + ' مهمة' + (c2.skipped ? (' · ' + c2.skipped + ' اتخطّت') : '')],
        ['الملفات', (c2.files || 0) + ' ملف · ' + Math.round((c2.bytes || 0) / 1024) + ' كيلوبايت'],
        ['التشغيلات', (c2.runs || 0) + (b.lastRun ? (' · آخر واحد: ' + (b.lastRun.status === 'ok' ? 'نجح' : b.lastRun.status === 'failed' ? 'فشل' : b.lastRun.status)) : '')]].forEach(function (row) {
         const d = document.createElement('div'); d.textContent = row[0] + ': ' + row[1]; st.appendChild(d);
@@ -976,7 +980,8 @@
       group.forEach(function (t) {
         const btn = document.createElement('button');
         btn.type = 'button'; btn.className = 'dr-item'; btn.style.textAlign = 'right';
-        btn.textContent = (st === 'done' ? '✅ ' : st === 'doing' ? '⏳ ' : '• ') + t.title;
+        btn.textContent = taskLabel(st, t.title);
+        taskDim(btn, st);
         btn.onclick = function () { pbMove(t); };
         box.appendChild(btn);
       });
