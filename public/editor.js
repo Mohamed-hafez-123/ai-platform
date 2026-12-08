@@ -674,7 +674,7 @@
     function ensureTurtle() {
       if (window.__turtleShimmed) return Promise.resolve();
       if (turtleLoading) return turtleLoading;
-      turtleLoading = fetch('turtle.py?v=1').then(function (r) { return r.text(); }).then(function (src) {
+      turtleLoading = fetch('turtle.py?v=2').then(function (r) { return r.text(); }).then(function (src) {
         window.__pyodide.runPython(src);
         window.__turtleShimmed = true;
       }).catch(function (err) { turtleLoading = null; throw err; });
@@ -715,6 +715,19 @@
       } catch (e) {
         const msg = String((e && e.message) || e);
         say('✖ ' + msg, true);
+        // الرسمة الفاضية فوق الخطأ بتخلي الواحد يفتكر إن الرسم نفسه بايظ، فنكتب سبب التوقف جوه اللوحة.
+        try {
+          const wrap = document.getElementById('edTurtle');
+          const cv = wrap && wrap.querySelector('canvas');
+          if (cv) {
+            const g = cv.getContext('2d');
+            g.fillStyle = '#fef2f2';
+            g.fillRect(0, cv.height - 56, cv.width, 56);
+            g.fillStyle = '#b91c1c';
+            g.font = '13px system-ui, sans-serif';
+            g.fillText('الكود وقف بخطأ: ' + String(msg).split('\n')[0].slice(0, 80), 12, cv.height - 24);
+          }
+        } catch (e2) {}
         // الرسالة بتقول اسم الموديول الناقص بالحرف، مش كلام عام ممكن يكون مضلّل.
         const miss = msg.match(/No module named '?([\w.]+)'?/);
         if (miss) {

@@ -218,6 +218,45 @@ class Turtle:
         pass
 
 
+    def setx(self, x):
+        self.goto(float(x), self.y)
+
+    def sety(self, y):
+        self.goto(self.x, float(y))
+
+    def towards(self, x, y=None):
+        if y is None:
+            x, y = x[0], x[1]
+        return math.degrees(math.atan2(float(y) - self.y, float(x) - self.x)) % 360.0
+
+    def distance(self, x, y=None):
+        if y is None:
+            x, y = x[0], x[1]
+        return math.hypot(float(x) - self.x, float(y) - self.y)
+
+    def stamp(self, *a, **k):
+        self.dot(10)
+        return 0
+
+    def shape(self, *a, **k):
+        pass
+
+    def shapesize(self, *a, **k):
+        pass
+
+    def undo(self):
+        pass
+
+    def window_width(self):
+        return self.cv.width
+
+    def window_height(self):
+        return self.cv.height
+
+    def exitonclick(self):
+        pass
+
+
 class Screen:
     def __init__(self, *a, **k):
         pass
@@ -385,6 +424,79 @@ bgcolor = _noop
 title = _noop
 tracer = _noop
 update = _noop
+
+
+def hideturtle():
+    pass
+
+
+def showturtle():
+    pass
+
+
+def setx(x):
+    _t.setx(x)
+
+
+def sety(y):
+    _t.sety(y)
+
+
+def towards(x, y=None):
+    return _t.towards(x, y)
+
+
+def isdown():
+    return _t.isdown()
+
+
+def distance(x, y=None):
+    return _t.distance(x, y)
+
+
+def stamp():
+    return _t.stamp()
+
+
+def shape(*a, **k):
+    pass
+
+
+def shapesize(*a, **k):
+    pass
+
+
+def undo():
+    pass
+
+
+def bgpic(*a, **k):
+    pass
+
+
+def setup(*a, **k):
+    pass
+
+
+def window_width():
+    return _t.window_width()
+
+
+def window_height():
+    return _t.window_height()
+
+
+def exitonclick():
+    pass
+
+
+def numinput(*a, **k):
+    # مفيش إدخال من المستخدم جوه صفحة النتيجة، فبيرجع None بهدوء بدل ما ينهار.
+    return None
+
+
+def textinput(*a, **k):
+    return None
 
 
 for _name, _val in list(locals().items()):
