@@ -30,9 +30,9 @@
 
   reg('poster', 'صانع الملصقات', '📄', {
     body: function () {
-      return '<div class="hint">ملصق بمقاس جاهز (ستوري · مربع · A4) بخلفية متدرجة وعنوان ووصف، وتنزّله صورة PNG جاهزة للنشر.</div>' +
+      return '<div class="hint">ملصق بمقاس جاهز (ستوري · مربع · A4) بعنوان ووصف. الخلفية إما تدرج لوني تختاره، أو «خلفية بالـAI» بتتولّد من العنوان. وتنزّله صورة PNG جاهزة للنشر.</div>' +
         '<div class="filerow" style="gap:6px;flex-wrap:wrap">' +
-        '<select id="poSize" style="' + INP + ';max-width:170px"><option value="1080x1920">ستوري 1080×1920</option><option value="1080x1080">مربع 1080×1080</option><option value="1240x1754">A4 1240×1754</option></select>' +
+        '<select id="poSize" style="' + INP + ';max-width:170px"><option value="1080x1920">ستوري &#x200E;1080×1920&#x200E;</option><option value="1080x1080">مربع &#x200E;1080×1080&#x200E;</option><option value="1240x1754">A4 &#x200E;1240×1754&#x200E;</option></select>' +
         '</div>' +
         '<div class="pbox"><b>العنوان</b><input id="poT" style="' + INP + '" value="ورشة التصميم" /></div>' +
         '<div class="pbox"><b>الوصف</b><textarea id="poS" rows="2" style="' + INP + '">السبت ٧ مساءً · أونلاين</textarea></div>' +
@@ -89,7 +89,7 @@
         wrap.innerHTML = '';
         canvas.style.cssText = 'max-width:100%;height:auto;border-radius:14px';
         wrap.appendChild(canvas);
-        say('#poMsg', 'المقاس ' + W + '×' + H + '.');
+        say('#poMsg', 'المقاس ‎' + W + '×' + H + '‎.');
       };
       ['#poT', '#poS', '#poF', '#poC1', '#poC2', '#poFS', '#poSize'].forEach(function (s) { const e = $(s); if (e) { e.oninput = draw; e.onchange = draw; } });
       $('#poGo').onclick = function () { aiBg = null; draw(); say('#poMsg', 'رجعت للخلفية المتدرجة.'); };
@@ -123,7 +123,7 @@
 
   reg('thumbnail', 'صانع الصور المصغرة', '🎬', {
     body: function () {
-      return '<div class="hint">صورة مصغرة 1280×720 (مقاس يوتيوب) بعنوان كبير وشارة صغيرة وخلفية متدرجة، وتنزّلها PNG.</div>' +
+      return '<div class="hint">صورة مصغرة ‎1280×720‎ (مقاس يوتيوب) بعنوان كبير وشارة صغيرة الخلفية تدرج لوني أو «خلفية بالـAI»، وتنزّلها PNG.</div>' +
         '<div class="pbox"><b>العنوان</b><input id="thT" style="' + INP + '" value="اعمل موقع في 10 دقايق" /></div>' +
         '<div class="pbox"><b>الشارة (اختياري)</b><input id="thB" style="' + INP + '" value="شرح عملي" /></div>' +
         '<div class="filerow" style="gap:6px">' +
@@ -180,7 +180,7 @@
         wrap.innerHTML = '';
         canvas.style.cssText = 'max-width:100%;height:auto;border-radius:12px';
         wrap.appendChild(canvas);
-        say('#thMsg', 'المقاس 1280×720.');
+        say('#thMsg', 'المقاس ‎1280×720‎.');
       };
       ['#thT', '#thB', '#thC1', '#thC2', '#thFS'].forEach(function (s) { const e = $(s); if (e) { e.oninput = draw; e.onchange = draw; } });
       $('#thGo').onclick = function () { aiBg = null; draw(); say('#thMsg', 'رجعت للخلفية المتدرجة.'); };
