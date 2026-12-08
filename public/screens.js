@@ -81,6 +81,10 @@
     '<div id="pdenvBox" class="facts" hidden></div>' +
     '<div id="pddeployBox" class="facts" hidden></div>' +
     '<div id="pddocsBox" class="facts" hidden></div>' +
+    '<div class="filerow"><button type="button" id="pdresume" class="ghost">▶️ كمّل المشروع</button><button type="button" id="pdregress" class="ghost">🔁 اختبار الانحدار</button><button type="button" id="pdexp" class="ghost">📦 تصدير المشروع (zip)</button></div>' +
+    '<div id="pdresumeBox" class="facts" hidden></div>' +
+    '<div id="pdregressBox" class="facts" hidden></div>' +
+    '<div id="pdexpBox" class="facts" hidden></div>' +
     '<button type="button" id="pdscaf" class="ghost" hidden>🧱 جهّز ملفات البداية</button>' +
     '<div class="sty-h" id="sec-api">مختبر الـAPI</div>' +
     '<div class="pbox"><b>ابعت طلب</b>'
@@ -1286,7 +1290,130 @@
     if (!r.body || !r.body.ok) { if (box) box.textContent = (r.body && r.body.error) || 'مش قادر أكتب التوثيق دلوقتي.'; return; }
     const v = r.body;
     if (box) { box.textContent = '✅ التوثيق اتكتب في ' + v.path + ' — ' + v.files + ' ملف، ' + v.chars + ' حرف.'; }
-    if (window.pdLoadFiles) { try { await window.pdLoadFiles(); } catch (e) {} }
+  };
+
+  // استكمال المشروع: بيكمّل من أول خطوة ناقصة، وبيفكّ الوقوف لما المستخدم يطلب.
+  const pdresume = $('#pdresume');
+  if (pdresume) pdresume.onclick = async function () {
+    if (!projCur) return;
+    const box = $('#pdresumeBox');
+    pdresume.disabled = true;
+    if (box) { box.hidden = false; box.textContent = 'بكمّل من أول خطوة ناقصة...'; }
+    const r = await projApi({ action: 'resumeBuild', id: projCur });
+    pdresume.disabled = false;
+    if (!r.body || !r.body.ok) { if (box) box.textContent = (r.body && r.body.error) || 'مش قادر أكمّل دلوقتي.'; return; }
+    const v = r.body;
+    if (box) {
+      box.innerHTML = '';
+      const h = document.createElement('div');
+      h.className = 'fh';
+      h.textContent = v.from ? ('كمّلت من: ' + v.from + ' · اتكتب ' + v.ran + ' · اتخطّى ' + v.skipped) : 'مفيش حاجة ناقصة';
+      box.appendChild(h);
+      (v.steps || []).forEach(function (s2) {
+        const d = document.createElement('div');
+        d.textContent = (s2.status === 'done' ? '✅ ' : s2.status === 'skipped' ? '➖ ' : '⛔ ') + s2.title + (s2.files && s2.files.length ? ' — ' + s2.files.join(', ') : '');
+        box.appendChild(d);
+      });
+      const n = document.createElement('div');
+      n.className = 'hint';
+      n.textContent = v.honest || '';
+      box.appendChild(n);
+    }
+    await projOpen(projCur);
+  };
+
+  // اختبار الانحدار: مقارنة الملفات الحالية بآخر نسخة محفوظة.
+  const pdregress = $('#pdregress');
+  if (pdregress) pdregress.onclick = async function () {
+    if (!projCur) return;
+    const box = $('#pdregressBox');
+    pdregress.disabled = true;
+    if (box) { box.hidden = false; box.textContent = 'بقارن بآخر نسخة محفوظة...'; }
+    const r = await projApi({ action: 'regress', id: projCur });
+    pdregress.disabled = false;
+    if (!r.body || !r.body.ok) { if (box) box.textContent = (r.body && r.body.error) || 'مش قادر أقارن دلوقتي.'; return; }
+    const v = r.body;
+    if (!box) return;
+    box.innerHTML = '';
+    const h = document.createElement('div');
+    h.className = 'fh';
+    h.textContent = (v.regressions.length ? '⚠️ ' : '✅ ') + 'الجودة: ' + v.beforeScore + ' → ' + v.afterScore + ' · عدّى ' + v.passed + ' من ' + v.total;
+    box.appendChild(h);
+    (v.regressions || []).forEach(function (t) { const d = document.createElement('div'); d.textContent = '⛔ رجعت لورا: ' + t; box.appendChild(d); });
+    (v.improved || []).forEach(function (t) { const d = document.createElement('div'); d.textContent = '✅ اتحسنت: ' + t; box.appendChild(d); });
+    if ((v.added || []).length) { const d = document.createElement('div'); d.textContent = 'ملفات جديدة: ' + v.added.join(', '); box.appendChild(d); }
+    if ((v.removed || []).length) { const d = document.createElement('div'); d.textContent = 'ملفات اتشالت: ' + v.removed.join(', '); box.appendChild(d); }
+    const n = document.createElement('div');
+    n.className = 'hint';
+    n.textContent = v.honest || '';
+    box.appendChild(n);
+  };
+
+  // تصدير المشروع: ZIP حقيقي من غير أي مكتبة خارجية (تخزين بدون ضغط).
+  const crcTable = (function () { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = (c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1); t[n] = c >>> 0; } return t; })();
+  const crc32 = function (bytes) { let c = 0xFFFFFFFF; for (let i = 0; i < bytes.length; i++) c = crcTable[(c ^ bytes[i]) & 0xFF] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; };
+  const zipStore = function (files) {
+    const enc = new TextEncoder();
+    const now = new Date();
+    const tm = ((now.getHours() << 11) | (now.getMinutes() << 5) | Math.floor(now.getSeconds() / 2)) & 0xFFFF;
+    const dt = (((now.getFullYear() - 1980) << 9) | ((now.getMonth() + 1) << 5) | now.getDate()) & 0xFFFF;
+    const chunks = [];
+    const central = [];
+    let offset = 0;
+    files.forEach(function (f) {
+      const nameBytes = enc.encode(String(f.path || 'file.txt'));
+      const data = enc.encode(String(f.content == null ? '' : f.content));
+      const crc = crc32(data);
+      const local = new Uint8Array(30 + nameBytes.length);
+      const dv = new DataView(local.buffer);
+      dv.setUint32(0, 0x04034b50, true);
+      dv.setUint16(4, 20, true); dv.setUint16(6, 0x0800, true); dv.setUint16(8, 0, true);
+      dv.setUint16(10, tm, true); dv.setUint16(12, dt, true);
+      dv.setUint32(14, crc, true); dv.setUint32(18, data.length, true); dv.setUint32(22, data.length, true);
+      dv.setUint16(26, nameBytes.length, true); dv.setUint16(28, 0, true);
+      local.set(nameBytes, 30);
+      chunks.push(local, data);
+      const cen = new Uint8Array(46 + nameBytes.length);
+      const cv = new DataView(cen.buffer);
+      cv.setUint32(0, 0x02014b50, true);
+      cv.setUint16(4, 20, true); cv.setUint16(6, 20, true); cv.setUint16(8, 0x0800, true); cv.setUint16(10, 0, true);
+      cv.setUint16(12, tm, true); cv.setUint16(14, dt, true);
+      cv.setUint32(16, crc, true); cv.setUint32(20, data.length, true); cv.setUint32(24, data.length, true);
+      cv.setUint16(28, nameBytes.length, true); cv.setUint16(30, 0, true); cv.setUint16(32, 0, true);
+      cv.setUint16(34, 0, true); cv.setUint16(36, 0, true); cv.setUint32(38, 0, true);
+      cv.setUint32(42, offset, true);
+      cen.set(nameBytes, 46);
+      central.push(cen);
+      offset += local.length + data.length;
+    });
+    const centralSize = central.reduce(function (n, c) { return n + c.length; }, 0);
+    const end = new Uint8Array(22);
+    const ev = new DataView(end.buffer);
+    ev.setUint32(0, 0x06054b50, true);
+    ev.setUint16(8, files.length, true); ev.setUint16(10, files.length, true);
+    ev.setUint32(12, centralSize, true); ev.setUint32(16, offset, true);
+    return new Blob(chunks.concat(central, [end]), { type: 'application/zip' });
+  };
+  const pdexp = $('#pdexp');
+  if (pdexp) pdexp.onclick = async function () {
+    if (!projCur) return;
+    const box = $('#pdexpBox');
+    pdexp.disabled = true;
+    if (box) { box.hidden = false; box.textContent = 'بجمع الملفات...'; }
+    const r = await projApi({ action: 'exportFiles', id: projCur });
+    pdexp.disabled = false;
+    if (!r.body || !r.body.ok) { if (box) box.textContent = (r.body && r.body.error) || 'مش قادر أصدّر دلوقتي.'; return; }
+    const v = r.body;
+    const blob = zipStore(v.files || []);
+    const a = document.createElement('a');
+    const safe = String(v.name || 'project').replace(/[\\/:*?"<>|]+/g, '-').slice(0, 40) || 'project';
+    a.href = URL.createObjectURL(blob);
+    a.download = safe + '.zip';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(function () { URL.revokeObjectURL(a.href); }, 5000);
+    if (box) box.textContent = '✅ نزّل ' + safe + '.zip — ' + (v.files || []).length + ' ملف، ' + Math.max(1, Math.round(blob.size / 1024)) + ' كيلوبايت.';
   };
 
   // تقييم الجودة: بنود بتتقاس على ملفات المشروع.

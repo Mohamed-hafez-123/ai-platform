@@ -364,6 +364,109 @@ export default async function handler(req, res) {
     });
   }
 
+  // استكمال المشروع: بيكمّل من أول خطوة لسه ما خلصتش، وبيفكّ الوقوف لو المستخدم طلب يكمّل.
+  if (action === 'resumeBuild') {
+    const id = String(body.id || '');
+    if (!/^[0-9a-f-]{36}$/i.test(id)) return res.status(400).json({ ok: false, error: 'معرّف المشروع غلط' });
+    const pj = await rest('builder_projects?id=eq.' + id + '&select=*');
+    const pjRows = await pj.json().catch(() => null);
+    if (!pj.ok || !Array.isArray(pjRows) || !pjRows[0]) return res.status(404).json({ ok: false, error: 'المشروع مش موجود' });
+    const project = pjRows[0];
+    const p = plan(project.idea, { name: project.name });
+    const custom = await readPlan(id);
+    const steps = custom && custom.length ? custom : (p.steps || []);
+    if (!steps.length) return res.status(400).json({ ok: false, error: 'مفيش خطة في المشروع ده' });
+    const tasks = (await readTasks(id)) || [];
+    const have = new Set(((await codeFiles(id)) || []).map(f => String(f.path)));
+    const scaf = scaffold(project, p);
+    const scafMap = new Map(scaf.map(f => [String(f.path), String(f.content)]));
+    const doneTitles = new Set(tasks.filter(t => t.status === 'done').map(t => String(t.title || '').trim()));
+    const remaining = steps.filter(function (step) {
+      const want = (step.files || []).filter(fp => scafMap.has(fp) && !have.has(fp));
+      return want.length > 0 || !doneTitles.has(String(step.title || '').trim());
+    });
+    const st0 = await readState(id);
+    const nowIso = new Date().toISOString();
+    await writeState(id, { build: 'active', at: nowIso, prev: st0.build || 'active', continuedAt: nowIso });
+    if (!remaining.length) return res.json({ ok: true, from: '', ran: 0, skipped: 0, steps: [], honest: 'المشروع مكمّل خلاص: كل خطوات الخطة ملفاتها موجودة ومهامها خلصت — مفيش حاجة تتكمّل.' });
+    const results = [];
+    for (const step of remaining) {
+      const want = (step.files || []).filter(fp => scafMap.has(fp) && !have.has(fp));
+      if (want.length) {
+        const rowsW = want.map(fp => ({ project_id: id, path: fp, content: scafMap.get(fp).slice(0, BUILDER_LIMITS.maxFileBytes), bytes: Buffer.byteLength(scafMap.get(fp), 'utf8') }));
+        const w = await rest('builder_files?on_conflict=project_id,path', {
+          method: 'POST',
+          headers: { Prefer: 'resolution=merge-duplicates,return=minimal' },
+          body: JSON.stringify(rowsW),
+        });
+        if (!w.ok) { results.push({ title: step.title, status: 'failed', files: [] }); break; }
+        want.forEach(fp => have.add(fp));
+      }
+      const idx = tasks.findIndex(t => String(t.title || '').trim() === String(step.title || '').trim());
+      if (idx > -1 && tasks[idx].status !== 'done') { tasks[idx].status = 'done'; tasks[idx].doneAt = nowIso; }
+      results.push({ title: step.title, status: want.length ? 'done' : 'skipped', files: want });
+      await touchProject(id);
+    }
+    if (tasks.length) await writeTasks(id, tasks);
+    const from = String((remaining[0] || {}).title || '');
+    const wrote = results.filter(r => r.status === 'done').length;
+    return res.json({
+      ok: true, from: from, ran: wrote, skipped: results.filter(r => r.status === 'skipped').length, steps: results,
+      honest: 'كمّلت من «' + from + '»: ' + results.length + ' خطوة، منهم ' + wrote + ' اتكتب فيهم ملفات. الباقي كان جاهز فاتخطى.',
+    });
+  }
+
+  // اختبار الانحدار: بيقارن آخر نسخة محفوظة بالملفات الحالية ويطلّع اللي كان عدّى وبقى بيفشل.
+  if (action === 'regress') {
+    const id = String(body.id || '');
+    if (!/^[0-9a-f-]{36}$/i.test(id)) return res.status(400).json({ ok: false, error: 'معرّف المشروع غلط' });
+    const items = await readVerIndex(id);
+    if (!items.length) return res.json({ ok: false, error: 'مفيش نسخة محفوظة تقارن بيها — احفظ نسخة الأول من «سجل النسخ».' });
+    const newest = items.slice().sort((a, b) => String(b.v || '').localeCompare(String(a.v || '')))[0];
+    const r = await rest('builder_files?project_id=eq.' + id + '&path=eq.' + encodeURIComponent(VER_DIR + newest.v + '.json') + '&select=content');
+    const rows = await r.json().catch(() => null);
+    if (!r.ok || !Array.isArray(rows) || !rows.length) return res.status(404).json({ ok: false, error: 'النسخة دي مش موجودة' });
+    let snap = null;
+    try { snap = JSON.parse(rows[0].content || '{}'); } catch { return res.status(400).json({ ok: false, error: 'النسخة دي تالفة' }); }
+    const map = (snap && snap.files && typeof snap.files === 'object') ? snap.files : {};
+    const before = Object.keys(map).map(k => ({ path: k, content: map[k] }));
+    const after = (await codeFiles(id)) || [];
+    const qb = qualityScore(before);
+    const qa = qualityScore(after);
+    const label = (c) => String((c && c.label) || '');
+    const wasOk = new Map(((qb.ok ? qb.checks : []) || []).map(c => [label(c), !!c.ok]));
+    const regressions = [];
+    const improved = [];
+    ((qa.ok ? qa.checks : []) || []).forEach(function (c) {
+      const was = wasOk.get(label(c));
+      if (was === true && !c.ok) regressions.push(label(c));
+      else if (was === false && c.ok) improved.push(label(c));
+    });
+    const added = after.filter(f => !Object.prototype.hasOwnProperty.call(map, String(f.path))).map(f => String(f.path));
+    const removed = before.filter(f => !after.some(a => String(a.path) === String(f.path))).map(f => String(f.path));
+    return res.json({
+      ok: true, version: newest.v, at: newest.at || '',
+      beforeScore: qb.ok ? qb.score : null, afterScore: qa.ok ? qa.score : null,
+      passed: qa.ok ? qa.passed : 0, total: qa.ok ? qa.total : 0,
+      regressions: regressions, improved: improved, added: added, removed: removed,
+      honest: regressions.length ? ('فيه ' + regressions.length + ' حاجة كانت عدّية في النسخة المحفوظة وبقت فاشلة دلوقتي.') : 'مفيش أي حاجة كانت عدّية وبقت فاشلة.',
+    });
+  }
+
+  // تصدير المشروع: كل الملفات بمحتواها في رد واحد، عشان التطبيق يعمل منها ZIP على الجهاز.
+  if (action === 'exportFiles') {
+    const id = String(body.id || '');
+    if (!/^[0-9a-f-]{36}$/i.test(id)) return res.status(400).json({ ok: false, error: 'معرّف المشروع غلط' });
+    const pj = await rest('builder_projects?id=eq.' + id + '&select=id,name');
+    const pjRows = await pj.json().catch(() => null);
+    if (!pj.ok || !Array.isArray(pjRows) || !pjRows[0]) return res.status(404).json({ ok: false, error: 'المشروع مش موجود' });
+    const files = (await codeFiles(id)) || [];
+    if (!files.length) return res.status(400).json({ ok: false, error: 'المشروع مفيهوش ملفات لسه' });
+    const total = files.reduce((n, f) => n + Buffer.byteLength(String(f.content == null ? '' : f.content), 'utf8'), 0);
+    if (total > 8 * 1024 * 1024) return res.status(400).json({ ok: false, error: 'المشروع أكبر من 8 ميجا — مش هينفع يتصدّر مرة واحدة.' });
+    return res.json({ ok: true, name: String(pjRows[0].name || 'project'), bytes: total, files: files.map(f => ({ path: String(f.path), content: String(f.content == null ? '' : f.content) })) });
+  }
+
   // اختبار الأمان: فحص ثابت لملفات المشروع.
   if (action === 'security') {
     const id = String(body.id || '');
