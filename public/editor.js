@@ -100,7 +100,11 @@
   // ---- styles: الألوان مأخوذة بالبكسل من الصور المرجعية ----
   const CSS = `
   .ed-root{position:fixed;inset:0;z-index:60;background:#04050A;display:flex;flex-direction:column;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:#E9EDF2;
-    --ed-bg:#04050A;--ed-panel:#0A0B12;--ed-panel2:#12131C;--ed-line:#191A24;--ed-line2:#242634;--ed-mute:#8E8B9C;--ed-acc:#7643FF;--ed-acc2:#2A1E52;--ed-r:12px}
+    /* سلّم أسطح من مرجع محمد بدل لون واحد مسطح: كل لوحة أفتح درجة من اللي تحتها،
+       والحدود باينة. الأرقام دي اتقاست من صورته. */
+    --ed-bg:#0A0C19;--ed-panel:#101226;--ed-panel2:#141A2F;--ed-line:#232945;--ed-line2:#2F2C51;
+    --ed-mute:#9AA3BF;--ed-acc:#5F17F4;--ed-acc-h:#4C11C9;--ed-acc-soft:#2F2C51;--ed-acc2:#2F2C51;
+    --ed-code:#010101;--ed-r:12px}
   /* ---------- الشريط العلوي: هوية + اللغة + Save/Run ---------- */
   .ed-top{display:flex;align-items:center;gap:10px;background:var(--ed-panel);border-bottom:1px solid var(--ed-line);padding:0 12px;height:54px;flex:0 0 54px;box-sizing:border-box}
   .ed-brand{display:flex;align-items:center;gap:9px;min-width:0;flex:0 0 auto}
@@ -187,30 +191,30 @@
   .ed-prev-h{display:flex;align-items:center;gap:9px;padding:9px 12px;border-bottom:1px solid var(--ed-line);background:var(--ed-panel);font:600 13px system-ui,sans-serif;color:#FBFAFF;flex:0 0 auto}
   .ed-prev-h .pic{width:22px;height:22px;border-radius:7px;background:var(--ed-acc);display:grid;place-items:center;color:#fff;font-size:12px}
   .ed-prev-h .sp{margin-inline-start:auto}
-  .ed-res-body{flex:1;min-height:0;display:flex;flex-direction:column;background:#000;position:relative}
-  .ed-res-body #edTurtle{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;margin:0;padding:0;border:0;background:#000;overflow:hidden}
-  .ed-res-body #edTurtle canvas{max-width:100%;max-height:100%;width:auto;height:auto;display:block;background:#000}
+  .ed-res-body{flex:1;min-height:0;display:flex;flex-direction:column;background:var(--ed-code);position:relative}
+  .ed-res-body #edTurtle{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;margin:0;padding:0;border:0;background:var(--ed-code);overflow:hidden}
+  .ed-res-body #edTurtle canvas{max-width:100%;max-height:100%;width:auto;height:auto;display:block;background:var(--ed-code)}
   .ed-preview iframe{flex:1;border:0;background:#fff;width:100%}
-  .ed-console.gfx #edTurtle{flex:1 1 0;min-height:0;display:flex;align-items:center;justify-content:center;margin:0;padding:0;border:0;background:#000;overflow:hidden}
-  .ed-console.gfx #edTurtle canvas{max-width:100%;max-height:100%;width:auto;height:auto;border-radius:0;background:#000}
+  .ed-console.gfx #edTurtle{flex:1 1 0;min-height:0;display:flex;align-items:center;justify-content:center;margin:0;padding:0;border:0;background:var(--ed-code);overflow:hidden}
+  .ed-console.gfx #edTurtle canvas{max-width:100%;max-height:100%;width:auto;height:auto;border-radius:0;background:var(--ed-code)}
   .ed-console.gfx #edOut{flex:0 0 auto;max-height:34%;overflow:auto;border-top:1px solid var(--ed-line)}
   /* تكبير النتيجة */
   .ed-root.wide.resmax .ed-main{flex:0 0 0 !important;width:0 !important;overflow:hidden}
   .ed-root.wide.resmax .ed-resize{display:none}
   /* قايمة اللغة */
-  .ed-sheet{position:absolute;top:58px;left:50%;transform:translateX(-50%);background:#12131C;border:1px solid #242634;border-radius:12px;padding:6px;z-index:14;min-width:210px;box-shadow:0 18px 40px rgba(0,0,0,.55);display:flex;flex-direction:column;gap:2px}
+  .ed-sheet{position:absolute;top:58px;left:50%;transform:translateX(-50%);background:var(--ed-panel2);border:1px solid var(--ed-line2);border-radius:12px;padding:6px;z-index:14;min-width:210px;box-shadow:0 18px 40px rgba(0,0,0,.55);display:flex;flex-direction:column;gap:2px}
   .ed-sheet button{display:flex;align-items:center;justify-content:space-between;gap:10px;background:none;border:0;color:#E9EDF2;font:13px system-ui,sans-serif;padding:8px 10px;border-radius:8px;cursor:pointer;text-align:start}
   .ed-sheet button:hover{background:rgba(255,255,255,.07)}
   .ed-sheet button i{color:#6E6B7C;font-style:normal;font-size:11.5px}
   .ed-toast{position:absolute;bottom:18px;left:50%;transform:translateX(-50%);background:#1A1B26;border:1px solid #2A2C3D;color:#E9EDF2;font:13px system-ui,sans-serif;padding:8px 14px;border-radius:10px;z-index:20}
-  .ed-menu{position:absolute;right:10px;top:56px;background:#12131C;border:1px solid #242634;border-radius:12px;padding:6px;z-index:13;display:none;min-width:200px;box-shadow:0 18px 40px rgba(0,0,0,.55)}
+  .ed-menu{position:absolute;right:10px;top:56px;background:var(--ed-panel2);border:1px solid var(--ed-line2);border-radius:12px;padding:6px;z-index:13;display:none;min-width:200px;box-shadow:0 18px 40px rgba(0,0,0,.55)}
   .ed-menu.on{display:block}
   .ed-menu button{display:block;width:100%;text-align:right;background:none;border:0;color:#EAF1F7;padding:9px 10px;border-radius:8px;font-size:13px;font-family:system-ui,sans-serif;cursor:pointer}
   .ed-menu button:hover{background:rgba(255,255,255,.07)}
   /* CodeMirror theme */
   .CodeMirror pre.CodeMirror-line,.CodeMirror pre.CodeMirror-line-like{padding-right:23px}
-  .CodeMirror{height:100%;background:#0A0B12;color:#E9EDF2;font-family:Roboto,'Roboto Mono',system-ui,-apple-system,'Segoe UI',sans-serif;font-weight:400;font-size:15px;line-height:17.7px;letter-spacing:0}
-  .CodeMirror-gutters{background:#0A0B12;border-right:1px solid #191A24;min-width:43px}
+  .CodeMirror{height:100%;background:var(--ed-code);color:#E9EDF2;font-family:Roboto,'Roboto Mono',system-ui,-apple-system,'Segoe UI',sans-serif;font-weight:400;font-size:15px;line-height:17.7px;letter-spacing:0}
+  .CodeMirror-gutters{background:var(--ed-code);border-right:1px solid var(--ed-line);min-width:43px}
   .CodeMirror-linenumber{color:#6E6B7C;min-width:38px;padding:0 5px 0 3px;text-align:right;font-size:15px}
   .CodeMirror-cursor{border-left:2px solid #fff}
   .CodeMirror-selected{background:#2A1E52 !important}
@@ -226,10 +230,10 @@
   .ed-root .CodeMirror .CodeMirror-linebackground{background:transparent}
   .ed-root .CodeMirror .cm-header,.ed-root .CodeMirror .cm-link{color:#FFDC68}
   .CodeMirror-matchingbracket{color:#C3AEFF !important;border-bottom:1px solid #C3AEFF}
-  .CodeMirror-hints{background:#12131C;border:1px solid #242634;color:#EAF1F7;font-family:ui-monospace,monospace}
+  .CodeMirror-hints{background:var(--ed-panel2);border:1px solid var(--ed-line2);color:#EAF1F7;font-family:ui-monospace,monospace}
   .CodeMirror-hint-active{background:#2A1E52}
-  .ed-find{display:none;gap:6px;align-items:center;background:#12131C;border-top:1px solid #242634;padding:6px 8px}
-  .ed-find input{flex:1;min-width:0;background:#0A0B12;border:1px solid #242634;border-radius:7px;color:#EAF1F7;padding:6px 8px;font-family:ui-monospace,monospace;font-size:13px}
+  .ed-find{display:none;gap:6px;align-items:center;background:var(--ed-panel2);border-top:1px solid var(--ed-line);padding:6px 8px}
+  .ed-find input{flex:1;min-width:0;background:var(--ed-panel);border:1px solid var(--ed-line2);border-radius:7px;color:#EAF1F7;padding:6px 8px;font-family:ui-monospace,monospace;font-size:13px}
   .ed-find button{background:#2A1E52;border:0;color:#fff;border-radius:7px;padding:6px 9px;font-size:12px;font-family:system-ui,sans-serif;cursor:pointer}
   .ed-find button[data-f="x"]{background:#242634}
   .ed-keys{display:flex;background:var(--ed-panel);border-top:1px solid var(--ed-line)}
@@ -254,8 +258,60 @@
     .CodeMirror pre.CodeMirror-line,.CodeMirror pre.CodeMirror-line-like{white-space:pre;word-break:normal}
   }
   /* ---------- الموبايل: صفحة الكود وصفحة النتيجة ---------- */
+  /* الموبايل مش نسخة مصغّرة: تلات شاشات مستقلة زي مرجع محمد. */
+  .ed-mtop,.ed-mpillrow,.ed-mbot,.ed-mcard,.ed-mresbar,.ed-mtitle,.ed-mgfx,.ed-mreslang{display:none}
   @media (max-width:719px){
     .ed-mob{display:grid}
+    .ed-top{display:none}
+    /* على الموبايل التاب بقى كبسولة فوق الكود، فشريط التابات القديم بيتشال */
+    .ed-tabs{display:none}
+    .ed-mtop{display:flex;align-items:center;gap:10px;padding:9px 12px;background:var(--ed-panel2);border-bottom:1px solid var(--ed-line)}
+    .ed-mic{width:34px;height:34px;display:grid;place-items:center;background:none;border:0;color:#C9C4DC;border-radius:9px;cursor:pointer}
+    .ed-mic svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+    .ed-mlogo{width:28px;height:28px;display:grid;place-items:center;color:#A78BFA}
+    .ed-mlogo svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+    .ed-mbrand{display:flex;flex-direction:column;line-height:1.15;direction:ltr}
+    .ed-mbrand b{font:700 16px system-ui,sans-serif;color:#fff}
+    .ed-mbrand i{font:11px system-ui,sans-serif;color:#A78BFA;font-style:normal}
+    .ed-mtop .sp{margin-inline-start:auto}
+    .ed-mpillrow{display:flex;align-items:center;gap:8px;padding:8px 12px 0;background:var(--ed-panel2)}
+    .ed-mtab{display:flex;align-items:center;gap:8px;background:rgba(139,92,246,.16);border:1px solid rgba(139,92,246,.5);border-bottom:0;border-radius:11px 11px 0 0;padding:9px 10px;font:600 13px system-ui,sans-serif;color:#EDE9FE;direction:ltr;max-width:58vw}
+    .ed-mtab b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}
+    .ed-mx{background:none;border:0;color:#C4B5FD;font-size:16px;line-height:1;padding:0 2px;cursor:pointer}
+    .ed-mplus{width:30px;height:30px;background:none;border:0;color:#C9C4DC;font-size:20px;cursor:pointer}
+    .ed-mpillrow .sp{margin-inline-start:auto}
+    .ed-mlang{display:flex;align-items:center;gap:6px;background:rgba(139,92,246,.12);border:1px solid rgba(139,92,246,.42);border-radius:999px;padding:7px 12px;color:#EDE9FE;font:600 12.5px system-ui,sans-serif;cursor:pointer}
+    .ed-mbot{display:flex;align-items:center;justify-content:space-between;gap:2px;position:fixed;left:10px;right:10px;bottom:10px;z-index:6;background:var(--ed-panel2);border:1px solid var(--ed-line2);border-radius:999px;padding:8px 10px;box-shadow:0 10px 30px rgba(0,0,0,.55)}
+    .ed-mbot>button{display:flex;flex-direction:column;align-items:center;gap:3px;background:none;border:0;color:#B9B3CE;font:10.5px system-ui,sans-serif;padding:4px 6px;border-radius:10px;cursor:pointer}
+    .ed-mbot svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+    .ed-mbot .ed-mrun{width:56px;height:56px;border-radius:50%;background:linear-gradient(180deg,#A78BFA,#7C3AED);color:#fff;justify-content:center;box-shadow:0 8px 22px rgba(124,58,237,.55);margin-top:-18px}
+    .ed-mbot .ed-mrun svg{width:24px;height:24px;fill:currentColor;stroke:none}
+    /* شاشة النتيجة */
+    .ed-console .ed-mtitle{display:block;font:700 17px system-ui,sans-serif;color:#fff;margin-inline-start:4px}
+    .ed-console .ed-mgfx{display:none;gap:4px;align-items:center}
+    .ed-console.gfx .ed-mgfx{display:flex}
+    .ed-console.gfx .ed-mreslang{display:none}
+    .ed-console .ed-mreslang{display:flex;align-items:center;gap:6px;background:rgba(139,92,246,.12);border:1px solid rgba(139,92,246,.42);border-radius:999px;padding:6px 11px;color:#EDE9FE;font:600 12px system-ui,sans-serif;cursor:pointer}
+    .ed-console .ed-con-tab{display:none}
+    .ed-console .ed-con-h{padding:8px 10px;gap:8px;background:var(--ed-panel2);border-bottom:1px solid var(--ed-line)}
+    .ed-mcard{display:flex;align-items:center;gap:10px;margin:10px 12px 0;padding:12px;border:1px solid rgba(96,165,250,.45);border-radius:12px;background:rgba(30,41,59,.5)}
+    .ed-mcard .ed-mok{width:24px;height:24px;border-radius:50%;background:#22C55E;color:#04210F;display:grid;place-items:center;font:800 14px system-ui;flex:0 0 24px}
+    .ed-mcard .ed-mct{color:#7BE3A6;font:600 12.5px ui-monospace,monospace}
+    .ed-mcard .ed-ms{margin-inline-start:auto;color:#B9B3CE;font:12px ui-monospace,monospace}
+    .ed-mcard.bad{border-color:rgba(239,68,68,.5)}
+    .ed-mcard.bad .ed-mok{background:#EF4444;color:#fff}
+    .ed-mcard.bad .ed-mct{color:#ff9b9b}
+    .ed-mfin{color:#7BE3A6;font:600 13px ui-monospace,monospace;padding-top:6px}
+    .ed-mfin .ed-cur{display:inline-block;width:7px;height:14px;background:#9ca3af;vertical-align:-2px;animation:edblink 1s steps(1) infinite}
+    @keyframes edblink{50%{opacity:0}}
+    .ed-mresbar{display:flex;gap:8px;padding:10px 12px 16px;border-top:1px solid var(--ed-line);background:var(--ed-panel2)}
+    .ed-mresbar>button{flex:1;display:flex;align-items:center;justify-content:center;gap:7px;background:rgba(139,92,246,.12);border:1px solid rgba(139,92,246,.35);border-radius:12px;color:#EDE9FE;font:600 12.5px system-ui,sans-serif;padding:12px 6px;cursor:pointer}
+    .ed-console.gfx .ed-mcard,.ed-console.gfx .ed-mresbar,.ed-console.gfx #edOut,.ed-console.gfx .ed-status,.ed-console.gfx .ed-empty,.ed-console.gfx .ed-mfin{display:none}
+    .ed-console.gfx .ed-con-out{flex:1}
+    /* شريط المفاتيح بيتفتح من زرار Keyboard بدل ما ياخد مساحة دايمًا */
+    .ed-keys{display:none}
+    .ed-keys.on{display:flex}
+    .ed-root:has(.ed-console.on) .ed-mbot{display:none}
     .ed-right{display:contents}
     .CodeMirror pre.CodeMirror-line,.CodeMirror pre.CodeMirror-line-like{white-space:pre-wrap;word-break:break-all}
     .ed-root:has(.ed-console.on) .ed-rowtop{display:none}
@@ -429,6 +485,21 @@
       '<button type="button" class="ed-ic ed-mob" data-a="console" aria-label="النتيجة"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4.5" width="18" height="15" rx="2.5"/><path d="M7 10l2.5 2.5L7 15"/><path d="M12.5 15h4"/></svg></button>' +
       '</div>' +
       '</div>' +
+      '<div class="ed-mtop">' +
+      '<button type="button" class="ed-mic" data-a="more" aria-label="القايمة"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>' +
+      '<span class="ed-mlogo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 7 4.5 12 9 17"/><path d="M15 7l4.5 5-4.5 5"/></svg></span>' +
+      '<span class="ed-mbrand"><b>Mansati</b><i>Smart AI Platform</i></span>' +
+      '<span class="sp"></span>' +
+      '<button type="button" class="ed-mic" data-a="find" aria-label="بحث"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.6-3.6"/></svg></button>' +
+      '<button type="button" class="ed-mic" data-a="files" aria-label="الملفات"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7.5A2.5 2.5 0 0 1 5.5 5h3.2c.6 0 1.2.2 1.6.6L12 7h6.5A2.5 2.5 0 0 1 21 9.5v7A2.5 2.5 0 0 1 18.5 19h-13A2.5 2.5 0 0 1 3 16.5z"/></svg></button>' +
+      '<button type="button" class="ed-mic" data-a="more" aria-label="المزيد"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="5" r="1.6" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.6" fill="currentColor" stroke="none"/><circle cx="12" cy="19" r="1.6" fill="currentColor" stroke="none"/></svg></button>' +
+      '</div>' +
+      '<div class="ed-mpillrow">' +
+      '<span class="ed-mtab"><span class="fi" id="edMTabDot"></span><b id="edMTabName">main.py</b><button type="button" class="ed-mx" data-a="closetab" aria-label="اقفل الملف">×</button></span>' +
+      '<button type="button" class="ed-mplus" data-a="newtab" aria-label="ملف جديد">+</button>' +
+      '<span class="sp"></span>' +
+      '<button type="button" class="ed-mlang" data-a="lang" aria-label="اللغة"><span id="edMLang">Python</span><svg viewBox="0 0 24 24" aria-hidden="true" style="width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:2"><path d="M6 9l6 6 6-6"/></svg></button>' +
+      '</div>' +
       '<div class="ed-work">' +
       '<div class="ed-rail">' +
       '<button type="button" data-a="files" class="on" aria-label="الملفات"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7.5A2.5 2.5 0 0 1 5.5 5h3.2c.6 0 1.2.2 1.6.6L12 7h6.5A2.5 2.5 0 0 1 21 9.5v7A2.5 2.5 0 0 1 18.5 19h-13A2.5 2.5 0 0 1 3 16.5z"/></svg><span>Files</span></button>' +
@@ -453,7 +524,10 @@
       '<button type="button" class="ed-con-tab" data-v="errors"><span class="dot"></span>Errors</button>' +
       '<button type="button" class="ed-con-tab on" data-v="terminal"><span class="dot"></span>Terminal</button>' +
       '<button type="button" class="ed-con-tab" data-v="debug"><span class="dot"></span>Debug</button>' +
+      '<span class="ed-mtitle">Result</span>' +
       '<span class="sp"></span>' +
+      '<span class="ed-mgfx"><button type="button" class="ed-ic" data-a="maxres" aria-label="تكبير"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4H4v5M15 4h5v5M15 20h5v-5M9 20H4v-5"/></svg></button><button type="button" class="ed-ic" data-a="dlgfx" aria-label="تنزيل الصورة"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v10m0 0 4-4m-4 4-4-4"/><path d="M5 19h14"/></svg></button><button type="button" class="ed-ic" data-a="more" aria-label="المزيد">⋮</button></span>' +
+      '<button type="button" class="ed-mreslang" data-a="lang"><span id="edMResLang">Python</span><svg viewBox="0 0 24 24" aria-hidden="true" style="width:13px;height:13px;fill:none;stroke:currentColor;stroke-width:2"><path d="M6 9l6 6 6-6"/></svg></button>' +
       '<button type="button" class="ed-ic" data-a="copyout" aria-label="نسخ الناتج"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2.5"/><path d="M15 5.5A1.5 1.5 0 0 0 13.5 4H6.5A2.5 2.5 0 0 0 4 6.5v7A1.5 1.5 0 0 0 5.5 15"/></svg></button>' +
       '<button type="button" class="ed-ic" data-a="lock" aria-label="قفل الكود"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4.5" y="10" width="15" height="10" rx="2.5"/><path d="M8 10V7.5a4 4 0 0 1 8 0V10"/></svg></button>' +
       '<button type="button" class="ed-ic" data-a="clear" aria-label="مسح"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9.5 7V5h5v2M6.5 7l1 12.5h9L17.5 7"/></svg></button>' +
@@ -461,12 +535,25 @@
       '</div>' +
       '<div class="ed-status" id="edStatus" hidden></div>' +
       '<div class="ed-empty" id="edEmpty" hidden></div>' +
+      '<div class="ed-mcard" id="edMCard" hidden><span class="ed-mok">✓</span><span class="ed-mct">Execution completed successfully</span><span class="ed-ms">⏱ <b id="edMSec">0.00</b>s</span></div>' +
       '<div class="ed-con-out" id="edOut"></div>' +
+      '<div class="ed-mresbar" id="edMResBar">' +
+      '<button type="button" data-a="run"><span>↻</span>Run Again</button>' +
+      '<button type="button" data-a="save"><span>▣</span>Save</button>' +
+      '<button type="button" data-a="mshare"><span>↗</span>Share</button>' +
+      '</div>' +
       '</div>' +
       '</div>' +
       '<div class="ed-find" id="edFind">' +
       '<input id="edF1" placeholder="بحث"><input id="edF2" placeholder="استبدال">' +
       '<button data-f="next">التالي</button><button data-f="rep">استبدال</button><button data-f="all">الكل</button><button data-f="x">✕</button>' +
+      '</div>' +
+      '<div class="ed-mbot" id="edMBot">' +
+      '<button type="button" data-a="files"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7.5A2.5 2.5 0 0 1 5.5 5h3.2c.6 0 1.2.2 1.6.6L12 7h6.5A2.5 2.5 0 0 1 21 9.5v7A2.5 2.5 0 0 1 18.5 19h-13A2.5 2.5 0 0 1 3 16.5z"/></svg><span>Files</span></button>' +
+      '<button type="button" data-a="mkeys"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="6" width="19" height="12" rx="2.5"/><path d="M6 10h.01M9.5 10h.01M13 10h.01M16.5 10h.01M6 14h.01M18 14h.01M9 14h6"/></svg><span>Keyboard</span></button>' +
+      '<button type="button" class="ed-mrun" data-a="run" aria-label="تشغيل"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5l11 7-11 7z"/></svg></button>' +
+      '<button type="button" data-a="debug"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v2M8 8l-2-2M16 8l2-2M4 13h3M17 13h3M6 19l2-2M18 19l-2-2"/><rect x="8" y="8" width="8" height="9" rx="4"/></svg><span>Debug</span></button>' +
+      '<button type="button" data-a="prefs"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.6v2.3M12 19.1v2.3M4.3 7.6l2 1.2M17.7 15.2l2 1.2M4.3 16.4l2-1.2M17.7 8.8l2-1.2"/></svg><span>Settings</span></button>' +
       '</div>' +
       '<div class="ed-keys" id="edKeys"></div>' +
       '<div class="ed-menu" id="edMenu">' +
@@ -474,6 +561,9 @@
       '<button data-m="open">فتح ملف</button>' +
       '<button data-m="langs">اللغات (11)</button>' +
       '<button data-m="ai">مساعد AI</button>' +
+      '<button data-m="v:terminal">النتيجة · Terminal</button>' +
+      '<button data-m="v:errors">النتيجة · Errors</button>' +
+      '<button data-m="v:debug">النتيجة · Debug</button>' +
       '<button data-m="save">حفظ في المشروع</button>' +
       '<button data-m="find">بحث واستبدال</button>' +
       '<button data-m="split">معاينة مقسومة</button>' +
@@ -693,6 +783,11 @@
         if (ln) ln.textContent = NAMES[cur.lang] || cur.lang;
         const cf = $('#edCurFile');
         if (cf) { cf.textContent = cur.name; cf.title = cur.name; }
+        const mn = $('#edMTabName'), md = $('#edMTabDot'), ml = $('#edMLang'), mr = $('#edMResLang');
+        if (mn) mn.textContent = cur.name;
+        if (md) md.style.background = extColor(cur.name);
+        if (ml) ml.textContent = NAMES[cur.lang] || cur.lang;
+        if (mr) mr.textContent = NAMES[cur.lang] || cur.lang;
       }
       paintTree();
     }
@@ -799,11 +894,31 @@
       cons.classList.toggle('gfx', !!document.getElementById('edTurtle'));
       updateEmpty();
     }
+    // كارت النتيجة على الموبايل: «Execution completed successfully» + الزمن، أو الخطأ.
+    let RUN_T0 = 0;
+    function mCard(ok) {
+      const c = $('#edMCard');
+      if (!c) return;
+      c.hidden = false;
+      c.classList.toggle('bad', !ok);
+      c.querySelector('.ed-mok').textContent = ok ? '\u2713' : '!';
+      c.querySelector('.ed-mct').textContent = ok ? 'Execution completed successfully' : 'Execution stopped with an error';
+      const sec = $('#edMSec');
+      if (sec) sec.textContent = ok ? ((Date.now() - (RUN_T0 || Date.now())) / 1000).toFixed(2) : '—';
+    }
+    function mFinish() {
+      if (out.querySelector('.ed-mfin')) return;
+      const d = document.createElement('div');
+      d.className = 'ed-mfin';
+      d.innerHTML = '[Program finished] <span class="ed-cur"></span>';
+      out.appendChild(d);
+    }
     function say(text, isErr) {
       const d = document.createElement('div');
       d.className = isErr ? 'err' : 'out';
       d.textContent = text;
       out.appendChild(d);
+      if (isErr) mCard(false);
       if (isErr) setView('errors');
       updateEmpty();
     }
@@ -812,6 +927,7 @@
       d.className = 'note';
       d.textContent = text;
       out.appendChild(d);
+      if (String(text || '').indexOf('\u2713') === 0) { mCard(true); mFinish(); }
       updateEmpty();
     }
     function dbg(text) {
@@ -953,6 +1069,7 @@
           });
           root.appendChild(box);
         }
+        if (String(m).indexOf('v:') === 0) { openConsole(); setView(String(m).slice(2)); $('#edMenu').classList.remove('on'); return; }
         if (m === 'save') {
           if (!save) { openConsole(); say('افتح المشروع الأول من «مشاريعي» عشان أحفظ الملفات فيه.', true); return; }
           if (cm) tabs[active].content = cm.getValue();
@@ -1012,6 +1129,35 @@
         setView('debug');
         return;
       }
+      if (a === 'mkeys') { const k = $('#edKeys'); if (k) k.classList.toggle('on'); if (cm) setTimeout(function () { cm.refresh(); }, 60); return; }
+      if (a === 'debug') { openConsole(); setView('debug'); return; }
+      if (a === 'closetab') {
+        if (tabs.length <= 1) { toast('لازم يفضل ملف واحد مفتوح على الأقل.'); return; }
+        tabs.splice(active, 1);
+        active = Math.max(0, active - 1);
+        if (cm) cm.setValue(tabs[active].content);
+        loadMode(tabs[active].lang).then(function () { if (cm) { cm.setOption('mode', MODES[tabs[active].lang][1]); cm.refresh(); } renderTabs(); });
+        return;
+      }
+      if (a === 'dlgfx') {
+        const cv = document.querySelector('#edTurtle canvas') || document.querySelector('.ed-con-out canvas');
+        if (!cv) { toast('مفيش صورة تتنزّل.'); return; }
+        try {
+          const url = cv.toDataURL('image/png');
+          const link = document.createElement('a');
+          link.href = url; link.download = (tabs[active].name.replace(/\.[^.]+$/, '') || 'result') + '.png';
+          document.body.appendChild(link); link.click(); link.remove();
+        } catch (e) { toast('مش قادر أنزّل الصورة.'); }
+        return;
+      }
+      if (a === 'mshare') {
+        const txt = out.textContent.trim() || 'نتيجة من محرر منصتي الذكية';
+        try {
+          if (navigator.share) { await navigator.share({ title: 'نتيجة ' + tabs[active].name, text: txt }); return; }
+        } catch (e) {}
+        try { await navigator.clipboard.writeText(txt); toast('اتنسخ الناتج — الصقه في أي مكان.'); } catch (e) { toast('مش قادر أشارك دلوقتي.'); }
+        return;
+      }
       if (a === 'menu') $('#edMenu').classList.toggle('on');
       if (a === 'files') { showSide(); }
       if (a === 'syms') { symbolsSheet(); return; }
@@ -1029,6 +1175,7 @@
       if (a === 'conmore') { $('#edMenu').classList.toggle('on'); return; }
       if (a === 'run') {
         if (!cm) return;
+        RUN_T0 = Date.now();
         const code = cm.getValue();
         const lang = tabs[active].lang;
         openConsole();
@@ -1206,7 +1353,7 @@
         cv.width = 520;
         cv.height = 380;
         cv.style.maxWidth = '100%';
-        cv.style.background = '#000';
+        cv.style.background = '#010101';
         cv.style.borderRadius = '10px';
         cv.style.display = 'block';
         wrap.appendChild(cv);
