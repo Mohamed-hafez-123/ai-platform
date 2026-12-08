@@ -33,11 +33,21 @@
   const reg = (id, title, icon, def) => { if (window.registerTool) window.registerTool(id, title, icon, def); };
 
   // حساب تعبير رياضي من غير eval: تحويل لنظام RPN ثم حساب.
+  // وضع الزوايا: راديان (الافتراضي، زي الأول) أو درجات. الدوال المثلثية والعكسية بتتبع الاختيار.
+  let degMode = false;
+  const degTrig = (f) => function (v) { return f(degMode ? v * Math.PI / 180 : v); };
+  const invTrig = (f) => function (v) { return degMode ? f(v) * 180 / Math.PI : f(v); };
+  const factFn = function (n) {
+    if (n < 0 || n !== Math.floor(n) || n > 170) throw new Error('المضروب بياخد عدد صحيح من 0 لـ 170');
+    let r = 1;
+    for (let i = 2; i <= n; i++) r *= i;
+    return r;
+  };
   function evalExpr(src) {
-    const t = String(src).replace(/×/g, '*').replace(/÷/g, '/').replace(/−/g, '-').replace(/٫/g, '.');
+    const t = String(src).replace(/×/g, '*').replace(/÷/g, '/').replace(/−/g, '-').replace(/٫/g, '.').replace(/(\d+(?:\.\d+)?)\s*!/g, 'fact($1)');
     const tokens = t.match(/\d+\.?\d*|[a-zA-Z]+|\*\*|\S/g) || [];
     const prec = { '+': 1, '-': 1, '*': 2, '/': 2, '%': 2, '^': 3, '**': 3 };
-    const fn1 = { sin: Math.sin, cos: Math.cos, tan: Math.tan, sqrt: Math.sqrt, log: Math.log10, ln: Math.log, abs: Math.abs, round: Math.round, floor: Math.floor, ceil: Math.ceil };
+    const fn1 = { sin: degTrig(Math.sin), cos: degTrig(Math.cos), tan: degTrig(Math.tan), asin: invTrig(Math.asin), acos: invTrig(Math.acos), atan: invTrig(Math.atan), sqrt: Math.sqrt, cbrt: Math.cbrt, exp: Math.exp, log: Math.log10, ln: Math.log, abs: Math.abs, round: Math.round, floor: Math.floor, ceil: Math.ceil, fact: factFn };
     const out = [], ops = [];
     for (const tk of tokens) {
       if (/^\d/.test(tk)) out.push(parseFloat(tk));
@@ -76,7 +86,9 @@
     body: function () {
       return '<div class="pbox"><b>التعبير</b>' +
         '<input id="clIn" inputmode="text" placeholder="مثال: 2+3*4 أو sqrt(16)+sin(pi/2)" style="width:100%">' +
-        '<div class="hint">مسموح: + - * / % ^ ( ) وأسماء الدوال sin cos tan sqrt log ln abs round floor ceil، والثوابت pi و e.</div></div>' +
+        '<div class="hint">مسموح: + - * / % ^ ( ) و ! للمضروب، والدوال sin cos tan asin acos atan sqrt cbrt exp log ln abs round floor ceil fact، والثوابت pi و e.</div></div>' +
+        '<div class="filerow"><button type="button" id="clRad" class="ghost on">راديان</button><button type="button" id="clDeg" class="ghost">درجات</button></div>' +
+        '<div class="hint" id="clMode">الزوايا بالراديان: sin(pi/2) = 1. لو عايز sin(30) = 0.5 اختار «درجات».</div>' +
         '<div class="filerow"><button type="button" id="clGo" class="genbtn">احسب</button>' +
         '<button type="button" id="clCopy" class="ghost">انسخ الناتج</button></div>' +
         '<div id="clMsg" class="hint"></div>' +
@@ -94,6 +106,17 @@
           out.dataset.v = String(r);
         } catch (e) { say('#clMsg', e.message); if (out) out.hidden = true; }
       };
+      const setMode = function (deg) {
+        degMode = !!deg;
+        const rad = $('#clRad'), dg = $('#clDeg');
+        if (rad) rad.classList.toggle('on', !degMode);
+        if (dg) dg.classList.toggle('on', degMode);
+        const m = $('#clMode');
+        if (m) m.textContent = degMode ? 'الزوايا بالدرجات: sin(30) = 0.5، و asin(0.5) = 30.' : 'الزوايا بالراديان: sin(pi/2) = 1. لو عايز sin(30) = 0.5 اختار «درجات».';
+        if ($('#clIn') && val('#clIn').trim()) run();
+      };
+      const radBtn = $('#clRad'); if (radBtn) radBtn.onclick = function () { setMode(false); };
+      const degBtn = $('#clDeg'); if (degBtn) degBtn.onclick = function () { setMode(true); };
       const go = $('#clGo'); if (go) go.onclick = run;
       const inp = $('#clIn');
       if (inp) inp.onkeydown = function (e) { if (e.key === 'Enter') { e.preventDefault(); run(); } };
@@ -113,7 +136,10 @@
     'حجم': { 'لتر': 1, 'ملليلتر': 0.001, 'متر مكعب': 1000, 'جالون أمريكي': 3.785411784, 'كوب': 0.2365882365 },
     'مساحة': { 'متر مربع': 1, 'كيلومتر مربع': 1e6, 'سنتيمتر مربع': 1e-4, 'فدان': 4046.8564224, 'هكتار': 10000, 'قدم مربع': 0.09290304 },
     'سرعة': { 'متر/ثانية': 1, 'كم/ساعة': 0.277777778, 'ميل/ساعة': 0.44704, 'عقدة': 0.514444444 },
-    'بيانات': { 'بايت': 1, 'كيلوبايت': 1024, 'ميجابايت': 1048576, 'جيجابايت': 1073741824, 'تيرابايت': 1099511627776 }
+    'بيانات': { 'بايت': 1, 'كيلوبايت': 1024, 'ميجابايت': 1048576, 'جيجابايت': 1073741824, 'تيرابايت': 1099511627776 },
+    'زمن': { 'ثانية': 1, 'دقيقة': 60, 'ساعة': 3600, 'يوم': 86400, 'أسبوع': 604800, 'سنة (365 يوم)': 31536000 },
+    // الحرارة مش ضرب في معامل: ليها نقطة بداية مختلفة، فبتتحوّل لكلفن في النص.
+    'حرارة': { 'سيلزيوس': 1, 'فهرنهايت': 1, 'كلفن': 1 }
   };
   reg('units', 'محوّل الوحدات', '📐', {
     body: function () {
@@ -143,7 +169,15 @@
         if (n === null) { say('#unMsg', 'اكتب رقم صحيح.'); return; }
         const table = UNITS[c] || {};
         if (!table[f] || !table[t]) { say('#unMsg', 'اختار وحدتين.'); return; }
-        const r = n * table[f] / table[t];
+        let r;
+        if (c === 'حرارة') {
+          const toK = { 'سيلزيوس': (v) => v + 273.15, 'فهرنهايت': (v) => (v - 32) * 5 / 9 + 273.15, 'كلفن': (v) => v };
+          const fromK = { 'سيلزيوس': (v) => v - 273.15, 'فهرنهايت': (v) => (v - 273.15) * 9 / 5 + 32, 'كلفن': (v) => v };
+          if (toK[f](n) < 0) { say('#unMsg', 'الحرارة دي أقل من الصفر المطلق، راجع الرقم.'); return; }
+          r = fromK[t](toK[f](n));
+        } else {
+          r = n * table[f] / table[t];
+        }
         const out = $('#unOut');
         if (out) { out.hidden = false; out.innerHTML = '<div><b>' + esc(fmt(r, 6)) + ' ' + esc(t) + '</b></div><div class="hint">' + esc(fmt(n, 6)) + ' ' + esc(f) + ' = ' + esc(fmt(r, 6)) + ' ' + esc(t) + '</div>'; }
         say('#unMsg', '');

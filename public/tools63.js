@@ -24,6 +24,9 @@
         '<div class="pbox"><b>الأعلام</b><input id="rgFlags" value="g" placeholder="g i m"></div>' +
         '<div class="pbox"><b>النص</b><textarea id="rgIn" rows="6" placeholder="اكتب النص هنا..."></textarea></div>' +
         '<div class="filerow"><button type="button" id="rgGo" class="genbtn">اختبر</button></div>' +
+        '<div class="pbox"><b>استبدال</b><input id="rgRep" placeholder="البديل — تقدر تستخدم $1 و $2" autocomplete="off" spellcheck="false"></div>' +
+        '<div class="filerow"><button type="button" id="rgRepGo" class="ghost">استبدل</button><button type="button" id="rgRepCopy" class="ghost">انسخ الناتج</button></div>' +
+        '<div id="rgRepMsg" class="hint"></div><div class="facts" id="rgRepOut" hidden></div>' +
         '<div class="facts" id="rgInfo" hidden></div>' +
         '<div class="pbox"><b>النتيجة (المطابقات ملوّنة)</b><div id="rgOut" class="facts" style="line-height:1.9;word-break:break-word"></div></div>' +
         '<div id="rgMsg" class="hint"></div>';
@@ -65,6 +68,32 @@
         const info = $('#rgInfo');
         if (info) { info.hidden = false; info.innerHTML = '<div><b>' + matches.length + ' مطابقة</b></div>' + (matches.length ? '<div class="hint" style="word-break:break-all">' + matches.slice(0, 20).map(esc).join(' · ') + '</div>' : ''); }
         say('#rgMsg', '');
+      };
+      // الاستبدال: نفس النمط والأعلام، والنتيجة كاملة قابلة للنسخ.
+      const repGo = $('#rgRepGo');
+      if (repGo) repGo.onclick = function () {
+        const pat = val('#rgPat'), flags = val('#rgFlags'), text = val('#rgIn'), rep = val('#rgRep');
+        if (!pat) { say('#rgRepMsg', 'اكتب النمط الأول.'); return; }
+        let re;
+        try { re = new RegExp(pat, flags.replace(/[^gimsuyd]/g, '')); }
+        catch (e) { say('#rgRepMsg', 'النمط غلط: ' + e.message); return; }
+        let out;
+        try { out = text.replace(re, rep); }
+        catch (e) { say('#rgRepMsg', 'الاستبدال غلط: ' + e.message); return; }
+        const box = $('#rgRepOut');
+        if (box) {
+          box.hidden = false;
+          box.innerHTML = '<div style="white-space:pre-wrap;word-break:break-word">' + esc(out) + '</div>';
+          box.dataset.v = out;
+        }
+        say('#rgRepMsg', out === text ? 'مفيش تغيير: مفيش حاجة اتطابقت.' : 'اتعمل الاستبدال، والناتج تحت.');
+      };
+      const repCopy = $('#rgRepCopy');
+      if (repCopy) repCopy.onclick = async function () {
+        const box = $('#rgRepOut');
+        const v = box && box.dataset.v;
+        if (!v) { say('#rgRepMsg', 'اعمل استبدال الأول.'); return; }
+        say('#rgRepMsg', (await copy(v)) ? 'اتنسخ.' : 'النسخ مش متاح في المتصفح ده.');
       };
     }
   });
