@@ -609,6 +609,7 @@ export default async function handler(req, res) {
     return res.json({ ok: true, project: rows[0], files: mine, control: ctl.build, controlAt: ctl.at, plan: { steps, custom: !!custom }, mode, notes });
   }
 
+  const ARCHIVE_MARK = '.builder/archived.json';
   // أرشفة مشروع: بيختفي من القايمة، وملفاته بتفضل في قاعدة البيانات. مفيش حذف نهائي من هنا
   // لأن الشغل ده شغل محمد، وضغطة بالغلط متضيّعش مشروع. الرجوع من «archiveList» + «restoreProject».
   if (action === 'archiveProject') {
@@ -621,6 +622,15 @@ export default async function handler(req, res) {
     if (!rows0.length) return res.status(404).json({ ok: false, error: 'المشروع مش موجود' });
     if (String(rows0[0].status) === 'library') return res.status(400).json({ ok: false, error: 'مكتبة الأكواد مش بتتأرشف من هنا' });
     if (String(rows0[0].status) === 'archived') return res.json({ ok: true, archived: id, already: true });
+    // بنحفظ الحالة اللي كان عليها جوه ملفات المشروع نفسها، عشان الرجوع يرجّعه لحالته مش لحالة عامة.
+    try {
+      const prevJson = JSON.stringify({ prev: String(rows0[0].status || 'planned'), at: new Date().toISOString() });
+      await rest('builder_files?on_conflict=project_id,path', {
+        method: 'POST',
+        headers: { Prefer: 'resolution=merge-duplicates,return=minimal' },
+        body: JSON.stringify([{ project_id: id, path: ARCHIVE_MARK, content: prevJson, bytes: Buffer.byteLength(prevJson, 'utf8') }]),
+      });
+    } catch {}
     const p1 = await rest('builder_projects?id=eq.' + id, { method: 'PATCH', headers: { Prefer: 'return=minimal' }, body: JSON.stringify({ status: 'archived', updated_at: new Date().toISOString() }) });
     if (!p1.ok) return res.status(502).json({ ok: false, error: 'مش قادر أرشف المشروع دلوقتي' });
     return res.json({ ok: true, archived: id });
@@ -641,7 +651,16 @@ export default async function handler(req, res) {
     if (!r0.ok || !Array.isArray(rows0)) return res.status(502).json({ ok: false, error: 'مش قادر أوصل للمشروع دلوقتي' });
     if (!rows0.length) return res.status(404).json({ ok: false, error: 'المشروع مش موجود' });
     if (String(rows0[0].status) !== 'archived') return res.status(400).json({ ok: false, error: 'المشروع ده مش في الأرشيف' });
-    const p1 = await rest('builder_projects?id=eq.' + id, { method: 'PATCH', headers: { Prefer: 'return=minimal' }, body: JSON.stringify({ status: 'planned', updated_at: new Date().toISOString() }) });
+    // الرجوع بيرجّع الحالة الأصلية لو محفوظة، وإلا «مخطط».
+    let back = 'planned';
+    try {
+      const a = await rest('builder_files?project_id=eq.' + id + '&path=eq.' + encodeURIComponent(ARCHIVE_MARK) + '&select=content');
+      const arows = await a.json().catch(() => null);
+      const j = arows && arows[0] ? JSON.parse(arows[0].content || '{}') : null;
+      const cand = String((j && j.prev) || '');
+      if (['planned', 'active', 'building', 'paused', 'done', 'completed'].includes(cand)) back = cand;
+    } catch {}
+    const p1 = await rest('builder_projects?id=eq.' + id, { method: 'PATCH', headers: { Prefer: 'return=minimal' }, body: JSON.stringify({ status: back, updated_at: new Date().toISOString() }) });
     if (!p1.ok) return res.status(502).json({ ok: false, error: 'مش قادر أرجّع المشروع دلوقتي' });
     return res.json({ ok: true, restored: id });
   }
