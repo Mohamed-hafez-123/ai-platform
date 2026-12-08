@@ -103,11 +103,6 @@
   .ed-run{position:absolute;right:24.5px;bottom:0px;width:52px;height:52px;border-radius:50%;background:#FFDC68;border:0;display:grid;place-items:center;box-shadow:0 6px 18px rgba(0,0,0,.5);z-index:5;cursor:pointer}
   .ed-run:active{transform:scale(.96)}
   .ed-run i{width:0;height:0;border-left:16px solid #10161d;border-top:10px solid transparent;border-bottom:10px solid transparent;margin-left:4px;display:block}
-  .ed-tree-f,.ed-tree-i{font:12px system-ui,sans-serif;color:#cfd8e0;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  .ed-tree-f{color:#9fb0c0}
-  .ed-tree-f:active,.ed-tree-i:active{background:rgba(255,255,255,.07)}
-  .ed-side button{width:100%;text-align:right;background:none;border:0;color:#cfd8e0;font:12px system-ui,sans-serif;padding:6px 8px;cursor:pointer}
-  .ed-side button.on{color:#FFDC68}
   .ed-keys{display:flex;background:#172C3F;border-top:1px solid rgba(255,255,255,.08)}
   .ed-keys button{flex:1;background:none;border:0;border-right:1px solid rgba(255,255,255,.14);color:#EAF1F7;font-size:13px;padding:8.75px 0;font-family:ui-monospace,monospace;cursor:pointer}
   .ed-keys button:last-child{border-right:0}
@@ -405,8 +400,6 @@
           localStorage.setItem(storeKey, JSON.stringify({ ts: Date.now(), tabs: tabs.map(function (t) { return { name: t.name, content: t.content }; }) }));
         } catch (e) {}
       }, 700);
-      // المشروع المفتوح بيتحفظ على السيرفر كمان، مش على الجهاز بس.
-      if (pid) { clearTimeout(srvT); srvT = setTimeout(saveActiveToServer, 2500); }
     }
     if (cm) cm.on('change', autosave);
 
@@ -494,7 +487,6 @@
     }
     applyPrefs();
     renderKeys(tabs[active].lang);
-    if (pid) { await refreshTree(); }
 
     function renderTabs() {
       tabsEl.innerHTML = '';
@@ -595,137 +587,18 @@
       d.textContent = text;
       out.appendChild(d);
     }
-    // ---- ملفات المشروع على السيرفر ------------------------------------------------------
-    // نفس مسارات builder الموجودة أصلاً: مفيش تخزين جديد ولا وهمي. من غير مشروع مفتوح
-    // بنقول الحقيقة: الملفات على الجهاز بس.
-    const bapi = async function (body) {
-      const h = { 'Content-Type': 'application/json', ...(window.authHdr ? await window.authHdr() : {}) };
-      const r = await fetch('/api/builder', { method: 'POST', headers: h, body: JSON.stringify(Object.assign({ id: pid }, body)) });
-      const j = await r.json().catch(function () { return null; });
-      if (!r.ok || !j) throw new Error((j && j.error) || ('HTTP ' + r.status));
-      return j;
-    };
-    let treePaths = [];
-    let srvT = null;
-    async function refreshTree() {
-      if (!pid) { treePaths = []; return; }
-      try {
-        const j = await bapi({ action: 'get' });
-        treePaths = (Array.isArray(j.files) ? j.files : []).map(function (f) { return String(f.path || ''); }).filter(Boolean);
-      } catch (e) { treePaths = []; }
-    }
-    async function saveActiveToServer() {
-      if (!pid || !cm) return;
-      const t = tabs[active];
-      if (!t) return;
-      t.content = cm.getValue();
-      try {
-        const j = await bapi({ action: 'saveFiles', files: [{ path: t.name, content: t.content }] });
-        if (j && j.ok) nameEl.textContent = t.name;
-      } catch (e) {}
-    }
-    // المجلد في السيرفر = مسار بينتهي بـ«/». الشجرة بتتبني من المسارات الحقيقية دي.
-    function buildTree(paths) {
-      const root = [];
-      const find = function (arr, name) { for (let i = 0; i < arr.length; i++) if (arr[i].name === name) return arr[i]; return null; };
-      paths.forEach(function (p) {
-        const isFolder = /\/$/.test(p);
-        const parts = String(p).replace(/\/$/, '').split('/');
-        let cur = root, acc = '';
-        parts.forEach(function (seg, i) {
-          acc += (i ? '/' : '') + seg;
-          const last = i === parts.length - 1;
-          let node = find(cur, seg);
-          if (!node) { node = { name: seg, path: isFolder && last ? acc + '/' : acc, folder: last ? isFolder : true, children: [] }; cur.push(node); }
-          cur = node.children;
-        });
-      });
-      const sort = function (arr) {
-        arr.sort(function (a, b) { return (a.folder === b.folder) ? a.name.localeCompare(b.name) : (a.folder ? -1 : 1); });
-        arr.forEach(function (n) { if (n.children.length) sort(n.children); });
-      };
-      sort(root);
-      return root;
-    }
-    const openPath = async function (path) {
-      let ex = -1;
-      tabs.forEach(function (t, i) { if (t.name === path) ex = i; });
-      if (ex >= 0) { await switchTo(ex); showSide(); return; }
-      let content = '';
-      if (pid) {
-        try { const j = await bapi({ action: 'readFile', path: path }); content = String(j.content || ''); } catch (e) { content = ''; }
-      }
-      if (cm) tabs[active].content = cm.getValue();
-      tabs.push({ name: path, content: content, lang: langOf(path) });
-      await switchTo(tabs.length - 1);
-      showSide();
-    };
-    function treeHtml(nodes, depth) {
-      return nodes.map(function (n) {
-        const pad = 6 + depth * 12;
-        if (n.folder) {
-          return '<div class="ed-tree-f" data-fold="' + n.path + '" style="padding:5px 8px 5px ' + pad + 'px">▸ ' + n.name + '/</div>' +
-            '<div data-kids="' + n.path + '" style="display:none">' + treeHtml(n.children, depth + 1) + '</div>';
-        }
-        return '<div class="ed-tree-i" data-file="' + n.path + '" style="padding:5px 8px 5px ' + pad + 'px">' + n.name + '</div>';
-      }).join('');
-    }
-
     function showSide() {
       const side = $('#edSide');
       root.classList.add('wide');
       side.classList.add('on');
-      const treeNodes = buildTree(treePaths.filter(function (p) { return p.indexOf('.builder/') !== 0; }));
-      side.innerHTML = '<div style="padding:6px 8px;color:#7c8794;font-size:11px;font-family:system-ui">مفتوح دلوقتي</div>' +
-        tabs.map(function (t, i) {
-          return '<button data-tab="' + i + '" class="' + (i === active ? 'on' : '') + '">' + t.name + '</button>';
-        }).join('') +
-        '<div style="padding:8px;display:flex;gap:6px;border-top:1px solid #14181d">' +
-        '<button type="button" data-nf="1" style="flex:1;font-size:11px">＋ ملف</button>' +
-        '<button type="button" data-nd="1" style="flex:1;font-size:11px">＋ مجلد</button>' +
-        '<button type="button" data-rf="1" style="flex:0 0 auto;font-size:11px">⟳</button>' +
-        '</div>' +
-        (pid
-          ? (treeNodes.length ? treeHtml(treeNodes, 0) : '<div style="padding:8px;color:#7c8794;font-size:11px;font-family:system-ui">المشروع فاضي — اعمل ملف.</div>')
-          : '<div style="padding:8px;color:#7c8794;font-size:11px;font-family:system-ui;line-height:1.7">مفيش مشروع مفتوح — الملفات محفوظة على جهازك بس. افتح مشروع من «مشاريعي» عشان تتخزن على السيرفر.</div>');
+      side.innerHTML = tabs.map(function (t, i) {
+        return '<button data-tab="' + i + '" class="' + (i === active ? 'on' : '') + '">' + t.name + '</button>';
+      }).join('') +
+        (files.length ? '<div style="padding:8px 10px;color:#7c8794;font-size:11px;font-family:system-ui">ملفات المشروع</div>' : '') +
+        files.map(function (f, i) { return '<button data-open="' + i + '">' + f.path + '</button>'; }).join('');
       side.querySelectorAll('[data-tab]').forEach(function (b) {
         b.onclick = function () { switchTo(Number(b.dataset.tab)); showSide(); };
       });
-      side.querySelectorAll('[data-fold]').forEach(function (d) {
-        d.onclick = function () {
-          const k = side.querySelector('[data-kids="' + d.getAttribute('data-fold') + '"]');
-          if (!k) return;
-          const open = k.style.display !== 'none';
-          k.style.display = open ? 'none' : 'block';
-          d.textContent = (open ? '▸ ' : '▾ ') + d.textContent.slice(2);
-        };
-      });
-      side.querySelectorAll('[data-file]').forEach(function (d) {
-        const path = d.getAttribute('data-file');
-        d.onclick = function () { openPath(path); };
-        // ضغطة طويلة = إعادة تسمية/حذف، وكلها على السيرفر.
-        let hold = null;
-        d.oncontextmenu = function (ev) { ev.preventDefault(); fileActions(path); };
-        d.addEventListener('touchstart', function () { hold = setTimeout(function () { fileActions(path); }, 550); });
-        d.addEventListener('touchend', function () { clearTimeout(hold); });
-      });
-      const nf = side.querySelector('[data-nf]'), nd = side.querySelector('[data-nd]'), rf = side.querySelector('[data-rf]');
-      if (nf) nf.onclick = async function () {
-        if (!pid) { note('افتح مشروع الأول عشان الملف يتخزن على السيرفر.'); return; }
-        const path = String(prompt('اسم الملف (ممكن مجلد/اسم.ext)', 'main' + EXT[(tabs[active] || {}).lang || 'js']) || '').trim();
-        if (!path) return;
-        try {
-          const j = await bapi({ action: 'newFile', path: path, content: TEMPLATE[langOf(path)] || '' });
-          await refreshTree(); showSide(); await openPath(j.path || path);
-        } catch (e) { note('مش قادر أعمل الملف: ' + e.message); }
-      };
-      if (nd) nd.onclick = async function () {
-        if (!pid) { note('افتح مشروع الأول عشان المجلد يتخزن على السيرفر.'); return; }
-        const path = String(prompt('اسم المجلد', 'src') || '').trim();
-        if (!path) return;
-        try { await bapi({ action: 'newFolder', path: path }); await refreshTree(); showSide(); } catch (e) { note('مش قادر أعمل المجلد: ' + e.message); }
-      };
-      if (rf) rf.onclick = async function () { await refreshTree(); showSide(); };
       side.querySelectorAll('[data-open]').forEach(function (b) {
         b.onclick = async function () {
           const f = files[Number(b.dataset.open)];
@@ -740,28 +613,6 @@
         };
       });
       if (cm) setTimeout(function () { cm.refresh(); }, 60);
-    }
-    async function fileActions(path) {
-      const what = String(prompt('الملف: ' + path + '\n\nاكتب الاسم الجديد، أو اكتب «حذف» للمسح، أو سيب فاضي للرجوع.', '') || '').trim();
-      if (!what) return;
-      try {
-        if (what === 'حذف') {
-          if (!confirm('أمسح ' + path + ' نهائيًا من المشروع؟')) return;
-          await bapi({ action: 'remove', path: path });
-          tabs = tabs.filter(function (t) { return t.name !== path; });
-          if (!tabs.length) tabs.push({ name: 'main.js', content: '', lang: 'js' });
-          if (active >= tabs.length) active = 0;
-          if (cm) cm.setValue(tabs[active].content);
-          await refreshTree(); showSide(); renderTabs();
-          note('اتمسح ' + path + ' من المشروع.');
-          return;
-        }
-        const j = await bapi({ action: 'rename', from: path, to: what });
-        const t = tabs.filter(function (x) { return x.name === path; })[0];
-        if (t) { t.name = j.path || what; t.lang = langOf(t.name); }
-        await refreshTree(); showSide(); renderTabs();
-        note('اتغيّر الاسم لـ ' + (j.path || what) + '.');
-      } catch (e) { note('مش قادر: ' + e.message); }
     }
     function toggleFind(show) {
       const bar = $('#edFind');
