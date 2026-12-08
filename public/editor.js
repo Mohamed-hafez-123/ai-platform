@@ -532,11 +532,48 @@
           runHtml(code, prev);
           return;
         }
+        if (lang === 'py') { runPy(code); return; }
         const bh = bracketHint(code);
         // ممنوع أي كلام عن «خدمة مدفوعة»: تشغيل اللغات التانية في المتصفح مجاني (Pyodide) ولسه مش موصّل.
         note('▶ ' + NAMES[lang] + ': الكود اتقرا' + (bh ? (' — ملاحظة: ' + bh) : '') + '. التشغيل الفعلي دلوقتي لـ JavaScript بس، و' + NAMES[lang] + ' لسه مش متوصّل.');
       }
     });
+
+    // بايثون حقيقي في المتصفح بـ Pyodide: مجاني، WebAssembly، مفيش سيرفر ولا مفاتيح ولا فلوس.
+    // بيتحمّل أول مرة بس (~10 ميجا) وبعدها بيفضل جاهز في الصفحة.
+    const PYODIDE_BASE = 'https://cdn.jsdelivr.net/pyodide/v0.26.2/full/';
+    let pyLoader = null;
+    function loadPyodideOnce() {
+      if (pyLoader) return pyLoader;
+      pyLoader = new Promise(function (resolve, reject) {
+        if (window.loadPyodide) return resolve(window.loadPyodide);
+        const s = document.createElement('script');
+        s.src = PYODIDE_BASE + 'pyodide.js';
+        s.onload = function () { resolve(window.loadPyodide); };
+        s.onerror = function () { reject(new Error('مش قادر أحمّل Pyodide من الشبكة')); };
+        document.head.appendChild(s);
+      });
+      return pyLoader;
+    }
+    async function runPy(code) {
+      const nm = (tabs[active] && tabs[active].name) || 'main.py';
+      say('▶ ' + nm + ' ...');
+      try {
+        if (!window.__pyodide) {
+          note('بيحمّل بيئة بايثون (~10 ميجا) أول مرة… بعد كده بتفضل جاهزة.');
+          const loader = await loadPyodideOnce();
+          window.__pyodide = await loader({ indexURL: PYODIDE_BASE });
+          try {
+            window.__pyodide.setStdout({ batched: function (t) { if (String(t).trim()) say(t); } });
+            window.__pyodide.setStderr({ batched: function (t) { if (String(t).trim()) say(t, true); } });
+          } catch (e) {}
+        }
+        await window.__pyodide.runPythonAsync(code);
+        note('✓ خلص.');
+      } catch (e) {
+        say('✖ ' + String((e && e.message) || e), true);
+      }
+    }
 
     (function wireFind() {
       const bar = $('#edFind'), f1 = $('#edF1'), f2 = $('#edF2');
