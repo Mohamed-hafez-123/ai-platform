@@ -77,16 +77,8 @@
     '<div class="filerow"><button type="button" id="pdqual" class="ghost">🎯 تقييم الجودة</button><button type="button" id="pdreport" class="ghost">📄 تقرير التسليم</button><button type="button" id="pdresp" class="ghost">📱 تصميم متجاوب</button></div>' +
     '<div id="pdqualBox" class="facts" hidden></div>' +
     '<div id="pdreportBox" class="facts" hidden></div>' +
-    '<div class="filerow"><button type="button" id="pdenv" class="ghost">🔑 فحص الإعدادات</button><button type="button" id="pddeploy" class="ghost">🚀 تجهيز النشر</button><button type="button" id="pddocs" class="ghost">📚 توليد التوثيق</button></div>' +
-    '<div id="pdenvBox" class="facts" hidden></div>' +
-    '<div id="pddeployBox" class="facts" hidden></div>' +
-    '<div id="pddocsBox" class="facts" hidden></div>' +
-    '<div class="filerow"><button type="button" id="pdresume" class="ghost">▶️ كمّل المشروع</button><button type="button" id="pdregress" class="ghost">🔁 اختبار الانحدار</button><button type="button" id="pdexp" class="ghost">📦 تصدير المشروع (zip)</button></div>' +
+    '<div class="filerow"><button type="button" id="pdresume" class="ghost">▶️ كمّل المشروع</button></div>' +
     '<div id="pdresumeBox" class="facts" hidden></div>' +
-    '<div id="pdregressBox" class="facts" hidden></div>' +
-    '<div id="pdexpBox" class="facts" hidden></div>' +
-    '<div class="filerow"><button type="button" id="pddeps" class="ghost">🕸 خريطة الاعتماديات</button></div>' +
-    '<div id="pddepsBox" class="facts" hidden></div>' +
     '<button type="button" id="pdscaf" class="ghost" hidden>🧱 جهّز ملفات البداية</button>' +
     '<div class="sty-h" id="sec-api">مختبر الـAPI</div>' +
     '<div class="pbox"><b>ابعت طلب</b>'
@@ -764,7 +756,7 @@
     const pl = $('#pdplan');
     if (pl) {
       const st2 = (r.body.plan && r.body.plan.steps) || [];
-      pl.value = st2.map(function (x) { var d = x.days ? (' · ' + x.days + ' يوم') : ''; return (x.doneWhen ? (x.title + ' — ' + x.doneWhen) : x.title) + d; }).join('\n');
+      pl.value = st2.map(function (x) { return x.doneWhen ? (x.title + ' — ' + x.doneWhen) : x.title; }).join('\n');
       const pm2 = $('#pdplanMsg');
       if (pm2) pm2.textContent = (r.body.plan && r.body.plan.custom ? 'خطتك المحفوظة' : 'خطة مقترحة من الفكرة') + ' · كل سطر خطوة. لو حطيت « — » بعد العنوان، اللي بعده معيار الإنجاز.';
     }
@@ -1221,115 +1213,6 @@
     }
   };
 
-  // فحص الإعدادات: بيدوّر على أي مفتاح مكتوب في الكود وبيرجّع قالب .env من المتغيرات المستعملة.
-  const pdenv = $('#pdenv');
-  if (pdenv) pdenv.onclick = async function () {
-    if (!projCur) return;
-    const box = $('#pdenvBox');
-    pdenv.disabled = true;
-    if (box) { box.hidden = false; box.textContent = 'بفحص الإعدادات...'; }
-    const r = await projApi({ action: 'envcheck', id: projCur });
-    pdenv.disabled = false;
-    if (!r.body || !r.body.ok) { if (box) box.textContent = (r.body && r.body.error) || 'مش قادر أفحص دلوقتي.'; return; }
-    const v = r.body;
-    if (!box) return;
-    box.innerHTML = '';
-    const h = document.createElement('div');
-    h.className = 'fh';
-    h.textContent = (v.secrets && v.secrets.length) ? ('⚠️ فيه ' + v.secrets.length + ' قيمة سرية مكتوبة في الكود') : '✅ مفيش أي مفتاح مكتوب في الكود';
-    box.appendChild(h);
-    (v.secrets || []).forEach(function (s) {
-      const d = document.createElement('div');
-      d.textContent = '⛔ ' + s.file + ' — ' + s.what;
-      box.appendChild(d);
-    });
-    const vs = document.createElement('div');
-    vs.textContent = (v.vars && v.vars.length) ? ('المتغيرات المستعملة: ' + v.vars.join(' · ')) : 'المشروع مش بيقرا أي متغير بيئة لسه.';
-    box.appendChild(vs);
-    const pre = document.createElement('pre');
-    pre.className = 'snpre';
-    pre.textContent = v.example || '';
-    box.appendChild(pre);
-    const n = document.createElement('div');
-    n.className = 'hint';
-    n.textContent = v.hasExample ? 'ملف .env.example موجود في المشروع.' : 'ملف .env.example مش موجود — انسخ القالب اللي فوق وحطه في المشروع باسم .env.example.';
-    box.appendChild(n);
-  };
-
-  // تجهيز النشر: كل بند بيتقاس على الملفات المحفوظة، ومفيش بند بيتقال من غير فحص.
-  const pddeploy = $('#pddeploy');
-  if (pddeploy) pddeploy.onclick = async function () {
-    if (!projCur) return;
-    const box = $('#pddeployBox');
-    pddeploy.disabled = true;
-    if (box) { box.hidden = false; box.textContent = 'بفحص المشروع للنشر...'; }
-    const r = await projApi({ action: 'deploycheck', id: projCur });
-    pddeploy.disabled = false;
-    if (!r.body || !r.body.ok) { if (box) box.textContent = (r.body && r.body.error) || 'مش قادر أفحص دلوقتي.'; return; }
-    const v = r.body;
-    if (!box) return;
-    box.innerHTML = '';
-    const h = document.createElement('div');
-    h.className = 'fh';
-    h.textContent = v.ready ? '✅ المشروع جاهز للنشر' : '⚠️ فيه بنود لسه';
-    box.appendChild(h);
-    (v.checks || []).forEach(function (c) {
-      const d = document.createElement('div');
-      d.textContent = (c.pass ? '✅ ' : '⛔ ') + c.name + (c.note ? ' — ' + c.note : '');
-      box.appendChild(d);
-    });
-  };
-
-  // توليد التوثيق: بيكتب docs/README.md من الملفات والمهام الحقيقية.
-  const pddocs = $('#pddocs');
-  if (pddocs) pddocs.onclick = async function () {
-    if (!projCur) return;
-    const box = $('#pddocsBox');
-    pddocs.disabled = true;
-    if (box) { box.hidden = false; box.textContent = 'بكتب التوثيق...'; }
-    const r = await projApi({ action: 'docs', id: projCur });
-    pddocs.disabled = false;
-    if (!r.body || !r.body.ok) { if (box) box.textContent = (r.body && r.body.error) || 'مش قادر أكتب التوثيق دلوقتي.'; return; }
-    const v = r.body;
-    if (box) { box.textContent = '✅ التوثيق اتكتب في ' + v.path + ' — ' + v.files + ' ملف، ' + v.chars + ' حرف.'; }
-  };
-
-  // خريطة الاعتماديات: مين بيستورد مين وإيه اللي بيشاور على ملف مش موجود.
-  const pddeps = $('#pddeps');
-  if (pddeps) pddeps.onclick = async function () {
-    if (!projCur) return;
-    const box = $('#pddepsBox');
-    pddeps.disabled = true;
-    if (box) { box.hidden = false; box.textContent = 'بقري الاستيرادات والمرجعيات...'; }
-    const r = await projApi({ action: 'deps', id: projCur });
-    pddeps.disabled = false;
-    if (!r.body || !r.body.ok) { if (box) box.textContent = (r.body && r.body.error) || 'مش قادر أقرا الاعتماديات.'; return; }
-    const v = r.body;
-    if (!box) return;
-    box.innerHTML = '';
-    const h = document.createElement('div');
-    h.className = 'fh';
-    h.textContent = v.files + ' ملف · ' + v.edges.length + ' اعتمادية · ' + v.missing.length + ' مرجع مكسور';
-    box.appendChild(h);
-    v.edges.slice(0, 40).forEach(function (e) {
-      const d = document.createElement('div');
-      d.dir = 'ltr';
-      d.style.textAlign = 'left';
-      d.style.fontSize = '12px';
-      d.textContent = e.from + ' → ' + e.to;
-      box.appendChild(d);
-    });
-    v.missing.forEach(function (m) {
-      const d = document.createElement('div');
-      d.textContent = '⛔ ' + m.from + ' بيشاور على ' + m.to + ' (مش موجود)';
-      box.appendChild(d);
-    });
-    const n = document.createElement('div');
-    n.className = 'hint';
-    n.textContent = v.honest || '';
-    box.appendChild(n);
-  };
-
   // استكمال المشروع: بيكمّل من أول خطوة ناقصة، وبيفكّ الوقوف لما المستخدم يطلب.
   const pdresume = $('#pdresume');
   if (pdresume) pdresume.onclick = async function () {
@@ -1358,100 +1241,6 @@
       box.appendChild(n);
     }
     await projOpen(projCur);
-  };
-
-  // اختبار الانحدار: مقارنة الملفات الحالية بآخر نسخة محفوظة.
-  const pdregress = $('#pdregress');
-  if (pdregress) pdregress.onclick = async function () {
-    if (!projCur) return;
-    const box = $('#pdregressBox');
-    pdregress.disabled = true;
-    if (box) { box.hidden = false; box.textContent = 'بقارن بآخر نسخة محفوظة...'; }
-    const r = await projApi({ action: 'regress', id: projCur });
-    pdregress.disabled = false;
-    if (!r.body || !r.body.ok) { if (box) box.textContent = (r.body && r.body.error) || 'مش قادر أقارن دلوقتي.'; return; }
-    const v = r.body;
-    if (!box) return;
-    box.innerHTML = '';
-    const h = document.createElement('div');
-    h.className = 'fh';
-    h.textContent = (v.regressions.length ? '⚠️ ' : '✅ ') + 'الجودة: ' + v.beforeScore + ' → ' + v.afterScore + ' · عدّى ' + v.passed + ' من ' + v.total;
-    box.appendChild(h);
-    (v.regressions || []).forEach(function (t) { const d = document.createElement('div'); d.textContent = '⛔ رجعت لورا: ' + t; box.appendChild(d); });
-    (v.improved || []).forEach(function (t) { const d = document.createElement('div'); d.textContent = '✅ اتحسنت: ' + t; box.appendChild(d); });
-    if ((v.added || []).length) { const d = document.createElement('div'); d.textContent = 'ملفات جديدة: ' + v.added.join(', '); box.appendChild(d); }
-    if ((v.removed || []).length) { const d = document.createElement('div'); d.textContent = 'ملفات اتشالت: ' + v.removed.join(', '); box.appendChild(d); }
-    const n = document.createElement('div');
-    n.className = 'hint';
-    n.textContent = v.honest || '';
-    box.appendChild(n);
-  };
-
-  // تصدير المشروع: ZIP حقيقي من غير أي مكتبة خارجية (تخزين بدون ضغط).
-  const crcTable = (function () { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = (c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1); t[n] = c >>> 0; } return t; })();
-  const crc32 = function (bytes) { let c = 0xFFFFFFFF; for (let i = 0; i < bytes.length; i++) c = crcTable[(c ^ bytes[i]) & 0xFF] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; };
-  const zipStore = function (files) {
-    const enc = new TextEncoder();
-    const now = new Date();
-    const tm = ((now.getHours() << 11) | (now.getMinutes() << 5) | Math.floor(now.getSeconds() / 2)) & 0xFFFF;
-    const dt = (((now.getFullYear() - 1980) << 9) | ((now.getMonth() + 1) << 5) | now.getDate()) & 0xFFFF;
-    const chunks = [];
-    const central = [];
-    let offset = 0;
-    files.forEach(function (f) {
-      const nameBytes = enc.encode(String(f.path || 'file.txt'));
-      const data = enc.encode(String(f.content == null ? '' : f.content));
-      const crc = crc32(data);
-      const local = new Uint8Array(30 + nameBytes.length);
-      const dv = new DataView(local.buffer);
-      dv.setUint32(0, 0x04034b50, true);
-      dv.setUint16(4, 20, true); dv.setUint16(6, 0x0800, true); dv.setUint16(8, 0, true);
-      dv.setUint16(10, tm, true); dv.setUint16(12, dt, true);
-      dv.setUint32(14, crc, true); dv.setUint32(18, data.length, true); dv.setUint32(22, data.length, true);
-      dv.setUint16(26, nameBytes.length, true); dv.setUint16(28, 0, true);
-      local.set(nameBytes, 30);
-      chunks.push(local, data);
-      const cen = new Uint8Array(46 + nameBytes.length);
-      const cv = new DataView(cen.buffer);
-      cv.setUint32(0, 0x02014b50, true);
-      cv.setUint16(4, 20, true); cv.setUint16(6, 20, true); cv.setUint16(8, 0x0800, true); cv.setUint16(10, 0, true);
-      cv.setUint16(12, tm, true); cv.setUint16(14, dt, true);
-      cv.setUint32(16, crc, true); cv.setUint32(20, data.length, true); cv.setUint32(24, data.length, true);
-      cv.setUint16(28, nameBytes.length, true); cv.setUint16(30, 0, true); cv.setUint16(32, 0, true);
-      cv.setUint16(34, 0, true); cv.setUint16(36, 0, true); cv.setUint32(38, 0, true);
-      cv.setUint32(42, offset, true);
-      cen.set(nameBytes, 46);
-      central.push(cen);
-      offset += local.length + data.length;
-    });
-    const centralSize = central.reduce(function (n, c) { return n + c.length; }, 0);
-    const end = new Uint8Array(22);
-    const ev = new DataView(end.buffer);
-    ev.setUint32(0, 0x06054b50, true);
-    ev.setUint16(8, files.length, true); ev.setUint16(10, files.length, true);
-    ev.setUint32(12, centralSize, true); ev.setUint32(16, offset, true);
-    return new Blob(chunks.concat(central, [end]), { type: 'application/zip' });
-  };
-  const pdexp = $('#pdexp');
-  if (pdexp) pdexp.onclick = async function () {
-    if (!projCur) return;
-    const box = $('#pdexpBox');
-    pdexp.disabled = true;
-    if (box) { box.hidden = false; box.textContent = 'بجمع الملفات...'; }
-    const r = await projApi({ action: 'exportFiles', id: projCur });
-    pdexp.disabled = false;
-    if (!r.body || !r.body.ok) { if (box) box.textContent = (r.body && r.body.error) || 'مش قادر أصدّر دلوقتي.'; return; }
-    const v = r.body;
-    const blob = zipStore(v.files || []);
-    const a = document.createElement('a');
-    const safe = String(v.name || 'project').replace(/[\\/:*?"<>|]+/g, '-').slice(0, 40) || 'project';
-    a.href = URL.createObjectURL(blob);
-    a.download = safe + '.zip';
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    setTimeout(function () { URL.revokeObjectURL(a.href); }, 5000);
-    if (box) box.textContent = '✅ نزّل ' + safe + '.zip — ' + (v.files || []).length + ' ملف، ' + Math.max(1, Math.round(blob.size / 1024)) + ' كيلوبايت.';
   };
 
   // تقييم الجودة: بنود بتتقاس على ملفات المشروع.

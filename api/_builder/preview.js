@@ -22,36 +22,6 @@ export function normalizePath(ref, fromPath) {
   return out.join('/');
 }
 
-// خريطة الاعتماديات: مين بيستورد مين، وكل مرجع بيوصل لملف موجود ولا لأ. دوال خالصة بتتجرّب لوحدها.
-export function dependencyGraph(files) {
-  const list = Array.isArray(files) ? files : [];
-  const paths = new Set(list.map(f => String((f && f.path) || '')));
-  const edges = [];
-  const missing = [];
-  list.forEach(function (f) {
-    const from = String((f && f.path) || '');
-    const code = String((f && f.content) || '');
-    const refs = [];
-    const importRe = /(?:import\s+[^'"]*from\s*|import\s*|require\(\s*)['"]([^'"]+)['"]/g;
-    let m;
-    while ((m = importRe.exec(code))) refs.push({ ref: m[1], kind: 'import' });
-    const linkRe = /(?:src|href)\s*=\s*["']([^"']+)["']/g;
-    while ((m = linkRe.exec(code))) refs.push({ ref: m[1], kind: 'link' });
-    refs.forEach(function (r) {
-      const raw = String(r.ref || '');
-      if (!raw || /^(?:[a-z]+:|\/\/|#)/i.test(raw)) return;
-      const target = normalizePath(raw, from);
-      if (!target) return;
-      if (paths.has(target)) edges.push({ from: from, to: target, kind: r.kind });
-      else missing.push({ from: from, to: target, raw: raw });
-    });
-  });
-  const dependsOn = {};
-  list.forEach(f => { dependsOn[String(f.path)] = []; });
-  edges.forEach(e => { if (dependsOn[e.from]) dependsOn[e.from].push(e.to); });
-  return { files: list.length, edges: edges, missing: missing, dependsOn: dependsOn };
-}
-
 const esc = (s) => String(s).replace(/<\/script/gi, '<\\/script');
 const dataUrl = (path, content) => {
   const ext = (path.split('.').pop() || '').toLowerCase();
@@ -269,7 +239,6 @@ btn.addEventListener('click', function () {
       '// سيرفر حقيقي بـnode:http — مفيش أي مكتبة خارجية.',
       'import http from "node:http";',
       'import { readFileSync, existsSync } from "node:fs";',
-      'import { list, insert } from "./db/db.js";',
       'import { signup, login, me } from "./api/auth.js";',
       '',
       'const PORT = Number(process.env.PORT) || 3000;',
@@ -280,11 +249,6 @@ btn.addEventListener('click', function () {
       'http.createServer(async (req, res) => {',
       '  const url = new URL(req.url, "http://localhost");',
       '  try {',
-      '    if (url.pathname === "/api/items" && req.method === "GET") return json(res, 200, { ok: true, items: list() });',
-      '    if (url.pathname === "/api/items" && req.method === "POST") {',
-      '      const body = await readBody(req);',
-      '      return json(res, 200, { ok: true, item: insert(body) });',
-      '    }',
       '    if (url.pathname === "/api/auth/signup" && req.method === "POST") return json(res, 200, await signup(await readBody(req)));',
       '    if (url.pathname === "/api/auth/login" && req.method === "POST") return json(res, 200, await login(await readBody(req)));',
       '    if (url.pathname === "/api/auth/me") return json(res, 200, me(req));',
@@ -437,7 +401,6 @@ btn.addEventListener('click', function () {
   }
 
   const readme = '# ' + name + '\n\n' + (idea || '') + '\n\n## الملفات\n- index.html — الصفحة\n- styles.css — التنسيق\n- app.js — التفاعل\n\n## التشغيل\nافتح index.html في أي متصفح.\n';
-  // إعداد البيئة: قالب فاضي بالمفاتيح المطلوبة بس — مفيش أي قيمة حقيقية جواه.
   const envExample = [
     '# إعدادات ' + name + ' — انسخ الملف ده لـ .env واملا القيم.',
     '# مفيش أي مفتاح حقيقي في الملف ده ولا في الكود. .env نفسه مش بيتصدّر ولا بيتحفظ في المشروع.',
@@ -460,7 +423,6 @@ btn.addEventListener('click', function () {
     '})(window.__ENV__);',
     '',
   ].join('\n');
-  // ملف نشر جاهز: Vercel بيفهمه من غير أي إعداد يدوي.
   const slug = (String(name).toLowerCase().replace(/[^a-z0-9\u0600-\u06FF]+/g, '-').replace(/^-+|-+$/g, '') || 'my-project').slice(0, 40);
   const vercelJson = JSON.stringify({
     version: 2,
@@ -476,7 +438,6 @@ btn.addEventListener('click', function () {
       ],
     }],
   }, null, 2) + '\n';
-  // توثيق بيتولّد من الملفات نفسها اللي اتكتبت فوق، مش كلام مكتوب بإيد.
   const docs = [
     '# توثيق ' + name,
     '',
@@ -505,11 +466,7 @@ btn.addEventListener('click', function () {
     { path: 'index.html', content: html },
     { path: 'styles.css', content: css },
     { path: 'app.js', content: js },
-    { path: 'config.js', content: config },
-    { path: '.env.example', content: envExample },
-    { path: 'vercel.json', content: vercelJson },
     { path: 'README.md', content: readme },
-    { path: 'docs/README.md', content: docs },
   ];
   // ملف مكرر بنفس المسار بيتشال: آخر نسخة هي اللي بتتكتب.
   const byPath = new Map();

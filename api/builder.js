@@ -33,7 +33,7 @@
 import { cors } from './_lib.js';
 import { getEngine, engineReady, BUILDER_LIMITS } from './_builder/engine.js';
 import { plan, clarify, architecture, designKit, componentsKit, designReview, autofix, perf, security, canBuildToday } from './_builder/plan.js';
-import { buildPreview, scaffold, dependencyGraph } from './_builder/preview.js';
+import { buildPreview, scaffold } from './_builder/preview.js';
 
 const SB_URL = process.env.SUPABASE_URL || 'https://giulbepopzghtzvqaudt.supabase.co';
 const SB_ANON = process.env.SUPABASE_ANON_KEY || 'sb_publishable_oLJMfrkc2P1Qsz5JC9KSJg_yCDpyAlr';
@@ -416,69 +416,8 @@ export default async function handler(req, res) {
     });
   }
 
-  // اختبار الانحدار: بيقارن آخر نسخة محفوظة بالملفات الحالية ويطلّع اللي كان عدّى وبقى بيفشل.
-  if (action === 'regress') {
-    const id = String(body.id || '');
-    if (!/^[0-9a-f-]{36}$/i.test(id)) return res.status(400).json({ ok: false, error: 'معرّف المشروع غلط' });
-    const items = await readVerIndex(id);
-    if (!items.length) return res.json({ ok: false, error: 'مفيش نسخة محفوظة تقارن بيها — احفظ نسخة الأول من «سجل النسخ».' });
-    const newest = items.slice().sort((a, b) => String(b.v || '').localeCompare(String(a.v || '')))[0];
-    const r = await rest('builder_files?project_id=eq.' + id + '&path=eq.' + encodeURIComponent(VER_DIR + newest.v + '.json') + '&select=content');
-    const rows = await r.json().catch(() => null);
-    if (!r.ok || !Array.isArray(rows) || !rows.length) return res.status(404).json({ ok: false, error: 'النسخة دي مش موجودة' });
-    let snap = null;
-    try { snap = JSON.parse(rows[0].content || '{}'); } catch { return res.status(400).json({ ok: false, error: 'النسخة دي تالفة' }); }
-    const map = (snap && snap.files && typeof snap.files === 'object') ? snap.files : {};
-    const before = Object.keys(map).map(k => ({ path: k, content: map[k] }));
-    const after = (await codeFiles(id)) || [];
-    const qb = qualityScore(before);
-    const qa = qualityScore(after);
-    const label = (c) => String((c && c.label) || '');
-    const wasOk = new Map(((qb.ok ? qb.checks : []) || []).map(c => [label(c), !!c.ok]));
-    const regressions = [];
-    const improved = [];
-    ((qa.ok ? qa.checks : []) || []).forEach(function (c) {
-      const was = wasOk.get(label(c));
-      if (was === true && !c.ok) regressions.push(label(c));
-      else if (was === false && c.ok) improved.push(label(c));
-    });
-    const added = after.filter(f => !Object.prototype.hasOwnProperty.call(map, String(f.path))).map(f => String(f.path));
-    const removed = before.filter(f => !after.some(a => String(a.path) === String(f.path))).map(f => String(f.path));
-    return res.json({
-      ok: true, version: newest.v, at: newest.at || '',
-      beforeScore: qb.ok ? qb.score : null, afterScore: qa.ok ? qa.score : null,
-      passed: qa.ok ? qa.passed : 0, total: qa.ok ? qa.total : 0,
-      regressions: regressions, improved: improved, added: added, removed: removed,
-      honest: regressions.length ? ('فيه ' + regressions.length + ' حاجة كانت عدّية في النسخة المحفوظة وبقت فاشلة دلوقتي.') : 'مفيش أي حاجة كانت عدّية وبقت فاشلة.',
-    });
-  }
 
-  // خريطة الاعتماديات: مين بيستورد مين، وإيه اللي بيشاور على ملف مش موجود.
-  if (action === 'deps') {
-    const id = String(body.id || '');
-    if (!/^[0-9a-f-]{36}$/i.test(id)) return res.status(400).json({ ok: false, error: 'معرّف المشروع غلط' });
-    const files = (await codeFiles(id)) || [];
-    if (!files.length) return res.status(400).json({ ok: false, error: 'المشروع مفيهوش ملفات لسه' });
-    const g = dependencyGraph(files);
-    return res.json({
-      ok: true, files: g.files, edges: g.edges, missing: g.missing, dependsOn: g.dependsOn,
-      honest: g.missing.length ? ('فيه ' + g.missing.length + ' مرجع بيشاور على ملف مش موجود.') : 'كل المرجعيات بتوصل لملفات موجودة.',
-    });
-  }
 
-  // تصدير المشروع: كل الملفات بمحتواها في رد واحد، عشان التطبيق يعمل منها ZIP على الجهاز.
-  if (action === 'exportFiles') {
-    const id = String(body.id || '');
-    if (!/^[0-9a-f-]{36}$/i.test(id)) return res.status(400).json({ ok: false, error: 'معرّف المشروع غلط' });
-    const pj = await rest('builder_projects?id=eq.' + id + '&select=id,name');
-    const pjRows = await pj.json().catch(() => null);
-    if (!pj.ok || !Array.isArray(pjRows) || !pjRows[0]) return res.status(404).json({ ok: false, error: 'المشروع مش موجود' });
-    const files = (await codeFiles(id)) || [];
-    if (!files.length) return res.status(400).json({ ok: false, error: 'المشروع مفيهوش ملفات لسه' });
-    const total = files.reduce((n, f) => n + Buffer.byteLength(String(f.content == null ? '' : f.content), 'utf8'), 0);
-    if (total > 8 * 1024 * 1024) return res.status(400).json({ ok: false, error: 'المشروع أكبر من 8 ميجا — مش هينفع يتصدّر مرة واحدة.' });
-    return res.json({ ok: true, name: String(pjRows[0].name || 'project'), bytes: total, files: files.map(f => ({ path: String(f.path), content: String(f.content == null ? '' : f.content) })) });
-  }
 
   // اختبار الأمان: فحص ثابت لملفات المشروع.
   if (action === 'security') {
@@ -1355,93 +1294,6 @@ export default async function handler(req, res) {
     const q = qualityScore(files);
     if (!q.ok) return res.status(400).json(q);
     return res.json(q);
-  }
-
-  // ---- إعداد البيئة: بيدوّر على أي مفتاح مكتوب في الكود وبيرجّع قالب .env من المتغيرات المستعملة فعلًا
-  const SECRET_RX = /(sk-[A-Za-z0-9_-]{16,}|AIza[0-9A-Za-z_-]{30,}|ghp_[A-Za-z0-9]{30,}|xox[baprs]-[A-Za-z0-9-]{10,}|eyJ[A-Za-z0-9_-]{16,}\.[A-Za-z0-9_-]{16,}|sb_secret_[A-Za-z0-9_]{10,}|-----BEGIN [A-Z ]*PRIVATE KEY-----)/;
-  const scanSecrets = (files) => {
-    const out = [];
-    (files || []).forEach(function (f) {
-      const code = String(f.content == null ? '' : f.content);
-      const m = code.match(SECRET_RX);
-      if (m) out.push({ file: String(f.path || ''), what: 'مفتاح حقيقي مكتوب في الكود: ' + String(m[0]).slice(0, 8) + '…' });
-      else if (/(?:api[_-]?key|secret|token|password)\s*[:=]\s*['"][^'"]{16,}['"]/i.test(code)) out.push({ file: String(f.path || ''), what: 'قيمة سرية مكتوبة في الكود' });
-    });
-    return out;
-  };
-  if (action === 'envcheck') {
-    const id = String(body.id || '');
-    if (!/^[0-9a-f-]{36}$/i.test(id)) return res.status(400).json({ ok: false, error: 'معرّف المشروع غلط' });
-    const files = (await codeFiles(id)) || [];
-    const vars = new Set();
-    files.forEach(function (f) {
-      const code = String(f.content == null ? '' : f.content);
-      const re = /(?:process\.env|__ENV__)\.([A-Z][A-Z0-9_]{1,40})/g;
-      let k; while ((k = re.exec(code))) vars.add(k[1]);
-    });
-    const list = Array.from(vars).sort();
-    const example = ['# إعدادات المشروع — انسخ الملف ده لـ .env واملا القيم', '# مفيش أي مفتاح حقيقي هنا', ...list.map(function (v) { return v + '='; }), ''].join('\n');
-    const secrets = scanSecrets(files);
-    return res.json({ ok: true, secrets: secrets, vars: list, example: example, hasExample: files.some(function (f) { return String(f.path) === '.env.example'; }) });
-  }
-
-  // ---- تجهيز النشر: فحص حقيقي على الملفات المحفوظة، كل بند عدّى أو لأ
-  if (action === 'deploycheck') {
-    const id = String(body.id || '');
-    if (!/^[0-9a-f-]{36}$/i.test(id)) return res.status(400).json({ ok: false, error: 'معرّف المشروع غلط' });
-    const files = (await codeFiles(id)) || [];
-    const paths = new Set(files.map(function (f) { return String(f.path || ''); }));
-    const checks = [];
-    const add = (name, pass, note) => checks.push({ name: name, pass: !!pass, note: note || '' });
-    add('صفحة البداية موجودة', paths.has('index.html'), 'index.html');
-    add('إعداد Vercel موجود', paths.has('vercel.json'), 'vercel.json — بيتكتب مع ملفات البداية');
-    add('قالب المتغيرات موجود', paths.has('.env.example'), '.env.example');
-    const secrets = scanSecrets(files);
-    add('مفيش مفاتيح في الكود', secrets.length === 0, secrets.map(function (s) { return s.file; }).join(', ') || 'نضيف');
-    const broken = [];
-    files.forEach(function (f) {
-      const code = String(f.content == null ? '' : f.content);
-      if (!/\.html?$/i.test(String(f.path))) return;
-      const re = /(?:src|href)\s*=\s*["']([^"']+)["']/g;
-      let m;
-      while ((m = re.exec(code))) {
-        const ref = String(m[1] || '');
-        if (!ref || /^(?:[a-z]+:|\/\/|#)/i.test(ref)) continue;
-        const clean = ref.split('?')[0].split('#')[0].replace(/^\.?\//, '');
-        if (clean && !paths.has(clean)) broken.push(clean);
-      }
-    });
-    add('كل الملفات المربوطة موجودة', broken.length === 0, broken.slice(0, 5).join(', ') || 'تمام');
-    const bytes = files.reduce(function (n, f) { return n + Buffer.byteLength(String(f.content == null ? '' : f.content), 'utf8'); }, 0);
-    add('حجم المشروع في السقف', bytes <= 20 * 1024 * 1024, Math.round(bytes / 1024) + ' كيلوبايت');
-    const local = files.filter(function (f) { return /localhost:|file:\/\//i.test(String(f.content == null ? '' : f.content)); }).map(function (f) { return String(f.path); });
-    add('مفيش روابط محلية', local.length === 0, local.slice(0, 5).join(', ') || 'تمام');
-    return res.json({ ok: true, checks: checks, ready: checks.every(function (c) { return c.pass; }) });
-  }
-
-  // ---- مولد التوثيق: بيكتب docs/README.md من الملفات الحقيقية اللي في المشروع
-  if (action === 'docs') {
-    const id = String(body.id || '');
-    if (!/^[0-9a-f-]{36}$/i.test(id)) return res.status(400).json({ ok: false, error: 'معرّف المشروع غلط' });
-    const pj = await rest('builder_projects?id=eq.' + id + '&select=id,name,idea');
-    const pjRows = await pj.json().catch(() => null);
-    if (!pj.ok || !Array.isArray(pjRows) || !pjRows[0]) return res.status(404).json({ ok: false, error: 'المشروع مش موجود' });
-    const files = (await codeFiles(id)) || [];
-    const tasks = await readTasks(id);
-    const real = files.filter(function (f) { return !String(f.path || '').startsWith('.builder/'); });
-    const rows = real.map(function (f) {
-      const code = String(f.content == null ? '' : f.content);
-      const first = (code.split('\n').find(function (l) { return /^(?:\/\/|#|\/\*|\*)/.test(String(l).trim()); }) || '').replace(/^[\s/*#]+/, '').slice(0, 80);
-      return '| `' + String(f.path) + '` | ' + (Math.round(Buffer.byteLength(code, 'utf8') / 1024 * 10) / 10) + ' KB | ' + (first || '—') + ' |';
-    });
-    const md = ['# توثيق ' + String(pjRows[0].name || 'المشروع'), '', String(pjRows[0].idea || ''), '', '## الملفات (' + real.length + ')', '', '| الملف | الحجم | أول سطر شرح |', '| --- | --- | --- |', ...rows, '', '## الخطوات', '', ...(tasks.length ? tasks.map(function (t, i) { return (i + 1) + '. ' + String(t.title || '') + ' — ' + (t.status === 'done' ? 'خلصت' : t.status === 'doing' ? 'شغالة' : 'لسه'); }) : ['لسه مفيش خطوات.']), '', '## التشغيل والنشر', '', '1. افتح المشروع محليًا من ملف index.html.', '2. للنشر: Vercel بيفهم vercel.json اللي في المشروع.', '3. الإعدادات من .env — متحطش أي مفتاح في الكود.', ''].join('\n');
-    const r = await rest('builder_files?on_conflict=project_id,path', {
-      method: 'POST',
-      headers: { Prefer: 'resolution=merge-duplicates,return=minimal' },
-      body: JSON.stringify([{ project_id: id, path: 'docs/README.md', content: md.slice(0, BUILDER_LIMITS.maxFileBytes), bytes: Buffer.byteLength(md, 'utf8') }]),
-    });
-    if (!r.ok) return res.status(502).json({ ok: false, error: 'مش قادر أكتب ملف التوثيق' });
-    return res.json({ ok: true, path: 'docs/README.md', chars: md.length, files: real.length });
   }
 
   // الصفوف الحقيقية: بتتقرا وتتكتب في builder_db_rows، والحماية بتاعة RLS هي اللي بتعزل المستخدمين.
