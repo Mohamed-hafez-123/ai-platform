@@ -718,6 +718,10 @@
           projectId: pid,
           onSave: async function (rows) {
             if (!pid) return { ok: false, error: 'مفيش مشروع مفتوح' };
+            // حزام أمان: لو المشروع اللي مفتوح اتغيّر والمحرر لسه على مشروع قديم، الحفظ بيترفض
+            // بدل ما ملف يتحفظ في المشروع الغلط.
+            let now = null; try { now = localStorage.projLast || null; } catch (e) {}
+            if (now && now !== pid) return { ok: false, error: 'المشروع اللي مفتوح اتغيّر — اقفل المحرر وافتحه تاني عشان مفيش ملف يتحفظ في المشروع الغلط.' };
             return (await api({ action: 'saveFiles', id: pid, files: rows })).body;
           },
         });

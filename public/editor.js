@@ -220,6 +220,9 @@
 
   window.editorOpen = async function (opts) {
     opts = opts || {};
+    // محرر واحد بس: لو فيه نسخة قديمة مفتوحة (المستخدم قفل الصفحة أو رجع بالقايمة من غير
+    // «إغلاق المحرر») بتتشال الأول، وإلا تبويبات مشروع قديم تفضل معلقة فوق مشروع تاني.
+    try { document.querySelectorAll('.ed-root').forEach(function (n) { n.remove(); }); } catch (e) {}
     const files = Array.isArray(opts.files) ? opts.files.slice(0) : [];
     const pid = opts.projectId || null;
     const save = typeof opts.onSave === 'function' ? opts.onSave : null;
