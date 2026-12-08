@@ -101,7 +101,7 @@
   // من غير أي مصدر حقيقي: أي جملة بتنسب رقم أو كلام لجهة (وزارة/يونسكو/البنك الدولي/…) بتتشال،
   // لأن ده أخطر من استشهاد فاضي — بيبان كأن وراه مصدر رسمي.
   const CLAIM = /(حسب|وفق|طبق|تقارير|تقرير|تشير|أشارت|اشارت|ذكرت|دراسة|دراسات|بيانات|إحصاء|احصاء|منظمة)/;
-  const ORG = /(وزارة|يونسكو|اليونسكو|UNESCO|البنك الدولي|World Bank|IDSC|منظمة|مركز|هيئة|جامعة|مؤسسة|الاتصالات|التعليم العالي)/i;
+  const ORG = /(وزارة|يونسكو|اليونسكو|UNESCO|البنك الدولي|World Bank|IDSC|بنك|مجلس|أكاديمية|اكاديمية|معهد|اتحاد|جمعية|صندوق|جهاز|منظمة|مركز|هيئة|جامعة|مؤسسة|الاتصالات|التعليم العالي)/i;
   const ORG_G = new RegExp(ORG.source, 'gi');
   const stripClaims = (text, sources) => {
     const hay = (sources || []).map(function (s3) { return String((s3 && (s3.title || '')) + ' ' + ((s3 && s3.url) || '')); }).join(' ').toLowerCase();
@@ -154,7 +154,7 @@
         if (!t) { say('#rsMsg', 'اكتب الموضوع الأول.'); return; }
         if (!plan.length) buildPlan();
         say('#rsMsg', 'بيدوّر…');
-        const q = 'اعمل موجز بحث منظّم عن: ' + t + '\nغطّي النقاط دي بإيجاز مع أرقام ومصادر:\n' + plan.join('\n') + '\nاكتب بالعربي، بعناوين قصيرة. ممنوع تمامًا تذكر أي جهة (وزارة/يونسكو/البنك الدولي/مركز/هيئة) أو أي نسبة أو رقم منسوب لمصدر لو مفيش لينك حقيقي في المصادر. واذكر [1] [2] جوه الكلام لكل مصدر تستخدمه.';
+        const q = 'اعمل موجز بحث منظّم عن: ' + t + '\nغطّي النقاط دي بإيجاز:\n' + plan.join('\n') + '\nاكتب بالعربي، بعناوين قصيرة. ممنوع تمامًا تذكر أي جهة (وزارة/بنك/مجلس/هيئة/مركز/جامعة/مؤسسة/أكاديمية) أو أي نسبة أو رقم منسوب لمصدر لو مفيش لينك حقيقي في المصادر، وممنوع توعد بأرقام أو مصادر مش موجودة. واذكر [1] [2] جوه الكلام لكل مصدر تستخدمه.';
         try {
           const r = await askAI(q, true, function (t) {
             if (!t) return;
@@ -329,6 +329,7 @@
       return '<div class="hint">الصق CSV (أو ارفع ملف) وهو يطلعلك إحصاء كل عمود — المتوسط والأقل والأكتر والقيم المختلفة — ورسم بياني لأول عمود رقمي. كل الحساب جوه المتصفح.</div>' +
         '<textarea id="daText" rows="5" style="' + INP + '" placeholder="الاسم,المبيعات,الشهر\nأحمد,1200,يناير\nسارة,1800,يناير\nعلي,900,فبراير"></textarea>' +
         '<div class="filerow" style="margin-top:8px"><input type="file" id="daFile" accept=".csv,.txt" style="' + INP + ';padding:8px" /></div>' +
+        '<label style="display:flex;gap:8px;align-items:center;margin-top:8px;font-size:12.5px;cursor:pointer"><input type="checkbox" id="daHead" /> السطر الأول عنوان (مش بيانات)</label>' +
         '<button type="button" id="daGo" class="genbtn" style="margin-top:8px">↻ حلّل البيانات</button>' +
         '<div class="pbox"><b>ملخص</b><div id="daSum" class="hint">لسه مفيش تحليل.</div></div>' +
         '<div class="pbox"><b>الرسم</b><canvas id="daChart" width="640" height="220" style="width:100%;height:auto;border-radius:12px;background:rgba(255,255,255,.03)"></canvas></div>' +
@@ -345,13 +346,33 @@
         if (!lines.length) return null;
         const d = [',', ';', '\t'].map(function (x) { return [x, lines[0].split(x).length]; }).sort(function (a, b) { return b[1] - a[1]; })[0][0];
         const rows = lines.map(function (l) { return l.split(d).map(function (c) { return c.trim().replace(/^"|"$/g, ''); }); });
-        const head = rows[0], body = rows.slice(1);
-        return { head: head, body: body, delim: d };
+        return { rows: rows, delim: d };
+      };
+      const isNumCell = function (v) { return v !== '' && isFinite(Number(String(v).replace(/[,\s]/g, ''))); };
+      // عنوان ولا داتا؟ عنوان = كل خلايا السطر الأول نص، وفيه عمود تحته أرقام كلها، ومفيش خلية من
+      // السطر الأول بتتكرر تحته في نفس العمود. غير كده بيفضل «مفيش عنوان» عشان ما نبلعش أول سطر بيانات.
+      const looksHeader = function (rows) {
+        if (!rows || rows.length < 2) return false;
+        const first = rows[0];
+        if (!first.length || first.some(function (v) { return v === '' || isNumCell(v); })) return false;
+        const dup = first.some(function (v, i) { return rows.slice(1).some(function (r) { return (r[i] || '') === v; }); });
+        if (dup) return false;
+        return first.some(function (_, i) {
+          const below = rows.slice(1).map(function (r) { return r[i] || ''; }).filter(Boolean);
+          return below.length > 0 && below.every(isNumCell);
+        });
       };
       const num = function (s) { const n = Number(String(s).replace(/[,\s]/g, '')); return isFinite(n) && String(s).trim() !== '' ? n : null; };
       const analyze = function () {
         const p = parse(val('#daText'));
-        if (!p || !p.body.length) { say('#daMsg', 'الصق بيانات فيها سطر عناوين وسطر بيانات على الأقل.'); return; }
+        if (!p || !p.rows.length) { say('#daMsg', 'الصق بيانات فيها سطر واحد على الأقل.'); return; }
+        const cb = $('#daHead');
+        const hasHead = !!(cb && cb.checked);
+        // أسماء الأعمدة تتبع الخيار: لو مفيش عنوان بنسمّيها «عمود 1، عمود 2» وكل سطر يبقى صف بيانات،
+        // وعدد الصفوف في الملخص هو نفسه عدد الصفوف اللي بتتعرض تحت — مفيش تناقض في نفس الشاشة.
+        p.head = hasHead ? p.rows[0] : p.rows[0].map(function (_, i) { return 'عمود ' + (i + 1); });
+        p.body = hasHead ? p.rows.slice(1) : p.rows;
+        if (!p.body.length) { say('#daMsg', 'محتاج سطر بيانات واحد على الأقل بعد سطر العنوان.'); return; }
         const cols = p.head.map(function (h, i) {
           const vals = p.body.map(function (r) { return r[i] == null ? '' : r[i]; });
           const nums = vals.map(num).filter(function (n) { return n !== null; });
@@ -406,14 +427,24 @@
             ctx.fillText(cols[ci].name + ' — أعلى قيمة ' + max, cv.width - 10, 20);
           }
         }
-        say('#daMsg', 'خلص التحليل.');
+        say('#daMsg', 'خلص التحليل.' + (hasHead ? '' : ' (مفيش سطر عنوان — الأعمدة اتسمّت عمود 1، عمود 2… علّم الخيار لو السطر الأول عنوان.)'));
       };
       go.onclick = analyze;
+      // الخيار بيتظبط لوحده على أي مدخل جديد، والمستخدم يقدر يغيّره ويشوف النتيجة على طول.
+      const autoHead = function () {
+        const p = parse(val('#daText'));
+        const cb = $('#daHead');
+        if (cb && p && p.rows.length) cb.checked = looksHeader(p.rows);
+      };
+      const ta = $('#daText');
+      if (ta) ta.addEventListener('input', autoHead);
+      const hcb = $('#daHead');
+      if (hcb) hcb.addEventListener('change', function () { if (val('#daText').trim()) analyze(); });
       $('#daFile').onchange = function () {
         const file = this.files && this.files[0];
         if (!file) return;
         const fr = new FileReader();
-        fr.onload = function () { $('#daText').value = String(fr.result || ''); analyze(); };
+        fr.onload = function () { $('#daText').value = String(fr.result || ''); autoHead(); analyze(); };
         fr.onerror = function () { say('#daMsg', 'تعذر قراءة الملف.'); };
         fr.readAsText(file);
       };
