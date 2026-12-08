@@ -454,7 +454,10 @@
     function onMsg(ev) {
       if (!ev.data || ev.data.ed !== id) return;
       const d = document.createElement('div');
-      if (ev.data.k === 'error') d.className = 'err';
+      // لازم كل سطر ياخد كلاس .out أو .err: تبويب «النتيجة» بيخفي أي div من غير الكلاسين دول
+      // (شوف قاعدة .ed-console[data-v="terminal"] .ed-con-out>div:not(.out):not(.err)) — من غيرها
+      // كان console.log بيتنفّذ ويوصل، وبس مش بيتعرض، فالمستخدم يشوف «تشغيل…» وبعدها فاضي.
+      d.className = (ev.data.k === 'error') ? 'err' : 'out';
       d.textContent = (ev.data.k === 'error' ? '✖ ' : '') + ev.data.t;
       out.appendChild(d);
     }
@@ -888,6 +891,9 @@
         'راجع الكود: أهم مشكلة فيه إيه وإزاي تتصلح؟ لو فيه خطأ اكتب التصحيح كامل جوه كتلة كود واحدة. اختصر ومتحطش مقدمات.';
       try {
         const line = document.createElement('div');
+        // كلاس .out ضروري: تبويب «النتيجة» بيخفي أي div من غير .out/.err، فكان رد المساعد
+        // بيتكتب في عنصر مخفي والمستخدم يشوف «بيسأل مساعد المنصة…» وبعدها مفيش حاجة.
+        line.className = 'out';
         out.appendChild(line);
         const paint = function (t) {
           line.textContent = String(t || '').replace(/```[a-zA-Z0-9+#-]*\n?/g, '');
