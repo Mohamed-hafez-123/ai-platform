@@ -772,7 +772,10 @@
       files.push({ path: paths[i], value: value });
     }
     if (!files.length) files.push({ path: 'main.py', value: '' });
-    window.editorOpen({ files: files });
+    // projectId لازم يتعدى: من غيره كل المشاريع بتشارك نفس مفتاح المسودة ed.auto.local،
+    // فتبويبات مشروع تظهر جوه مشروع تاني.
+    let _pid = null; try { _pid = localStorage.projLast || null; } catch (e) {}
+    window.editorOpen({ files: files, projectId: _pid });
     return true;
   };
   // القايمة دي بتترسم من اللي راجع من السيرفر بعد أي كتابة، مش من نسخة قديمة في الذاكرة:
