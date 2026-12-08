@@ -225,7 +225,7 @@
 
   reg('writingassistant', 'مساعد الكتابة', '✍', {
     body: function () {
-      return aiBody('wa', 'مساعد الكتابة', 'بسّط النص أو وسّعه أو اختصره بذكاء المنصة نفسه (نفس المحرك اللي في الشات). مفيش مفتاح ولا خدمة مدفوعة.', '✨ اشتغل على النص') +
+      return aiBody('wa', 'مساعد الكتابة', 'بسّط النص أو وسّعه أو اختصره بذكاء المنصة نفسه (نفس المحرك اللي في الشات). مفيش مفتاح ولا اشتراك.', '✨ اشتغل على النص') +
         '<div class="filerow" style="gap:6px"><button type="button" class="ghost" data-wa="simplify">بسّط</button><button type="button" class="ghost" data-wa="detail">وسّع</button><button type="button" class="ghost" data-wa="shorten">اختصر</button></div>';
     },
     bind: function () {

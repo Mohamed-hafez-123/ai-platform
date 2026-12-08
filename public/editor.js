@@ -542,7 +542,7 @@
         if (lang === 'sql') { runSql(code); return; }
         if (lang === 'c' || lang === 'cpp' || lang === 'java' || lang === 'cs' || lang === 'php') { runRemote(lang, code); return; }
         const bh = bracketHint(code);
-        // ممنوع أي كلام عن «خدمة مدفوعة»: تشغيل اللغات التانية في المتصفح مجاني (Pyodide) ولسه مش موصّل.
+        // ممنوع أي كلام عن الفلوس: تشغيل اللغات التانية في المتصفح مجاني (Pyodide) ولسه مش موصّل.
         note('▶ ' + NAMES[lang] + ': الكود اتقرا' + (bh ? (' — ملاحظة: ' + bh) : '') + '. التشغيل الفعلي دلوقتي لـ JavaScript بس، و' + NAMES[lang] + ' لسه مش متوصّل.');
       }
     });
