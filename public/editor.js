@@ -106,6 +106,9 @@
   .ed-keys{display:flex;background:#172C3F;border-top:1px solid rgba(255,255,255,.08)}
   .ed-keys button{flex:1;background:none;border:0;border-right:1px solid rgba(255,255,255,.14);color:#EAF1F7;font-size:13px;padding:8.75px 0;font-family:ui-monospace,monospace;cursor:pointer}
   .ed-keys button:last-child{border-right:0}
+  /* شريط المفاتيح ده للموبايل بس (محمد: «لوحة رموز ذكية للموبايل»). على التابلت واللابتوب
+     فيه كيبورد حقيقي، فالشريط بيتقفل ويسيب مساحة الكود. */
+  @media (min-width:720px){ .ed-keys{display:none} }
   .ed-console{position:absolute;inset:0;background:#000;display:none;flex-direction:column;z-index:6}
   .ed-console.on{display:flex}
   /* تابلت ولابتوب: النتيجة لوحة على الجنب، مش طبقة فوق الكود ولا تحتيه. */
@@ -175,7 +178,7 @@
   .ed-find input{flex:1;min-width:0;background:#0f1720;border:1px solid #2b3d4d;border-radius:7px;color:#EAF1F7;padding:6px 8px;font-family:ui-monospace,monospace;font-size:13px}
   .ed-find button{background:#264f78;border:0;color:#fff;border-radius:7px;padding:6px 9px;font-size:12px;font-family:system-ui,sans-serif;cursor:pointer}
   .ed-find button[data-f="x"]{background:#2b3d4d}
-  .ed-resize{display:none;width:8px;background:#172C3F;cursor:col-resize}
+  .ed-resize{display:none;width:8px;background:#172C3F;cursor:col-resize;touch-action:none;-webkit-user-select:none;user-select:none}
   .ed-root.wide .ed-resize{display:block}
   .ed-side button{display:block;width:100%;text-align:right;background:none;border:0;color:#cfd8e0;padding:9px 10px;font-size:13px;font-family:system-ui,sans-serif;cursor:pointer;border-bottom:1px solid #14181d}
   .ed-side button.on{color:#FFDC68}
