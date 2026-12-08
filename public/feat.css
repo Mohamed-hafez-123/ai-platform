@@ -320,3 +320,14 @@ html{--kb:0px}
 .allnav button.on svg{stroke:#d8ccff;filter:drop-shadow(0 0 6px rgba(139,92,246,.85))}
 .allart{margin:16px 0 24px;display:flex;justify-content:flex-end}
 .allart svg{width:176px;height:114px;filter:drop-shadow(0 0 22px rgba(139,92,246,.6))}
+
+/* شاشة الأدوات: حقول واضحة وأزرار ما تتقصّش على الموبايل */
+#toolScr .pbox input:not([type=checkbox]):not([type=color]):not([type=range]):not([type=file]),
+#toolScr .pbox select,
+#toolScr .pbox textarea{width:100%;box-sizing:border-box;background:#141026;border:1px solid rgba(255,255,255,.14);border-radius:10px;color:#EAE6FF;padding:10px 12px;font-family:inherit;font-size:14px;margin-top:6px;line-height:1.5}
+#toolScr .pbox input:focus,#toolScr .pbox textarea:focus,#toolScr .pbox select:focus{outline:none;border-color:#7c5cff}
+#toolScr .pbox input[type=range]{width:100%;margin-top:8px}
+#toolScr .pbox input[type=color]{padding:2px;height:34px}
+#toolScr .filerow{flex-wrap:wrap;gap:8px}
+#toolScr .filerow>button{flex:1 1 auto;white-space:nowrap;min-width:0}
+#toolScr .pbox label.ghost{display:inline-flex;align-items:center;gap:6px;padding:8px 10px}

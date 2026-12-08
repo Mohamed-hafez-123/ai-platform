@@ -57,7 +57,7 @@
   .ed-name{flex:1;font-weight:700;font-size:17px;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-family:system-ui,sans-serif}
   .ed-tabs{display:flex;overflow-x:auto;background:#172C3F;border-top:1px solid rgba(255,255,255,.06);scrollbar-width:none}
   .ed-tabs::-webkit-scrollbar{display:none}
-  .ed-tab{flex:0 0 auto;padding:2px 14px 1px;font-size:12px;color:#B7C1CB;background:none;border:0;border-bottom:2px solid transparent;white-space:nowrap;font-family:system-ui,sans-serif}
+  .ed-tab{flex:0 0 auto;padding:2px 14px 1px;font-size:11px;color:#B7C1CB;background:none;border:0;border-bottom:1.5px solid transparent;white-space:nowrap;font-family:system-ui,sans-serif}
   .ed-tab.on{color:#fff;border-bottom-color:#FFDC68}
   .ed-body{flex:1;display:flex;min-height:0;position:relative;background:#040404}
   .ed-main{flex:1;min-width:0;display:flex;flex-direction:column}
@@ -88,17 +88,18 @@
   .ed-menu button{display:block;width:100%;text-align:right;background:none;border:0;color:#EAF1F7;padding:9px 10px;border-radius:8px;font-size:13px;font-family:system-ui,sans-serif;cursor:pointer}
   .ed-menu button:hover{background:#263a4a}
   /* CodeMirror theme */
-  .CodeMirror{height:100%;background:#040404;color:#D4D4D4;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:10px;line-height:17.7px}
-  .CodeMirror-gutters{background:#040404;border-right:1px solid #1b1f24;min-width:44px}
-  .CodeMirror-linenumber{color:#808080;min-width:38px;padding:0 5px 0 3px;text-align:right}
+  .CodeMirror{height:100%;background:#040404;color:#D4D4D4;font-family:Roboto,'Roboto Mono',system-ui,-apple-system,'Segoe UI',sans-serif;font-weight:400;font-size:15px;line-height:17.7px;letter-spacing:0}
+  .CodeMirror-gutters{background:#040404;border-right:1px solid #171717;min-width:43px}
+  .CodeMirror-linenumber{color:#808080;min-width:38px;padding:0 5px 0 2px;text-align:right;font-size:15px}
   .CodeMirror-cursor{border-left:2px solid #fff}
   .CodeMirror-selected{background:#264f78 !important}
-  .ed-root .CodeMirror .cm-keyword,.ed-root .CodeMirror .cm-operator.cm-keyword{color:#7BA7D7}
-  .ed-root .CodeMirror .cm-string,.ed-root .CodeMirror .cm-string-2,.ed-root .CodeMirror .cm-comment,.ed-root .CodeMirror .cm-quote{color:#7FB77E}
-  .ed-root .CodeMirror .cm-def,.ed-root .CodeMirror .cm-variable,.ed-root .CodeMirror .cm-variable-2,.ed-root .CodeMirror .cm-variable-3,.ed-root .CodeMirror .cm-property,.ed-root .CodeMirror .cm-attribute{color:#D4D4D4}
+  .ed-root .CodeMirror .cm-keyword,.ed-root .CodeMirror .cm-operator.cm-keyword{color:#569CD6}
+  .ed-root .CodeMirror .cm-string,.ed-root .CodeMirror .cm-string-2{color:#CE9178}
+  .ed-root .CodeMirror .cm-comment,.ed-root .CodeMirror .cm-quote{color:#6A9955}
   .ed-root .CodeMirror .cm-number,.ed-root .CodeMirror .cm-atom{color:#D4D4D4}
-  .ed-root .CodeMirror .cm-tag,.ed-root .CodeMirror .cm-builtin{color:#7BA7D7}
-  .ed-root .CodeMirror .cm-meta{color:#7FB77E}
+  .ed-root .CodeMirror .cm-def{color:#D4D4D4}
+  .ed-root .CodeMirror .cm-variable,.ed-root .CodeMirror .cm-variable-2,.ed-root .CodeMirror .cm-variable-3,.ed-root .CodeMirror .cm-property,.ed-root .CodeMirror .cm-attribute,.ed-root .CodeMirror .cm-builtin,.ed-root .CodeMirror .cm-tag,.ed-root .CodeMirror .cm-operator{color:#D4D4D4}
+  .ed-root .CodeMirror .cm-meta{color:#6A9955}
   .ed-root .CodeMirror .cm-error{color:#ff8f8f;border-bottom:1px dotted #ff8f8f}
   .ed-root .CodeMirror .CodeMirror-activeline-background{background:rgba(255,255,255,.035)}
   .ed-root .CodeMirror .CodeMirror-linebackground{background:transparent}
@@ -287,6 +288,7 @@
         if (t && t.content !== d.content) t.content = d.content;
       });
     }
+    try { if (!document.getElementById('edMonoFont')) { const fl = document.createElement('link'); fl.id = 'edMonoFont'; fl.rel = 'stylesheet'; fl.href = 'https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&family=Roboto+Mono:wght@400&display=swap'; document.head.appendChild(fl); } } catch (e) {}
     await loadMode(tabs[0].lang);
 
     const cm = window.CodeMirror ? window.CodeMirror(host, {
