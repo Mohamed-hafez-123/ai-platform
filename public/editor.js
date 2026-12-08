@@ -278,6 +278,7 @@
        والفراغ تحته 35px · ومساحة الكود كحلي #070916 مش أسود فحمة. */
     .ed-mtop{display:flex;align-items:center;gap:10px;padding:0 12px;height:66px;box-sizing:border-box;background:#12122A;border-bottom:1px solid var(--ed-line)}
     .ed-mic{width:34px;height:34px;display:grid;place-items:center;background:none;border:0;color:#C9C4DC;border-radius:9px;cursor:pointer}
+    .ed-mic.acc{color:#A78BFA}
     .ed-mic svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
     .ed-mlogo{width:28px;height:28px;display:grid;place-items:center;color:#A78BFA}
     .ed-mlogo svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
@@ -288,14 +289,17 @@
     .ed-mpillrow{display:flex;align-items:flex-end;gap:8px;padding:0 12px;height:40px;box-sizing:border-box;background:#12122A}
     .ed-mtab{display:flex;align-items:center;gap:8px;height:34px;box-sizing:border-box;background:#070916;border:1px solid var(--ed-acc);border-bottom:0;border-radius:11px 11px 0 0;padding:0 10px;font:700 13px system-ui,sans-serif;color:#fff;direction:ltr;max-width:58vw;box-shadow:0 -2px 0 var(--ed-acc) inset}
     .ed-mtab b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}
-    .ed-mx{background:none;border:0;color:#C4B5FD;font-size:16px;line-height:1;padding:0 2px;cursor:pointer}
+    .ed-mx{background:none;border:0;color:#A78BFA;font-size:16px;line-height:1;padding:0 2px;cursor:pointer}
     .ed-mplus{width:30px;height:30px;background:none;border:0;color:#C9C4DC;font-size:20px;cursor:pointer}
     .ed-mpillrow .sp{margin-inline-start:auto}
     .ed-mlang{display:flex;align-items:center;gap:6px;background:rgba(139,92,246,.12);border:1px solid rgba(139,92,246,.42);border-radius:999px;padding:7px 12px;color:#EDE9FE;font:600 12.5px system-ui,sans-serif;cursor:pointer}
     .ed-mbot{display:flex;align-items:center;justify-content:space-between;gap:2px;position:fixed;left:10px;right:10px;bottom:35px;height:73px;box-sizing:border-box;z-index:6;background:var(--ed-panel2);border:1px solid var(--ed-line2);border-radius:999px;padding:8px 10px;box-shadow:0 10px 30px rgba(0,0,0,.55)}
-    .ed-mbot>button{display:flex;flex-direction:column;align-items:center;gap:3px;background:none;border:0;color:#B9B3CE;font:10.5px system-ui,sans-serif;padding:4px 6px;border-radius:10px;cursor:pointer}
+    /* الشريط السفلي: أيقونات بنفسجية + فواصل رأسية رفيعة بين العناصر */
+    .ed-mbot>button{display:flex;flex-direction:column;align-items:center;gap:3px;background:none;border:0;border-inline-end:1px solid rgba(255,255,255,.09);color:#A78BFA;font:10.5px system-ui,sans-serif;padding:4px 6px;border-radius:10px;cursor:pointer;flex:1}
+    .ed-mbot>button:last-child{border-inline-end:0}
+    .ed-mbot>button.ed-mrun{border-inline-end:0;flex:0 0 auto}
     .ed-mbot svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
-    .ed-mbot .ed-mrun{width:56px;height:56px;border-radius:50%;background:linear-gradient(180deg,#A78BFA,#7C3AED);color:#fff;justify-content:center;box-shadow:0 8px 22px rgba(124,58,237,.55);margin-top:-18px}
+    .ed-mbot .ed-mrun{width:56px;height:56px;border-radius:50%;background:#5F17F4;color:#fff;justify-content:center;box-shadow:none;margin-top:-18px}
     .ed-mbot .ed-mrun svg{width:24px;height:24px;fill:currentColor;stroke:none}
     /* شاشة النتيجة */
     .ed-console .ed-mtitle{display:block;font:700 17px system-ui,sans-serif;color:#fff;margin-inline-start:4px}
@@ -313,7 +317,7 @@
     .ed-console:not(.gfx) .ed-con-out .note{color:#67F042}
     .ed-console:not(.gfx) .ed-con-out .in{color:#3F558E}
     .ed-console:not(.gfx) .ed-mfin{color:#67F042}
-    .ed-mcard{display:flex;align-items:center;gap:10px;margin:10px 12px 0;padding:12px;border:1px solid #1E2F5B;border-bottom-color:#373C53;border-radius:12px;background:#02050E;white-space:nowrap}
+    .ed-mcard{display:flex;align-items:center;gap:10px;margin:10px 12px 0;padding:12px;border:1px solid rgba(139,92,246,.55);border-bottom-color:#373C53;border-radius:12px;background:#02050E;white-space:nowrap}
     .ed-mcard .ed-mct{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
     .ed-mcard .ed-ms{flex:0 0 auto}
     .ed-mcard .ed-mok{width:24px;height:24px;border-radius:50%;background:#67F042;color:#04210F;display:grid;place-items:center;font:800 14px system-ui;flex:0 0 24px}
@@ -326,7 +330,9 @@
     .ed-mfin .ed-cur{display:inline-block;width:8px;height:15px;background:#C9CCD6;vertical-align:-2px}
     @keyframes edblink{50%{opacity:0}}
     .ed-mresbar{display:flex;gap:0;margin:0 12px 16px;padding:0;border:1px solid #1E2F5B;border-radius:999px;background:#03060F;overflow:hidden}
-    .ed-mresbar>button{flex:1;display:flex;align-items:center;justify-content:center;gap:7px;background:none;border:0;border-inline-end:1px solid var(--ed-line2);border-radius:0;color:#EDE9FE;font:600 12.5px system-ui,sans-serif;padding:13px 6px;cursor:pointer}
+    .ed-mresbar>button{flex:1;display:flex;align-items:center;justify-content:center;gap:7px;background:none;border:0;border-inline-end:1px solid rgba(255,255,255,.16);border-radius:0;color:#EDE9FE;font:600 12.5px system-ui,sans-serif;padding:13px 6px;cursor:pointer}
+    .ed-mresbar>button svg{width:17px;height:17px;fill:none;stroke:#A78BFA;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+    .ed-mresbar>button>span{color:#A78BFA;font-size:15px}
     .ed-mresbar>button:last-child{border-inline-end:0}
     .ed-console.gfx .ed-mcard,.ed-console.gfx .ed-mresbar,.ed-console.gfx #edOut,.ed-console.gfx .ed-status,.ed-console.gfx .ed-empty,.ed-console.gfx .ed-mfin{display:none}
     .ed-console.gfx .ed-con-out{flex:1}
@@ -523,18 +529,18 @@
       '</div>' +
       '<div class="ed-mtop">' +
       '<button type="button" class="ed-mic" data-a="more" aria-label="القايمة"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>' +
-      '<span class="ed-mlogo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 7 4.5 12 9 17"/><path d="M15 7l4.5 5-4.5 5"/></svg></span>' +
+      '<span class="ed-mlogo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 7 4 12l4.5 5"/><path d="M15.5 7 20 12l-4.5 5"/><path d="M13.6 5.5 10.4 18.5"/></svg></span>' +
       '<span class="ed-mbrand"><b>Mansati</b><i>Smart AI Platform</i></span>' +
       '<span class="sp"></span>' +
-      '<button type="button" class="ed-mic" data-a="find" aria-label="بحث"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.6-3.6"/></svg></button>' +
-      '<button type="button" class="ed-mic" data-a="files" aria-label="الملفات"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7.5A2.5 2.5 0 0 1 5.5 5h3.2c.6 0 1.2.2 1.6.6L12 7h6.5A2.5 2.5 0 0 1 21 9.5v7A2.5 2.5 0 0 1 18.5 19h-13A2.5 2.5 0 0 1 3 16.5z"/></svg></button>' +
+      '<button type="button" class="ed-mic acc" data-a="find" aria-label="بحث"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.6-3.6"/></svg></button>' +
+      '<button type="button" class="ed-mic acc" data-a="files" aria-label="الملفات"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7.5A2.5 2.5 0 0 1 5.5 5h3.2c.6 0 1.2.2 1.6.6L12 7h6.5A2.5 2.5 0 0 1 21 9.5v7A2.5 2.5 0 0 1 18.5 19h-13A2.5 2.5 0 0 1 3 16.5z"/></svg></button>' +
       '<button type="button" class="ed-mic" data-a="more" aria-label="المزيد"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="5" r="1.6" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.6" fill="currentColor" stroke="none"/><circle cx="12" cy="19" r="1.6" fill="currentColor" stroke="none"/></svg></button>' +
       '</div>' +
       '<div class="ed-mpillrow">' +
-      '<span class="ed-mtab"><span class="fi" id="edMTabDot"></span><b id="edMTabName">main.py</b><button type="button" class="ed-mx" data-a="closetab" aria-label="اقفل الملف">×</button></span>' +
+      '<span class="ed-mtab"><span class="fi" id="edMTabDot"><svg viewBox="0 0 24 24" aria-hidden="true" style="width:16px;height:16px;display:block"><path fill="#3776AB" d="M11.9 2.2c-1.9 0-3.3.3-3.3 2.3v1.9h5v.9H6.5C4.5 7.3 3.8 8.9 3.8 10.8s.7 3.4 2.7 3.4h1.5v-2.2c0-1.9 1.2-3 3.1-3h3.2c1.6 0 2.7-1 2.7-2.7V4.5c0-1.4-1.7-2.3-3.6-2.3z"/><path fill="#FFD43B" d="M12.1 21.8c1.9 0 3.3-.3 3.3-2.3v-1.9h-5v-.9h7.1c2 0 2.7-1.6 2.7-3.5s-.7-3.4-2.7-3.4h-1.5v2.2c0 1.9-1.2 3-3.1 3H9.7c-1.6 0-2.7 1-2.7 2.7v1.8c0 1.4 1.7 2.3 3.6 2.3z"/></svg></span><b id="edMTabName">main.py</b><button type="button" class="ed-mx" data-a="closetab" aria-label="اقفل الملف">×</button></span>' +
       '<button type="button" class="ed-mplus" data-a="newtab" aria-label="ملف جديد">+</button>' +
       '<span class="sp"></span>' +
-      '<button type="button" class="ed-mlang" data-a="lang" aria-label="اللغة"><span id="edMLang">Python</span><svg viewBox="0 0 24 24" aria-hidden="true" style="width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:2"><path d="M6 9l6 6 6-6"/></svg></button>' +
+      '<button type="button" class="ed-mlang" data-a="lang" aria-label="اللغة"><span class="fi" id="edMLangIco"><svg viewBox="0 0 24 24" aria-hidden="true" style="width:16px;height:16px;display:block"><path fill="#3776AB" d="M11.9 2.2c-1.9 0-3.3.3-3.3 2.3v1.9h5v.9H6.5C4.5 7.3 3.8 8.9 3.8 10.8s.7 3.4 2.7 3.4h1.5v-2.2c0-1.9 1.2-3 3.1-3h3.2c1.6 0 2.7-1 2.7-2.7V4.5c0-1.4-1.7-2.3-3.6-2.3z"/><path fill="#FFD43B" d="M12.1 21.8c1.9 0 3.3-.3 3.3-2.3v-1.9h-5v-.9h7.1c2 0 2.7-1.6 2.7-3.5s-.7-3.4-2.7-3.4h-1.5v2.2c0 1.9-1.2 3-3.1 3H9.7c-1.6 0-2.7 1-2.7 2.7v1.8c0 1.4 1.7 2.3 3.6 2.3z"/></svg></span><span id="edMLang">Python</span><svg viewBox="0 0 24 24" aria-hidden="true" style="width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:2"><path d="M6 9l6 6 6-6"/></svg></button>' +
       '</div>' +
       '<div class="ed-work">' +
       '<div class="ed-rail">' +
@@ -575,8 +581,8 @@
       '<div class="ed-con-out" id="edOut"></div>' +
       '<div class="ed-mresbar" id="edMResBar">' +
       '<button type="button" data-a="run"><span>↻</span>Run Again</button>' +
-      '<button type="button" data-a="save"><span>▣</span>Save</button>' +
-      '<button type="button" data-a="mshare"><span>↗</span>Share</button>' +
+      '<button type="button" data-a="save"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h11l3 3v13H5z"/><path d="M8 4v5h8V4"/><rect x="8" y="13" width="8" height="6" rx="1"/></svg>Save</button>' +
+      '<button type="button" data-a="mshare"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="17.5" cy="6" r="2.5"/><circle cx="6.5" cy="12" r="2.5"/><circle cx="17.5" cy="18" r="2.5"/><path d="M8.7 10.8 15.3 7.2M8.7 13.2l6.6 3.6"/></svg>Share</button>' +
       '</div>' +
       '</div>' +
       '</div>' +
@@ -588,7 +594,7 @@
       '<button type="button" data-a="files"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7.5A2.5 2.5 0 0 1 5.5 5h3.2c.6 0 1.2.2 1.6.6L12 7h6.5A2.5 2.5 0 0 1 21 9.5v7A2.5 2.5 0 0 1 18.5 19h-13A2.5 2.5 0 0 1 3 16.5z"/></svg><span>Files</span></button>' +
       '<button type="button" data-a="mkeys"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="6" width="19" height="12" rx="2.5"/><path d="M6 10h.01M9.5 10h.01M13 10h.01M16.5 10h.01M6 14h.01M18 14h.01M9 14h6"/></svg><span>Keyboard</span></button>' +
       '<button type="button" class="ed-mrun" data-a="run" aria-label="تشغيل"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5l11 7-11 7z"/></svg></button>' +
-      '<button type="button" data-a="debug"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v2M8 8l-2-2M16 8l2-2M4 13h3M17 13h3M6 19l2-2M18 19l-2-2"/><rect x="8" y="8" width="8" height="9" rx="4"/></svg><span>Debug</span></button>' +
+      '<button type="button" data-a="debug"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 8.5a3.5 3.5 0 0 1 7 0v4a3.5 3.5 0 0 1-7 0z"/><path d="M12 5.2V3.4M9.2 6.4 7.8 5M14.8 6.4 16.2 5M8.5 10H5.5M15.5 10h3M8.7 13.5 6 15M15.3 13.5 18 15M9.5 16.2 7.8 18.2M14.5 16.2l1.7 2"/></svg><span>Debug</span></button>' +
       '<button type="button" data-a="prefs"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.6v2.3M12 19.1v2.3M4.3 7.6l2 1.2M17.7 15.2l2 1.2M4.3 16.4l2-1.2M17.7 8.8l2-1.2"/></svg><span>Settings</span></button>' +
       '</div>' +
       '<div class="ed-keys" id="edKeys"></div>' +
