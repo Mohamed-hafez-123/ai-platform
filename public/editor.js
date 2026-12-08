@@ -1101,7 +1101,7 @@
         '<input id="edVisPrompt" value="حوّل الصورة دي لكود HTML وCSS مطابق للشكل. اكتب الكود بس." style="width:100%;box-sizing:border-box;padding:8px;border-radius:8px;border:1px solid #2b3d4d;background:#0f1a22;color:#E9EDF2;margin-bottom:8px">' +
         '<button type="button" class="genbtn" id="edVisGo">حوّلها</button> ' +
         '<button type="button" class="genbtn" id="edVisClose">إغلاق</button>' +
-        '<div id="edVisOut" style="margin-top:8px;white-space:pre-wrap;line-height:1.7;unicode-bidi:plaintext;text-align:start;max-height:40vh;overflow:auto"></div>';
+        '<div id="edVisOut" style="margin-top:8px;white-space:pre-wrap;line-height:1.7;unicode-bidi:plaintext;text-align:start;max-height:32vh;overflow:auto"></div>';
       root.appendChild(box);
       const vo = box.querySelector('#edVisOut');
       box.querySelector('#edVisClose').onclick = function () { box.remove(); };
@@ -1146,7 +1146,8 @@
             say('اتحط رد الصورة في المحرر (' + code.split('\n').length + ' سطر).');
           };
           const wrap = document.createElement('div');
-          wrap.style.marginTop = '8px';
+          // الزرار يلزق في آخر البانل: الرد الطويل ميزوّقوش تحت الشاشة
+          wrap.style.cssText = 'position:sticky;bottom:-10px;margin-top:8px;padding:8px 0 2px;background:#1d2b36';
           wrap.appendChild(put);
           box.appendChild(wrap);
         } catch (e) {
