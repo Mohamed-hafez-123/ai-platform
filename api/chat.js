@@ -10,7 +10,10 @@ import { kbSearch, kbIngest, englishTopic, newsSearch } from './_kb.js';
 // The relevance check lives in this file so the API never depends on an export that might not be
 // deployed yet. An item counts as evidence only if it shares a real term with the question.
 const normW = w => String(w).replace(/[\u064b-\u0652]/g, '').replace(/[\u0623\u0625\u0622]/g, '\u0627').replace(/\u0629/g, '\u0647').replace(/\u0649/g, '\u064a').toLowerCase();
-const relTerms = q => String(q).replace(/[?!.,:;\"'()\u060c\u061b]/g, ' ').split(/\s+/).filter(w => w.length >= 3).map(normW);
+const LATIN_STOP = new Set(['latest','version','versions','release','releases','current','newest','update','updates','download','downloads','official','guide','about','using','based','report','reports','news','paper','papers','study','article','documentation','docs','what','which','best','top','price','prices','rate','rates','info','information','how','when','where','more','most','free','online','site','website']);
+// الكلمات اللاتينية العامة دي مش بتحدد موضوع، وكانت بتخلي أي ورقة فيها كلمة version تتحسب مصدر
+// لسؤال عن أحدث إصدار من Node.js.
+const relTerms = q => String(q).replace(/[?!.,:;\"'()\u060c\u061b]/g, ' ').split(/\s+/).filter(w => w.length >= 3).map(normW).filter(t => !LATIN_STOP.has(t));
 const escRe = t => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 // كلمة لاتينية لازم تتطابق ككلمة كاملة وب٤ حروف على الأقل: «node» كانت بتطابق «nodes» في ورقة
 // بحثية عن حاجة تانية خالص، فكانت بتتحسب مصدر لسؤال عن Node.js.
@@ -171,7 +174,7 @@ export default async function handler(req, res) {
         // match at least two of them, so "مين رئيس مصر الحالي؟" stops pulling "النادي الأهلي (مصر)".
         const need = terms.length >= 3 ? 2 : 1;
         const strong = hits.filter(h => {
-          if (h.src === 'arxiv' || h.src === 'rss') return true;
+          if (h.src === 'rss') return true;
           const key = topicKey(h.title);
           return terms.filter(w => key.includes(w)).length >= need;
         });
