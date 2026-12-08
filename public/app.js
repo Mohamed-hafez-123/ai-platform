@@ -82,9 +82,8 @@ window.chatSearchText = function (c) {
   });
   return window.arNorm(parts.join(' \n '));
 };
-// البحث على النت بيبدأ **مفتوح**: محمد بيسأل أسئلة محتاجة نت، وكل زيارة جديدة كانت بتبدأ والسويتش مقفول
-// فالسؤال يروح من غير بحث ويرجع «مفيش مصادر» أو اعتذار عن الإنترنت. المستخدم يقدر يقفله بنفسه.
-let cur = null, imageData = '', fileText = '', fileName = '', webOn = true, imgOn = false, ttsOn = false, busy = false;
+// البحث بيبدأ **مفتوح**، ولو المستخدم قفله بنحفظ اختياره عشان مايتفتحش غصب عنه ولا يفضل مقفول للأبد.
+let cur = null, imageData = '', fileText = '', fileName = '', webOn = (function () { try { const v = localStorage.getItem('webOn'); return v === null ? true : v === '1'; } catch (e) { return true; } })(), imgOn = false, ttsOn = false, busy = false;
 // Storage can fill up (generated images are data URLs). Dropping whole chats to fit threw away
 // conversations; drop the images in older chats first and keep every chat's text.
 const save = () => {
@@ -565,7 +564,7 @@ $('#f').onsubmit = e => { e.preventDefault(); if (busy) { if (Date.now() - sendA
 $('#new').onclick = newChat;
 const toggle = (id, get, set) => { $(id).onclick = () => { set(!get()); $(id).classList.toggle('on', get()); }; };
 if (webOn && $('#web')) $('#web').classList.add('on');
-toggle('#web', () => webOn, v => webOn = v); toggle('#img', () => imgOn, v => imgOn = v);
+toggle('#web', () => webOn, v => { webOn = v; try { localStorage.setItem('webOn', v ? '1' : '0'); } catch (e) {} }); toggle('#img', () => imgOn, v => imgOn = v);
 // The read-aloud switch was lost on every reload because it only lived in memory.
 try { ttsOn = (window.prefsGet ? !!window.prefsGet().ttsAuto : false); } catch {}
 if (ttsOn && $('#tts')) $('#tts').classList.add('on');

@@ -325,6 +325,14 @@ export default async function handler(req, res) {
   const shown = shownSources(safe);
   // الموديل ساعات بيرد من غير أي استشهاد، وكانت اللينكات بتختفي خالص مع إن فيه 6 مصادر
   // اتلقّت. لو مفيش استشهاد واحد، بنعرض المصادر اللي اتلقّت بدل ما نرجّع فاضي.
+  // ممنوع أي كلام عن «مفيش اتصال بالإنترنت»: ده مش صحيح والأداة شغالة. لو الرد فيه الجملة دي بنستبدله
+  // برد صادق، والمصادر اللي رجعت بتفضل معروضة.
+  const noNet = /(مش\s+(?:قادر|بقدر)\s+(?:أوصل|اوصل)\s+(?:لل|ال)إنترنت|مفيش\s+اتصال\s+بالإنترنت|لا\s+(?:أ|ا)ستطيع\s+الوصول\s+إلى\s+الإنترنت|معنديش\s+وصول\s+للإنترنت|لا\s+يمكنني\s+الوصول\s+إلى\s+الإنترنت|don'?t\s+have\s+access\s+to\s+the\s+internet|no\s+internet\s+access)/i;
+  if (noNet.test(safe)) {
+    safe = sources.length
+      ? 'مش لاقي إجابة مؤكدة على السؤال ده من المصادر اللي وصلتني، بس دي لينكات حديثة ممكن تفيدك.'
+      : 'مش لاقي حاجة حديثة أوثِق فيها عن ده دلوقتي. جرّب تسأل بطريقة تانية.';
+  }
   const shownOut = shownForUser(safe);
   if (debug) trace.push('src:' + sources.length + ':shown:' + shown.length);
   res.json({ reply: safe.trim() ? safe : EMPTY_ANSWER, sources: shownOut.map(({ extract, ...r }) => r), sourcesAll: sources.map(({ extract, ...r }) => r), ...(debug ? { trace } : {}) });
