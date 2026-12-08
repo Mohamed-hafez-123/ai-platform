@@ -138,7 +138,20 @@ export default async function handler(req, res) {
           return terms.filter(w => key.includes(w)).length >= need;
         });
         hits = strong;
-        if (!hits.length) trace.push('sources:dropped-irrelevant');
+        if (!hits.length) {
+          trace.push('sources:dropped-irrelevant');
+          // Measured: an Arabic question about an English product («ابحث عن أحدث إصدار Node.js»)
+          // matches KB hits whose titles share no Arabic term, so every hit is dropped and the
+          // reply ends up with no sources at all. Retry the encyclopaedia entity search and keep a
+          // page whose title carries the question's own Latin name.
+          try {
+            const pages = (await searchPages({ goal: q, raw: q, searchRich })).pages || [];
+            const latin = (q.match(/[A-Za-z][A-Za-z0-9.+#-]{1,}/g) || []).map(t => t.toLowerCase().replace(/[.]+$/, ''));
+            const rescued = pages.map(o => ({ title: o.title, text: o.extract, body: o.extract, url: o.url, published: null, reliability: 3, score: 0.5, src: 'wikipedia' }))
+              .filter(h => { const key = topicKey(h.title); return latin.some(t => t.length >= 2 && key.includes(t)) || terms.filter(w => key.includes(w)).length >= need; });
+            if (rescued.length) { hits = rescued; trace.push('sources:rescued-latin'); }
+          } catch (e) { try { trace.push('rescue-fail:' + String(e.message || e).slice(0, 40)); } catch {} }
+        }
       }
     }
     // One entry per document for display (chunks of the same article collapse), full evidence in the prompt.
@@ -177,6 +190,11 @@ export default async function handler(req, res) {
       sources = [];
       hits = [];
       msgs = [{ role: 'system', content: 'السؤال بيطلب رقم حالي (سعر أو قيمة النهاردة)، ومفيش أي رقم محدّث من مصدر حي. لازم تقول بصراحة في أول سطر إنك مش لاقي رقم محدّث دلوقتي، وتوجّه المستخدم لمصدر حي (بنك أو البنك المركزي). ممنوع تمامًا تخترع رقم، وممنوع تعتمد على ذاكرتك في سعر متغيّر، وممنوع تذكر أي مصادر أو روابط.' }, ...msgs];
+    }
+    // The model used to answer a search request with «مش قادر أوصل بالإنترنت», which is false and
+    // embarrassing: the platform does search, the query just came back empty. Say that instead.
+    if (!sources.length && !(wantsNumber && !evidenceNumbers)) {
+      msgs = [{ role: 'system', content: 'البحث في المنصة اشتغل فعلًا على السؤال ده، بس مجابش نتايج موثوقة. ممنوع تمامًا تقول إنك مش بتوصل بالإنترنت أو إنك مش قادر تبحث أو إنك نموذج نصي مش متصل — الكلام ده غلط. قول بصراحة إنك مجبتش نتايج دلوقتي، واقترح إنه يعيد المحاولة بعد شوية أو يصيغ السؤال أوضح. لو عندك إجابة من معرفتك العامة قولها وبيّن إنها مش من بحث لحظي وممكن تكون قديمة، وممنوع أي لينكات أو مصادر مخترعة.' }, ...msgs];
     }
     if (sources.length) {
       const ctx = hits.map((h, i) => `[${i + 1}] ${h.title} — ${h.src || 'مصدر'}${h.published ? '، ' + h.published : ''}، موثوقية: ${REL[h.reliability] || 'مرجع'}\n${String(h.body || '').slice(0, 1200)}\n${h.url || ''}`).join('\n\n');
