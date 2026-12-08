@@ -158,12 +158,12 @@
         try {
           const r = await askAI(q, true, function (t) {
             if (!t) return;
-            $('#rsOut').innerHTML = '<div style="white-space:pre-wrap;font-size:13px;line-height:1.8">' + esc(cleanCites(t, [])) + '</div>';
+            $('#rsOut').innerHTML = '<div style="white-space:pre-wrap;font-size:13px;line-height:1.8">' + mdLite(cleanCites(t, [])) + '</div>';
             say('#rsMsg', 'بيكتب الموجز…');
           });
           sources = realSources(r.sources.length ? r.sources : r.checked);
           brief = cleanCites(r.reply, sources);
-          $('#rsOut').innerHTML = '<div style="white-space:pre-wrap;font-size:13px;line-height:1.8">' + esc(brief) + '</div>';
+          $('#rsOut').innerHTML = '<div style="white-space:pre-wrap;font-size:13px;line-height:1.8">' + mdLite(brief) + '</div>';
           say('#rsMsg', paintSources('#rsSrc', r));
         } catch (e) {
           // السبب الحقيقي (حد يومي/خدمة مشغولة) بيظهر زي ما هو بدل ما نقول «جرّب تاني».
@@ -248,7 +248,7 @@
         say('#pdSum', 'بيلخّص…');
         try {
           const j = await post('/api/reply', { mode: 'summarize', question: 'لخّص المستند', answer: text.slice(0, 8000) });
-          say('#pdSum', String(j.reply || j.text || ''));
+          say('#pdSum', ''); var pdS = $('#pdSum'); if (pdS) pdS.innerHTML = mdLite(String(j.reply || j.text || ''));
         } catch (e) {
           say('#pdSum', LIVE);
         }
@@ -294,10 +294,10 @@
         try {
           const r = await askAI(q + '\nجاوب باختصار (٥–٨ أسطر) واذكر رقم المصدر [1] [2] بعد كل معلومة.', true, function (t) {
             if (!t) return;
-            $('#wrOut').innerHTML = '<div style="white-space:pre-wrap;font-size:13px;line-height:1.8">' + esc(cleanCites(t, [])) + '</div>';
+            $('#wrOut').innerHTML = '<div style="white-space:pre-wrap;font-size:13px;line-height:1.8">' + mdLite(cleanCites(t, [])) + '</div>';
             say('#wrMsg', 'بيكتب…');
           });
-          $('#wrOut').innerHTML = '<div style="white-space:pre-wrap;font-size:13px;line-height:1.8">' + esc(cleanCites(r.reply, r.sources)) + '</div>';
+          $('#wrOut').innerHTML = '<div style="white-space:pre-wrap;font-size:13px;line-height:1.8">' + mdLite(cleanCites(r.reply, r.sources)) + '</div>';
           const msg = paintSources('#wrSrc', r);
           hist = [q].concat(hist.filter(function (x) { return x !== q; })).slice(0, 20);
           store.set(KEY, hist);
@@ -445,7 +445,7 @@
         if (fmt) parts.push('شكل المخرَج: ' + fmt + '.');
         parts.push('اكتب بالعربي الفصيح المبسّط، ولو المعلومة مش متأكد منها قول كده.');
         cur = parts.join('\n');
-        $('#psOut').innerHTML = '<div style="white-space:pre-wrap;font-size:13px;line-height:1.9">' + esc(cur) + '</div>';
+        $('#psOut').innerHTML = '<div style="white-space:pre-wrap;font-size:13px;line-height:1.9">' + mdLite(cur) + '</div>';
         const checks = [
           ['حدّدت الدور', !!role], ['حدّدت المهمة', !!task], ['فيه سياق', !!ctx],
           ['فيه قيود', !!cons], ['حدّدت شكل المخرَج', !!fmt],
@@ -468,7 +468,7 @@
             '<button type="button" class="ghost" data-pd="' + i + '" style="width:auto">✕</button></div>';
         }).join('');
         l.querySelectorAll('[data-pl]').forEach(function (b) {
-          b.onclick = function () { cur = store.get(KEY, [])[Number(b.getAttribute('data-pl'))].text; $('#psOut').innerHTML = '<div style="white-space:pre-wrap;font-size:13px;line-height:1.9">' + esc(cur) + '</div>'; };
+          b.onclick = function () { cur = store.get(KEY, [])[Number(b.getAttribute('data-pl'))].text; $('#psOut').innerHTML = '<div style="white-space:pre-wrap;font-size:13px;line-height:1.9">' + mdLite(cur) + '</div>'; };
         });
         l.querySelectorAll('[data-pd]').forEach(function (b) {
           b.onclick = function () { const l2 = store.get(KEY, []); l2.splice(Number(b.getAttribute('data-pd')), 1); store.set(KEY, l2); paintList(); };
@@ -526,7 +526,7 @@
         const n = Math.max(2, Math.min(12, Number(val('#fsN')) || 5));
         const picked = scored.slice().sort(function (a, b) { return b.sc - a.sc; }).slice(0, n).sort(function (a, b) { return a.i - b.i; });
         out = picked.map(function (p) { return '• ' + p.s; }).join('\n');
-        $('#fsOut').innerHTML = '<div style="white-space:pre-wrap;font-size:13px;line-height:1.9">' + esc(out) + '</div>';
+        $('#fsOut').innerHTML = '<div style="white-space:pre-wrap;font-size:13px;line-height:1.9">' + mdLite(out) + '</div>';
         const words = text.split(/\s+/).filter(Boolean).length;
         const kept = picked.reduce(function (a, p) { return a + p.s.split(/\s+/).length; }, 0);
         say('#fsStat', words.toLocaleString('en-US') + ' كلمة في الأصل · الملخّص ' + kept + ' كلمة · اختصار ' + Math.max(1, Math.round((1 - kept / words) * 100)) + '% · ' + sents.length + ' جملة');

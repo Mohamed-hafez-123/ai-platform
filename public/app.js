@@ -1,5 +1,20 @@
 const $ = s => document.querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+// نص الموديل بييجي ماركداون: العناوين والخط العريض والقوايم والكود بتتحول لعرض حقيقي،
+// عشان المستخدم مايشوفش ### أو ** خام. المدخل بيمر على esc الأول فمفيش HTML من بره.
+function mdLite(t) {
+  let s = esc(t);
+  s = s.replace(/```[a-zA-Z]*\n?([\s\S]*?)```/g, function (m, c) {
+    return '\n<code style="display:block;background:rgba(139,92,246,.12);padding:8px;border-radius:8px;white-space:pre-wrap;direction:ltr;text-align:left;font-size:12px">' + c.replace(/\n$/, '') + '</code>\n';
+  });
+  s = s.replace(/`([^`\n]+)`/g, '<code style="background:rgba(139,92,246,.12);padding:1px 4px;border-radius:4px;font-size:12px">$1</code>');
+  s = s.replace(/^[ \t]*#{1,6}[ \t]*(.+)$/gm, '<b style="display:block;font-size:13.5px;margin:7px 0 2px">$1</b>');
+  s = s.replace(/\*\*([^*\n]+)\*\*/g, '<b>$1</b>');
+  s = s.replace(/__([^_\n]+)__/g, '<b>$1</b>');
+  s = s.replace(/^[ \t]*[*\u2022-][ \t]+/gm, '• ');
+  s = s.replace(/^[ \t]*---+[ \t]*$/gm, '');
+  return s;
+}
 const SUGGEST = ['اشرحلي الذكاء الاصطناعي ببساطة', 'اكتب كود بايثون لحساب المتوسط', 'لخّص لي ملف PDF بعد ما أرفعه', 'ما هي عاصمة اليابان؟ (مع بحث)'];
 // Stable per-device id: a guest's daily limit should follow the device, not a carrier IP that
 // many people share (CGNAT). Sent as X-Device on every /api/ call.
