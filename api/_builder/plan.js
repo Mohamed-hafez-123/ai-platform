@@ -39,16 +39,16 @@ const STACKS = {
 // so a plan can never ask for a step the engine cannot actually carry out.
 function baseSteps(kind) {
   const s = [
-    { id: 'scaffold', title: 'هيكل المشروع وملف التشغيل', files: ['package.json', 'index.html'], doneWhen: 'npm start يفتح صفحة' },
-    { id: 'ui', title: 'الواجهة الأساسية', files: ['index.html', 'style.css', 'app.js'], doneWhen: 'الصفحة بتعرض المحتوى على الموبايل' },
-    { id: 'logic', title: 'منطق الاستخدام الأساسي', files: ['app.js'], doneWhen: 'الوظيفة الأساسية بتشتغل من غير أخطاء في الكونسول' },
+    { id: 'scaffold', title: 'هيكل المشروع وملف التشغيل', files: ['package.json', 'index.html'], days: 1, doneWhen: 'npm start يفتح صفحة' },
+    { id: 'ui', title: 'الواجهة الأساسية', files: ['index.html', 'style.css', 'app.js'], days: 1, doneWhen: 'الصفحة بتعرض المحتوى على الموبايل' },
+    { id: 'logic', title: 'منطق الاستخدام الأساسي', files: ['app.js'], days: 2, doneWhen: 'الوظيفة الأساسية بتشتغل من غير أخطاء في الكونسول' },
   ];
-  if (kind === 'storefront') s.push({ id: 'cart', title: 'السلة وإتمام الطلب', files: ['cart.js'], doneWhen: 'إضافة منتج للسلة وحساب الإجمالي' });
-  if (kind === 'dashboard') s.push({ id: 'charts', title: 'الرسوم والتقارير', files: ['charts.js'], doneWhen: 'رسم بياني حقيقي من البيانات' });
-  if (kind === 'assistant') s.push({ id: 'chat', title: 'المحادثة والذاكرة', files: ['chat.js'], doneWhen: 'رسالة بترجع رد ويتخزن في التاريخ' });
-  if (kind === 'game') s.push({ id: 'play', title: 'اللعب والنقاط', files: ['game.js'], doneWhen: 'جولة كاملة بتخلص بنتيجة' });
-  s.push({ id: 'test', title: 'اختبار تلقائي', files: ['test.mjs'], doneWhen: 'npm test بيعدي' });
-  s.push({ id: 'readme', title: 'شرح التشغيل', files: ['README.md'], doneWhen: 'خطوات التشغيل مكتوبة وبتشتغل زي ما هي مكتوبة' });
+  if (kind === 'storefront') s.push({ id: 'cart', title: 'السلة وإتمام الطلب', files: ['cart.js'], days: 2, doneWhen: 'إضافة منتج للسلة وحساب الإجمالي' });
+  if (kind === 'dashboard') s.push({ id: 'charts', title: 'الرسوم والتقارير', files: ['charts.js'], days: 2, doneWhen: 'رسم بياني حقيقي من البيانات' });
+  if (kind === 'assistant') s.push({ id: 'chat', title: 'المحادثة والذاكرة', files: ['chat.js'], days: 2, doneWhen: 'رسالة بترجع رد ويتخزن في التاريخ' });
+  if (kind === 'game') s.push({ id: 'play', title: 'اللعب والنقاط', files: ['game.js'], days: 2, doneWhen: 'جولة كاملة بتخلص بنتيجة' });
+  s.push({ id: 'test', title: 'اختبار تلقائي', files: ['test.mjs'], days: 1, doneWhen: 'npm test بيعدي' });
+  s.push({ id: 'readme', title: 'شرح التشغيل', files: ['README.md'], days: 1, doneWhen: 'خطوات التشغيل مكتوبة وبتشتغل زي ما هي مكتوبة' });
   return s;
 }
 
@@ -71,6 +71,12 @@ export function plan(idea, opts = {}) {
     risks: kind === 'storefront' ? ['الدفع الحقيقي محتاج مزود مدفوع، فهيتعمل كتجربة بدون دفع'] : [],
     openQuestions: text.length < 25 ? ['إيه أهم حاجة في المشروع من وجهة نظرك؟'] : [],
     estimate: { files: steps.reduce((n, s) => n + s.files.length, 0), minutes: 3 + steps.length },
+    // الجدول الزمني: أيام لكل خطوة + الإجمالي. تقدير من حجم الخطوة، مش وعد بموعد.
+    timeline: {
+      totalDays: steps.reduce((n, s) => n + (Number(s.days) || 1), 0),
+      steps: steps.map((s, i) => ({ order: i + 1, title: s.title, days: Number(s.days) || 1 })),
+      note: 'ده تقدير بالأيام لخطوات الخطة نفسها، مش موعد تسليم.',
+    },
     // What this plan deliberately does NOT promise: it is a plan, not a build.
     honest: 'الخطة دي مقترح تنفيذ، مش دليل إن حاجة اشتغلت. كل خطوة بتتحسب منفذة لما يبقى ليها نتيجة فعلية.',
   };

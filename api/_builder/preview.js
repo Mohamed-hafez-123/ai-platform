@@ -22,6 +22,36 @@ export function normalizePath(ref, fromPath) {
   return out.join('/');
 }
 
+// خريطة الاعتماديات: مين بيستورد مين، وكل مرجع بيوصل لملف موجود ولا لأ. دوال خالصة بتتجرّب لوحدها.
+export function dependencyGraph(files) {
+  const list = Array.isArray(files) ? files : [];
+  const paths = new Set(list.map(f => String((f && f.path) || '')));
+  const edges = [];
+  const missing = [];
+  list.forEach(function (f) {
+    const from = String((f && f.path) || '');
+    const code = String((f && f.content) || '');
+    const refs = [];
+    const importRe = /(?:import\s+[^'"]*from\s*|import\s*|require\(\s*)['"]([^'"]+)['"]/g;
+    let m;
+    while ((m = importRe.exec(code))) refs.push({ ref: m[1], kind: 'import' });
+    const linkRe = /(?:src|href)\s*=\s*["']([^"']+)["']/g;
+    while ((m = linkRe.exec(code))) refs.push({ ref: m[1], kind: 'link' });
+    refs.forEach(function (r) {
+      const raw = String(r.ref || '');
+      if (!raw || /^(?:[a-z]+:|\/\/|#)/i.test(raw)) return;
+      const target = normalizePath(raw, from);
+      if (!target) return;
+      if (paths.has(target)) edges.push({ from: from, to: target, kind: r.kind });
+      else missing.push({ from: from, to: target, raw: raw });
+    });
+  });
+  const dependsOn = {};
+  list.forEach(f => { dependsOn[String(f.path)] = []; });
+  edges.forEach(e => { if (dependsOn[e.from]) dependsOn[e.from].push(e.to); });
+  return { files: list.length, edges: edges, missing: missing, dependsOn: dependsOn };
+}
+
 const esc = (s) => String(s).replace(/<\/script/gi, '<\\/script');
 const dataUrl = (path, content) => {
   const ext = (path.split('.').pop() || '').toLowerCase();

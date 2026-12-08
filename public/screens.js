@@ -85,6 +85,8 @@
     '<div id="pdresumeBox" class="facts" hidden></div>' +
     '<div id="pdregressBox" class="facts" hidden></div>' +
     '<div id="pdexpBox" class="facts" hidden></div>' +
+    '<div class="filerow"><button type="button" id="pddeps" class="ghost">🕸 خريطة الاعتماديات</button></div>' +
+    '<div id="pddepsBox" class="facts" hidden></div>' +
     '<button type="button" id="pdscaf" class="ghost" hidden>🧱 جهّز ملفات البداية</button>' +
     '<div class="sty-h" id="sec-api">مختبر الـAPI</div>' +
     '<div class="pbox"><b>ابعت طلب</b>'
@@ -762,7 +764,7 @@
     const pl = $('#pdplan');
     if (pl) {
       const st2 = (r.body.plan && r.body.plan.steps) || [];
-      pl.value = st2.map(function (x) { return x.doneWhen ? (x.title + ' — ' + x.doneWhen) : x.title; }).join('\n');
+      pl.value = st2.map(function (x) { var d = x.days ? (' · ' + x.days + ' يوم') : ''; return (x.doneWhen ? (x.title + ' — ' + x.doneWhen) : x.title) + d; }).join('\n');
       const pm2 = $('#pdplanMsg');
       if (pm2) pm2.textContent = (r.body.plan && r.body.plan.custom ? 'خطتك المحفوظة' : 'خطة مقترحة من الفكرة') + ' · كل سطر خطوة. لو حطيت « — » بعد العنوان، اللي بعده معيار الإنجاز.';
     }
@@ -1290,6 +1292,42 @@
     if (!r.body || !r.body.ok) { if (box) box.textContent = (r.body && r.body.error) || 'مش قادر أكتب التوثيق دلوقتي.'; return; }
     const v = r.body;
     if (box) { box.textContent = '✅ التوثيق اتكتب في ' + v.path + ' — ' + v.files + ' ملف، ' + v.chars + ' حرف.'; }
+  };
+
+  // خريطة الاعتماديات: مين بيستورد مين وإيه اللي بيشاور على ملف مش موجود.
+  const pddeps = $('#pddeps');
+  if (pddeps) pddeps.onclick = async function () {
+    if (!projCur) return;
+    const box = $('#pddepsBox');
+    pddeps.disabled = true;
+    if (box) { box.hidden = false; box.textContent = 'بقري الاستيرادات والمرجعيات...'; }
+    const r = await projApi({ action: 'deps', id: projCur });
+    pddeps.disabled = false;
+    if (!r.body || !r.body.ok) { if (box) box.textContent = (r.body && r.body.error) || 'مش قادر أقرا الاعتماديات.'; return; }
+    const v = r.body;
+    if (!box) return;
+    box.innerHTML = '';
+    const h = document.createElement('div');
+    h.className = 'fh';
+    h.textContent = v.files + ' ملف · ' + v.edges.length + ' اعتمادية · ' + v.missing.length + ' مرجع مكسور';
+    box.appendChild(h);
+    v.edges.slice(0, 40).forEach(function (e) {
+      const d = document.createElement('div');
+      d.dir = 'ltr';
+      d.style.textAlign = 'left';
+      d.style.fontSize = '12px';
+      d.textContent = e.from + ' → ' + e.to;
+      box.appendChild(d);
+    });
+    v.missing.forEach(function (m) {
+      const d = document.createElement('div');
+      d.textContent = '⛔ ' + m.from + ' بيشاور على ' + m.to + ' (مش موجود)';
+      box.appendChild(d);
+    });
+    const n = document.createElement('div');
+    n.className = 'hint';
+    n.textContent = v.honest || '';
+    box.appendChild(n);
   };
 
   // استكمال المشروع: بيكمّل من أول خطوة ناقصة، وبيفكّ الوقوف لما المستخدم يطلب.

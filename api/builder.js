@@ -33,7 +33,7 @@
 import { cors } from './_lib.js';
 import { getEngine, engineReady, BUILDER_LIMITS } from './_builder/engine.js';
 import { plan, clarify, architecture, designKit, componentsKit, designReview, autofix, perf, security, canBuildToday } from './_builder/plan.js';
-import { buildPreview, scaffold } from './_builder/preview.js';
+import { buildPreview, scaffold, dependencyGraph } from './_builder/preview.js';
 
 const SB_URL = process.env.SUPABASE_URL || 'https://giulbepopzghtzvqaudt.supabase.co';
 const SB_ANON = process.env.SUPABASE_ANON_KEY || 'sb_publishable_oLJMfrkc2P1Qsz5JC9KSJg_yCDpyAlr';
@@ -453,6 +453,19 @@ export default async function handler(req, res) {
     });
   }
 
+  // خريطة الاعتماديات: مين بيستورد مين، وإيه اللي بيشاور على ملف مش موجود.
+  if (action === 'deps') {
+    const id = String(body.id || '');
+    if (!/^[0-9a-f-]{36}$/i.test(id)) return res.status(400).json({ ok: false, error: 'معرّف المشروع غلط' });
+    const files = (await codeFiles(id)) || [];
+    if (!files.length) return res.status(400).json({ ok: false, error: 'المشروع مفيهوش ملفات لسه' });
+    const g = dependencyGraph(files);
+    return res.json({
+      ok: true, files: g.files, edges: g.edges, missing: g.missing, dependsOn: g.dependsOn,
+      honest: g.missing.length ? ('فيه ' + g.missing.length + ' مرجع بيشاور على ملف مش موجود.') : 'كل المرجعيات بتوصل لملفات موجودة.',
+    });
+  }
+
   // تصدير المشروع: كل الملفات بمحتواها في رد واحد، عشان التطبيق يعمل منها ZIP على الجهاز.
   if (action === 'exportFiles') {
     const id = String(body.id || '');
@@ -596,7 +609,7 @@ export default async function handler(req, res) {
     const ctl = await readState(id);
     const custom = await readPlan(id);
     const gen = plan(rows[0].idea, { name: rows[0].name });
-    const steps = custom || (gen.steps || []).map(x => ({ title: String(x.title || '').slice(0, 200), doneWhen: String(x.doneWhen || '').slice(0, 200) }));
+    const steps = custom || (gen.steps || []).map(x => ({ title: String(x.title || '').slice(0, 200), doneWhen: String(x.doneWhen || '').slice(0, 200), days: Number(x.days) || 1 }));
     const mode = await readMode(id);
     const notes = await readNotes(id);
     return res.json({ ok: true, project: rows[0], files: mine, control: ctl.build, controlAt: ctl.at, plan: { steps, custom: !!custom }, mode, notes });
