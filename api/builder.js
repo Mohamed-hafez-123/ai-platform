@@ -310,6 +310,34 @@ export default async function handler(req, res) {
     body: JSON.stringify([{ project_id: id, path: TASKS_PATH, content: JSON.stringify({ tasks: tasks.slice(0, 200), at: new Date().toISOString() }), bytes: JSON.stringify({ tasks }).length }]),
   });
 
+  // مركز النشاط: سجل حقيقي لكل حاجة بتتعمل في المشروع. قبل كده كان مستنتج من الملفات
+  // والتشغيلات بس، فمشروع اتعمل واتحفظت مقتطفات واتولّد ملخص كان بيفضل «مفيش نشاط».
+  const ACT_PATH = '.builder/activity.json';
+  const readActivity = async (id) => {
+    const r = await rest('builder_files?project_id=eq.' + id + '&path=eq.' + encodeURIComponent(ACT_PATH) + '&select=content');
+    const rows = await r.json().catch(() => null);
+    if (!r.ok || !Array.isArray(rows) || !rows.length) return [];
+    try { const j = JSON.parse(rows[0].content || '{}'); return Array.isArray(j.items) ? j.items : []; } catch { return []; }
+  };
+  const logActivity = async (id, kind, text) => {
+    if (!/^[0-9a-f-]{36}$/i.test(String(id || ''))) return false;
+    try {
+      const items = await readActivity(id);
+      const line = { at: new Date().toISOString(), kind: String(kind || 'note').slice(0, 20), text: String(text || '').slice(0, 200) };
+      if (!line.text) return false;
+      // A repeated click on the same thing within a minute is the same event, not new activity.
+      const dup = items[0] && items[0].text === line.text && (Date.now() - Date.parse(items[0].at || 0) < 60000);
+      const next = (dup ? items : [line].concat(items)).slice(0, 80);
+      const payload = JSON.stringify({ items: next });
+      const w = await rest('builder_files?on_conflict=project_id,path', {
+        method: 'POST',
+        headers: { Prefer: 'resolution=merge-duplicates,return=minimal' },
+        body: JSON.stringify([{ project_id: id, path: ACT_PATH, content: payload, bytes: Buffer.byteLength(payload, 'utf8') }]),
+      });
+      return w.ok;
+    } catch { return false; }
+  };
+
   // لوحة المهام بتعرض مهام الخطة حتى لو مفيش ملف مهام محفوظ. أي كاتب على قايمة المهام
   // لازم يبدأ من نفس القايمة دي، وإلا أول كتابة بتمسح المهام اللي المستخدم شايفها.
   const planTasks = async (id, project) => {
@@ -538,6 +566,7 @@ export default async function handler(req, res) {
     });
     const rows = await r.json().catch(() => null);
     if (!r.ok || !Array.isArray(rows) || !rows[0]) return res.status(502).json({ ok: false, error: 'مش قادر أحفظ المشروع دلوقتي' });
+    await logActivity(rows[0].id, 'project', 'اتعمل مشروع جديد: ' + p.title);
     return res.json({ ok: true, project: rows[0], plan: p });
   }
 
@@ -621,6 +650,7 @@ export default async function handler(req, res) {
       body: JSON.stringify([{ project_id: lib.id, path: SNIPS_PATH, content: payload, bytes: Buffer.byteLength(payload, 'utf8') }]),
     });
     if (!w.ok) return res.status(502).json({ ok: false, error: 'مش قادر أحفظ المكتبة على حسابك' });
+    await logActivity(lib.id, 'snip', 'اتحفظ مقتطف: ' + (clean[0] ? clean[0].title : '') + (clean.length > 1 ? ' (+' + (clean.length - 1) + ')' : ''));
     return res.json({ ok: true, count: clean.length });
   }
 
@@ -642,6 +672,7 @@ export default async function handler(req, res) {
     });
     if (!r.ok) return res.status(502).json({ ok: false, error: 'مش قادر أحفظ الملفات دلوقتي' });
     await rest('builder_projects?id=eq.' + id, { method: 'PATCH', body: JSON.stringify({ updated_at: new Date().toISOString() }) });
+    await logActivity(id, 'file', 'اتحفظ ' + rows.length + ' ملف في المشروع');
     return res.json({ ok: true, saved: rows.length });
   }
 
@@ -660,6 +691,7 @@ export default async function handler(req, res) {
     })).filter(t => t.title);
     const w = await writeTasks(id, clean);
     if (!w.ok) return res.status(502).json({ ok: false, error: 'مش قادر أحفظ المهام' });
+    await logActivity(id, 'task', 'اتحدّثت المهام (' + clean.length + ' مهمة)');
     return res.json({ ok: true, tasks: clean });
   }
 
@@ -710,10 +742,12 @@ export default async function handler(req, res) {
     const runsRes = await rest('builder_runs?project_id=eq.' + id + '&select=command,status,exit_code,output,started_at,ended_at&order=started_at.desc&limit=20');
     const runs = (await runsRes.json().catch(() => [])) || [];
     const codeFiles = (Array.isArray(files) ? files : []).filter(x => !String(x.path).startsWith('.builder/') && !isFolderPath(x.path));
+    const logged = await readActivity(id);
     const activity = [
+      ...logged.map(x => ({ at: x.at, kind: x.kind || 'log', text: String(x.text || '') })),
       ...codeFiles.slice(0, 8).map(x => ({ at: x.updated_at, kind: 'file', text: 'ملف: ' + x.path })),
       ...(Array.isArray(runs) ? runs : []).map(r => ({ at: r.ended_at || r.started_at, kind: 'run', text: (r.status === 'ok' ? '✅ ' : r.status === 'failed' ? '❌ ' : '⏳ ') + r.command + (r.exit_code !== null && r.exit_code !== undefined ? ' · خروج ' + r.exit_code : '') })),
-    ].filter(a => a.at).sort((a, b) => String(b.at).localeCompare(String(a.at))).slice(0, 20);
+    ].filter(a => a.at && a.text).sort((a, b) => String(b.at).localeCompare(String(a.at))).slice(0, 30);
     const done = tasks.filter(t => t.status === 'done').length;
     return res.json({
       ok: true, seeded,
@@ -893,6 +927,7 @@ export default async function handler(req, res) {
     const nextNotes = notes.map(n => (n && n.id === nid ? { ...n, done: true } : n));
     await writeNotes(id, nextNotes);
     await touchProject(id);
+    await logActivity(id, 'task', 'ملاحظة اتحولت لمهمة: ' + task.title);
     return res.json({ ok: true, task, tasks: tasks.length + 1, notes: nextNotes });
   }
 
@@ -916,6 +951,7 @@ export default async function handler(req, res) {
     const w = await writePlan(id, steps);
     if (!w.ok) return res.status(502).json({ ok: false, error: 'مش قادر أحفظ الخطة دلوقتي' });
     await touchProject(id);
+    await logActivity(id, 'plan', 'اتحفظت خطة من ' + steps.length + ' خطوة');
     return res.json({ ok: true, steps, count: steps.length });
   }
 
@@ -925,6 +961,7 @@ export default async function handler(req, res) {
     const s2 = await snapshot(id, body.note || 'نسخة يدوية');
     if (!s2.ok) return res.status(400).json({ ok: false, error: s2.error });
     await touchProject(id);
+    await logActivity(id, 'version', 'اتحفظت نسخة: ' + String(body.note || 'نسخة يدوية').slice(0, 60));
     return res.json({ ok: true, version: s2.version, count: (await readVerIndex(id)).length });
   }
 
@@ -2062,11 +2099,20 @@ export default async function handler(req, res) {
       body: JSON.stringify([{ project_id: id, path: '.builder/github.json', content: JSON.stringify({ repo, branch, at: new Date().toISOString() }), bytes: 0 }]),
     });
     await touchProject(id);
+    await logActivity(id, 'github', 'اترفع على GitHub: ' + repo + ' · ' + tree.length + ' ملف');
     return res.json({
       ok: true, repo, branch, files: tree.length, commit: ccj.sha, created: createdRepo,
       url: 'https://github.com/' + repo + '/commit/' + ccj.sha,
       honest: createdRepo ? 'الريبو كان مش موجود فعملته خاص ورفعت عليه الملفات.' : 'الملفات اترفعت على الريبو الموجود.',
     });
+  }
+
+  // أي حاجة بتحصل في المتصفح (زي توليد ملخص أو تشغيل اختبار من الشاشة) بتسجّل هنا.
+  if (action === 'logEvent') {
+    const id = String(body.id || '');
+    if (!/^[0-9a-f-]{36}$/i.test(id)) return res.status(400).json({ ok: false, error: 'معرّف المشروع غلط' });
+    const ok = await logActivity(id, body.kind || 'note', body.text);
+    return res.json({ ok: ok });
   }
 
   return res.status(400).json({ ok: false, error: 'action غير معروف' });

@@ -18,6 +18,21 @@
   };
   const say = (sel, text) => { const e = $(sel); if (e) e.textContent = text || ''; };
 
+  // الأحداث اللي بتحصل في المتصفح (ملخص، اختبارات) لازم تدخل نفس سجل النشاط بتاع السيرفر،
+  // وإلا «مركز النشاط» يفضل فاضي رغم إن الشغل اتعمل.
+  const logEvent = async (kind, text) => {
+    let pid = null;
+    try { pid = localStorage.projLast || null; } catch (e) {}
+    if (!pid || !text) return;
+    try {
+      const h = { 'Content-Type': 'application/json', ...(window.authHdr ? await window.authHdr() : {}) };
+      await fetch(window.apiUrl ? window.apiUrl('/api/builder') : '/api/builder', {
+        method: 'POST', headers: h,
+        body: JSON.stringify({ action: 'logEvent', id: pid, kind: kind, text: String(text).slice(0, 160) }),
+      });
+    } catch (e) {}
+  };
+
   const TITLES = {
     idea: ['مختبر الأفكار', '💡'],
     color: ['استوديو الألوان', '🎨'],
@@ -544,6 +559,7 @@
           $('#smOut').value = j.reply.trim();
           box.hidden = false;
           say('#smMsg', '');
+          logEvent('summary', 'اتولّد ملخص من ' + n + ' نقاط (' + text.length + ' حرف)');
         } catch (e) { go.disabled = false; say('#smMsg', 'مش قادر ألخّص دلوقتي، جرب تاني.'); }
       };
       const cp = $('#smCopy');
@@ -775,6 +791,7 @@
           : { ok: false, file: 'المعاينة', what: (pv.body && pv.body.error) || 'مش بتتبني' });
         const pass = res.filter((x) => x.ok).length, fail = res.length - pass;
         say('#tsMsg', pass + ' نجح · ' + fail + ' فشل');
+        logEvent('test', 'اتشغّلت الاختبارات: ' + pass + ' نجح · ' + fail + ' فشل');
         out.appendChild(mk('<div class="facts"><div>' + (fail ? '⚠️ فيه ' + fail + ' مشكلة محتاجة تتصلح' : '✅ كل الاختبارات نجحت') + '</div></div>'));
         res.forEach(function (x) {
           out.appendChild(mk('<div class="pbox"><b>' + (x.ok ? '✅ ' : '❌ ') + esc(x.file) + '</b><div class="hint">' + esc(x.what) + '</div></div>'));
