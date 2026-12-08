@@ -316,6 +316,12 @@
     ]],
     ['صور', 'image', 'cyan', [
       ['تصغير الصور', 'imgresize', 'image'], ['صورة إلى Base64', 'img2b64', 'code'], ['سحب لون من صورة', 'colorpick', 'image'],
+    ]],
+    ['البرمجة والتقنية', 'code', 'indigo', [
+      ['تجربة الأكواد مباشرة', 'playground', 'code'], ['محرر JSON', 'jsonedit', 'code'],
+      ['مختبر SQL', 'sqlplay', 'grid'], ['مختبر واجهات API', 'apitest', 'web'],
+      ['مستعرض تغييرات Git', 'gitviz', 'folder'], ['مصمم قواعد البيانات', 'dbdesign', 'grid'],
+      ['معاينة المواقع', 'webpreview', 'web'],
     ]]
   ];
   MORE_TOOLS.forEach(function (sec) {

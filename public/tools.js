@@ -320,6 +320,11 @@
         b.onclick = function () {
           kind = b.dataset.k;
           row.querySelectorAll('button').forEach((x) => x.classList.toggle('on', x === b));
+          // رسالة الخطأ والنتيجة بتاعت النوع القديم متبقاش معروضة على النوع الجديد
+          say('#fmMsg', '');
+          const src = $('#fmIn').value || '';
+          if (src.trim()) { run(false); }
+          else { const box = $('#fmOutBox'); if (box) box.hidden = true; }
         };
       });
       const show = (text) => {
