@@ -842,5 +842,15 @@
     const s = scr.querySelector('.vbody'); if (s) s.scrollTop = 0;
     return true;
   };
+  // Tools live in more than one file: any file loaded after this one can add its own tool and it
+  // shows in the same screen, with the same back button and the same styling.
+  window.registerTool = function (id, title, icon, def) {
+    if (!id || !def || typeof def.body !== 'function') return false;
+    TITLES[id] = [title || 'أداة', icon || '✨'];
+    TOOLS[id] = def;
+    window.__toolsReady = Object.keys(TOOLS);
+    return true;
+  };
+  window.__toolIds = function () { return Object.keys(TOOLS); };
   window.__toolsReady = Object.keys(TOOLS);
 })();
