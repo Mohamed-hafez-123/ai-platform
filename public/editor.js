@@ -95,7 +95,7 @@
   .ed-main{flex:1;min-width:0;display:flex;flex-direction:column}
   .ed-side{display:none;width:220px;border-left:1px solid #14181d;overflow:auto;background:#0a0a0a}
   .ed-root.wide .ed-side.on{display:block}
-  .ed-root.wide .ed-main{width:50%}
+  .ed-root.wide .ed-main{flex:1 1 0;width:auto}
   .ed-root.wide .ed-preview{display:flex;flex:1;min-width:0}
   .ed-preview{display:none;flex-direction:column;border-left:1px solid #14181d;background:#000}
   .ed-preview iframe{flex:1;border:0;background:#fff;width:100%}
@@ -108,6 +108,17 @@
   .ed-keys button:last-child{border-right:0}
   .ed-console{position:absolute;inset:0;background:#000;display:none;flex-direction:column;z-index:6}
   .ed-console.on{display:flex}
+  /* تابلت ولابتوب: النتيجة لوحة على الجنب، مش طبقة فوق الكود ولا تحتيه. */
+  .ed-root.wide:has(.ed-console.on) .ed-preview{display:none}
+  .ed-root.wide .ed-console.on{position:static;inset:auto;flex:1 1 0;min-width:0;border-left:1px solid #14181d;z-index:auto}
+  .ed-root.wide:has(.ed-console.on) .ed-run{display:none}
+  /* تكبير منطقة النتيجة لما المستخدم يحتاجها. */
+  .ed-root.wide.resmax .ed-main{flex:0 0 0 !important;width:0 !important;overflow:hidden}
+  .ed-root.wide.resmax .ed-resize{display:none}
+  /* الرسم: مساحة عرض حقيقية تاخد المكان كله، والرسم بيتكبّر جواها من غير تشويه. */
+  .ed-console.gfx #edTurtle{flex:1 1 0;min-height:0;display:flex;align-items:center;justify-content:center;margin:0;padding:0;border:0;background:#000;overflow:hidden}
+  .ed-console.gfx #edTurtle canvas{max-width:100%;max-height:100%;width:auto;height:auto;border-radius:0;background:#000}
+  .ed-console.gfx #edOut{flex:0 0 auto;max-height:34%;overflow:auto;border-top:1px solid #14181d}
   /* على الموبايل الكونسول كان بيغطي الكود كله ويفضل أسود فاضي. بقى تحت في نص الشاشة
      والكود باين فوقه، وشريط المفاتيح فضل مكانه. */
   @media (max-width:719px){
@@ -119,6 +130,11 @@
     /* صفحة النتيجة مالها علاقة بشريط مفاتيح الكود ولا بتبويباته: كانوا بيفضلوا ظاهرين تحتها. */
     .ed-root:has(.ed-console.on) .ed-keys,
     .ed-root:has(.ed-console.on) .ed-tabs{display:none}
+    .ed-root .ed-resize{display:none !important}
+    /* الهاتف: النتيجة هي العنصر الوحيد على الشاشة — الكود مش ظاهر فوقها ولا تحتها. */
+    .ed-root:has(.ed-console.on) .ed-main{display:none}
+    .ed-root.wide:has(.ed-console.on) .ed-main{display:none}
+    .ed-root.resmax .ed-console.on{position:absolute;inset:0}
   }
   .ed-con-h{display:flex;align-items:center;gap:12px;background:#172C3F;padding:10px 12px;min-height:52px;box-sizing:border-box}
   .ed-con-h .ed-ic{background:none;border:0;color:#E8EEF4;font-size:18px;cursor:pointer}
@@ -328,7 +344,7 @@
       '<div class="ed-preview"><div class="ed-prev-h">معاينة</div><div id="edPrev" style="flex:1;display:flex"><div style="margin:auto;color:#8b96a1;font:13px system-ui;padding:20px;text-align:center">شغّل ملف HTML عشان تشوف المعاينة هنا</div></div></div>' +
       '<button class="ed-run" data-a="run" aria-label="تشغيل"><i></i></button>' +
       '<div class="ed-console" id="edConsole">' +
-      '<div class="ed-con-h"><button class="ed-ic" data-a="conback" aria-label="رجوع للكود">←</button><b>TAB</b><button class="ed-ic" data-a="run" aria-label="تشغيل">▶</button><button class="ed-ic" data-a="conmore">⋮</button></div>' +
+      '<div class="ed-con-h"><button class="ed-ic" data-a="conback" aria-label="رجوع للكود">←</button><b>TAB</b><button class="ed-ic" data-a="maxres" aria-label="تكبير النتيجة">⤢</button><button class="ed-ic" data-a="run" aria-label="تشغيل">▶</button><button class="ed-ic" data-a="conmore">⋮</button></div>' +
       '<div class="ed-con-out" id="edOut"></div></div>' +
       '</div>' +
       '<div class="ed-find" id="edFind">' +
@@ -575,6 +591,7 @@
 
     function openConsole() {
       cons.classList.add('on');
+      cons.classList.toggle('gfx', !!document.getElementById('edTurtle'));
       try { if (!out.children.length) note('لسه ماتشغلش — دوس ▶ عشان تشوف الناتج هنا.'); } catch (e) {}
     }
     function say(text, isErr) {
@@ -672,7 +689,7 @@
         if (m === 'find') toggleFind(true);
         if (m === 'split') { root.classList.toggle('wide'); if (cm) setTimeout(function () { cm.refresh(); }, 60); }
         if (m === 'console') openConsole();
-        if (m === 'clear') { out.innerHTML = ''; cons.classList.remove('on'); }
+        if (m === 'clear') { out.innerHTML = ''; cons.classList.remove('on'); cons.classList.remove('gfx'); }
         if (m === 'close') root.remove();
         return;
       }
@@ -683,6 +700,11 @@
       if (a === 'more') $('#edMenu').classList.toggle('on');
       if (a === 'console') { openConsole(); return; }
       if (a === 'conback') cons.classList.remove('on');
+      if (a === 'maxres') {
+        // على التابلت واللابتوب بس: النتيجة تاخد الشاشة والكود يتطوى.
+        if (root.classList.contains('wide')) root.classList.toggle('resmax');
+        if (cm) setTimeout(function () { cm.refresh(); }, 60);
+      }
       // زرار ⋮ في شريط النتيجة كان بيفرّغ الناتج بدل ما يفتح القايمة، واللي بيقف قصاده
       // ما كانش بيوصل لـ«إغلاق المحرر». بقى بيفتح نفس القايمة.
       if (a === 'conmore') { $('#edMenu').classList.toggle('on'); return; }
@@ -855,6 +877,7 @@
         else document.body.appendChild(wrap);
       }
       const canvas = wrap.querySelector('canvas');
+      try { cons.classList.add('gfx'); } catch (e) {}
       return { canvas: canvas, ctx: canvas.getContext('2d') };
     }
     window.__turtleSurface = turtleSurface;
@@ -864,6 +887,16 @@
       if (cv) cv.getContext('2d').clearRect(0, 0, cv.width, cv.height);
     }
     let turtleLoading = null;
+    function sizeTurtleCanvas() {
+      const wrap = document.getElementById('edTurtle');
+      const cv = wrap && wrap.querySelector('canvas');
+      if (!cv) return;
+      const r = wrap.getBoundingClientRect();
+      const dpr = Math.min(2, window.devicePixelRatio || 1);
+      const w = Math.max(320, Math.round((r.width || 360) * dpr));
+      const h = Math.max(240, Math.round((r.height || 320) * dpr));
+      if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
+    }
     function ensureTurtle() {
       if (window.__turtleShimmed) return Promise.resolve();
       if (turtleLoading) return turtleLoading;
@@ -903,6 +936,7 @@
         // لازم تتندى في كل تشغيل: لو Pyodide كان سخن من تشغيل سابق، البلوك اللي فوق بيتخطّى والشيم
         // ما كانش بيتحمّل خالص، فـ«import turtle» بيفشل رغم إنه موجود.
         try { await ensureTurtle(); } catch (e) { note('مش قادر أحمّل موديول الرسم: ' + String((e && e.message) || e).slice(0, 140)); }
+        sizeTurtleCanvas();
         await window.__pyodide.runPythonAsync(code);
         note('✓ خلص.');
       } catch (e) {
@@ -967,7 +1001,7 @@
     (function wireResize() {
       const h = $('#edResize'), main = root.querySelector('.ed-main');
       let dragging = false;
-      h.addEventListener('pointerdown', function (e) { dragging = true; try { h.setPointerCapture(e.pointerId); } catch (er) {} });
+      h.addEventListener('pointerdown', function (e) { dragging = true; root.classList.remove('resmax'); try { h.setPointerCapture(e.pointerId); } catch (er) {} });
       h.addEventListener('pointermove', function (e) {
         if (!dragging) return;
         const r = root.getBoundingClientRect();
