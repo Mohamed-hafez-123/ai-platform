@@ -18,6 +18,41 @@
   };
   const say = (sel, text) => { const e = $(sel); if (e) e.textContent = text || ''; };
 
+  // نفس /api/chat بس على مسار البث: النص بيظهر وهو بيتكتب، فمفيش «مربع فاضي وزرار عالق»
+  // لما التوليد يطول، ومفيش 504 بياكل الرد. بيرجّع {reply, sources, checked} زي الرد العادي.
+  const streamChat = async (body, onText) => {
+    const h = { 'Content-Type': 'application/json', ...(window.authHdr ? await window.authHdr() : {}) };
+    const url = window.apiUrl ? window.apiUrl('/api/chat') : '/api/chat';
+    const r = await fetch(url, { method: 'POST', headers: h, body: JSON.stringify(Object.assign({}, body, { stream: true })) });
+    const ct = String(r.headers.get('content-type') || '');
+    if (ct.indexOf('ndjson') < 0) {
+      // رد عادي (خطأ قبل البث): بنقراه بدل ما نعلّق الواجهة.
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok || !j.reply) throw new Error((j && (j.error || j.reply)) || ('HTTP ' + r.status));
+      if (onText) onText(String(j.reply));
+      return { reply: String(j.reply), sources: j.sources || [], checked: j.sourcesAll || [] };
+    }
+    const rd = r.body.getReader(), dec = new TextDecoder();
+    let buf = '', full = '', err = '', sources = [], checked = [];
+    for (;;) {
+      const step = await rd.read();
+      if (step.done) break;
+      buf += dec.decode(step.value, { stream: true });
+      let i;
+      while ((i = buf.indexOf('\n')) >= 0) {
+        const line = buf.slice(0, i).trim(); buf = buf.slice(i + 1);
+        if (!line) continue;
+        let o = null; try { o = JSON.parse(line); } catch (e) { continue; }
+        if (o.t === 'd') { full += o.v; if (onText) onText(full); }
+        else if (o.t === 'r') { full = ''; if (onText) onText(''); }
+        else if (o.t === 'err') err = o.v;
+        else if (o.t === 'end') { sources = o.sources || []; checked = o.sourcesAll || []; }
+      }
+    }
+    if (!full.trim() && err) throw new Error(err);
+    return { reply: full.trim(), sources: sources, checked: checked };
+  };
+
   // الأحداث اللي بتحصل في المتصفح (ملخص، اختبارات) لازم تدخل نفس سجل النشاط بتاع السيرفر،
   // وإلا «مركز النشاط» يفضل فاضي رغم إن الشغل اتعمل.
   const logEvent = async (kind, text) => {
@@ -551,16 +586,23 @@
         const prompt = 'لخّص النص ده في ' + n + ' نقاط قصيرة وواضحة بالعربي.\n' +
           'قواعد: كل نقطة سطر واحد يبدأ بـ«- »، من غير مقدمة ولا خاتمة ولا كلام عن نفسك، وممنوع تخترع أي معلومة مش موجودة في النص. لو النص فيه أرقام أو أسماء مهمة اذكرها في النقطة بتاعتها.\n\nالنص:\n' + text.slice(0, 6000);
         try {
-          const h = { 'Content-Type': 'application/json', ...(window.authHdr ? await window.authHdr() : {}) };
-          const r = await fetch(window.apiUrl ? window.apiUrl('/api/chat') : '/api/chat', { method: 'POST', headers: h, body: JSON.stringify({ messages: [{ role: 'user', content: prompt }], tool: true }) });
-          const j = await r.json().catch(() => ({}));
-          go.disabled = false;
-          if (!r.ok || !j.reply) { say('#smMsg', j.error || 'مش قادر ألخّص دلوقتي، جرب تاني.'); return; }
-          $('#smOut').value = j.reply.trim();
+          // بث: المربع بيفتح من أول سطر بدل ما يفضل فاضي ١٥ ثانية.
+          const res = await streamChat({ messages: [{ role: 'user', content: prompt }], tool: true }, function (t) {
+            if (!t) return;
+            box.hidden = false;
+            $('#smOut').value = t;
+            say('#smMsg', 'بيكتب…');
+          });
+          const text2 = String(res.reply || '').trim();
+          if (!text2) { box.hidden = true; say('#smMsg', 'الرد رجع فاضي، جرّب تاني.'); return; }
+          $('#smOut').value = text2;
           box.hidden = false;
           say('#smMsg', '');
-          logEvent('summary', 'اتولّد ملخص من ' + n + ' نقاط (' + text.length + ' حرف)');
-        } catch (e) { go.disabled = false; say('#smMsg', 'مش قادر ألخّص دلوقتي، جرب تاني.'); }
+          logEvent('summary', 'اتولّد ملخص من ' + n + ' نقاط (' + text2.length + ' حرف)');
+        } catch (e) {
+          box.hidden = true;
+          say('#smMsg', 'مش قادر ألخّص دلوقتي، جرب تاني.');
+        } finally { go.disabled = false; }
       };
       const cp = $('#smCopy');
       if (cp) cp.onclick = async function () { say('#smMsg', (await copy($('#smOut').value)) ? 'اتنسخ.' : 'مش قادر أنسخ.'); };
@@ -608,28 +650,22 @@
         const prompt = 'اكتب ' + rules[kind] + '\nالنبرة: ' + tone + '.\nالموضوع: ' + topic +
           '\nاكتب بالعربي المصري الواضح، من غير حشو ولا كلام عن نفسك، ومن غير أي شرح قبل النص أو بعده. متخترعش أرقام أو أسماء مش موجودة في الموضوع.';
         try {
-          const h = { 'Content-Type': 'application/json', ...(window.authHdr ? await window.authHdr() : {}) };
-          // /api/chat بيرجع 504 لو التوليد طال، فبنحاول مرة تانية بدل ما نستسلم من أول مرة.
-          let r, j = {};
-          for (let attempt = 0; attempt < 2; attempt++) {
-            r = await fetch(window.apiUrl ? window.apiUrl('/api/chat') : '/api/chat', { method: 'POST', headers: h, body: JSON.stringify({ messages: [{ role: 'user', content: prompt }], tool: true }) });
-            j = await r.json().catch(() => ({}));
-            if (r.ok && String(j.reply || '').trim()) break;
-            if (r.ok && !String(j.reply || '').trim()) break;
-            if (r.status !== 504 && r.status !== 502 && r.status !== 503) break;
-            say('#cnMsg', 'خد وقت أطول من المعتاد، بحاول تاني...');
-          }
-          go.disabled = false;
-          const text = String(j.reply || '').trim();
-          // كان بيفتح الكارت فاضي لو الرد وصل مسافات/سطور بس — الفاضي مش نص.
-          if (!r.ok || !text) {
-            say('#cnMsg', !r.ok ? ((j.error && !/^</.test(j.error)) ? j.error : 'الخدمة خدت وقت أطول من المسموح. جرّب تاني بعد شوية.') : 'الرد رجع فاضي، جرّب تاني.');
-            return;
-          }
+          // بث بدل محاولتين ورا بعض: النص بيظهر وهو بيتكتب، ومفيش زرار عالق لو التوليد طال.
+          const res = await streamChat({ messages: [{ role: 'user', content: prompt }], tool: true }, function (t) {
+            if (!t) return;
+            box.hidden = false;
+            $('#cnOut').value = t;
+            say('#cnMsg', 'بيكتب…');
+          });
+          const text = String(res.reply || '').trim();
+          if (!text) { box.hidden = true; say('#cnMsg', 'الرد رجع فاضي، جرّب تاني.'); return; }
           $('#cnOut').value = text;
           box.hidden = false;
           say('#cnMsg', '');
-        } catch (e) { go.disabled = false; say('#cnMsg', 'مش قادر أكتب دلوقتي، جرب تاني.'); }
+        } catch (e) {
+          box.hidden = true;
+          say('#cnMsg', 'مش قادر أكتب دلوقتي، جرب تاني.');
+        } finally { go.disabled = false; }
       };
       const cp = $('#cnCopy');
       if (cp) cp.onclick = async function () { say('#cnMsg', (await copy($('#cnOut').value)) ? 'اتنسخ.' : 'مش قادر أنسخ.'); };

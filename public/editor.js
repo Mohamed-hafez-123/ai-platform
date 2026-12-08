@@ -263,6 +263,37 @@
     host.appendChild(frame);
   }
 
+  // نفس /api/chat على مسار البث: بيرجّع النص كامل وبيبلّغ كل جزء بيوصل،
+  // فمساعد الأكواد بيكتب قدام المستخدم بدل ما يقعد فاضي ١٥ ثانية.
+  async function streamChat(body, onText) {
+    const r = await fetch('/api/chat', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(Object.assign({}, body, { stream: true })) });
+    const ct = String(r.headers.get('content-type') || '');
+    if (ct.indexOf('ndjson') < 0) {
+      const j = await r.json().catch(function () { return null; });
+      if (!r.ok || !j) throw new Error((j && (j.error || j.reply)) || ('HTTP ' + r.status));
+      if (onText) onText(String(j.reply || ''));
+      return { reply: String(j.reply || '') };
+    }
+    const rd = r.body.getReader(), dec = new TextDecoder();
+    let buf = '', full = '', err = '';
+    for (;;) {
+      const step = await rd.read();
+      if (step.done) break;
+      buf += dec.decode(step.value, { stream: true });
+      let i;
+      while ((i = buf.indexOf('\n')) >= 0) {
+        const line = buf.slice(0, i).trim(); buf = buf.slice(i + 1);
+        if (!line) continue;
+        let o = null; try { o = JSON.parse(line); } catch (e) { continue; }
+        if (o.t === 'd') { full += o.v; if (onText) onText(full); }
+        else if (o.t === 'r') { full = ''; if (onText) onText(''); }
+        else if (o.t === 'err') err = o.v;
+      }
+    }
+    if (!full.trim() && err) throw new Error(err);
+    return { reply: full.trim() };
+  }
+
   window.editorOpen = async function (opts) {
     opts = opts || {};
     // محرر واحد بس: لو فيه نسخة قديمة مفتوحة (المستخدم قفل الصفحة أو رجع بالقايمة من غير
@@ -501,12 +532,16 @@
       const ask = 'انت مساعد برمجة جوه محرر أكواد. اللغة: ' + (NAMES[lang] || lang) + '\nالملف: ' + name + '\n```\n' + code + '\n```\n' +
         'راجع الكود: أهم مشكلة فيه إيه وإزاي تتصلح؟ لو فيه خطأ اكتب التصحيح كامل جوه كتلة كود واحدة. اختصر ومتحطش مقدمات.';
       try {
-        const r = await fetch('/api/chat', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ tool: true, stream: false, messages: [{ role: 'user', content: ask }] }) });
-        const j = await r.json().catch(function () { return null; });
-        if (!r.ok || !j) throw new Error((j && (j.error || j.reply)) || ('HTTP ' + r.status));
-        const txt = String(j.reply || '').trim();
-        if (!txt) { say('مساعد الأكواد مش متاح دلوقتي — جرّب تاني.', true); return; }
-        say(txt.replace(/```[a-zA-Z0-9+#-]*\n?/g, '').trim());
+        const line = document.createElement('div');
+        out.appendChild(line);
+        const paint = function (t) {
+          line.textContent = String(t || '').replace(/```[a-zA-Z0-9+#-]*\n?/g, '');
+          try { out.scrollTop = out.scrollHeight; } catch (e2) {}
+        };
+        const res = await streamChat({ tool: true, messages: [{ role: 'user', content: ask }] }, paint);
+        const txt = String(res.reply || '').trim();
+        if (!txt) { line.remove(); say('مساعد الأكواد مش متاح دلوقتي — جرّب تاني.', true); return; }
+        paint(txt);
         // كتلة كود في الرد؟ نفتحها في تبويب جديد بدل ما نلمس الملف الحالي.
         const m = txt.match(/```[a-zA-Z0-9+#-]*\n([\s\S]*?)```/);
         if (m && m[1] && m[1].trim()) {

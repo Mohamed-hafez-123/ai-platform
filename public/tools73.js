@@ -26,9 +26,40 @@
     if (!r.ok || !j) throw new Error((j && (j.error || j.reply)) || ('HTTP ' + r.status));
     return j;
   };
-  const askAI = async (q, search) => {
-    const j = await post('/api/chat', { messages: [{ role: 'user', content: q }], useSearch: !!search, stream: false, allSources: true });
-    return { reply: String(j.reply || ''), sources: Array.isArray(j.sources) ? j.sources : [], checked: Array.isArray(j.sourcesAll) ? j.sourcesAll : [] };
+  // بث: الموجز بيظهر وهو بيتكتب بدل مربع فاضي + زرار عالق لحد ما التوليد يخلص.
+  // لو السيرفر رجّع رد عادي (خطأ قبل البث) بنقراه عادي، فمفيش مسار بيتكسر.
+  const streamChat = async (body, onText) => {
+    const r = await fetch('/api/chat', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(Object.assign({}, body, { stream: true })) });
+    const ct = String(r.headers.get('content-type') || '');
+    if (ct.indexOf('ndjson') < 0) {
+      const j = await r.json().catch(function () { return null; });
+      if (!r.ok || !j) throw new Error((j && (j.error || j.reply)) || ('HTTP ' + r.status));
+      if (onText) onText(String(j.reply || ''));
+      return { reply: String(j.reply || ''), sources: Array.isArray(j.sources) ? j.sources : [], checked: Array.isArray(j.sourcesAll) ? j.sourcesAll : [] };
+    }
+    const rd = r.body.getReader(), dec = new TextDecoder();
+    let buf = '', full = '', err = '', sources = [], checked = [];
+    for (;;) {
+      const step = await rd.read();
+      if (step.done) break;
+      buf += dec.decode(step.value, { stream: true });
+      let i;
+      while ((i = buf.indexOf('\n')) >= 0) {
+        const line = buf.slice(0, i).trim(); buf = buf.slice(i + 1);
+        if (!line) continue;
+        let o = null; try { o = JSON.parse(line); } catch (e) { continue; }
+        if (o.t === 'd') { full += o.v; if (onText) onText(full); }
+        else if (o.t === 'r') { full = ''; if (onText) onText(''); }
+        else if (o.t === 'err') err = o.v;
+        else if (o.t === 'end') { sources = o.sources || []; checked = o.sourcesAll || []; }
+      }
+    }
+    if (!full.trim() && err) throw new Error(err);
+    return { reply: full.trim(), sources: sources, checked: checked };
+  };
+  const askAI = async (q, search, onText) => {
+    const r = await streamChat({ messages: [{ role: 'user', content: q }], useSearch: !!search, allSources: true }, onText);
+    return { reply: r.reply, sources: r.sources, checked: r.checked };
   };
   // A link the answer never cites is still worth showing next to a research answer, as long as it is
   // labelled as what was checked rather than as what backs the text. Empty stays a clear sentence,
@@ -88,7 +119,11 @@
         say('#rsMsg', 'بيدوّر…');
         const q = 'اعمل موجز بحث منظّم عن: ' + t + '\nغطّي النقاط دي بإيجاز مع أرقام ومصادر:\n' + plan.join('\n') + '\nاكتب بالعربي، بعناوين قصيرة، واذكر [1] [2] جوه الكلام لكل مصدر تستخدمه.';
         try {
-          const r = await askAI(q, true);
+          const r = await askAI(q, true, function (t) {
+            if (!t) return;
+            $('#rsOut').innerHTML = '<div style="white-space:pre-wrap;font-size:13px;line-height:1.8">' + esc(t) + '</div>';
+            say('#rsMsg', 'بيكتب الموجز…');
+          });
           brief = r.reply;
           sources = r.sources.length ? r.sources : r.checked;
           $('#rsOut').innerHTML = '<div style="white-space:pre-wrap;font-size:13px;line-height:1.8">' + esc(brief) + '</div>';
@@ -218,7 +253,11 @@
         say('#wrMsg', 'بيدوّر…');
         say('#wrOut', '…');
         try {
-          const r = await askAI(q + '\nجاوب باختصار (٥–٨ أسطر) واذكر رقم المصدر [1] [2] بعد كل معلومة.', true);
+          const r = await askAI(q + '\nجاوب باختصار (٥–٨ أسطر) واذكر رقم المصدر [1] [2] بعد كل معلومة.', true, function (t) {
+            if (!t) return;
+            $('#wrOut').innerHTML = '<div style="white-space:pre-wrap;font-size:13px;line-height:1.8">' + esc(t) + '</div>';
+            say('#wrMsg', 'بيكتب…');
+          });
           $('#wrOut').innerHTML = '<div style="white-space:pre-wrap;font-size:13px;line-height:1.8">' + esc(r.reply) + '</div>';
           const msg = paintSources('#wrSrc', r);
           hist = [q].concat(hist.filter(function (x) { return x !== q; })).slice(0, 20);
