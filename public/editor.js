@@ -671,6 +671,7 @@
       '<button data-m="runproj">تشغيل المشروع كله</button>' +
       '<button data-m="step">تشغيل خطوة بخطوة (JavaScript فقط)</button>' +
       '<button data-m="vision">افهم صورة → كود</button>' +
+      '<button data-m="deps">خريطة التبعيات</button>' +
       '<button data-m="find">بحث واستبدال</button>' +
       '<button data-m="split">معاينة مقسومة</button>' +
       '<button data-m="prefs">إعدادات المحرر</button>' +
@@ -986,6 +987,95 @@
           b.onclick = function () { restoreVer(arr[Number(b.dataset.rv)]); };
         });
       }
+      root.appendChild(box);
+    }
+    // ---- خريطة التبعيات: مين بيستورد مين في ملفات المشروع (كل حاجة محسوبة من الملفات نفسها) ----
+    function normPath(p) {
+      const parts = String(p || '').split('/');
+      const out = [];
+      parts.forEach(function (x) {
+        if (!x || x === '.') return;
+        if (x === '..') { out.pop(); return; }
+        out.push(x);
+      });
+      return out.join('/');
+    }
+    function depsOfFile(f) {
+      const c = String(f.content || '');
+      const ext = (f.path.split('.').pop() || '').toLowerCase();
+      const found = [];
+      const push = function (x) { if (x && found.indexOf(x) < 0) found.push(x); };
+      if (['js', 'mjs', 'cjs', 'jsx', 'ts', 'tsx'].indexOf(ext) >= 0) {
+        let m;
+        const re = /(?:import\s+[^'"]*?from\s*|require\(\s*|import\(\s*)['"]([^'"]+)['"]/g;
+        while ((m = re.exec(c))) push(m[1]);
+      } else if (ext === 'html' || ext === 'htm') {
+        let m;
+        const re1 = /<script[^>]+src\s*=\s*['"]([^'"]+)['"]/gi;
+        while ((m = re1.exec(c))) push(m[1]);
+        const re2 = /<link[^>]+href\s*=\s*['"]([^'"]+)['"]/gi;
+        while ((m = re2.exec(c))) push(m[1]);
+      } else if (ext === 'css') {
+        let m;
+        const re = /@import\s+(?:url\()?\s*['"]([^'"]+)['"]/g;
+        while ((m = re.exec(c))) push(m[1]);
+      } else if (ext === 'py') {
+        let m;
+        const re = /^\s*(?:from\s+([\w.]+)\s+import|import\s+([\w.,\s]+))/gm;
+        while ((m = re.exec(c))) push((m[1] || m[2] || '').split(',')[0].trim());
+      }
+      return found;
+    }
+    function depsMap() {
+      const files = tabs.map(function (t) { return { path: t.name, content: t.content }; });
+      const have = {};
+      files.forEach(function (f) { have[f.path] = true; });
+      const edges = [];
+      const incoming = {};
+      files.forEach(function (f) {
+        depsOfFile(f).forEach(function (raw) {
+          const spec = String(raw || '').trim();
+          if (!spec) return;
+          // html/css: أي مسار مش لينك خارجي بيبقى نسبي للملف (مفيش «باكدجات» في HTML/CSS)
+          const fext = (f.path.split('.').pop() || '').toLowerCase();
+          const isWeb = fext === 'html' || fext === 'htm' || fext === 'css';
+          const isUrl = /^(https?:)?\/\//i.test(spec) || /^data:/i.test(spec);
+          const rel = !isUrl && (isWeb || spec.charAt(0) === '.' || spec.charAt(0) === '/');
+          let target = '', status = 'خارجي';
+          if (rel) {
+            const base = normPath(f.path.split('/').slice(0, -1).join('/') + '/' + spec);
+            const tries = [base, base + '.js', base + '.ts', base + '.py', base + '.css', base + '.html', base + '/index.js'];
+            target = tries.filter(function (t) { return have[t]; })[0] || '';
+            status = target ? 'موجود' : 'مش موجود في المشروع';
+          }
+          if (target) incoming[target] = (incoming[target] || 0) + 1;
+          edges.push({ from: f.path, to: target || spec, status: status });
+        });
+      });
+      const orphans = files.map(function (f) { return f.path; }).filter(function (p2) {
+        return !incoming[p2] && !/^(index\.html|main\.(js|py)|app\.(js|py)|README.*)$/i.test(p2);
+      });
+      return { files: files.map(function (f) { return f.path; }), edges: edges, orphans: orphans };
+    }
+    function openDeps() {
+      const old = $('#edDeps');
+      if (old) { old.remove(); return; }
+      const box = document.createElement('div');
+      box.id = 'edDeps';
+      box.style.cssText = 'position:absolute;inset:auto 8px 56px 8px;background:#1d2b36;border:1px solid #2b3d4d;border-radius:12px;padding:10px;z-index:12;max-height:76%;overflow:auto;font:13px system-ui;color:#E9EDF2;direction:rtl;text-align:right';
+      const m = depsMap();
+      let html = '<div style="font-weight:700;margin-bottom:6px">خريطة التبعيات (' + m.files.length + ' ملف)</div>';
+      if (!m.edges.length) {
+        html += '<div style="color:#8E8B9C;line-height:1.7">مفيش أي استيراد بين ملفات المشروع المفتوحة دلوقتي. لو المشروع فيه ملفات مش مفتوحة، افتحها الأول عشان تتحسب.</div>';
+      } else {
+        html += m.edges.map(function (e) {
+          // نقطة ملوّنة بدل الإيموجي: بعض الأجهزة مش عندها الخط فبتطلع مربع فاضي
+          const dot = e.status === 'موجود' ? '#37d67a' : (e.status === 'خارجي' ? '#8E8B9C' : '#ff5c5c');
+          return '<div style="padding:5px 0;border-top:1px solid #2b3d4d;unicode-bidi:plaintext;text-align:start"><span style="color:' + dot + '">●</span> ' + escH(e.from) + ' ← ' + escH(e.to) + (e.status === 'خارجي' ? ' (خارجي)' : (e.status === 'موجود' ? '' : ' — ' + e.status)) + '</div>';
+        }).join('');
+      }
+      if (m.orphans.length) html += '<div style="margin-top:8px;color:#8E8B9C">ملفات محدش بيستوردها: ' + m.orphans.map(escH).join(' · ') + '</div>';
+      box.innerHTML = html;
       root.appendChild(box);
     }
     // ---- «افهم صورة → كود»: نفس محرك /api/chat اللي بيشوف الصور (Gemini/Groq/Cloudflare vision) ----
@@ -1681,6 +1771,7 @@ function stepInstrument(src, targetLine) {
         if (m === 'runproj') { $('#edMenu').classList.remove('on'); runProject(); return; }
         if (m === 'step') { runStep(); return; }
         if (m === 'vision') { openVision(); return; }
+        if (m === 'deps') { openDeps(); return; }
         if (m === 'save') {
           if (!save) { openConsole(); say('افتح المشروع الأول من «مشاريعي» عشان أحفظ الملفات فيه.', true); return; }
           if (cm) tabs[active].content = cm.getValue();
