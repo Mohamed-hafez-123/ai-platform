@@ -55,7 +55,8 @@ export default async function handler(req, res) {
     let hits = [], newsHits = [];
     try { hits = await kbSearch(q, 6); } catch {}
     // Nothing useful in the index yet: ingest from the free sources first, then search again.
-    const recency = /أحدث|احدث|آخر|اخر|جديد|حديث|latest|recent|newest/i.test(q);
+    // «أخبار» و«النهاردة» كانوا مش داخلين، فسؤال الأخبار ما كانش بيلمس الـRSS أصلاً ويرجع بدون لينكات.
+    const recency = /أحدث|احدث|آخر|اخر|جديد|حديث|أخبار|اخبار|خبر|عاجل|النهاردة|النهارده|اليوم|latest|recent|newest|news|headlines/i.test(q);
     if (hits.length < 3) {
       const sci = /arxiv|paper|دراس|بحث علمي|فيزياء|كيمياء|أحياء|فضاء|astro|quantum|نسبية|مريخ/i.test(q);
       try { trackIngest(await kbIngest(q, sci ? 'arxiv' : 'wikipedia')); } catch {}
