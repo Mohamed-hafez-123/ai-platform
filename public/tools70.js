@@ -273,7 +273,7 @@
       go.onclick = async function () {
         const t = val('#swIn');
         if (!t.trim()) { say('#swMsg', 'اكتب بداية القصة الأول.'); return; }
-        const r = await aiRun('continue', t, '#swOut', '#swMsg');
+        const r = await aiRun('story', t, '#swOut', '#swMsg');
         if (r) { last = r; say('#swMsg', 'التكملة جاهزة. تقدر تنزّلها أو تنسخها.'); }
       };
       $('#swCopy').onclick = async function () { const o = $('#swOut'); say('#swMsg', (await copy(o ? o.textContent : '')) ? 'اتنسخت.' : 'مش قادر أنسخ.'); };
