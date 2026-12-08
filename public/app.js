@@ -618,12 +618,18 @@ $('#file').onchange = async e => {
   if (looksImg) { try { imageData = await shrink(f); } catch (err) { alert('تعذر قراءة الصورة دي (غالبًا صيغة HEIC أو تالفة). جرب صورة JPG أو PNG، أو خد لقطة شاشة للصورة.'); e.target.value = ''; return; } fileName = f.name; const c = $('#filechip'); const fs = f.size >= 1048576 ? (f.size / 1048576).toFixed(1) + ' \u0645\u064a\u062c\u0627' : Math.max(1, Math.round(f.size / 1024)) + ' \u0643.\u0628'; c.hidden = false; c.innerHTML = `📷 ${esc(f.name)} <span class="fz">${fs}</span> <button type="button">✕</button>`; c.querySelector('button').onclick = () => { imageData = ''; c.hidden = true; $('#file').value = ''; }; return; }
   if (f.size > 2.8 * 1024 * 1024) { alert('الملف كبير (' + (f.size / 1048576).toFixed(1) + ' ميجا). الحد الأقصى حوالي 2.8 ميجا. جرب ملف أصغر أو قسّمه.'); e.target.value = ''; return; }
   const b64 = await new Promise(r => { const x = new FileReader(); x.onload = () => r(x.result.split(',')[1]); x.readAsDataURL(f); });
+  // حالة الرفع بتظهر على الشريط نفسه: بيترفع… → جاهز، ومعاها نوع الملف وحجمه.
+  const chipEl = $('#filechip');
+  const showChip = (state) => { if (!chipEl) return; chipEl.hidden = false; chipEl.innerHTML = state; };
+    showChip(`⏳ ${esc(f.name)} <span class="fz">بيترفع…</span>`);
     let r; try { r = await post('/api/extract', { name: f.name, data: b64 }); } catch { r = { error: 'تعذر رفع الملف. اتأكد من النت وجرب تاني.' }; }
-  if (r.__status === 413) { alert('الملف كبير على الرفع (' + arNum((f.size / 1048576).toFixed(1)) + ' ميجا). جرّب ملف أصغر أو قسّمه على أكتر من ملف.'); e.target.value = ''; return; }
-  if (r.error) { alert(r.error); e.target.value = ''; return; }
-  if (r.empty || !String(r.text || '').trim()) { alert(r.warning || 'مفيش نص يتقرى في الملف ده.'); e.target.value = ''; return; }
+  if (r.__status === 413) { if (chipEl) chipEl.hidden = true; alert('الملف كبير على الرفع (' + arNum((f.size / 1048576).toFixed(1)) + ' ميجا). جرّب ملف أصغر أو قسّمه على أكتر من ملف.'); e.target.value = ''; return; }
+  if (r.error) { if (chipEl) chipEl.hidden = true; alert(r.error); e.target.value = ''; return; }
+  if (r.empty || !String(r.text || '').trim()) { if (chipEl) chipEl.hidden = true; alert(r.warning || 'مفيش نص يتقرى في الملف ده.'); e.target.value = ''; return; }
 fileText = r.text; fileName = f.name;
-  const c = $('#filechip'); const fs = f.size >= 1048576 ? (f.size / 1048576).toFixed(1) + ' \u0645\u064a\u062c\u0627' : Math.max(1, Math.round(f.size / 1024)) + ' \u0643.\u0628'; c.hidden = false; c.innerHTML = `📄 ${esc(f.name)} <span class="fz">${fs}</span> <button type="button">✕</button>`;
+  const c = $('#filechip'); const fs = f.size >= 1048576 ? (f.size / 1048576).toFixed(1) + ' \u0645\u064a\u062c\u0627' : Math.max(1, Math.round(f.size / 1024)) + ' \u0643.\u0628';
+  const ty = /\.pdf$/i.test(f.name) ? 'PDF' : /\.docx$/i.test(f.name) ? 'DOCX' : /\.(txt|md|csv)$/i.test(f.name) ? 'نص' : 'ملف';
+  c.hidden = false; c.innerHTML = `📄 ${esc(f.name)} <span class="fz">${ty} · ${fs} · جاهز</span> <button type="button">✕</button>`;
   c.querySelector('button').onclick = () => { fileText = ''; c.hidden = true; $('#file').value = ''; };
 };
 async function shrink(file) {
