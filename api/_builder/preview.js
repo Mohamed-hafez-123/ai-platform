@@ -140,17 +140,118 @@ h2{font-size:20px;margin:0 0 12px}
 .steps span{color:var(--mute);font-size:14px}
 @media (min-width:720px){main,.hero{max-width:720px;margin:0 auto}}
 `;
-  const js = `// المشروع بيبدأ من هنا. عدّل الملف ده وشوف المعاينة بتتغير.
-var n = 0;
-var btn = document.getElementById('cta');
-var out = document.getElementById('ctaOut');
-btn.addEventListener('click', function () {
-  n = n + 1;
-  out.textContent = 'ضغطت ' + n + ' مرة';
-});
-`;
-  const pkgName = (String(name).toLowerCase().replace(/[^a-z0-9\u0600-\u06FF]+/g, '-').replace(/^-+|-+$/g, '') || 'my-project').slice(0, 40);
   const kind = String(plan.kind || 'webapp');
+  // كود التشغيل بيتولّد حسب نوع المشروع، ومش قالب واحد لكل حاجة.
+  const js = (function () {
+    const head = '// المشروع بيبدأ من هنا. عدّل الملف ده وشوف المعاينة بتتغير.\n';
+    if (kind === 'storefront') return head + [
+      'var PRODUCTS = [',
+      "  { name: 'كتاب ١', price: 50 },",
+      "  { name: 'كتاب ٢', price: 75 },",
+      "  { name: 'كتاب ٣', price: 120 },",
+      '];',
+      "var main = document.querySelector('main');",
+      'function draw() {',
+      '  if (!main) return;',
+      '  main.innerHTML = "";',
+      "  var list = document.createElement('div');",
+      "  list.id = 'products';",
+      '  PRODUCTS.forEach(function (p) {',
+      "    var card = document.createElement('div');",
+      "    var t = document.createElement('b');",
+      '    t.textContent = p.name + " — " + p.price;',
+      "    var b = document.createElement('button');",
+      "    b.textContent = 'أضف للسلة';",
+      '    b.onclick = function () { if (window.cartAdd) window.cartAdd(p.name, p.price); };',
+      '    card.appendChild(t); card.appendChild(b);',
+      '    list.appendChild(card);',
+      '  });',
+      "  main.appendChild(list);",
+      "  var cart = document.createElement('div');",
+      "  cart.id = 'cart';",
+      '  main.appendChild(cart);',
+      '  if (window.cartRender) window.cartRender();',
+      '}',
+      'draw();',
+      '',
+    ].join('\n');
+    if (kind === 'dashboard') return head + [
+      "var main = document.querySelector('main');",
+      'var DATA = [',
+      "  { label: 'يناير', value: 12 }, { label: 'فبراير', value: 19 },",
+      "  { label: 'مارس', value: 8 }, { label: 'أبريل', value: 24 },",
+      '];',
+      'if (main) {',
+      '  main.innerHTML = "";',
+      "  var c = document.createElement('canvas');",
+      '  c.width = Math.min(680, main.clientWidth || 320);',
+      '  c.height = 220;',
+      '  main.appendChild(c);',
+      '  if (window.drawChart) window.drawChart(c, DATA);',
+      '}',
+      '',
+    ].join('\n');
+    if (kind === 'assistant') return head + [
+      "var main = document.querySelector('main');",
+      'if (main) {',
+      '  main.innerHTML = "";',
+      "  var log = document.createElement('div');",
+      "  log.id = 'log';",
+      "  var input = document.createElement('input');",
+      '  input.placeholder = "اكتب رسالتك...";',
+      "  var btn = document.createElement('button');",
+      "  btn.textContent = 'أرسل';",
+      '  btn.onclick = function () {',
+      '    if (!input.value.trim()) return;',
+      '    var q = document.createElement("div"); q.textContent = "أنا: " + input.value; log.appendChild(q);',
+      '    var a = document.createElement("div"); a.textContent = "البوت: " + (window.chatSend ? window.chatSend(input.value) : "..."); log.appendChild(a);',
+      '    input.value = "";',
+      '  };',
+      '  main.appendChild(log); main.appendChild(input); main.appendChild(btn);',
+      '}',
+      '',
+    ].join('\n');
+    if (kind === 'game') return head + [
+      "var main = document.querySelector('main');",
+      'if (main) {',
+      '  main.innerHTML = "";',
+      "  var q = document.createElement('h2'); q.id = 'q';",
+      "  var input = document.createElement('input');",
+      "  var btn = document.createElement('button'); btn.textContent = 'إجابة';",
+      "  var score = document.createElement('div'); score.id = 'score';",
+      '  btn.onclick = function () { if (window.gameAnswer) window.gameAnswer(input.value); input.value = ""; };',
+      '  main.appendChild(q); main.appendChild(input); main.appendChild(btn); main.appendChild(score);',
+      '}',
+      '',
+    ].join('\n');
+    if (kind === 'tool') return head + [
+      "var main = document.querySelector('main');",
+      'if (main) {',
+      '  main.innerHTML = "";',
+      "  var a = document.createElement('input'); a.type = 'number'; a.placeholder = 'رقم ١';",
+      "  var b = document.createElement('input'); b.type = 'number'; b.placeholder = 'رقم ٢';",
+      "  var op = document.createElement('select');",
+      "  ['+', '-', '×', '÷'].forEach(function (o) { var x = document.createElement('option'); x.value = o; x.textContent = o; op.appendChild(x); });",
+      "  var out = document.createElement('div'); out.id = 'result';",
+      "  var btn = document.createElement('button'); btn.textContent = 'احسب';",
+      '  btn.onclick = function () {',
+      '    var x = Number(a.value) || 0, y = Number(b.value) || 0;',
+      "    var r = op.value === '+' ? x + y : op.value === '-' ? x - y : op.value === '×' ? x * y : (y === 0 ? 'مش ممكن القسمة على صفر' : x / y);",
+      "    out.textContent = 'الناتج: ' + r;",
+      '  };',
+      '  main.appendChild(a); main.appendChild(op); main.appendChild(b); main.appendChild(btn); main.appendChild(out);',
+      '}',
+      '',
+    ].join('\n');
+    return head + [
+      'var n = 0;',
+      "var btn = document.getElementById('cta');",
+      "var out = document.getElementById('ctaOut');",
+      'if (btn && out) btn.addEventListener("click", function () { n = n + 1; out.textContent = "ضغطت " + n + " مرة"; });',
+      '',
+    ].join('\n');
+  })();
+  const pkgName = (String(name).toLowerCase().replace(/[^a-z0-9\u0600-\u06FF]+/g, '-').replace(/^-+|-+$/g, '') || 'my-project').slice(0, 40);
   const needsBackend = ['webapp', 'storefront', 'dashboard', 'assistant'].indexOf(kind) > -1;
   // كل خطوة في الخطة ليها ملفها الحقيقي — مفيش خطوة بتوعد بملف ومبيتكتبش.
   const extra = [];
@@ -169,6 +270,7 @@ btn.addEventListener('click', function () {
     '  var t = document.createElement("div"); t.textContent = "الإجمالي: " + total(); box.appendChild(t);',
     '}',
     'window.cartAdd = add;',
+    'window.cartRender = render;',
     'render();',
     '',
   ].join('\n') });

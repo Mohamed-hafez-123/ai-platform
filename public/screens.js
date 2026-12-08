@@ -838,7 +838,46 @@
   function pbRenderTasks() {
     const box = $('#pbtasks'); if (!box) return;
     box.innerHTML = '';
-    if (!boardTasks.length) { box.innerHTML = '<div>مفيش مهام بعد.</div>'; return; }
+    // استرجاع مهام الخطة: بيعرض الأول كام مهمة هتتضاف، والموجود عمره ما بيتلمس.
+    const restore = document.createElement('button');
+    restore.type = 'button';
+    restore.className = 'ghost';
+    restore.textContent = '↩️ رجّع مهام الخطة الناقصة';
+    restore.onclick = async function () {
+      restore.disabled = true;
+      const r = await projApi({ action: 'tasksMissing', id: projCur });
+      restore.disabled = false;
+      if (!r.body || !r.body.ok) return;
+      const miss = r.body.missing || [];
+      box.innerHTML = '';
+      const info = document.createElement('div');
+      info.style.whiteSpace = 'pre-wrap';
+      info.textContent = miss.length
+        ? ('هيتضاف ' + miss.length + ' مهام، الموجود هيفضل زي ما هو:\n' + miss.join('\n'))
+        : 'مفيش مهام ناقصة — كل خطوات الخطة موجودة في القايمة.';
+      box.appendChild(info);
+      if (miss.length) {
+        const ok = document.createElement('button');
+        ok.type = 'button';
+        ok.className = 'genbtn';
+        ok.textContent = 'أضف ' + miss.length + ' مهمة';
+        ok.onclick = async function () {
+          ok.disabled = true;
+          const w = await projApi({ action: 'tasksRestore', id: projCur });
+          ok.disabled = false;
+          if (w.body && w.body.ok) { boardTasks = w.body.tasks || boardTasks; pbRenderTasks(); }
+        };
+        box.appendChild(ok);
+        const cancel = document.createElement('button');
+        cancel.type = 'button';
+        cancel.className = 'ghost';
+        cancel.textContent = 'إلغاء';
+        cancel.onclick = function () { pbRenderTasks(); };
+        box.appendChild(cancel);
+      }
+    };
+    box.appendChild(restore);
+    if (!boardTasks.length) { const e = document.createElement('div'); e.textContent = 'مفيش مهام بعد.'; box.appendChild(e); return; }
     TASK_STEPS.forEach(function (st) {
       const group = boardTasks.filter(function (t) { return t.status === st; });
       if (!group.length) return;

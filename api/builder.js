@@ -312,13 +312,16 @@ export default async function handler(req, res) {
 
   // لوحة المهام بتعرض مهام الخطة حتى لو مفيش ملف مهام محفوظ. أي كاتب على قايمة المهام
   // لازم يبدأ من نفس القايمة دي، وإلا أول كتابة بتمسح المهام اللي المستخدم شايفها.
-  const tasksSeed = async (id, project) => {
-    const saved = await readTasks(id);
-    if (saved && saved.length) return saved;
+  const planTasks = async (id, project) => {
     const custom = await readPlan(id);
     const p = plan(project.idea, { name: project.name });
     const src = custom && custom.length ? custom : (p.steps || []);
     return src.map((st, i) => ({ id: 's' + i, title: String(st.title || '').slice(0, 200), status: 'new' }));
+  };
+  const tasksSeed = async (id, project) => {
+    const saved = await readTasks(id);
+    if (saved && saved.length) return saved;
+    return planTasks(id, project);
   };
 
   // التنفيذ الذاتي: بيمشي على خطوات الخطة واحدة واحدة من غير ما تسأله، بيكتب ملفات كل خطوة
@@ -658,6 +661,30 @@ export default async function handler(req, res) {
     const w = await writeTasks(id, clean);
     if (!w.ok) return res.status(502).json({ ok: false, error: 'مش قادر أحفظ المهام' });
     return res.json({ ok: true, tasks: clean });
+  }
+
+  // استرجاع مهام الخطة الناقصة: بيزوّد بس، ومش بيلمس ولا بيحذف ولا بيغيّر حالة أي مهمة موجودة.
+  if (action === 'tasksMissing' || action === 'tasksRestore') {
+    const id = String(body.id || '');
+    if (!/^[0-9a-f-]{36}$/i.test(id)) return res.status(400).json({ ok: false, error: 'معرّف المشروع غلط' });
+    const pj = await rest('builder_projects?id=eq.' + id + '&select=id,name,idea');
+    const pjRows = await pj.json().catch(() => null);
+    if (!pj.ok || !Array.isArray(pjRows) || !pjRows[0]) return res.status(404).json({ ok: false, error: 'المشروع مش موجود' });
+    const project = pjRows[0];
+    const saved = (await readTasks(id)) || [];
+    const want = await planTasks(id, project);
+    const have = new Set(saved.map(t => String(t.title || '').trim()));
+    const missing = want.filter(t => !have.has(String(t.title || '').trim()));
+    if (action === 'tasksMissing') {
+      return res.json({ ok: true, missing: missing.map(t => String(t.title || '')), saved: saved.length, plan: want.length });
+    }
+    if (!missing.length) return res.json({ ok: true, added: 0, tasks: saved, honest: 'مفيش مهام ناقصة — القايمة فيها كل خطوات الخطة.' });
+    const stamp = Date.now().toString(36);
+    const next = [...saved, ...missing.map((t, i) => ({ id: 'r' + stamp + i, title: String(t.title || '').slice(0, 200), status: 'new' }))];
+    const w = await writeTasks(id, next);
+    if (!w.ok) return res.status(502).json({ ok: false, error: 'مش قادر أحفظ المهام دلوقتي' });
+    await touchProject(id);
+    return res.json({ ok: true, added: missing.length, tasks: next, honest: 'اتضافت ' + missing.length + ' مهمة. الموجود مكانه زي ما هو.' });
   }
 
   if (action === 'board') {
