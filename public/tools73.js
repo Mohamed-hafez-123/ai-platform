@@ -74,11 +74,12 @@
     const sect = box.closest ? box.closest('.pbox') : null;
     const show = () => { if (sect) sect.style.display = ''; };
     const hide = () => { if (sect) sect.style.display = 'none'; };
-    if (r.sources.length) { show(); box.innerHTML = srcList(r.sources); return 'خلص — ' + r.sources.length + ' مصدر.'; }
-    if (r.checked.length) {
+    const srcs = realSources(r.sources), chk = realSources(r.checked);
+    if (srcs.length) { show(); box.innerHTML = srcList(srcs); return 'خلص — ' + srcs.length + ' مصدر.'; }
+    if (chk.length) {
       show();
-      box.innerHTML = '<div class="hint" style="margin-bottom:6px">الرد ده مجاش باستشهاد من المحرك، دي المصادر اللي اتفحصت فعلًا:</div>' + srcList(r.checked);
-      return 'خلص — ' + r.checked.length + ' مصدر اتفحص، من غير استشهاد.';
+      box.innerHTML = '<div class="hint" style="margin-bottom:6px">الرد ده مجاش باستشهاد من المحرك، دي الصفحات اللي اتفحصت فعلًا (بلينكاتها):</div>' + srcList(chk);
+      return 'خلص — ' + chk.length + ' صفحة اتفحصت، من غير استشهاد.';
     }
     hide();
     box.innerHTML = '';
@@ -87,13 +88,24 @@
   // علامة [n] في النص لازم تشاور على مصدر موجود فعلًا في القايمة اللي بتتعرض.
   // لو مفيش مصادر، العلامات بتتشال خالص — قراءة [1] جنب «مفيش مصادر» بتوهم القارئ بمصدر مش موجود.
   const cleanCites = (text, sources) => {
-    const max = (sources || []).length;
-    return String(text || '').replace(/\s*\[(\d{1,2})\]/g, function (m, n) {
+    const max = realSources(sources).length;
+    const out = String(text || '').replace(/\s*\[(\d{1,2})\]/g, function (m, n) {
       const k = Number(n);
       return k >= 1 && k <= max ? m : '';
     }).replace(/[ \t]{2,}/g, ' ');
+    return max ? out : stripClaims(out);
   };
-  const srcList = (sources) => (sources || []).map(function (s, i) {
+  // مصدر من غير لينك مش مصدر: اسم جهة اتدفن في القايمة بيدي القارئ إحساس بمصدر مش موجود.
+  const hasUrl = (s) => /^https?:\/\//i.test(String((s && s.url) || ''));
+  const realSources = (list) => (list || []).filter(hasUrl);
+  // من غير أي مصدر حقيقي: أي جملة بتنسب رقم أو كلام لجهة (وزارة/يونسكو/البنك الدولي/…) بتتشال،
+  // لأن ده أخطر من استشهاد فاضي — بيبان كأن وراه مصدر رسمي.
+  const CLAIM = /(حسب|وفق|طبق|تقارير|تقرير|تشير|أشارت|اشارت|ذكرت|دراسة|دراسات|بيانات|إحصاء|احصاء|منظمة)/;
+  const ORG = /(وزارة|يونسكو|اليونسكو|UNESCO|البنك الدولي|World Bank|IDSC|منظمة|مركز|هيئة|جامعة|مؤسسة|الاتصالات|التعليم العالي)/i;
+  const stripClaims = (text) => String(text || '').split(/(?<=[.!؟\n])\s+/).filter(function (s2) {
+    return !(CLAIM.test(s2) && ORG.test(s2));
+  }).join(' ');
+  const srcList = (sources) => realSources(sources).map(function (s, i) {
     const t = esc(s.title || s.url || 'مصدر');
     const u = s.url ? '<a href="' + esc(s.url) + '" target="_blank" rel="noopener" style="color:#a78bfa;word-break:break-all">' + esc(s.url) + '</a>' : '';
     return '<div style="margin:6px 0;font-size:12.5px"><b>[' + (i + 1) + ']</b> ' + t + '<br />' + u + '</div>';
@@ -135,15 +147,15 @@
         if (!t) { say('#rsMsg', 'اكتب الموضوع الأول.'); return; }
         if (!plan.length) buildPlan();
         say('#rsMsg', 'بيدوّر…');
-        const q = 'اعمل موجز بحث منظّم عن: ' + t + '\nغطّي النقاط دي بإيجاز مع أرقام ومصادر:\n' + plan.join('\n') + '\nاكتب بالعربي، بعناوين قصيرة، واذكر [1] [2] جوه الكلام لكل مصدر تستخدمه.';
+        const q = 'اعمل موجز بحث منظّم عن: ' + t + '\nغطّي النقاط دي بإيجاز مع أرقام ومصادر:\n' + plan.join('\n') + '\nاكتب بالعربي، بعناوين قصيرة. ممنوع تمامًا تذكر أي جهة (وزارة/يونسكو/البنك الدولي/مركز/هيئة) أو أي نسبة أو رقم منسوب لمصدر لو مفيش لينك حقيقي في المصادر. واذكر [1] [2] جوه الكلام لكل مصدر تستخدمه.';
         try {
           const r = await askAI(q, true, function (t) {
             if (!t) return;
             $('#rsOut').innerHTML = '<div style="white-space:pre-wrap;font-size:13px;line-height:1.8">' + esc(cleanCites(t, [])) + '</div>';
             say('#rsMsg', 'بيكتب الموجز…');
           });
-          brief = cleanCites(r.reply, r.sources);
-          sources = r.sources.length ? r.sources : r.checked;
+          sources = realSources(r.sources.length ? r.sources : r.checked);
+          brief = cleanCites(r.reply, sources);
           $('#rsOut').innerHTML = '<div style="white-space:pre-wrap;font-size:13px;line-height:1.8">' + esc(brief) + '</div>';
           say('#rsMsg', paintSources('#rsSrc', r));
         } catch (e) {
@@ -334,14 +346,14 @@
           const uniq = {};
           vals.forEach(function (v) { if (v) uniq[v] = (uniq[v] || 0) + 1; });
           const top = Object.keys(uniq).sort(function (a, b) { return uniq[b] - uniq[a]; })[0] || '';
-          return { name: h || ('عمود ' + (i + 1)), kind: 'txt', n: vals.filter(Boolean).length, uniq: Object.keys(uniq).length, top: top };
+          return { name: h || ('عمود ' + (i + 1)), kind: 'txt', n: vals.filter(Boolean).length, uniq: Object.keys(uniq).length, top: top, topCount: uniq[top] || 0 };
         });
         const f = function (n) { return Math.round(n * 100) / 100; };
         report = 'عدد الصفوف: ' + p.body.length + ' · الأعمدة: ' + p.head.length + '\n' +
           cols.map(function (c) {
             return c.kind === 'num'
               ? '• ' + c.name + ': متوسط ' + f(c.mean) + ' · أقل ' + f(c.min) + ' · أكتر ' + f(c.max) + ' · مجموع ' + f(c.sum) + ' (' + c.n + ' قيمة)'
-              : '• ' + c.name + ': ' + c.uniq + ' قيمة مختلفة · الأكثر «' + c.top + '» (' + c.n + ' قيمة)';
+              : '• ' + c.name + ': ' + c.uniq + ' قيمة مختلفة · الأكثر «' + c.top + '» (' + c.topCount + ' قيمة)';
           }).join('\n');
         $('#daSum').innerHTML = '<div style="white-space:pre-wrap;font-size:12.5px;line-height:1.9">' + esc(report) + '</div>';
         $('#daTable').innerHTML = '<div style="overflow:auto"><table style="border-collapse:collapse;font-size:12px;min-width:100%"><tr>' +
