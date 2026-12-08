@@ -171,3 +171,8 @@ header .title{flex:1;text-align:center;font-weight:500;overflow:hidden;text-over
   --fs-sm:14px;--fs-md:16px;--fs-base:16px;--fs-lg:18px;--fs-xl:22px;--fs-2xl:28px;
   --danger:#C0272D;--focus:#6D4BFF;
 }
+
+/* «مشاريعي»: سيجمنت أقسام جوه نفس الصفحة */
+.pseg{display:flex;gap:6px;background:var(--panel2);border:1px solid var(--line);border-radius:14px;padding:4px;margin:6px 0 12px}
+.pseg button{flex:1;border:0;background:none;padding:9px 6px;border-radius:11px;font:600 13px Tajawal,system-ui,sans-serif;color:var(--mute);cursor:pointer}
+.pseg button.on{background:linear-gradient(135deg,var(--accent),var(--accent2));color:#fff;box-shadow:var(--shadow)}

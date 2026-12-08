@@ -148,8 +148,8 @@
   const TOOLS = [
     { t: 'مشاريعي', ic: 'grid', fn: () => window.showView && window.showView('proj') },
     { t: 'لوحة المشروع', ic: 'grid', fn: () => window.openBoard && window.openBoard('top') },
-    { t: 'لوحة المهام', ic: 'memory', fn: () => window.openBoard && window.openBoard('tasks') },
-    { t: 'مركز النشاط', ic: 'clock', fn: () => window.openBoard && window.openBoard('activity') },
+    { t: 'لوحة المهام', ic: 'memory', fn: () => { if (window.showView) window.showView('proj'); if (window.projShowSection) window.projShowSection('tasks'); } },
+    { t: 'مركز النشاط', ic: 'clock', fn: () => { if (window.showView) window.showView('proj'); if (window.projShowSection) window.projShowSection('act'); } },
     { t: 'الوكيل الذكي', ic: 'agent', fn: () => window.__agentOpen && window.__agentOpen() },
     { t: 'محادثة جديدة', ic: 'chat', fn: () => { const n = $('#new'); if (n) n.click(); window.showView && window.showView('chat'); } },
     { t: 'المكتبة', ic: 'grid', fn: () => window.showView && window.showView('lib') },

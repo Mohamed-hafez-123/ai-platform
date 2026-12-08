@@ -29,11 +29,19 @@
   // Project Builder: one screen, built from the same pieces as the rest of the app (vhead, pbox,
   // genbtn, hint, facts) so it looks like the same product, not a second one.
   const proj = mk('<section id="projScr" class="view" hidden><div class="vhead">' + back + '<b>مشاريعي</b><span class="vic">🧩</span></div><div class="vbody">' +
+    '<div class="pseg" id="pseg">' +
+    '<button type="button" data-psec="list" class="on">المشاريع</button>' +
+    '<button type="button" data-psec="tasks">لوحة المهام</button>' +
+    '<button type="button" data-psec="act">مركز النشاط</button></div>' +
+    '<div id="psecList">' +
     '<div class="pbox"><b>فكرة المشروع</b><textarea id="pidea" rows="3" placeholder="مثال: موقع صغير لبيع الكتب المستعملة، المستخدم يضيف كتاب للسلة ويشتري"></textarea></div>' +
     '<button type="button" id="pcreate" class="genbtn">✨ إنشاء المشروع</button><div id="pmsg" class="hint"></div>' +
     '<div class="pbox" id="pclar" hidden><b>أسئلة سريعة قبل البناء</b><div id="pclarQ" class="facts"></div><div id="pclarNote" class="hint"></div>' +
     '<div class="filerow"><button type="button" id="pclarmake" class="genbtn">كمّل الإنشاء</button><button type="button" id="pclarskip" class="ghost">تخطي الأسئلة</button></div></div>' +
     '<div class="sty-h">مشاريعك</div><div id="plist" class="facts"><div>مفيش مشاريع لسه.</div></div>' +
+    '</div>' +
+    '<div id="psecTasks" hidden><div class="hint" id="pstMsg"></div><div id="pstBox"></div></div>' +
+    '<div id="psecAct" hidden><div class="hint" id="psaMsg"></div><div id="psaBox"></div></div>' +
     '</div></section>');
   const projDet = mk('<section id="projDetScr" class="view" hidden><div class="vhead">' + back + '<b id="pdt">مشروع</b><span></span></div><div class="vbody">' +
     '<div class="hint" id="pdstat"></div>' +
@@ -203,85 +211,126 @@
     tabs.querySelectorAll('button').forEach(b => b.classList.toggle('on', (b.dataset.t === 'home' && n === 'hub') || (b.dataset.t === 'lib' && n === 'lib')));
     if (n === 'lib') gallery();
     if (n === 'proj') projRender();
+    if (n === 'all') allRender();
     if (window.side) try { side(false); } catch {}
   }
   // كل ميزة موجودة في مكان واحد: المجموعات زي ما هي، وكل كارت بينفّذ نفس اللي كان الصف القديم
   // بينفّذه (نفس الأزرار المخفية أو نفس الأداة)، فمفيش وظيفة اتشالت.
+  // المجالات الثمانية: كل أداة موجودة في مجالها، ومفيش أداة اتشالت — نفس الأزرار بنفس الوظائف.
   const ALL_FEATURES = [
-    { g: 'المحادثة والتحليل', items: [
-      { t: 'الوكيل الذكي', ic: 'agent', row: 'drAgent' },
-      { t: 'تحليل ملف', ic: 'file', row: 'drFile' },
-      { t: 'الملخص الذكي', ic: 'memory', tool: 'sum' },
-      { t: 'المكتبة', ic: 'grid', row: 'drLib' },
-      { t: 'محادثة جديدة', ic: 'chat', row: 'new' },
-    ] },
-    { g: 'المشاريع', items: [
-      { t: 'مشاريعي', ic: 'grid', row: 'drProj' },
-      { t: 'لوحة المشروع', ic: 'grid', row: 'drBoard' },
-      { t: 'لوحة المهام', ic: 'memory', row: 'drTasks' },
-      { t: 'مركز النشاط', ic: 'clock', row: 'drAct' },
-      { t: 'الاختبارات الآلية', ic: 'code', tool: 'tests' },
-      { t: 'محرر الكود', ic: 'code', row: 'drProj', note: 'داخل المشروع' },
-      { t: 'استوديو الملاحظات', ic: 'chat', row: 'drProj', note: 'داخل المشروع' },
-    ] },
-    { g: 'الإبداع', items: [
-      { t: 'مختبر الأفكار', ic: 'agent', tool: 'idea' },
-      { t: 'استوديو الألوان', ic: 'image', tool: 'color' },
-      { t: 'استوديو المحتوى', ic: 'file', tool: 'content' },
-      { t: 'إنشاء صورة', ic: 'image', row: 'drImg' },
-    ] },
-    { g: 'أدوات المطوّر', items: [
+    { g: 'البرمجة', ic: 'code', items: [
+      { t: 'محرر الأكواد', ic: 'code', row: 'drProj', note: 'داخل المشروع' },
       { t: 'منسّق الأكواد', ic: 'code', tool: 'fmt' },
       { t: 'مكتبة الأكواد', ic: 'code', tool: 'snip' },
-      { t: 'مولّد QR', ic: 'grid', tool: 'qr' },
-      { t: 'الوكلاء المتخصصون', ic: 'agent', tool: 'agents' },
+      { t: 'الاختبارات الآلية', ic: 'code', tool: 'tests' },
       { t: 'مختبر API', ic: 'web', sec: 'api' },
     ] },
-    { g: 'إدارة', items: [
-      { t: 'فاحص المواقع', ic: 'web', sec: 'inspect' },
-      { t: 'مصمم الواجهات', ic: 'grid', sec: 'ui' },
+    { g: 'الدراسة', ic: 'memory', items: [
+      { t: 'الملخص الذكي', ic: 'memory', tool: 'sum' },
+      { t: 'استوديو الملاحظات', ic: 'chat', row: 'drProj', note: 'داخل المشروع' },
+      { t: 'المكتبة', ic: 'grid', row: 'drLib' },
+    ] },
+    { g: 'التصميم', ic: 'image', items: [
+      { t: 'استوديو الألوان', ic: 'image', tool: 'color' },
+      { t: 'إنشاء صورة', ic: 'image', row: 'drImg' },
       { t: 'استوديو الهوية', ic: 'image', sec: 'brand' },
+      { t: 'مصمم الواجهات', ic: 'grid', sec: 'ui' },
+    ] },
+    { g: 'الكتابة', ic: 'file', items: [
+      { t: 'استوديو المحتوى', ic: 'file', tool: 'content' },
       { t: 'استوديو العروض', ic: 'file', sec: 'slides' },
+      { t: 'محادثة جديدة', ic: 'chat', row: 'new' },
+    ] },
+    { g: 'الأعمال', ic: 'grid', items: [
+      { t: 'مشاريعي', ic: 'grid', row: 'drProj' },
+      { t: 'لوحة المشروع', ic: 'grid', row: 'drBoard' },
+      { t: 'لوحة المهام', ic: 'memory', psec: 'tasks' },
+      { t: 'مركز النشاط', ic: 'clock', psec: 'act' },
+    ] },
+    { g: 'الصوت والفيديو', ic: 'voice', soon: 'أدوات الصوت والفيديو في الدفعة الجاية', items: [] },
+    { g: 'البحث والذكاء الاصطناعي', ic: 'web', items: [
+      { t: 'الوكيل الذكي', ic: 'agent', row: 'drAgent' },
+      { t: 'الوكلاء المتخصصون', ic: 'agent', tool: 'agents' },
+      { t: 'فاحص المواقع', ic: 'web', sec: 'inspect' },
+      { t: 'مختبر الأفكار', ic: 'agent', tool: 'idea' },
+    ] },
+    { g: 'يومية', ic: 'clock', items: [
+      { t: 'تحليل ملف', ic: 'file', row: 'drFile' },
+      { t: 'مولّد QR', ic: 'grid', tool: 'qr' },
     ] },
   ];
   function allRender() {
     const box = $('#allBody'); if (!box) return;
     box.innerHTML = '';
-    ALL_FEATURES.forEach(function (grp) {
-      const h = document.createElement('div');
-      h.className = 'sty-h';
-      h.textContent = grp.g;
-      box.appendChild(h);
-      const grid = document.createElement('div');
-      grid.className = 'allgrid';
-      grp.items.forEach(function (it) {
-        if (it.hide) return;  // ميزة اتشالت من التقرير بطلب محمد: الكارت بيتخفي، والكود والزرار زي ما هما
-        const c = document.createElement('button');
-        c.type = 'button';
-        c.className = 'allcard' + (it.soon ? ' soon' : '');
-        const ic = document.createElement('i');
-        ic.setAttribute('data-ic', it.ic || 'grid');
-        const t = document.createElement('b');
-        t.textContent = it.t;
-        c.appendChild(ic);
-        c.appendChild(t);
-        if (it.soon || it.note) {
-          const sm = document.createElement('small');
-          sm.textContent = it.soon ? 'قريبًا' : it.note;
-          c.appendChild(sm);
+    const bar = document.createElement('div');
+    bar.className = 'allsearch';
+    bar.innerHTML = '<i data-ic="web"></i><input id="allQ" placeholder="دوّر على أداة..." autocomplete="off">';
+    box.appendChild(bar);
+    const wrap = document.createElement('div');
+    wrap.id = 'allGroups';
+    box.appendChild(wrap);
+    function draw(filter) {
+      wrap.innerHTML = '';
+      const f = String(filter || '').trim().toLowerCase();
+      let shown = 0;
+      ALL_FEATURES.forEach(function (grp) {
+        const items = (grp.items || []).filter(function (it) { return !f || it.t.toLowerCase().indexOf(f) >= 0; });
+        if (f && !items.length && !grp.soon) return;
+        const h = document.createElement('div');
+        h.className = 'domh';
+        h.innerHTML = '<i data-ic="' + (grp.ic || 'grid') + '"></i><b></b><span></span>';
+        h.querySelector('b').textContent = grp.g;
+        h.querySelector('span').textContent = grp.soon ? 'قريبًا' : (items.length + ' أداة');
+        wrap.appendChild(h);
+        if (!items.length) {
+          const n = document.createElement('div');
+          n.className = 'hint';
+          n.textContent = grp.soon || 'مفيش أدوات هنا لسه.';
+          wrap.appendChild(n);
+          return;
         }
-        c.onclick = function () {
-          if (it.soon) return;
-          if (it.sec) { try { side(false); } catch (e) {} if (window.openProjSection) return window.openProjSection(it.sec); return; }
-          if (it.tool && window.openTool) { try { side(false); } catch (e) {} return window.openTool(it.tool); }
-          const row = it.row ? document.getElementById(it.row) : null;
-          if (row) row.click();
-        };
-        grid.appendChild(c);
+        const grid = document.createElement('div');
+        grid.className = 'allgrid';
+        items.forEach(function (it) {
+          if (it.hide) return;
+          const c = document.createElement('button');
+          c.type = 'button';
+          c.className = 'allcard' + (it.soon ? ' soon' : '');
+          const ic = document.createElement('i');
+          ic.setAttribute('data-ic', it.ic || 'grid');
+          const t = document.createElement('b');
+          t.textContent = it.t;
+          c.appendChild(ic);
+          c.appendChild(t);
+          if (it.soon || it.note) {
+            const sm = document.createElement('small');
+            sm.textContent = it.soon ? 'قريبًا' : it.note;
+            c.appendChild(sm);
+          }
+          c.onclick = function () {
+            if (it.soon) return;
+            if (it.psec) { try { side(false); } catch (e) {} if (window.showView) window.showView('proj'); if (window.projShowSection) window.projShowSection(it.psec); return; }
+            if (it.sec) { try { side(false); } catch (e) {} if (window.openProjSection) return window.openProjSection(it.sec); return; }
+            if (it.tool && window.openTool) { try { side(false); } catch (e) {} return window.openTool(it.tool); }
+            const row = it.row ? document.getElementById(it.row) : null;
+            if (row) row.click();
+          };
+          grid.appendChild(c);
+        });
+        wrap.appendChild(grid);
+        shown += items.length;
       });
-      box.appendChild(grid);
-    });
-    if (window.fillIcons) fillIcons();
+      if (f && !shown) {
+        const n = document.createElement('div');
+        n.className = 'hint';
+        n.textContent = 'مفيش أداة بالاسم ده.';
+        wrap.appendChild(n);
+      }
+      if (window.fillIcons) fillIcons();
+    }
+    draw('');
+    const inp = bar.querySelector('#allQ');
+    if (inp) inp.addEventListener('input', function () { draw(inp.value); });
   }
   window.openAllFeatures = function () { allRender(); view('all'); };
 
@@ -422,6 +471,88 @@
     if (msg) msg.textContent = r.body.count ? ('عندك ' + r.body.count + ' مشروع.') : '';
     projRenderList(r.body.projects);
   }
+  // «مشاريعي» هي الوجهة الوحيدة في القائمة: المهام والنشاط أقسام جواها، مش صفحات تانية.
+  function projShowSection(sec) {
+    sec = sec === 'tasks' || sec === 'act' ? sec : 'list';
+    const map = { list: 'psecList', tasks: 'psecTasks', act: 'psecAct' };
+    Object.keys(map).forEach(function (k) {
+      const el = document.getElementById(map[k]);
+      if (el) el.hidden = (k !== sec);
+      const b = document.querySelector('#pseg [data-psec="' + k + '"]');
+      if (b) b.classList.toggle('on', k === sec);
+    });
+    if (sec !== 'list') projLoadSection(sec);
+  }
+  async function projLoadSection(sec) {
+    const msg = document.getElementById(sec === 'tasks' ? 'pstMsg' : 'psaMsg');
+    const box = document.getElementById(sec === 'tasks' ? 'pstBox' : 'psaBox');
+    if (!box) return;
+    let id = null;
+    try { id = localStorage.projLast || null; } catch (e) {}
+    if (!id) {
+      if (msg) msg.textContent = 'بجيب مشاريعك...';
+      const r0 = await projApi({ action: 'list' });
+      const first = (r0 && r0.body && Array.isArray(r0.body.projects) && r0.body.projects[0]) || null;
+      id = first && first.id;
+    }
+    if (!id) {
+      box.innerHTML = '';
+      if (msg) msg.textContent = 'اعمل مشروع الأول، وبعدها المهام والنشاط هيظهروا هنا.';
+      return;
+    }
+    if (msg) msg.textContent = 'بجيب البيانات...';
+    const r = await projApi({ action: 'board', id: id });
+    if (!r.body || !r.body.ok) {
+      if (msg) msg.textContent = (r.body && r.body.error) || 'مش قادر أجيب البيانات دلوقتي.';
+      return;
+    }
+    if (msg) msg.textContent = '';
+    const b = r.body;
+    box.innerHTML = '';
+    if (sec === 'tasks') {
+      const tasks = b.tasks || [];
+      if (!tasks.length) { box.innerHTML = '<div>مفيش مهام بعد في المشروع ده.</div>'; return; }
+      TASK_STEPS.forEach(function (st) {
+        const group = tasks.filter(function (t) { return t.status === st; });
+        if (!group.length) return;
+        const h = document.createElement('div');
+        h.className = 'sty-h';
+        h.textContent = TASK_AR[st] + ' (' + group.length + ')';
+        box.appendChild(h);
+        group.forEach(function (t) {
+          const row = document.createElement('div');
+          row.className = 'facts';
+          row.style.margin = '0 0 6px';
+          row.innerHTML = '<div></div>';
+          row.firstChild.textContent = (st === 'done' ? '✅ ' : st === 'doing' ? '⏳ ' : '• ') + t.title;
+          box.appendChild(row);
+        });
+      });
+      const c2 = b.counts || {};
+      if (c2.tasks) {
+        const s2 = document.createElement('div');
+        s2.className = 'hint';
+        s2.textContent = 'الإنجاز ' + (c2.percent || 0) + '% · ' + (c2.done || 0) + ' من ' + c2.tasks + ' مهمة';
+        box.appendChild(s2);
+      }
+      return;
+    }
+    if (!b.activity || !b.activity.length) { box.innerHTML = '<div>مفيش نشاط مسجل بعد.</div>'; return; }
+    b.activity.forEach(function (a) {
+      const d = document.createElement('div');
+      d.className = 'facts';
+      d.style.margin = '0 0 6px';
+      d.innerHTML = '<div></div>';
+      const when = a.at ? new Date(a.at).toLocaleString('ar-EG', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '';
+      d.firstChild.textContent = when + ' · ' + a.text;
+      box.appendChild(d);
+    });
+  }
+  window.projShowSection = projShowSection;
+  document.querySelectorAll('#pseg [data-psec]').forEach(function (b) {
+    b.onclick = function () { projShowSection(b.dataset.psec); };
+  });
+
   // Opening a project shows what is really saved for it (files from the database, nothing invented),
   // and running a command returns the machine's own output or the real error.
   let projCur = null;

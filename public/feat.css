@@ -242,14 +242,27 @@ html{--kb:0px}
 [data-theme=light] .tk-punc{color:rgba(20,12,60,.55)}
 
 /* كل المزايا: شبكة كروت بنفس البطاقات والحدود والألوان الموجودة، عمودين على الموبايل */
-.allgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin:6px 0 14px}
-.allcard{display:flex;flex-direction:column;align-items:flex-start;gap:4px;padding:12px;border-radius:var(--r-md);border:1px solid var(--line);background:var(--panel);color:var(--text);font:inherit;text-align:start}
-.allcard i{font-style:normal;font-size:18px;opacity:.9;display:block;line-height:0}
-.allcard i svg{width:20px;height:20px;display:block}
-.allcard b{font-size:14px;font-weight:600}
-.allcard small{font-size:11px;opacity:.6}
+.allsearch{display:flex;align-items:center;gap:8px;background:var(--panel2);border:1px solid var(--line);border-radius:14px;padding:10px 12px;margin:4px 0 6px}
+.allsearch i{display:block;line-height:0;opacity:.7}
+.allsearch i svg{width:18px;height:18px}
+.allsearch input{flex:1;min-width:0;background:none;border:0;outline:none;color:var(--text);font:inherit;font-size:14px}
+.domh{display:flex;align-items:center;gap:8px;margin:18px 0 8px}
+.domh i{width:30px;height:30px;border-radius:10px;display:grid;place-items:center;background:linear-gradient(135deg,rgba(108,140,255,.28),rgba(139,92,246,.28));border:1px solid rgba(108,140,255,.35);line-height:0}
+.domh i svg{width:16px;height:16px}
+.domh b{font-size:15px;font-weight:700}
+.domh span{margin-inline-start:auto;font-size:11px;color:var(--mute)}
+.allgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin:6px 0 14px}
+.allcard{position:relative;display:flex;flex-direction:column;align-items:flex-start;gap:6px;padding:14px 12px;border-radius:18px;border:1px solid var(--line);background:linear-gradient(160deg,var(--panel),var(--panel2));color:var(--text);font:inherit;text-align:start;box-shadow:0 6px 20px rgba(0,0,0,.28);transition:transform .15s,border-color .15s,box-shadow .15s;overflow:hidden}
+.allcard:before{content:"";position:absolute;inset:0;background:radial-gradient(120px 80px at 100% 0,rgba(139,92,246,.18),transparent 70%);pointer-events:none}
+.allcard:hover{transform:translateY(-2px);border-color:rgba(108,140,255,.5);box-shadow:0 10px 26px rgba(0,0,0,.38)}
+.allcard i{font-style:normal;display:grid;place-items:center;width:36px;height:36px;border-radius:12px;background:linear-gradient(135deg,rgba(108,140,255,.30),rgba(139,92,246,.30));border:1px solid rgba(108,140,255,.30);line-height:0}
+.allcard i svg,.domh i svg,.allsearch i svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.allcard i,.domh i{color:#cfe0ff}
+.allsearch i{color:#9fb4ff}
+.allcard b{font-size:14px;font-weight:600;line-height:1.35}
+.allcard small{font-size:11px;opacity:.62}
 .allcard.soon{opacity:.55}
-@media (max-width:430px){.allgrid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:430px){.allgrid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}}
 
 /* restore button after the first press: clearly armed, never a silent write */
 .ghost.arm{border-color:#c0392b !important;color:#c0392b !important;font-weight:700}
