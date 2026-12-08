@@ -322,6 +322,10 @@
       ['مختبر SQL', 'sqlplay', 'grid'], ['مختبر API', 'apitest', 'web'],
       ['مستعرض Git', 'gitviz', 'folder'], ['مصمم الجداول', 'dbdesign', 'grid'],
       ['معاينة المواقع', 'webpreview', 'web'],
+    ]],
+    ['الدراسة والتعليم', 'note', 'violet', [
+      ['حل المسائل', 'mathsolve', 'chart'], ['المعادلات', 'eqedit', 'code'],
+      ['بطاقات مذاكرة', 'flashcards', 'note'], ['صانع اختبارات', 'quizmaker', 'clipboard'],
     ]]
   ];
   MORE_TOOLS.forEach(function (sec) {
