@@ -313,3 +313,25 @@ export async function onRequest(context) {
   if (!handler) return jsonResponse(404, { error: 'not found', path: key });
   return adapt(handler)(request);
 }
+
+// ---- Workers entry -------------------------------------------------------------------
+// نفس الملف، نفس onRequest. Pages بينده onRequest(context) بنفسه؛ Workers بينده
+// fetch(request) على الـmain. المقاطع اللي بعد /api/ بتتحوّل params.path زي ما Pages بيعمل
+// بالظبط، فمفيش أي تغيير في الجسر ولا في api/*.js.
+export default {
+  async fetch(request, env, ctx) {
+    const url = new URL(request.url);
+    const rest = url.pathname.replace(/^\/api\/?/, '');
+    const parts = rest ? rest.split('/').filter(Boolean) : [];
+    return onRequest({
+      request,
+      env: env || {},
+      params: { path: parts },
+      data: {},
+      functionPath: url.pathname,
+      next: async () => new Response('Not found', { status: 404 }),
+      waitUntil: function (promise) { try { if (ctx && ctx.waitUntil) ctx.waitUntil(promise); } catch (e) {} return promise; },
+      passThroughOnException: function () { try { if (ctx && ctx.passThroughOnException) ctx.passThroughOnException(); } catch (e) {} },
+    });
+  },
+};
