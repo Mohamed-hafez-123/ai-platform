@@ -774,6 +774,54 @@
     window.editorOpen({ files: files });
     return true;
   };
+  // القايمة دي بتترسم من اللي راجع من السيرفر بعد أي كتابة، مش من نسخة قديمة في الذاكرة:
+  // قبل كده كانت بتترسم مرة واحدة وقت فتح المشروع، فالحفظ كان بيقول «اتحفظ» والحجم يفضل 0
+  // لحد ما الصفحة تتحمل من الأول.
+  function drawFiles(files) {
+    const fb = $('#pdfiles');
+    if (!fb) return;
+    const list = Array.isArray(files) ? files : [];
+    fb.innerHTML = '';
+    if (!list.length) { fb.innerHTML = '<div>مفيش ملفات محفوظة للمشروع ده لسه.</div>'; return; }
+    list.forEach(function (f) {
+      // A folder is a saved row whose path ends with '/': it shows as a folder line with its own
+      // rename and delete, because a folder has no text to edit.
+      if (String(f.path).endsWith('/')) {
+        const d = document.createElement('button');
+        d.type = 'button';
+        d.className = 'dr-item';
+        d.style.textAlign = 'right';
+        d.textContent = '📁 ' + String(f.path).replace(/\/$/, '');
+        d.onclick = function () { renOpen(f.path); };
+        fb.appendChild(d);
+        return;
+      }
+      // A file row opens the editor: the text shown is the text saved on the server, not a copy.
+      const d = document.createElement('button');
+      d.type = 'button';
+      d.className = 'dr-item';
+      d.style.textAlign = 'right';
+      d.textContent = f.path + ' · ' + (f.bytes || 0) + ' بايت';
+      d.onclick = function () { fileOpen(f.path); };
+      fb.appendChild(d);
+    });
+  }
+  // بترجع القايمة من السيرفر بعد الكتابة. لو الملف الجديد مش ظاهر فيها (تأخير قراءة بعد كتابة)،
+  // بتحاول تاني مرة واحدة، ولو لسه مش ظاهر بتحط السطر اللي إحنا متأكدين إنه اتعمل.
+  async function refreshFiles(mustHave) {
+    if (!projCur) return null;
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const r = await projApi({ action: 'get', id: projCur });
+      const files = (r.body && r.body.ok && r.body.files) || null;
+      if (files) {
+        projFileList = files.filter(function (f) { return !String(f.path).endsWith('/'); }).map(function (f) { return f.path; });
+        drawFiles(files);
+        if (!mustHave || files.some(function (f) { return f.path === mustHave; })) return files;
+      }
+      await new Promise(function (res) { setTimeout(res, 600); });
+    }
+    return null;
+  }
   async function projOpen(id) {
     projCur = id;
     try { localStorage.projLast = id; } catch (e) {}
@@ -782,34 +830,7 @@
     const t = $('#pdt'); if (t) t.textContent = r.body.project.name || 'مشروع';
     const st = $('#pdstat'); if (st) st.textContent = 'الحالة: ' + (r.body.project.status || '') + ' · النوع: ' + (r.body.project.engine || '');
     projFileList = (r.body.files || []).filter(function (f) { return !String(f.path).endsWith('/'); }).map(function (f) { return f.path; });
-    const fb = $('#pdfiles');
-    if (fb) {
-      fb.innerHTML = '';
-      if (!r.body.files || !r.body.files.length) { fb.innerHTML = '<div>مفيش ملفات محفوظة للمشروع ده لسه.</div>'; }
-      else (r.body.files || []).forEach(function (f) {
-        // A folder is a saved row whose path ends with '/': it shows as a folder line with its own
-        // rename and delete, because a folder has no text to edit.
-        if (String(f.path).endsWith('/')) {
-          // A folder has no text to edit, so its row opens the rename box, which also offers delete.
-          const d = document.createElement('button');
-          d.type = 'button';
-          d.className = 'dr-item';
-          d.style.textAlign = 'right';
-          d.textContent = '📁 ' + String(f.path).replace(/\/$/, '');
-          d.onclick = function () { renOpen(f.path); };
-          fb.appendChild(d);
-          return;
-        }
-        // A file row opens the editor: the text shown is the text saved on the server, not a copy.
-        const d = document.createElement('button');
-        d.type = 'button';
-        d.className = 'dr-item';
-        d.style.textAlign = 'right';
-        d.textContent = f.path + ' · ' + (f.bytes || 0) + ' بايت';
-        d.onclick = function () { fileOpen(f.path); };
-        fb.appendChild(d);
-      });
-    }
+    drawFiles(r.body.files || []);
     const out = $('#pdout'); if (out) out.textContent = '';
     // Starter files are only offered while the project is empty: after that they would overwrite
     // whatever the user wrote.
@@ -1742,7 +1763,10 @@
     if (btn) btn.disabled = false;
     if (!r.body || !r.body.ok) { if (msg) msg.textContent = (r.body && r.body.error) || 'مش قادر أحفظ.'; return; }
     edVals[path] = value;
-    const m2 = $('#pdfmsg'); if (m2) m2.textContent = 'اتحفظ. اضغط «معاينة المشروع» تشوف النتيجة.';
+    // القايمة بتتحدّث بالحجم الحقيقي من السيرفر، مش باللي كان في الذاكرة قبل الحفظ.
+    await refreshFiles(path);
+    const bytesNow = new Blob([String(value == null ? '' : value)]).size;
+    const m2 = $('#pdfmsg'); if (m2) m2.textContent = 'اتحفظ (' + bytesNow + ' بايت). اضغط «معاينة المشروع» تشوف النتيجة.';
   }
   async function fileOpen(path) {
     if (!projCur) return;
@@ -1829,10 +1853,20 @@
     if (m) m.textContent = 'بجهّز...';
     const r = await projApi({ action: wasFolder ? 'newFolder' : 'newFile', id: projCur, path: path, content: '' });
     pdfmkok.disabled = false;
-    if (!r.body || !r.body.ok) { if (m) m.textContent = (r.body && r.body.error) || 'مش قادر أعمل ده دلوقتي'; return; }
+    if (!r.body || !r.body.ok) {
+      const err = (r.body && r.body.error) || 'مش قادر أعمل ده دلوقتي';
+      // لو الاسم موجود بالفعل، القايمة بتترجع من السيرفر فالمستخدم يشوف الملف اللي موجود بدل ما يفضل يدوس.
+      if (/بنفس الاسم/.test(String(err))) {
+        await refreshFiles(path);
+        if (m) m.textContent = err + ' — الملف ده باين في القايمة تحت.';
+        return;
+      }
+      if (m) m.textContent = err;
+      return;
+    }
     const made = r.body.path;
     mkClose();
-    await projOpen(projCur);
+    await refreshFiles(made);
     if (!wasFolder) await fileOpen(made);
     fileMsg((wasFolder ? 'اتعمل مجلد: ' : 'اتعمل ملف: ') + made);
   };
