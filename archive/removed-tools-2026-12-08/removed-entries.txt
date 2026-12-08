@@ -1,0 +1,65 @@
+{ t: 'تسجيل الدخول', ic: 'person', tone: 'blue', auth: 1 },
+{ t: 'محادثة جديدة', ic: 'chat', tone: 'violet', row: 'new' },
+{ t: 'لوحة المشروع', ic: 'chart', tone: 'teal', row: 'drBoard' },
+{ t: 'مركز النشاط', ic: 'pulse', tone: 'pink', psec: 'act' },
+{ t: 'الاختبارات الآلية', ic: 'clipboard', tone: 'cyan', tool: 'tests' },
+{ t: 'استوديو الملاحظات', ic: 'note', tone: 'violet', row: 'drProj', note: 'داخل المشروع' },
+["Base64","b64","shield"]
+["ترميز الروابط","url","web"]
+["منسّق JSON","json","code"]
+["CSV ↔ JSON","csvjson","grid"]
+["بصمة SHA","hash","shield"]
+["نص ↔ HEX/ثنائي","hex","code"]
+["مولّد UUID","uuid","grid"]
+["الوقت والتاريخ","stamp","clock"]
+["فك JWT","jwt","shield"]
+["تحليل رابط","urlparse","web"]
+["أرقام رومانية","roman","file"]
+["جدول Markdown","mdtable","grid"]
+["مولّد كلمة سر","pass","shield"]
+SECTION: تحويل وترميز
+["مختبر Regex","regex","code"]
+["منسّق SQL","sqlfmt","file"]
+[".gitignore","gitignore","folder"]
+["وسوم المشاركة","metatags","web"]
+["شرح Cron","cron","clock"]
+SECTION: أدوات المطوّر
+["محوّل الألوان","colorconv","image"]
+["فحص التباين","contrast","pulse"]
+["لوحة ألوان","palette","image"]
+["مولّد الظل","shadow","grid"]
+["مولّد التدرّج","gradient","image"]
+["مولّد الحواف","radius","grid"]
+["محوّل المقاسات","rem","chart"]
+["أفاتار بالحروف","avatar","person"]
+["مولّد فافيكون","favicon","sparkle"]
+["نمط خلفية","pattern","grid"]
+["معاينة الخطوط","fontpreview","note"]
+SECTION: تصميم وألوان
+["مناطق زمنية","tz","clock"]
+["اختيار عشوائي","picker","sparkle"]
+["قائمة مهام","checklist","clipboard"]
+["صورة Base64","img2b64","code"]
+["بطاقات مذاكرة","flashcards","note"]
+["دفتر ملاحظات","notesstudio","note"]
+["مولد المراجع","citations","file"]
+["محرر المستندات","doceditor","file"]
+["مدقق القواعد","grammar","clipboard"]
+["صانع العروض","presentation","chart"]
+["الفواتير","invoice","file"]
+["عرض سعر","proposal","note"]
+["المصاريف","expenses","chart"]
+["تحليل SWOT","swot","pulse"]
+["لوحة مؤشرات","kpi","chart"]
+["استوديو الجداول","sheets","grid"]
+["خطط العمل","businessplan","briefcase"]
+["إدارة المهام","projectmgmt","clipboard"]
+SECTION: الأعمال
+
+# --- أزرار «الاختبارات» اللي كانت جوه صفحة المشروع ---
+<div class="filerow"><button type="button" id="pbtests" class="ghost">🧪 الاختبارات</button></div>
+<button type="button" id="pdtests" class="ghost">🧪 الاختبارات</button>
+const pbtests = $('#pbtests');
+if (pbtests) pbtests.onclick = function () { if (window.openTool) window.openTool('tests'); };
+const pdtests = $('#pdtests');
+if (pdtests) pdtests.onclick = function () { if (window.openTool) window.openTool('tests'); };

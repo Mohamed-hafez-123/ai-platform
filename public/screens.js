@@ -97,7 +97,7 @@
     '<div class="filerow"><button type="button" id="pdfrnx" class="ghost">إلغاء</button><button type="button" id="pdfrndel" class="ghost">🗑 حذف</button></div></div>' +
     '<button type="button" id="pdboard" class="ghost">📊 لوحة المشروع</button>' +
     // الأداتان كانتا في «كل المزايا» بس: بقى لهما زرار جوه المشروع نفسه، لأنهم بيشتغلوا على ملفاته.
-    '<div class="filerow"><button type="button" id="pdtests" class="ghost">🧪 الاختبارات</button><button type="button" id="pdautofix" class="ghost">🛠 أصلح الأخطاء</button><button type="button" id="pdperf" class="ghost">⚡ اختبار الأداء</button><button type="button" id="pdsec" class="ghost">🔒 اختبار الأمان</button></div>' +
+    '<div class="filerow"><button type="button" id="pdautofix" class="ghost">🛠 أصلح الأخطاء</button><button type="button" id="pdperf" class="ghost">⚡ اختبار الأداء</button><button type="button" id="pdsec" class="ghost">🔒 اختبار الأمان</button></div>' +
     '<div class="filerow"><button type="button" id="pdauto" class="genbtn">🤖 نفّذ الخطة تلقائيًا</button></div>' +
     '<div id="pdautofixBox" class="facts" hidden></div>' +
     '<div class="filerow"><button type="button" id="pdqual" class="ghost">🎯 تقييم الجودة</button><button type="button" id="pdreport" class="ghost">📄 تقرير التسليم</button><button type="button" id="pdresp" class="ghost">📱 تصميم متجاوب</button></div>' +
@@ -193,7 +193,6 @@
   // Project board: progress, tasks and a real activity log, all from one server call.
   const board = mk('<section id="pbScr" class="view" hidden><div class="vhead">' + back + '<b id="pbt">لوحة المشروع</b><span class="vic">📊</span></div><div class="vbody">' +
     '<div id="pbstat" class="facts"><div>بجيب بيانات المشروع...</div></div>' +
-    '<div class="filerow"><button type="button" id="pbtests" class="ghost">🧪 الاختبارات</button></div>' +
     '<div class="sty-h" id="pbtasksH">المهام</div><div id="pbtasks" class="facts"><div>مفيش مهام بعد.</div></div>' +
     '<div class="sty-h" id="pbactH">النشاط</div><div id="pbact" class="facts"><div>مفيش نشاط بعد.</div></div>' +
     '</div></section>');
@@ -269,20 +268,14 @@
   // الأقسام زي الصفحة المرجعية: كل أداة في مكانها، ومفيش أداة من الـ22 الشغالة اتشالت.
   const ALL_FEATURES = [
     { g: 'المصادقة والتسجيل', ic: 'shield', tone: 'blue', items: [
-      { t: 'تسجيل الدخول', ic: 'person', tone: 'blue', auth: 1 },
       { t: 'تحليل ملف', ic: 'note', tone: 'violet', row: 'drFile' },
       { t: 'الملخص الذكي', ic: 'sparkle', tone: 'teal', tool: 'sum' },
       { t: 'المكتبة', ic: 'folder', tone: 'amber', row: 'drLib' },
-      { t: 'محادثة جديدة', ic: 'chat', tone: 'violet', row: 'new' },
     ] },
     { g: 'المشاريع', ic: 'briefcase', tone: 'violet', art: 1, items: [
       { t: 'مشاريعي', ic: 'grid', tone: 'blue', row: 'drProj' },
-      { t: 'لوحة المشروع', ic: 'chart', tone: 'teal', row: 'drBoard' },
       { t: 'لوحة المهام', ic: 'clipboard', tone: 'amber', psec: 'tasks' },
-      { t: 'مركز النشاط', ic: 'pulse', tone: 'pink', psec: 'act' },
       { t: 'محرر الأكواد', ic: 'code', tone: 'indigo', editor: 1, note: 'داخل المشروع' },
-      { t: 'الاختبارات الآلية', ic: 'clipboard', tone: 'cyan', tool: 'tests' },
-      { t: 'استوديو الملاحظات', ic: 'note', tone: 'violet', row: 'drProj', note: 'داخل المشروع' },
     ] },
     { g: 'التصميم', ic: 'image', tone: 'pink', items: [
       { t: 'استوديو الألوان', ic: 'image', tone: 'pink', tool: 'color' },
@@ -319,80 +312,47 @@
       ['حاسبة القسط', 'loan', 'briefcase'], ['حاسبة الضريبة', 'vat', 'file'], ['حاسبة العمر', 'age', 'clock'],
       ['أنظمة العد', 'radix', 'code'], ['رقم بالحروف', 'numwords', 'note'], ['قاعدة 50/30/20', 'budget', 'briefcase'],
       ['متوسط الدرجات', 'grades', 'chart'], ['كتلة الجسم', 'bmi', 'pulse'], ['قسمة الحساب', 'tip', 'person'],
-      ['حاسبة النوم', 'sleep', 'clock'],
+      ['حاسبة النوم', 'sleep', 'clock']
     ]],
     ['نصوص ولغات', 'note', 'violet', [
       ['عدّاد الكلمات', 'wc', 'note'], ['حالة الأحرف', 'case', 'file'], ['تنظيف النص', 'clean', 'note'],
       ['مقارنة نصين', 'diff', 'clipboard'], ['ترتيب الأسطر', 'sortlines', 'grid'], ['مولّد الروابط', 'slug', 'web'],
-      ['نص تجريبي', 'lorem', 'file'], ['Markdown', 'markdown', 'note'], ['رموز HTML', 'entities', 'code'],
-    ]],
-    ['تحويل وترميز', 'code', 'indigo', [
-      ['Base64', 'b64', 'shield'], ['ترميز الروابط', 'url', 'web'], ['منسّق JSON', 'json', 'code'],
-      ['CSV ↔ JSON', 'csvjson', 'grid'], ['بصمة SHA', 'hash', 'shield'], ['نص ↔ HEX/ثنائي', 'hex', 'code'],
-      ['مولّد UUID', 'uuid', 'grid'], ['الوقت والتاريخ', 'stamp', 'clock'], ['فك JWT', 'jwt', 'shield'],
-      ['تحليل رابط', 'urlparse', 'web'], ['أرقام رومانية', 'roman', 'file'], ['جدول Markdown', 'mdtable', 'grid'],
-      ['مولّد كلمة سر', 'pass', 'shield'],
-    ]],
-    ['أدوات المطوّر', 'code', 'teal', [
-      ['مختبر Regex', 'regex', 'code'], ['منسّق SQL', 'sqlfmt', 'file'], ['.gitignore', 'gitignore', 'folder'],
-      ['وسوم المشاركة', 'metatags', 'web'], ['شرح Cron', 'cron', 'clock'],
-    ]],
-    ['تصميم وألوان', 'image', 'pink', [
-      ['محوّل الألوان', 'colorconv', 'image'], ['فحص التباين', 'contrast', 'pulse'], ['لوحة ألوان', 'palette', 'image'],
-      ['مولّد الظل', 'shadow', 'grid'], ['مولّد التدرّج', 'gradient', 'image'], ['مولّد الحواف', 'radius', 'grid'],
-      ['محوّل المقاسات', 'rem', 'chart'], ['أفاتار بالحروف', 'avatar', 'person'], ['مولّد فافيكون', 'favicon', 'sparkle'],
-      ['نمط خلفية', 'pattern', 'grid'], ['معاينة الخطوط', 'fontpreview', 'note'],
+      ['نص تجريبي', 'lorem', 'file'], ['Markdown', 'markdown', 'note'], ['رموز HTML', 'entities', 'code']
     ]],
     ['وقت وتنظيم', 'clock', 'amber', [
-      ['مناطق زمنية', 'tz', 'clock'], ['مؤقّت التركيز', 'timer', 'clock'], ['حساب التواريخ', 'dates', 'clock'],
-      ['التاريخ الهجري', 'hijri', 'clock'], ['اختيار عشوائي', 'picker', 'sparkle'], ['ملاحظات سريعة', 'notes', 'note'],
-      ['قائمة مهام', 'checklist', 'clipboard'],
+      ['مؤقّت التركيز', 'timer', 'clock'], ['حساب التواريخ', 'dates', 'clock'], ['التاريخ الهجري', 'hijri', 'clock'],
+      ['ملاحظات سريعة', 'notes', 'note']
     ]],
     ['صور', 'image', 'cyan', [
-      ['تصغير الصور', 'imgresize', 'image'], ['صورة Base64', 'img2b64', 'code'], ['سحب لون', 'colorpick', 'image'],
+      ['تصغير الصور', 'imgresize', 'image'], ['سحب لون', 'colorpick', 'image']
     ]],
     ['البرمجة والتقنية', 'code', 'indigo', [
-      ['تشغيل الأكواد', 'playground', 'code'], ['محرر JSON', 'jsonedit', 'code'],
-      ['مختبر SQL', 'sqlplay', 'grid'], ['مختبر API', 'apitest', 'web'],
-      ['مستعرض Git', 'gitviz', 'folder'], ['مصمم الجداول', 'dbdesign', 'grid'],
-      ['معاينة المواقع', 'webpreview', 'web'],
+      ['تشغيل الأكواد', 'playground', 'code'], ['محرر JSON', 'jsonedit', 'code'], ['مختبر SQL', 'sqlplay', 'grid'],
+      ['مختبر API', 'apitest', 'web'], ['مستعرض Git', 'gitviz', 'folder'], ['مصمم الجداول', 'dbdesign', 'grid'],
+      ['معاينة المواقع', 'webpreview', 'web']
     ]],
     ['الدراسة والتعليم', 'note', 'violet', [
-      ['حل المسائل', 'mathsolve', 'chart'], ['المعادلات', 'eqedit', 'code'],
-      ['بطاقات مذاكرة', 'flashcards', 'note'], ['صانع اختبارات', 'quizmaker', 'clipboard'],
-      ['مخطط الدراسة', 'studyplan', 'clock'], ['خرائط ذهنية', 'mindmap', 'grid'],
-      ['دفتر ملاحظات', 'notesstudio', 'note'], ['مولد المراجع', 'citations', 'file'],
+      ['حل المسائل', 'mathsolve', 'chart'], ['المعادلات', 'eqedit', 'code'], ['صانع اختبارات', 'quizmaker', 'clipboard'],
+      ['مخطط الدراسة', 'studyplan', 'clock'], ['خرائط ذهنية', 'mindmap', 'grid']
     ]],
     ['التصميم والإبداع', 'image', 'pink', [
-      ['الشعارات', 'logostudio', 'sparkle'], ['محرر الصور', 'imageeditor', 'image'],
-      ['استوديو ألوان', 'colorstudio', 'image'], ['مصمم SVG', 'svgdesign', 'code'],
-      ['الملصقات', 'poster', 'file'], ['صور مصغرة', 'thumbnail', 'image'],
-      ['تنسيق الخطوط', 'typography', 'note'], ['إزالة خلفية', 'bgremove', 'sparkle'],
+      ['الشعارات', 'logostudio', 'sparkle'], ['محرر الصور', 'imageeditor', 'image'], ['استوديو ألوان', 'colorstudio', 'image'],
+      ['مصمم SVG', 'svgdesign', 'code'], ['الملصقات', 'poster', 'file'], ['صور مصغرة', 'thumbnail', 'image'],
+      ['تنسيق الخطوط', 'typography', 'note'], ['إزالة خلفية', 'bgremove', 'sparkle']
     ]],
     ['الكتابة والمحتوى', 'file', 'amber', [
-      ['محرر المستندات', 'doceditor', 'file'], ['مساعد الكتابة', 'writingassistant', 'note'],
-      ['مدقق القواعد', 'grammar', 'clipboard'], ['إعادة الصياغة', 'rewriter', 'note'],
-      ['ترجمة نصوص', 'translate', 'web'], ['كتابة القصص', 'storywriter', 'note'],
-      ['صانع العروض', 'presentation', 'chart'],
-    ]],
-    ['الأعمال', 'briefcase', 'amber', [
-      ['الفواتير', 'invoice', 'file'], ['عرض سعر', 'proposal', 'note'],
-      ['المصاريف', 'expenses', 'chart'], ['تحليل SWOT', 'swot', 'pulse'],
-      ['لوحة مؤشرات', 'kpi', 'chart'], ['استوديو الجداول', 'sheets', 'grid'],
-      ['خطط العمل', 'businessplan', 'briefcase'],
-      ['إدارة المهام', 'projectmgmt', 'clipboard'],
+      ['مساعد الكتابة', 'writingassistant', 'note'], ['إعادة الصياغة', 'rewriter', 'note'], ['ترجمة نصوص', 'translate', 'web'],
+      ['كتابة القصص', 'storywriter', 'note']
     ]],
     ['الصوت والفيديو', 'speaker', 'pink', [
-      ['محرر الصوت', 'audioeditor', 'pulse'], ['محرر الفيديو', 'videoeditor', 'film'],
-      ['مسجل الصوت', 'voicerec', 'voice'], ['الكلام لنص', 'speechtext', 'voice'],
-      ['النص لصوت', 'tts', 'speaker'], ['مولّد SRT', 'subtitles', 'subs'],
+      ['محرر الصوت', 'audioeditor', 'pulse'], ['محرر الفيديو', 'videoeditor', 'film'], ['مسجل الصوت', 'voicerec', 'voice'],
+      ['الكلام لنص', 'speechtext', 'voice'], ['النص لصوت', 'tts', 'speaker'], ['مولّد SRT', 'subtitles', 'subs']
     ]],
     ['البحث والذكاء', 'sparkle', 'cyan', [
-      ['مساعد البحث', 'research', 'sparkle'], ['استوديو PDF', 'pdfstudio', 'file'],
-      ['بحث ويب', 'webresearch', 'web'], ['تحليل البيانات', 'dataanalyzer', 'chart'],
-      ['بناء برومبت', 'promptstudio', 'sparkle'], ['ملخّص الملفات', 'filesummary', 'note'],
-      ['تنظيم المعرفة', 'knowledgeorg', 'folder'],
-    ]]
+      ['مساعد البحث', 'research', 'sparkle'], ['استوديو PDF', 'pdfstudio', 'file'], ['بحث ويب', 'webresearch', 'web'],
+      ['تحليل البيانات', 'dataanalyzer', 'chart'], ['بناء برومبت', 'promptstudio', 'sparkle'], ['ملخّص الملفات', 'filesummary', 'note'],
+      ['تنظيم المعرفة', 'knowledgeorg', 'folder']
+    ]],
   ];
   MORE_TOOLS.forEach(function (sec) {
     ALL_FEATURES.push({
@@ -533,9 +493,15 @@
         const sc = allScr.querySelector('.allscroll'); if (sc) sc.scrollTop = 0;
       };
     });
-    if (q && !q.dataset.wired) {
-      q.dataset.wired = '1';
-      q.addEventListener('input', function () { draw(q.value); });
+    // البحث كان بيتبني مرة واحدة وبيتشبّك على نسخة قديمة من القايمة، فبعد أي إعادة رسم
+    // كان بيكتب في عنصر مش في الشاشة والفلترة متشتغلش. دلوقتي كل رسم بيسجّل دالة الرسم
+    // بتاعته على صندوق البحث نفسه، والمستمع بينده على آخر واحدة.
+    if (q) {
+      q._draw = draw;
+      if (!q.dataset.wired) {
+        q.dataset.wired = '1';
+        q.addEventListener('input', function () { if (typeof q._draw === 'function') q._draw(q.value); });
+      }
     }
   }
   window.openAllFeatures = function () { allRender(); view('all'); };
@@ -1103,8 +1069,6 @@
   };
   window.openProject = function (id) { view('proj'); return projOpen(id); };
 
-  const pbtests = $('#pbtests');
-  if (pbtests) pbtests.onclick = function () { if (window.openTool) window.openTool('tests'); };
 
   // التنفيذ الذاتي: بيمشي على خطوات الخطة واحدة واحدة.
   const pdauto = $('#pdauto');
@@ -2206,8 +2170,6 @@
       view('proj');
     };
   };
-  const pdtests = $('#pdtests');
-  if (pdtests) pdtests.onclick = function () { if (window.openTool) window.openTool('tests'); };
 
   // مراجعة التصميم: أرقام تباين حقيقية، ولو فيه لون مش مقروء بيتصلّح بضغطة.
   async function revRun(apply) {
