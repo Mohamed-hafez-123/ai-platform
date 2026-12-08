@@ -149,6 +149,7 @@ export default async function handler(req, res) {
             const latin = (q.match(/[A-Za-z][A-Za-z0-9.+#-]{1,}/g) || []).map(t => t.toLowerCase().replace(/[.]+$/, ''));
             const rescued = pages.map(o => ({ title: o.title, text: o.extract, body: o.extract, url: o.url, published: null, reliability: 3, score: 0.5, src: 'wikipedia' }))
               .filter(h => { const key = topicKey(h.title); return latin.some(t => t.length >= 2 && key.includes(t)) || terms.filter(w => key.includes(w)).length >= need; });
+            trace.push('rescue:pages=' + pages.length + ':latin=' + latin.join('+') + ':terms=' + terms.slice(0, 6).join('+') + ':kept=' + rescued.length);
             if (rescued.length) { hits = rescued; trace.push('sources:rescued-latin'); }
           } catch (e) { try { trace.push('rescue-fail:' + String(e.message || e).slice(0, 40)); } catch {} }
         }
@@ -285,5 +286,7 @@ export default async function handler(req, res) {
     const keep = inner.split(/\s*[,،]\s*/).map(Number).filter(n => n >= 1 && n <= maxCite);
     return keep.length ? '[' + keep.join(', ') + ']' : '';
   }));
-  res.json({ reply: safe.trim() ? safe : EMPTY_ANSWER, sources: shownSources(safe).map(({ extract, ...r }) => r), ...(allSources ? { sourcesAll: sources.map(({ extract, ...r }) => r) } : {}), ...(debug ? { trace } : {}) });
+  const shown = shownSources(safe);
+  if (debug) trace.push('src:' + sources.length + ':shown:' + shown.length);
+  res.json({ reply: safe.trim() ? safe : EMPTY_ANSWER, sources: shown.map(({ extract, ...r }) => r), ...(allSources ? { sourcesAll: sources.map(({ extract, ...r }) => r) } : {}), ...(debug ? { trace } : {}) });
 }
