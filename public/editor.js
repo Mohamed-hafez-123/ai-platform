@@ -279,6 +279,9 @@
     .ed-mtop{display:flex;align-items:center;gap:10px;padding:0 12px;height:66px;box-sizing:border-box;background:#12122A;border-bottom:1px solid var(--ed-line)}
     .ed-mic{width:34px;height:34px;display:grid;place-items:center;background:none;border:0;color:#C9C4DC;border-radius:9px;cursor:pointer}
     .ed-mic.acc{color:#A78BFA}
+    /* لوجو بايثون جوه التاب/كبسولة اللغة: صندوق 16px صريح عشان مايتداخلش مع النص */
+    .ed-mtab .fi,.ed-mlang .fi{width:16px;height:16px;flex:0 0 16px;display:inline-flex;align-items:center;justify-content:center;border-radius:0;background:none}
+    .ed-mtab .fi svg,.ed-mlang .fi svg{width:16px;height:16px;display:block}
     .ed-mic svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
     .ed-mlogo{width:28px;height:28px;display:grid;place-items:center;color:#A78BFA}
     .ed-mlogo svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
@@ -287,7 +290,7 @@
     .ed-mbrand i{font:11px system-ui,sans-serif;color:#A78BFA;font-style:normal}
     .ed-mtop .sp{margin-inline-start:auto}
     .ed-mpillrow{display:flex;align-items:flex-end;gap:8px;padding:0 12px;height:40px;box-sizing:border-box;background:#12122A}
-    .ed-mtab{display:flex;align-items:center;gap:8px;height:34px;box-sizing:border-box;background:#070916;border:1px solid var(--ed-acc);border-bottom:0;border-radius:11px 11px 0 0;padding:0 10px;font:700 13px system-ui,sans-serif;color:#fff;direction:ltr;max-width:58vw;box-shadow:0 -2px 0 var(--ed-acc) inset}
+    .ed-mtab{display:flex;align-items:center;gap:6px;height:34px;box-sizing:border-box;background:#070916;border:1px solid var(--ed-acc);border-bottom:0;border-radius:11px 11px 0 0;padding:0 10px;font:700 13px system-ui,sans-serif;color:#fff;direction:ltr;max-width:58vw;box-shadow:0 -2px 0 var(--ed-acc) inset}
     .ed-mtab b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}
     .ed-mx{background:none;border:0;color:#A78BFA;font-size:16px;line-height:1;padding:0 2px;cursor:pointer}
     .ed-mplus{width:30px;height:30px;background:none;border:0;color:#C9C4DC;font-size:20px;cursor:pointer}
@@ -298,7 +301,9 @@
     .ed-mbot>button{display:flex;flex-direction:column;align-items:center;gap:3px;background:none;border:0;border-inline-end:1px solid rgba(255,255,255,.09);color:#A78BFA;font:10.5px system-ui,sans-serif;padding:4px 6px;border-radius:10px;cursor:pointer;flex:1}
     .ed-mbot>button:last-child{border-inline-end:0}
     .ed-mbot>button.ed-mrun{border-inline-end:0;flex:0 0 auto}
-    .ed-mbot svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+    .ed-mbot svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+    .ed-mbot>button{min-height:40px;justify-content:center}
+    .ed-mbot>button span{font-size:12px}
     .ed-mbot .ed-mrun{width:56px;height:56px;border-radius:50%;background:#5F17F4;color:#fff;justify-content:center;box-shadow:none;margin-top:-18px}
     .ed-mbot .ed-mrun svg{width:24px;height:24px;fill:currentColor;stroke:none}
     /* شاشة النتيجة */
@@ -352,7 +357,7 @@
     /* مساحة الكود على الموبايل كحلي زي المرجع، مش أسود فحمة */
     .CodeMirror,.CodeMirror-gutters{background:#070916}
     /* خط الكود على الموبايل أكبر من الديسكتوب، زي قياس المرجع: ارتفاع سطر ~26px */
-    .ed-root .CodeMirror{font-size:16px !important;line-height:26px !important}
+    .ed-root .CodeMirror{font-size:13px !important;line-height:19px !important}
     .CodeMirror-gutters{border-right:1px solid rgba(255,255,255,.06)}
     .CodeMirror pre.CodeMirror-line,.CodeMirror pre.CodeMirror-line-like{white-space:pre-wrap;word-break:break-word}
     /* السطر الملفوف بيكمّل بمسافة بادئة تحت التعبير نفسه، مش بيرجع لأول عمود (hanging indent) */
