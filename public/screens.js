@@ -4,6 +4,28 @@
   const main = $('main');
   const mk = (html) => { const d = document.createElement('div'); d.innerHTML = html.trim(); return d.firstChild; };
   const back = '<button type="button" class="icon vback" aria-label="رجوع">›</button>';
+
+  // رسالة قصيرة فوق الشاشة. مكانين في الملف بينادوا على toast من غير ما تكون موجودة،
+  // فكانوا بيرموا خطأ صامت والكارت يبان كأنه ميت (زي «فاحص المواقع» من غير مشروع).
+  const toast = function (text) {
+    try {
+      let el = document.getElementById('toastBox');
+      if (!el) {
+        el = document.createElement('div');
+        el.id = 'toastBox';
+        el.setAttribute('role', 'status');
+        el.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);bottom:86px;z-index:9999;max-width:86%;' +
+          'padding:10px 14px;border-radius:14px;background:rgba(30,27,58,.97);border:1px solid rgba(167,139,250,.45);' +
+          'color:#fff;font:600 13px system-ui;text-align:center;box-shadow:0 8px 24px rgba(0,0,0,.45);' +
+          'opacity:0;pointer-events:none;transition:opacity .18s';
+        document.body.appendChild(el);
+      }
+      el.textContent = String(text || '');
+      el.style.opacity = '1';
+      clearTimeout(el._t);
+      el._t = setTimeout(function () { el.style.opacity = '0'; }, 2800);
+    } catch (e) {}
+  };
   const hub = mk('<section id="hub" class="view" hidden><div class="vhead">' + back + '<b>منصتي الذكية</b><span></span></div><div class="vbody">' +
     '<div class="hintro"><b>كل المزايا</b><p>اختر أداة، أو اكتب في المحادثة مباشرة.</p></div>' +
     '<div class="fgrid" id="fgrid">' +
