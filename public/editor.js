@@ -273,7 +273,9 @@
     .ed-main{border:1px solid var(--ed-line);border-radius:var(--ed-r);overflow:hidden;background:var(--ed-panel)}
     .ed-resize{display:block}
     .ed-preview{display:flex;flex:1 1 0;min-width:0;border:1px solid var(--ed-line);border-radius:var(--ed-r);overflow:hidden}
-    .ed-console{display:flex;flex:0 0 71px;border:1px solid var(--ed-line);border-radius:var(--ed-r);overflow:hidden}
+    /* 71px كانت بتكفي الهيدر (40) وشريط التبويبات (30) وبس، فالناتج كان بيتحط برّا اللوحة
+       ويختفي: على ٨٢٠ و١٢٨٠ كان مفيش أي سطر ناتج ظاهر (0 صفوف مرئية). ١٧٦px = هيدر + تبويبات + ~١٠٠ ناتج. */
+    .ed-console{display:flex;flex:0 0 176px;border:1px solid var(--ed-line);border-radius:var(--ed-r);overflow:hidden}
     /* الكود مش بيلتف على الشاشات الكبيرة: السطر الطويل بيتزحلق أفقيًا زي أي محرر حقيقي. */
     .CodeMirror pre.CodeMirror-line,.CodeMirror pre.CodeMirror-line-like{white-space:pre;word-break:normal}
   }
