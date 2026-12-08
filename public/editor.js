@@ -103,10 +103,10 @@
   .CodeMirror-cursor{border-left:2px solid #fff}
   .CodeMirror-selected{background:#264f78 !important}
   .ed-root .CodeMirror .cm-keyword,.ed-root .CodeMirror .cm-operator.cm-keyword{color:#569CD6}
-  .ed-root .CodeMirror .cm-string,.ed-root .CodeMirror .cm-string-2{color:#CE9178}
+  .ed-root .CodeMirror .cm-string,.ed-root .CodeMirror .cm-string-2{color:#98C379}
   .ed-root .CodeMirror .cm-comment,.ed-root .CodeMirror .cm-quote{color:#6A9955}
-  .ed-root .CodeMirror .cm-number,.ed-root .CodeMirror .cm-atom{color:#D4D4D4}
-  .ed-root .CodeMirror .cm-def{color:#D4D4D4}
+  .ed-root .CodeMirror .cm-number,.ed-root .CodeMirror .cm-atom{color:#B5CEA8}
+  .ed-root .CodeMirror .cm-def{color:#DCDCAA}
   .ed-root .CodeMirror .cm-variable,.ed-root .CodeMirror .cm-variable-2,.ed-root .CodeMirror .cm-variable-3,.ed-root .CodeMirror .cm-property,.ed-root .CodeMirror .cm-attribute,.ed-root .CodeMirror .cm-builtin,.ed-root .CodeMirror .cm-tag,.ed-root .CodeMirror .cm-operator{color:#D4D4D4}
   .ed-root .CodeMirror .cm-meta{color:#6A9955}
   .ed-root .CodeMirror .cm-error{color:#ff8f8f;border-bottom:1px dotted #ff8f8f}
