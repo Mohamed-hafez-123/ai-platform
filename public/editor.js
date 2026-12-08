@@ -130,8 +130,12 @@
   .ed-rail{display:none}
   .ed-side{display:none;background:var(--ed-panel);overflow:auto}
   .ed-main{flex:1 1 0;min-width:0;display:flex;flex-direction:column;min-height:0}
-  .ed-resize{display:none;width:7px;background:transparent;cursor:col-resize;touch-action:none;-webkit-user-select:none;user-select:none;position:relative}
-  .ed-resize:after{content:"";position:absolute;inset:0 3px;background:var(--ed-line2);border-radius:3px}
+  /* مقبض الفاصل: علامة باينة إن المكان بيتسحب، ومنطقة لمس ١٤px للصبع على التابلت. */
+  .ed-resize{display:none;width:14px;background:transparent;cursor:col-resize;touch-action:none;-webkit-user-select:none;user-select:none;position:relative}
+  .ed-resize:after{content:"";position:absolute;inset:0 6px;background:var(--ed-line2);border-radius:3px}
+  .ed-resize:before{content:"";position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:6px;height:30px;border-radius:3px;background-image:radial-gradient(circle,#9AA3BF 1.2px,transparent 1.5px);background-size:6px 6px;background-repeat:repeat-y;opacity:.8;pointer-events:none}
+  .ed-resize:hover:after,.ed-resize.on:after{background:var(--ed-acc)}
+  .ed-resize:hover:before,.ed-resize.on:before{background-image:radial-gradient(circle,#C4B5FD 1.4px,transparent 1.7px);opacity:1}
   .ed-preview{display:none;flex-direction:column;background:var(--ed-panel)}
   /* تابات الملفات */
   .ed-tabs{display:flex;align-items:stretch;overflow:hidden;background:var(--ed-panel);border-bottom:1px solid var(--ed-line);flex:0 0 auto}
@@ -1206,6 +1210,11 @@
         dbg('اللغة: ' + (NAMES[lang] || lang) + ' · المحرك: ' + (ENGINE[lang] || '—') + ' · الملف: ' + tabs[active].name + ' · ' + code.split('\n').length + ' سطر');
         if (lang === 'ts') { runTs(code); return; }
         if (lang === 'js') {
+          const nm2 = String((tabs[active] && tabs[active].name) || '');
+          const ext2 = (nm2.split('.').pop() || '').toLowerCase();
+          if (!['js', 'mjs', 'cjs', 'jsx', 'ts', 'tsx', 'html', 'htm'].includes(ext2)) {
+            note('الملف ده .' + ext2 + ' فبيتنفذ كـJavaScript — غيّر الامتداد لـ.py لو الكود بايثون، أو لـ.js لو جافاسكريبت.');
+          }
           const se = jsSyntaxError(code);
           if (se) { say('✖ خطأ في الصياغة (SyntaxError): ' + se, true); return; }
           say('▶ تشغيل ' + tabs[active].name + ' ...');
@@ -1545,7 +1554,7 @@
       const h = $('#edResize'), main = root.querySelector('.ed-main');
       let dragging = false;
       let originX = 0;
-      h.addEventListener('pointerdown', function (e) { dragging = true; originX = main.getBoundingClientRect().left; root.classList.remove('resmax'); try { h.setPointerCapture(e.pointerId); } catch (er) {} });
+      h.addEventListener('pointerdown', function (e) { dragging = true; h.classList.add('on'); originX = main.getBoundingClientRect().left; root.classList.remove('resmax'); try { h.setPointerCapture(e.pointerId); } catch (er) {} });
       h.addEventListener('pointermove', function (e) {
         if (!dragging) return;
         const r = root.getBoundingClientRect();
@@ -1553,8 +1562,8 @@
         main.style.flex = '0 0 ' + w + 'px';
         if (cm) cm.refresh();
       });
-      h.addEventListener('pointerup', function () { dragging = false; });
-      h.addEventListener('pointercancel', function () { dragging = false; });
+      h.addEventListener('pointerup', function () { dragging = false; h.classList.remove('on'); });
+      h.addEventListener('pointercancel', function () { dragging = false; h.classList.remove('on'); });
     })();
     renderTabs();
     setView('terminal');
