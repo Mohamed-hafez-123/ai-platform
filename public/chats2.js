@@ -151,6 +151,26 @@
       };
       box.append(inp, add);
       if (c.folder) box.append(row('بدون مجلد', () => { c.folder = ''; A().save(); A().render(); document.getElementById('foldChat').remove(); }));
+      // إعادة تسمية المجلد: كانت ناقصة — كان ينفع تنشئ مجلد وتحذفه بس مش تغيّر اسمه.
+      if (c.folder) box.append(row('✏️ إعادة تسمية المجلد', () => {
+        const oldName = c.folder;
+        const { box: b2 } = modal('renFold', 'إعادة تسمية المجلد');
+        const inp2 = el('input'); inp2.value = oldName; inp2.maxLength = 30;
+        inp2.style.cssText = 'width:100%;background:var(--panel2);border:1px solid var(--line);border-radius:var(--r-sm);color:var(--text);padding:10px;font:inherit;margin:8px 0';
+        const sv = el('button', 'btn-new', 'حفظ'); sv.type = 'button';
+        sv.onclick = () => {
+          const v = inp2.value.trim();
+          if (v && v !== oldName) {
+            const f = folders(); const i = f.indexOf(oldName); if (i >= 0) f[i] = v; else f.push(v);
+            store('folders', f);
+            A().chats().forEach(x => { if (x.folder === oldName) x.folder = v; });
+            A().save(); A().render();
+          }
+          document.getElementById('renFold').remove();
+        };
+        b2.append(inp2, sv);
+        document.getElementById('foldChat').remove();
+      }));
       const del = row('🗑 حذف مجلد (المحادثات تفضل)', () => {
         const f = folders(); const i = f.indexOf(c.folder); if (i >= 0) f.splice(i, 1); store('folders', f);
         A().chats().forEach(x => { if (x.folder === c.folder) x.folder = ''; });
