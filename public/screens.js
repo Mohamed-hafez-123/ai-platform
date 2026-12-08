@@ -344,7 +344,11 @@
     ['التصميم والإبداع', 'image', 'pink', [
       ['الشعارات', 'logostudio', 'sparkle'], ['محرر الصور', 'imageeditor', 'image'], ['استوديو ألوان', 'colorstudio', 'image'],
       ['مصمم SVG', 'svgdesign', 'code'], ['الملصقات', 'poster', 'file'], ['صور مصغرة', 'thumbnail', 'image'],
-      ['تنسيق الخطوط', 'typography', 'note'], ['إزالة خلفية', 'bgremove', 'sparkle']
+      ['تنسيق الخطوط', 'typography', 'note'], ['إزالة خلفية', 'bgremove', 'sparkle'],
+      ['محوّل الألوان', 'colorconv', 'image'], ['فحص التباين', 'contrast', 'image'], ['لوحة ألوان', 'palette', 'image'],
+      ['مولّد الظل', 'shadow', 'grid'], ['مولّد التدرّج', 'gradient', 'image'], ['مولّد الحواف', 'radius', 'grid'],
+      ['محوّل المقاسات', 'rem', 'grid'], ['أفاتار بالحروف', 'avatar', 'person'], ['نمط خلفية', 'pattern', 'image'],
+      ['معاينة الخطوط', 'fontpreview', 'note'], ['مولّد فافيكون', 'favicon', 'sparkle'], ['صورة إلى Base64', 'img2b64', 'image']
     ]],
     ['الكتابة والمحتوى', 'file', 'amber', [
       ['مساعد الكتابة', 'writingassistant', 'note'], ['إعادة الصياغة', 'rewriter', 'note'], ['ترجمة نصوص', 'translate', 'web'],
