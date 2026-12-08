@@ -246,11 +246,21 @@
       $('#pdAi').onclick = async function () {
         if (!text) { say('#pdMsg', 'افتح ملف الأول.'); return; }
         say('#pdSum', 'بيلخّص…');
+        // بث بدل طلب واحد طويل: الملخّص بيظهر وهو بيتكتب، ومفيش «بيلخّص…» عالقة لو السيرفر اتأخر.
         try {
-          const j = await post('/api/reply', { mode: 'summarize', question: 'لخّص المستند', answer: text.slice(0, 8000) });
-          say('#pdSum', ''); var pdS = $('#pdSum'); if (pdS) pdS.innerHTML = mdLite(String(j.reply || j.text || ''));
+          const q = 'لخّص المستند ده في نقاط قصيرة وواضحة بالعربي (٥ لـ٨ نقاط)، وبعدهم سطر واحد لأهم رقم أو استنتاج. المستند:\n<<<\n' + text.slice(0, 8000) + '\n>>>';
+          let acc = '';
+          const r = await askAI(q, false, function (t) {
+            if (!t) return;
+            acc = t;
+            const el = $('#pdSum'); if (el) el.innerHTML = mdLite(t);
+          });
+          const out = String((r && r.reply) || acc || '').trim();
+          const el = $('#pdSum');
+          if (!out) { say('#pdSum', 'المحرك رجّع رد فاضي — جرّب تاني.'); return; }
+          if (el) el.innerHTML = mdLite(out);
         } catch (e) {
-          say('#pdSum', LIVE);
+          say('#pdSum', window.arErr(e) || LIVE);
         }
       };
       $('#pdDl').onclick = function () {
