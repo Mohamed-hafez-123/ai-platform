@@ -435,6 +435,32 @@
     });
   }
 
+  // تمييز سطر الخطأ: الدوال دي على مستوى الملف (مش جوّه openEditor) عشان runJs
+  // اللي برّه يقدر يناديها كمان — أول نسخة كانت جوّه فكانت بتضرب ReferenceError في صمت.
+  function errLineOf(text) {
+    const t = String(text || '');
+    let m = t.match(/<exec>", line (\d+)/);
+    if (m) return Number(m[1]);
+    m = t.match(/\(سطر\s+(\d+)\)/);
+    if (m) return Number(m[1]);
+    m = t.match(/line\s+(\d+)/i);
+    if (m) return Number(m[1]);
+    return 0;
+  }
+  let edErrMark = null;
+  function markErrLine(n) {
+    if (!n) return;
+    try {
+      const host = document.querySelector('.ed-root .CodeMirror');
+      const cmi = host && host.CodeMirror;
+      if (!cmi) return;
+      if (edErrMark) { try { edErrMark.clear(); } catch (e0) {} edErrMark = null; }
+      const idx = Math.min(cmi.lineCount() - 1, Math.max(0, Number(n) - 1));
+      edErrMark = cmi.markText({ line: idx, ch: 0 }, { line: idx, ch: (cmi.getLine(idx) || '').length }, { className: 'ed-errline' });
+      cmi.scrollIntoView({ line: idx, ch: 0 }, 120);
+    } catch (e) {}
+  }
+
   // تشغيل JS في iframe معزول، والتقاط console عبر postMessage
   function runJs(code, out) {
     // ممنوع نفضّي الناتج هنا: اللي بينادي (زرار التشغيل أو runTs) بيفضّي قبلها،
@@ -461,6 +487,7 @@
       d.className = (ev.data.k === 'error') ? 'err' : 'out';
       d.textContent = (ev.data.k === 'error' ? '✖ ' : '') + ev.data.t;
       out.appendChild(d);
+      if (ev.data.k === 'error') { const ln2 = errLineOf(ev.data.t); if (ln2) markErrLine(ln2); }
       // أخطاء JS بتيجي من الـiframe مش من say()، فبنعلّم السطر هنا كمان — جوّه try عشان
       // أي مشكلة في التمييز ما تمنعش ظهور الخطأ نفسه (ده اللي حصل مرة وخلّى الشاشة فاضية).
       if (ev.data.k === 'error') { try { const ln2 = errLineOf(ev.data.t); if (ln2) markErrLine(ln2); } catch (e2) {} }
@@ -605,7 +632,7 @@
       '</div>' +
       '<div class="ed-status" id="edStatus" hidden></div>' +
       '<div class="ed-empty" id="edEmpty" hidden></div>' +
-      '<div class="ed-mcard" id="edMCard" hidden><span class="ed-mok">✓</span><span class="ed-mct">Execution completed successfully</span><span class="ed-ms">⏱ <b id="edMSec">0.00</b>s</span></div>' +
+      '<div class="ed-mcard" id="edMCard" hidden><span class="ed-mok">✓</span><span class="ed-mct">الكود اشتغل تمام</span><span class="ed-ms">⏱ <b id="edMSec">0.00</b>s</span></div>' +
       '<div class="ed-inrow" id="edInRow"><span class="ed-inlbl" id="edInLbl">إدخال</span><input id="edInField" type="text" dir="auto" autocomplete="off" placeholder="اكتب الإجابة…"><button type="button" id="edInGo">↵</button></div>' +
       '<div class="ed-con-out" id="edOut"></div>' +
       '<div class="ed-mresbar" id="edMResBar">' +
@@ -1188,7 +1215,7 @@
       const anyRun = out.children.length > 0;
       el.hidden = !anyRun || okNote; // سطر النجاح في المرجع واحد بس: نوت أخضر من غير شريط حالة فوقه
       el.className = 'ed-status' + (errs ? ' bad' : okNote ? ' ok' : '');
-      el.textContent = errs ? '\u2716 Execution stopped with an error — details in Errors.' : okNote ? '\u2713 Execution completed successfully!' : '\u25B6 Running…';
+      el.textContent = errs ? '\u2716 الكود وقف بخطأ — التفاصيل في تبويب Errors' : okNote ? '\u2713 الكود اشتغل تمام' : '\u25B6 Running…';
     }
     function updateEmpty() {
       const emp = $('#edEmpty');
@@ -1217,7 +1244,7 @@
       c.hidden = false;
       c.classList.toggle('bad', !ok);
       c.querySelector('.ed-mok').textContent = ok ? '\u2713' : '!';
-      c.querySelector('.ed-mct').textContent = ok ? 'Execution completed successfully' : 'Execution stopped with an error';
+      c.querySelector('.ed-mct').textContent = ok ? 'الكود اشتغل تمام' : 'الكود وقف بخطأ';
       const sec = $('#edMSec');
       if (sec) sec.textContent = ok ? ((Date.now() - (RUN_T0 || Date.now())) / 1000).toFixed(2) : '—';
     }
@@ -1227,7 +1254,7 @@
       if (window.innerWidth >= 720) return;
       const d = document.createElement('div');
       d.className = 'ed-mfin out';
-      d.innerHTML = '[Program finished] <span class="ed-cur"></span>';
+      d.innerHTML = '[خلص التشغيل] <span class="ed-cur"></span>';
       out.appendChild(d);
     }
     // تمييز سطر الخطأ جوه الكود: بنقرا رقم السطر من نص الخطأ (Python: line N · JS: سطر N)
@@ -1242,15 +1269,6 @@
       m = t.match(/<anonymous>:(\d+):\d+/);
       if (m) return Number(m[1]);
       return 0;
-    }
-    function markErrLine(n) {
-      if (!cm || !n) return;
-      try {
-        for (let i = 0; i < cm.lineCount(); i++) cm.removeLineClass(i, 'background', 'ed-errline');
-        const idx = Math.min(cm.lineCount() - 1, Math.max(0, Number(n) - 1));
-        cm.addLineClass(idx, 'background', 'ed-errline');
-        cm.scrollIntoView({ line: idx, ch: 0 }, 120);
-      } catch (e) {}
     }
     function say(text, isErr) {
       const d = document.createElement('div');
@@ -1950,7 +1968,7 @@
         await window.__pyodide.runPythonAsync(code);
         if (window.innerWidth < 720) note('✓ خلص.');
         // الديسكتوب زي المرجع: سطر أخضر واحد في التيرمنال، من غير شريط حالة فوقه
-        else { const okd = document.createElement('div'); okd.className = 'out ok'; okd.textContent = '✓ Execution completed successfully!'; out.appendChild(okd); updateEmpty(); }
+        else { const okd = document.createElement('div'); okd.className = 'out ok'; okd.textContent = '✓ الكود اشتغل تمام'; out.appendChild(okd); updateEmpty(); }
       } catch (e) {
         const msg = String((e && e.message) || e);
         // لو الفشل في تحميل بيئة بايثون نفسها (شبكة/CDN) بنقول السبب بلغة مفهومة فوق الخطأ.
