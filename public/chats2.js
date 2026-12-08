@@ -42,6 +42,8 @@
     }
     function itemEl(c, cur) {
       const d = el('div', 'item' + (c === cur ? ' on' : '') + (c.arch ? ' arch' : ''));
+      // المعرّف على الصف عشان البحث في الدُرج يقدر يوصل لجسم المحادثة مش العنوان بس.
+      try { d.dataset.id = String(c.id || ''); } catch (e) {}
       const t0 = String(c.title || '').trim();
       const dflt = !t0 || /^محادثة( جديدة|\s*\d+)?$/.test(t0);
       const first = (c.msgs || []).find(m => m.role === 'user' && m.content);

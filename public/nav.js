@@ -103,7 +103,13 @@
       const q = norm(box && box.value).trim();
       rows.forEach(r => {
         const t = norm((r.querySelector('.t') || r).textContent);
-        r.style.display = !q || t.includes(q) ? '' : 'none';
+        let hit = !q || t.includes(q);
+        // العنوان الظاهر ممكن يكون مقصوص أو مبدّل بأول سؤال، فالبحث لازم يشمل جسم الرسايل كمان.
+        if (!hit && q && r.dataset && r.dataset.id) {
+          const c = (chats || []).filter(x => x && String(x.id) === String(r.dataset.id))[0];
+          if (c) hit = (c.msgs || []).some(m => m && m.content && norm(m.content).includes(q));
+        }
+        r.style.display = hit ? '' : 'none';
       });
     };
     const lib = () => {
