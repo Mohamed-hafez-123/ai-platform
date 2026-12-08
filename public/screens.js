@@ -63,6 +63,8 @@
     '<div class="pbox" id="pclar" hidden><b>أسئلة سريعة قبل البناء</b><div id="pclarQ" class="facts"></div><div id="pclarNote" class="hint"></div>' +
     '<div class="filerow"><button type="button" id="pclarmake" class="genbtn">كمّل الإنشاء</button><button type="button" id="pclarskip" class="ghost">تخطي الأسئلة</button></div></div>' +
     '<div class="sty-h">مشاريعك</div><div id="plist" class="facts"><div>مفيش مشاريع لسه.</div></div>' +
+    // الأرشيف: المشروع المؤرشف بيختفي من «مشاريعك» وملفاته بتفضل، وده مكان الرجوع.
+    '<div class="sty-h">🗄 الأرشيف</div><div id="plistArch" class="facts"><div class="hint">مفيش مشاريع مؤرشفة.</div></div>' +
     '</div>' +
     '<div id="psecTasks" hidden><div class="hint" id="pstMsg"></div><div id="pstBox"></div></div>' +
     '<div id="psecAct" hidden><div class="hint" id="psaMsg"></div><div id="psaBox"></div></div>' +
@@ -104,6 +106,8 @@
     '<div class="filerow"><button type="button" id="pdresume" class="ghost">▶️ كمّل المشروع</button></div>' +
     '<div id="pdresumeBox" class="facts" hidden></div>' +
     '<button type="button" id="pdscaf" class="ghost" hidden>🧱 جهّز ملفات البداية</button>' +
+    // الاسم بيقول «أرشفة» مش «حذف»: التأكيد بيشرح إن الملفات بتفضل، فالاسم ما يخضّش المستخدم.
+    '<div class="filerow"><button type="button" id="pdarch" class="ghost">🗄 أرشفة المشروع</button></div>' +
     // زر الحذف/الأرشفة متشال لحد ما يتجرب بحساب حقيقي: زر ميت أسوأ من زر مش موجود.
     '<div class="sty-h" id="sec-api">مختبر الـAPI</div>' +
     '<div class="pbox"><b>ابعت طلب</b>'
@@ -705,6 +709,7 @@
     if (!r.body || !r.body.ok) { if (msg) msg.textContent = (r.body && r.body.error) || 'مش قادر أجيب المشاريع دلوقتي.'; return; }
     if (msg) msg.textContent = r.body.count ? ('عندك ' + arNum(r.body.count) + ' مشروع.') : '';
     projRenderList(r.body.projects);
+    try { await projRenderArch(); } catch (e) {}
   }
   // «مشاريعي» هي الوجهة الوحيدة في القائمة: المهام والنشاط أقسام جواها، مش صفحات تانية.
   function projShowSection(sec) {
@@ -2152,8 +2157,36 @@
     if (msg) msg.textContent = 'اتحفظت الخطة: ' + r.body.count + ' خطوة.';
   };
 
-  // أرشفة/حذف المشروع: الواجهة متشالة مؤقتًا (الـQA لاقى الزر مبيعملش حاجة). الأوامر في السيرفر
-  // موجودة ومتأكدة بـ401 عربي، وهنرجّع الزر لما يتجرب بحساب حقيقي.
+  // أرشفة المشروع: ديالوج جوه الصفحة (مش ديالوج المتصفح) عشان يبان حلو على الموبايل وينفع يتاختبر آليًا.
+  const pdarch = $('#pdarch');
+  if (pdarch) pdarch.onclick = function () {
+    if (!projCur) return;
+    const name = (($('#pdt') && $('#pdt').textContent) || '').trim() || 'المشروع';
+    const ov = document.createElement('div');
+    ov.className = 'facts'; ov.id = 'archDlg';
+    ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-label', 'تأكيد أرشفة المشروع');
+    const box = document.createElement('div'); box.className = 'pbox';
+    const t = document.createElement('b'); t.textContent = 'أرشفة «' + name + '»؟';
+    const h = document.createElement('div'); h.className = 'hint';
+    h.textContent = 'بيختفي من قايمة مشاريعك، وملفاته ومهامه بتفضل محفوظة. تقدر ترجّعه من «الأرشيف».';
+    const row = document.createElement('div'); row.className = 'filerow';
+    const ok = document.createElement('button'); ok.type = 'button'; ok.className = 'genbtn'; ok.id = 'archOk'; ok.textContent = 'أرشفة';
+    const no = document.createElement('button'); no.type = 'button'; no.className = 'ghost'; no.id = 'archCancel'; no.textContent = 'إلغاء';
+    row.appendChild(ok); row.appendChild(no); box.appendChild(t); box.appendChild(h); box.appendChild(row); ov.appendChild(box);
+    document.body.appendChild(ov);
+    const close = () => { try { ov.remove(); } catch (e) {} };
+    no.onclick = close;
+    ok.onclick = async function () {
+      ok.disabled = true;
+      const r = await projApi({ action: 'archiveProject', id: projCur, confirm: '1' });
+      ok.disabled = false;
+      if (!r.body || !r.body.ok) { h.textContent = (r.body && r.body.error) || 'مش قادر أرشف المشروع دلوقتي'; return; }
+      close();
+      projCur = null;
+      try { await projRender(); } catch (e) {}
+      view('proj');
+    };
+  };
   const pdtests = $('#pdtests');
   if (pdtests) pdtests.onclick = function () { if (window.openTool) window.openTool('tests'); };
 
