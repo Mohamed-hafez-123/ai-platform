@@ -617,8 +617,8 @@
         } catch (e) {
           box.hidden = true;
           // سبب واضح من السيرفر (زي الحد اليومي) أهم من «جرب تاني».
-          const m = String((e && e.message) || '').trim();
-          say('#smMsg', m && m.length < 200 ? m : 'مش قادر ألخّص دلوقتي، جرب تاني.');
+          // أي رسالة إنجليزي خام (Failed to fetch) بتتحول لعربي مفهوم عن طريق arErr.
+          say('#smMsg', window.arErr(e, 'مش قادر ألخّص دلوقتي — جرّب تاني.'));
         } finally { clearTimeout(wd); go.disabled = false; }
       };
       const cp = $('#smCopy');
@@ -697,8 +697,7 @@
           say('#cnMsg', text.length < (MIN[kind] || 120) ? 'النص طلع أقصر من المطلوب — زوّد تفاصيل الموضوع واضغط «اكتب» تاني.' : '');
         } catch (e) {
           box.hidden = true;
-          const m = String((e && e.message) || '').trim();
-          say('#cnMsg', m && m.length < 200 ? m : 'مش قادر أكتب دلوقتي، جرب تاني.');
+          say('#cnMsg', window.arErr(e, 'مش قادر أكتب دلوقتي — جرّب تاني.'));
         } finally { clearTimeout(wd); go.disabled = false; }
       };
       const cp = $('#cnCopy');
