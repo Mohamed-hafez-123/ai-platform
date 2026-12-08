@@ -2004,7 +2004,9 @@
     })();
     renderTabs();
     setView('terminal');
-    if (window.innerWidth >= 720) {
+    // تابلت (٧٢٠–١٠٩٩px): لوحة الملفات كانت بتفتح لوحدها وتاكل ١٨٦px من نص الكود،
+    // فبقى الكود هو اللي ياخد المساحة واللوحة بتتفتح بزرار «الملفات» وقت ما المستخدم عايزها.
+    if (window.innerWidth >= 1100) {
       const sd = $('#edSide'); if (sd) sd.classList.add('on');
       const rb = root.querySelector('.ed-rail [data-a="files"]'); if (rb) rb.classList.add('on');
       paintTree();
