@@ -328,6 +328,10 @@
       ['بطاقات مذاكرة', 'flashcards', 'note'], ['صانع اختبارات', 'quizmaker', 'clipboard'],
       ['مخطط الدراسة', 'studyplan', 'clock'], ['خرائط ذهنية', 'mindmap', 'grid'],
       ['دفتر ملاحظات', 'notesstudio', 'note'], ['مولد المراجع', 'citations', 'file'],
+    ]],
+    ['التصميم والإبداع', 'image', 'pink', [
+      ['الشعارات', 'logostudio', 'sparkle'], ['محرر الصور', 'imageeditor', 'image'],
+      ['استوديو ألوان', 'colorstudio', 'image'], ['مصمم SVG', 'svgdesign', 'code'],
     ]]
   ];
   MORE_TOOLS.forEach(function (sec) {
