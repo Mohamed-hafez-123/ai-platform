@@ -226,7 +226,8 @@
     body: function () {
       return '<div class="hint">الصق CSV (أو ارفع ملف) وهو يطلعلك إحصاء كل عمود — المتوسط والأقل والأكتر والقيم المختلفة — ورسم بياني لأول عمود رقمي. كل الحساب جوه المتصفح.</div>' +
         '<textarea id="daText" rows="5" style="' + INP + '" placeholder="الاسم,المبيعات,الشهر\nأحمد,1200,يناير\nسارة,1800,يناير\nعلي,900,فبراير"></textarea>' +
-        '<div class="filerow" style="gap:6px;align-items:center;margin-top:8px"><input type="file" id="daFile" accept=".csv,.txt" style="' + INP + ';padding:8px;flex:1;min-width:0" /><button type="button" id="daGo" class="genbtn" style="flex:0 0 auto;width:auto">↻ حلّل</button></div>' +
+        '<div class="filerow" style="margin-top:8px"><input type="file" id="daFile" accept=".csv,.txt" style="' + INP + ';padding:8px" /></div>' +
+        '<button type="button" id="daGo" class="genbtn" style="margin-top:8px">↻ حلّل البيانات</button>' +
         '<div class="pbox"><b>ملخص</b><div id="daSum" class="hint">لسه مفيش تحليل.</div></div>' +
         '<div class="pbox"><b>الرسم</b><canvas id="daChart" width="640" height="220" style="width:100%;height:auto;border-radius:12px;background:rgba(255,255,255,.03)"></canvas></div>' +
         '<div class="pbox"><b>أول صفوف</b><div id="daTable" class="hint">—</div></div>' +
@@ -281,10 +282,12 @@
         if (cv && cv.getContext) {
           const ctx = cv.getContext('2d');
           ctx.clearRect(0, 0, cv.width, cv.height);
+          ctx.direction = 'rtl';
+          ctx.textAlign = 'right';
           if (ci < 0) {
             ctx.fillStyle = 'rgba(255,255,255,.5)';
             ctx.font = '16px system-ui';
-            ctx.fillText('مفيش عمود أرقام ترسمه', 20, 60);
+            ctx.fillText('مفيش عمود أرقام ترسمه', cv.width - 20, 60);
           } else {
             const vals = p.body.slice(0, 24).map(function (r) { return num(r[ci]); }).filter(function (n) { return n !== null; });
             const max = Math.max.apply(null, vals) || 1;
@@ -298,7 +301,7 @@
             });
             ctx.fillStyle = 'rgba(255,255,255,.65)';
             ctx.font = '13px system-ui';
-            ctx.fillText(cols[ci].name + ' — أعلى قيمة ' + max, 10, 16);
+            ctx.fillText(cols[ci].name + ' — أعلى قيمة ' + max, cv.width - 10, 18);
           }
         }
         say('#daMsg', 'خلص التحليل.');
