@@ -19,7 +19,8 @@ export function classify(idea) {
   if (has(t, ['متجر', 'shop', 'store', 'ecommerce', 'cart', 'سلة'])) return 'storefront';
   if (has(t, ['لوحة تحكم', 'dashboard', 'admin', 'تقارير', 'report', 'charts'])) return 'dashboard';
   if (has(t, ['بوت', 'bot', 'chatbot', 'شات', 'مساعد'])) return 'assistant';
-  if (has(t, ['لعبة', 'game', 'quiz', 'اختبار'])) return 'game';
+  // «اختبار» لوحدها مش لعبة: مشروع حضور وطالع كان بيتعامل كأنه لعبة فيطلع له game.js.
+  if (has(t, ['لعبة', 'ألعاب', 'العب', 'game', 'games', 'quiz'])) return 'game';
   if (has(t, ['مدونة', 'blog', 'مقالات', 'موقع تعريفي', 'landing', 'صفحة هبوط'])) return 'content';
   if (has(t, ['أداة', 'tool', 'حاسبة', 'calculator', 'converter', 'مولد'])) return 'tool';
   return 'webapp';

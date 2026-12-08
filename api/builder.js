@@ -583,7 +583,7 @@ export default async function handler(req, res) {
   }
 
   if (action === 'list') {
-    const r = await rest('builder_projects?status=neq.library&select=id,name,status,engine,updated_at&order=updated_at.desc&limit=50');
+    const r = await rest('builder_projects?status=neq.library&status=neq.archived&select=id,name,status,engine,updated_at&order=updated_at.desc&limit=50');
     const rows = await r.json().catch(() => null);
     if (!r.ok || !Array.isArray(rows)) return res.status(502).json({ ok: false, error: 'مش قادر أجيب مشاريعك دلوقتي' });
     return res.json({ ok: true, projects: rows, count: rows.length });
@@ -607,6 +607,43 @@ export default async function handler(req, res) {
     const mode = await readMode(id);
     const notes = await readNotes(id);
     return res.json({ ok: true, project: rows[0], files: mine, control: ctl.build, controlAt: ctl.at, plan: { steps, custom: !!custom }, mode, notes });
+  }
+
+  // أرشفة مشروع: بيختفي من القايمة، وملفاته بتفضل في قاعدة البيانات. مفيش حذف نهائي من هنا
+  // لأن الشغل ده شغل محمد، وضغطة بالغلط متضيّعش مشروع. الرجوع من «archiveList» + «restoreProject».
+  if (action === 'archiveProject') {
+    const id = String(body.id || '');
+    if (!/^[0-9a-f-]{36}$/i.test(id)) return res.status(400).json({ ok: false, error: 'معرّف المشروع غلط' });
+    if (String(body.confirm || '') !== '1') return res.status(400).json({ ok: false, error: 'الأرشفة محتاجة تأكيد' });
+    const r0 = await rest('builder_projects?id=eq.' + id + '&select=id,status');
+    const rows0 = await r0.json().catch(() => null);
+    if (!r0.ok || !Array.isArray(rows0)) return res.status(502).json({ ok: false, error: 'مش قادر أوصل للمشروع دلوقتي' });
+    if (!rows0.length) return res.status(404).json({ ok: false, error: 'المشروع مش موجود' });
+    if (String(rows0[0].status) === 'library') return res.status(400).json({ ok: false, error: 'مكتبة الأكواد مش بتتأرشف من هنا' });
+    if (String(rows0[0].status) === 'archived') return res.json({ ok: true, archived: id, already: true });
+    const p1 = await rest('builder_projects?id=eq.' + id, { method: 'PATCH', headers: { Prefer: 'return=minimal' }, body: JSON.stringify({ status: 'archived', updated_at: new Date().toISOString() }) });
+    if (!p1.ok) return res.status(502).json({ ok: false, error: 'مش قادر أرشف المشروع دلوقتي' });
+    return res.json({ ok: true, archived: id });
+  }
+
+  if (action === 'archiveList') {
+    const r = await rest('builder_projects?status=eq.archived&select=id,name,updated_at&order=updated_at.desc&limit=50');
+    const rows = await r.json().catch(() => null);
+    if (!r.ok || !Array.isArray(rows)) return res.status(502).json({ ok: false, error: 'مش قادر أجيب الأرشيف دلوقتي' });
+    return res.json({ ok: true, projects: rows, count: rows.length });
+  }
+
+  if (action === 'restoreProject') {
+    const id = String(body.id || '');
+    if (!/^[0-9a-f-]{36}$/i.test(id)) return res.status(400).json({ ok: false, error: 'معرّف المشروع غلط' });
+    const r0 = await rest('builder_projects?id=eq.' + id + '&select=id,status');
+    const rows0 = await r0.json().catch(() => null);
+    if (!r0.ok || !Array.isArray(rows0)) return res.status(502).json({ ok: false, error: 'مش قادر أوصل للمشروع دلوقتي' });
+    if (!rows0.length) return res.status(404).json({ ok: false, error: 'المشروع مش موجود' });
+    if (String(rows0[0].status) !== 'archived') return res.status(400).json({ ok: false, error: 'المشروع ده مش في الأرشيف' });
+    const p1 = await rest('builder_projects?id=eq.' + id, { method: 'PATCH', headers: { Prefer: 'return=minimal' }, body: JSON.stringify({ status: 'planned', updated_at: new Date().toISOString() }) });
+    if (!p1.ok) return res.status(502).json({ ok: false, error: 'مش قادر أرجّع المشروع دلوقتي' });
+    return res.json({ ok: true, restored: id });
   }
 
   // مكتبة الأكواد: بتتحفظ على حساب المستخدم، مش على الجهاز. التخزين في مشروع مخفي حالته

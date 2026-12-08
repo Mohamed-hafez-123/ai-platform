@@ -177,6 +177,8 @@ function md(src) {
   // Only text outside an existing anchor is linkified, and code/math are already placeholders here.
   const linkify = str => str.split(/(<a [^>]*>[\s\S]*?<\/a>)/g).map((seg, i) => i % 2 ? seg : seg.replace(/(^|[\s(])(https?:\/\/[^\s<>"')\]]+)/g, (m, pre, url) => pre + `<a target="_blank" rel="noopener" href="${url}">${url}</a>`)).join('');
   h = linkify(h);
+  // ** مفتوحة من غير قفلة (الموديل بيسيبها ساعات) كانت بتظهر خام في الرد.
+  h = h.replace(/\*\*/g, '');
   const out = []; let list = null;
   const close = () => { if (list) { out.push(`</${list}>`); list = null; } };
   const L = h.split('\n');
@@ -191,7 +193,8 @@ function md(src) {
     if ((m = line.match(/^&gt;\s?(.*)/))) { close(); out.push(`<blockquote>${m[1]}</blockquote>`); continue; }
     if ((m = line.match(/^\s*[-*] (.*)/))) { if (list !== 'ul') { close(); out.push('<ul>'); list = 'ul'; } out.push(`<li>${m[1]}</li>`); }
     else if ((m = line.match(/^\s*\d+[.)] (.*)/))) { if (list !== 'ol') { close(); out.push('<ol>'); list = 'ol'; } out.push(`<li>${m[1]}</li>`); }
-    else if ((m = line.match(/^(#{1,3}) (.*)/))) { close(); out.push(`<h${m[1].length}>${m[2]}</h${m[1].length}>`); }
+    // عناوين ماركداون من غير مسافة بعد الـ# أو بأربع # كانت بتظهر خام في الرد، فبقت تتقرا عنوان.
+    else if ((m = line.match(/^(#{1,6})\s*(.+)/))) { close(); const lv = Math.min(m[1].length, 6); out.push(`<h${lv}>${m[2]}</h${lv}>`); }
     else if (line.trim() === '') close();
     else { close(); out.push(`<p>${line}</p>`); }
   }

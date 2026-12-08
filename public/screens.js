@@ -63,6 +63,8 @@
     '<div class="pbox" id="pclar" hidden><b>أسئلة سريعة قبل البناء</b><div id="pclarQ" class="facts"></div><div id="pclarNote" class="hint"></div>' +
     '<div class="filerow"><button type="button" id="pclarmake" class="genbtn">كمّل الإنشاء</button><button type="button" id="pclarskip" class="ghost">تخطي الأسئلة</button></div></div>' +
     '<div class="sty-h">مشاريعك</div><div id="plist" class="facts"><div>مفيش مشاريع لسه.</div></div>' +
+    // الأرشيف: المشروع اللي بيتأرشف بيختفي من «مشاريعك» وملفاته بتفضل محفوظة، وده مكان الرجوع.
+    '<div class="sty-h">🗄 الأرشيف</div><div id="plistArch" class="facts"><div class="hint">مفيش مشاريع مؤرشفة.</div></div>' +
     '</div>' +
     '<div id="psecTasks" hidden><div class="hint" id="pstMsg"></div><div id="pstBox"></div></div>' +
     '<div id="psecAct" hidden><div class="hint" id="psaMsg"></div><div id="psaBox"></div></div>' +
@@ -104,6 +106,8 @@
     '<div class="filerow"><button type="button" id="pdresume" class="ghost">▶️ كمّل المشروع</button></div>' +
     '<div id="pdresumeBox" class="facts" hidden></div>' +
     '<button type="button" id="pdscaf" class="ghost" hidden>🧱 جهّز ملفات البداية</button>' +
+    // كان مفيش أي طريقة تحذف مشروع من الواجهة خالص.
+    '<div class="filerow"><button type="button" id="pddelproj" class="ghost">🗑 حذف المشروع</button></div>' +
     '<div class="sty-h" id="sec-api">مختبر الـAPI</div>' +
     '<div class="pbox"><b>ابعت طلب</b>'
     + '<div class="hint">عنوان + نوع الطلب، وبيرجّع الحالة والوقت وأول جزء من الرد. التوكنات مش بتتبعت من هنا.</div>'
@@ -661,6 +665,31 @@
       box.appendChild(row);
     });
   }
+  async function projRenderArch() {
+    const box = $('#plistArch'); if (!box) return;
+    const r = await projApi({ action: 'archiveList' });
+    if (!r.body || !r.body.ok) { box.innerHTML = '<div class="hint">مش قادر أجيب الأرشيف دلوقتي.</div>'; return; }
+    const list = r.body.projects || [];
+    box.innerHTML = '';
+    if (!list.length) { box.innerHTML = '<div class="hint">مفيش مشاريع مؤرشفة.</div>'; return; }
+    list.forEach(function (p) {
+      const row = document.createElement('div');
+      row.className = 'filerow';
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'ghost';
+      b.textContent = '↩️ رجّع: ' + (p.name || 'مشروع');
+      b.onclick = async function () {
+        b.disabled = true;
+        const r2 = await projApi({ action: 'restoreProject', id: p.id });
+        b.disabled = false;
+        if (!r2.body || !r2.body.ok) { alert((r2.body && r2.body.error) || 'مش قادر أرجّع المشروع دلوقتي'); return; }
+        await projRender();
+      };
+      row.appendChild(b);
+      box.appendChild(row);
+    });
+  }
   async function projRender() {
     const msg = $('#pmsg'); if (msg) msg.textContent = 'بجيب مشاريعك...';
     const r = await projApi({ action: 'list' });
@@ -668,6 +697,7 @@
     if (!r.body || !r.body.ok) { if (msg) msg.textContent = (r.body && r.body.error) || 'مش قادر أجيب المشاريع دلوقتي.'; return; }
     if (msg) msg.textContent = r.body.count ? ('عندك ' + r.body.count + ' مشروع.') : '';
     projRenderList(r.body.projects);
+    try { await projRenderArch(); } catch (e) {}
   }
   // «مشاريعي» هي الوجهة الوحيدة في القائمة: المهام والنشاط أقسام جواها، مش صفحات تانية.
   function projShowSection(sec) {
@@ -2115,6 +2145,21 @@
     if (msg) msg.textContent = 'اتحفظت الخطة: ' + r.body.count + ' خطوة.';
   };
 
+  // حذف المشروع: نهائي، فبيتطلب كتابة «احذف» بالكلمة. السيرفر كمان بيرفض أي طلب من غير confirm.
+  const pddelproj = $('#pddelproj');
+  if (pddelproj) pddelproj.onclick = async function () {
+    if (!projCur) return;
+    const name = (($('#pdt') && $('#pdt').textContent) || '').trim() || 'المشروع';
+    const typed = prompt('هيتأرشف «' + name + '»: بيختفي من قايمة مشاريعك وملفاته تفضل محفوظة.\nتقدر ترجّعه في أي وقت من الأرشيف تحت.\nاكتب «احذف» لو متأكد:');
+    if (String(typed == null ? '' : typed).trim() !== 'احذف') return;
+    pddelproj.disabled = true;
+    const r = await projApi({ action: 'archiveProject', id: projCur, confirm: '1' });
+    pddelproj.disabled = false;
+    if (!r.body || !r.body.ok) { alert((r.body && r.body.error) || 'مش قادر أرشف المشروع دلوقتي'); return; }
+    projCur = null;
+    try { await projRender(); } catch (e) {}
+    view('proj');
+  };
   const pdtests = $('#pdtests');
   if (pdtests) pdtests.onclick = function () { if (window.openTool) window.openTool('tests'); };
 
