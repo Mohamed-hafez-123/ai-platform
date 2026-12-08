@@ -354,3 +354,20 @@ html{--kb:0px}
 .allsearch2{background:#0f0f2c!important;border:1px solid rgba(139,92,246,.16)!important;border-radius:18px!important;padding:6px 14px!important;min-height:0!important}
 .allpill{min-height:50px!important;padding:7px 10px!important}
 .allrows{gap:8px!important}
+/* مطابقة ثالثة: صفحة شبه سودة والنور على الأطراف، كروت أغمق، أيقونات أصغر وأهدى، خط أخف */
+#allScr.view{background-color:#020309!important;background-image:radial-gradient(42% 22% at 96% 3%,rgba(32,60,150,.30),transparent 72%),radial-gradient(38% 20% at 96% 97%,rgba(36,66,160,.26),transparent 72%),radial-gradient(34% 26% at 1% 46%,rgba(88,40,170,.30),transparent 74%)!important}
+.allpill{background:linear-gradient(160deg,#141438,#0f0f2c)!important;box-shadow:0 6px 14px rgba(0,0,0,.35),0 0 10px rgba(139,92,246,.07)!important}
+.allpill:before{background:none!important}
+.allpill i{width:26px!important;height:26px!important;border-radius:8px!important}
+.allpill i svg{width:15px!important;height:15px!important}
+.tone-blue{background:linear-gradient(135deg,#2f6bd6,#123a8f)!important}
+.tone-violet{background:linear-gradient(135deg,#a855f7,#6d28d9)!important}
+.tone-amber{background:linear-gradient(135deg,#d98207,#a35b05)!important}
+.tone-teal{background:linear-gradient(135deg,#0f8f86,#0b6b64)!important}
+.tone-pink{background:linear-gradient(135deg,#d1327c,#9d2160)!important}
+.tone-indigo{background:linear-gradient(135deg,#4a44c8,#332f96)!important}
+.tone-cyan{background:linear-gradient(135deg,#0d7fa0,#0a5f78)!important}
+.allpill b{font-weight:400!important}
+#allScr.view{background-image:radial-gradient(42% 22% at 96% 3%,rgba(32,60,150,.30),transparent 72%),radial-gradient(34% 18% at 95% 93%,rgba(18,78,88,.26),transparent 70%),radial-gradient(34% 26% at 1% 46%,rgba(88,40,170,.30),transparent 74%)!important}
+.allpill{background:linear-gradient(160deg,#141438,#0c0c24)!important}
+.allpill b{font-size:11.5px!important;color:#e8e8f0!important}
