@@ -61,6 +61,7 @@
     '<div class="pbox" id="pdfmk" hidden><b id="pdfmkt">ملف جديد</b><input id="pdfmkp" placeholder="مثال: src/app.js" autocapitalize="off" autocomplete="off" spellcheck="false"><div id="pdfmkm" class="hint"></div>' +
     '<button type="button" id="pdfmkok" class="genbtn">إنشاء</button><button type="button" id="pdfmkx" class="ghost">إلغاء</button></div>' +
     '<div id="pdfiles" class="facts"><div>مفيش ملفات بعد.</div></div><div id="pdfilem" class="hint"></div>' +
+    '<div class="filerow"><button type="button" id="pdEditor" class="ghost">⌨️ محرر الأكواد</button></div>' +
     '<div class="pbox" id="pdfbox" hidden><b id="pdfname">ملف</b><div id="pded"></div>' +
     '<button type="button" id="pdfsave" class="genbtn">💾 احفظ الملف</button>' +
     '<div class="filerow"><button type="button" id="pdfren" class="ghost">✏️ إعادة تسمية</button><button type="button" id="pdfdel" class="ghost">🗑 حذف الملف</button></div>' +
@@ -245,7 +246,7 @@
       { t: 'لوحة المشروع', ic: 'chart', tone: 'teal', row: 'drBoard' },
       { t: 'لوحة المهام', ic: 'clipboard', tone: 'amber', psec: 'tasks' },
       { t: 'مركز النشاط', ic: 'pulse', tone: 'pink', psec: 'act' },
-      { t: 'محرر الأكواد', ic: 'code', tone: 'indigo', row: 'drProj', note: 'داخل المشروع' },
+      { t: 'محرر الأكواد', ic: 'code', tone: 'indigo', editor: 1, note: 'داخل المشروع' },
       { t: 'الاختبارات الآلية', ic: 'clipboard', tone: 'cyan', tool: 'tests' },
       { t: 'استوديو الملاحظات', ic: 'note', tone: 'violet', row: 'drProj', note: 'داخل المشروع' },
     ] },
@@ -361,6 +362,7 @@
     c.onclick = function () {
       try { side(false); } catch (e) {}
       try { useBump(it.t); } catch (e) {}
+      if (it.editor && window.openCodeEditor) { window.openCodeEditor(); return; }
       if (it.auth) { const m = document.getElementById('authModal'); if (m) m.hidden = false; return; }
       if (it.psec) { if (window.showView) window.showView('proj'); if (window.projShowSection) window.projShowSection(it.psec); return; }
       if (it.sec) { if (window.openProjSection) return window.openProjSection(it.sec); return; }
@@ -675,9 +677,32 @@
     b.onclick = function () { projShowSection(b.dataset.psec); };
   });
 
+  const pdEditorBtn = $('#pdEditor');
+  if (pdEditorBtn) pdEditorBtn.onclick = function () {
+    if (!projCur) { const m = $('#pdfilem'); if (m) m.textContent = 'افتح مشروع الأول عشان تعدّل ملفاته.'; return; }
+    window.openCodeEditor();
+  };
   // Opening a project shows what is really saved for it (files from the database, nothing invented),
   // and running a command returns the machine's own output or the real error.
   let projCur = null;
+  let projFileList = [];
+  // المحرر بيفتح ملفات المشروع الحقيقية اللي محفوظة على السيرفر، ولو مفيش مشروع بيفتح ملف فاضي.
+  window.openCodeEditor = async function () {
+    if (!window.editorOpen) return false;
+    const files = [];
+    const paths = (projFileList || []).slice(0, 20);
+    for (let i = 0; i < paths.length; i++) {
+      let value = '';
+      try {
+        const r = await projApi({ action: 'readFile', id: projCur, path: paths[i] });
+        if (r.body && r.body.ok) value = r.body.content || '';
+      } catch (e) {}
+      files.push({ path: paths[i], value: value });
+    }
+    if (!files.length) files.push({ path: 'main.py', value: '' });
+    window.editorOpen({ files: files });
+    return true;
+  };
   async function projOpen(id) {
     projCur = id;
     try { localStorage.projLast = id; } catch (e) {}
@@ -685,6 +710,7 @@
     if (!r.body || !r.body.ok) { const m = $('#pmsg'); if (m) m.textContent = (r.body && r.body.error) || 'مش قادر أفتح المشروع.'; return; }
     const t = $('#pdt'); if (t) t.textContent = r.body.project.name || 'مشروع';
     const st = $('#pdstat'); if (st) st.textContent = 'الحالة: ' + (r.body.project.status || '') + ' · النوع: ' + (r.body.project.engine || '');
+    projFileList = (r.body.files || []).filter(function (f) { return !String(f.path).endsWith('/'); }).map(function (f) { return f.path; });
     const fb = $('#pdfiles');
     if (fb) {
       fb.innerHTML = '';
