@@ -31,6 +31,30 @@ const TASKS = {
 const MAX_IN = 6000;
 const clip = v => String(v == null ? '' : v).slice(0, MAX_IN);
 
+// تشغيل الأكواد على Wandbox: مجاني، من غير مفتاح ولا حساب. المتصفح ممنوع يكلمه (CSP + CORS)
+// فبينده من السيرفر هنا. أي فشل بيرجع رسالة صريحة — ممنوع ندّعي إن الكود اتنفّذ وهو ما اتنفذش.
+const WANDBOX = 'https://wandbox.org/api/compile.json';
+const RUN_COMPILERS = { java: 'openjdk-jdk-22+36', cs: 'mono-6.12.0.199', c: 'gcc-13.2.0-c', cpp: 'gcc-13.2.0', php: 'php-8.3.12', sql: 'sqlite-3.46.1' };
+async function runCode(lang, code, stdin) {
+  const compiler = RUN_COMPILERS[String(lang || '')];
+  if (!compiler) return { ok: false, error: 'لغة غير مدعومة للتشغيل' };
+  let src = String(code || '').slice(0, 20000);
+  if (lang === 'java') src = src.replace(/\bpublic\s+(final\s+)?class\s+Main\b/, 'class Main');
+  try {
+    const r = await fetch(WANDBOX, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ compiler: compiler, code: src, stdin: String(stdin || '') }),
+      signal: AbortSignal.timeout(25000),
+    });
+    const j = await r.json().catch(() => null);
+    if (!j) throw new Error('bad-json');
+    return { ok: true, status: String(j.status == null ? '' : j.status), out: String(j.program_output || ''), err: String(j.compiler_error || j.compiler_message || '') };
+  } catch (e) {
+    return { ok: false, error: 'السيرفر المجاني مش راضي دلوقتي، جرّب تاني بعد شوية.' };
+  }
+}
+
 export default async function handler(req, res) {
   if (!cors(req, res)) return;
   if (req.method !== 'POST') return res.status(405).json({ error: 'POST only' });
@@ -40,6 +64,11 @@ export default async function handler(req, res) {
   // the automatic suggestion plus two rewrites), so they are rate-limited but not counted.
 
   const b = req.body || {};
+  // مسار تشغيل الأكواد من المحرر — مستقل تمامًا عن أفعال الإجابة، وأي فشل فيه مش بيلمسها.
+  if (String(b.action || '') === 'run') {
+    const rr = await runCode(b.lang, b.code, b.stdin);
+    return res.status(200).json(rr);
+  }
   const mode = String(b.mode || '');
   const rule = TASKS[mode];
   if (!rule) return res.status(400).json({ ok: false, error: 'mode غير معروف' });

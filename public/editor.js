@@ -540,11 +540,33 @@
         }
         if (lang === 'py') { runPy(code); return; }
         if (lang === 'sql') { runSql(code); return; }
+        if (lang === 'c' || lang === 'cpp' || lang === 'java' || lang === 'cs' || lang === 'php') { runRemote(lang, code); return; }
         const bh = bracketHint(code);
         // ممنوع أي كلام عن «خدمة مدفوعة»: تشغيل اللغات التانية في المتصفح مجاني (Pyodide) ولسه مش موصّل.
         note('▶ ' + NAMES[lang] + ': الكود اتقرا' + (bh ? (' — ملاحظة: ' + bh) : '') + '. التشغيل الفعلي دلوقتي لـ JavaScript بس، و' + NAMES[lang] + ' لسه مش متوصّل.');
       }
     });
+
+    // C/C++/Java/C#/PHP: بتتنفّذ على Wandbox (مجاني، من غير مفتاح) عن طريق سيرفر المنصة،
+    // لأن CSP بيمنع المتصفح يكلمه مباشرة. لو الخدمة وقعت بنقول الحقيقة مش «محتاج فلوس».
+    async function runRemote(lang, code) {
+      say('▶ ' + NAMES[lang] + ' ...');
+      try {
+        const h = { 'content-type': 'application/json' };
+        try { if (window.authHdr) Object.assign(h, await window.authHdr()); } catch (e) {}
+        const r = await fetch('/api/reply', { method: 'POST', headers: h, body: JSON.stringify({ action: 'run', lang: lang, code: code }) });
+        const j = await r.json().catch(function () { return null; });
+        if (!j || !j.ok) {
+          say('✖ ' + String((j && j.error) || 'السيرفر المجاني مش راضي دلوقتي، جرّب تاني بعد شوية.'), true);
+          return;
+        }
+        if (j.out) say(j.out);
+        if (j.err) say(j.err, true);
+        if (!j.out && !j.err) note('✓ خلص من غير ناتج.');
+      } catch (e) {
+        say('✖ السيرفر المجاني مش راضي دلوقتي، جرّب تاني بعد شوية.', true);
+      }
+    }
 
     // SQL حقيقي في المتصفح بـ sql.js (SQLite WebAssembly): مجاني، ~660 كيلو، مفيش سيرفر.
     const SQLJS_BASE = 'https://cdn.jsdelivr.net/npm/sql.js@1.13.0/dist/';
