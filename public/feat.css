@@ -331,3 +331,17 @@ html{--kb:0px}
 #toolScr .filerow{flex-wrap:wrap;gap:8px}
 #toolScr .filerow>button{flex:1 1 auto;white-space:nowrap;min-width:0}
 #toolScr .pbox label.ghost{display:inline-flex;align-items:center;gap:6px;padding:8px 10px}
+
+/* مطابقة المرجع: عنوان القسم والأيقونة على اليمين، أيقونة القسم كبيرة بلون القسم، ومسافة أقصر بين الأقسام */
+.allsec .domh,.domh{width:100%;display:flex!important;flex-direction:row!important;align-items:center!important;justify-content:flex-start!important;direction:rtl!important;gap:10px;margin:20px 0 10px}
+.domh b{margin:0}
+.domh span,.domh .domic{margin-inline-start:0!important;margin-inline-end:0!important}
+.domh .domic{width:38px;height:38px;border-radius:0;background:none!important;border:0;box-shadow:none;place-items:center}
+.domh .domic svg{width:34px;height:34px;stroke-width:1.7}
+.domh .domic.tone-blue svg{stroke:#3b82f6;filter:drop-shadow(0 0 6px rgba(59,130,246,.55))}
+.domh .domic.tone-violet svg{stroke:#a855f7;filter:drop-shadow(0 0 6px rgba(168,85,247,.55))}
+.domh .domic.tone-amber svg{stroke:#f59e0b;filter:drop-shadow(0 0 6px rgba(245,158,11,.55))}
+.domh .domic.tone-teal svg{stroke:#14b8a6;filter:drop-shadow(0 0 6px rgba(20,184,166,.55))}
+.domh .domic.tone-pink svg{stroke:#ec4899;filter:drop-shadow(0 0 6px rgba(236,72,153,.55))}
+.domh .domic.tone-indigo svg{stroke:#6366f1;filter:drop-shadow(0 0 6px rgba(99,102,241,.55))}
+.domh .domic.tone-cyan svg{stroke:#06b6d4;filter:drop-shadow(0 0 6px rgba(6,182,212,.55))}

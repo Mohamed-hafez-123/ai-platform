@@ -68,11 +68,11 @@
   .ed-preview{display:none;flex-direction:column;border-left:1px solid #14181d;background:#000}
   .ed-preview iframe{flex:1;border:0;background:#fff;width:100%}
   .ed-prev-h{background:#172C3F;color:#fff;font-size:12px;padding:6px 10px;font-family:system-ui,sans-serif}
-  .ed-run{position:absolute;right:25px;bottom:10px;width:52px;height:52px;border-radius:50%;background:#FFDC68;border:0;display:grid;place-items:center;box-shadow:0 6px 18px rgba(0,0,0,.5);z-index:5;cursor:pointer}
+  .ed-run{position:absolute;right:24.5px;bottom:13px;width:52px;height:52px;border-radius:50%;background:#FFDC68;border:0;display:grid;place-items:center;box-shadow:0 6px 18px rgba(0,0,0,.5);z-index:5;cursor:pointer}
   .ed-run:active{transform:scale(.96)}
   .ed-run i{width:0;height:0;border-left:16px solid #10161d;border-top:10px solid transparent;border-bottom:10px solid transparent;margin-left:4px;display:block}
   .ed-keys{display:flex;background:#172C3F;border-top:1px solid rgba(255,255,255,.08)}
-  .ed-keys button{flex:1;background:none;border:0;border-right:1px solid rgba(255,255,255,.14);color:#EAF1F7;font-size:13px;padding:4px 0;font-family:ui-monospace,monospace;cursor:pointer}
+  .ed-keys button{flex:1;background:none;border:0;border-right:1px solid rgba(255,255,255,.14);color:#EAF1F7;font-size:13px;padding:8px 0;font-family:ui-monospace,monospace;cursor:pointer}
   .ed-keys button:last-child{border-right:0}
   .ed-console{position:absolute;inset:0;background:#000;display:none;flex-direction:column;z-index:6}
   .ed-console.on{display:flex}
@@ -88,9 +88,10 @@
   .ed-menu button{display:block;width:100%;text-align:right;background:none;border:0;color:#EAF1F7;padding:9px 10px;border-radius:8px;font-size:13px;font-family:system-ui,sans-serif;cursor:pointer}
   .ed-menu button:hover{background:#263a4a}
   /* CodeMirror theme */
+  .CodeMirror pre.CodeMirror-line,.CodeMirror pre.CodeMirror-line-like{white-space:pre-wrap;word-break:break-all;padding-right:23px}
   .CodeMirror{height:100%;background:#040404;color:#D4D4D4;font-family:Roboto,'Roboto Mono',system-ui,-apple-system,'Segoe UI',sans-serif;font-weight:400;font-size:15px;line-height:17.7px;letter-spacing:0}
   .CodeMirror-gutters{background:#040404;border-right:1px solid #171717;min-width:43px}
-  .CodeMirror-linenumber{color:#808080;min-width:38px;padding:0 5px 0 2px;text-align:right;font-size:15px}
+  .CodeMirror-linenumber{color:#808080;min-width:38px;padding:0 5px 0 3px;text-align:right;font-size:15px}
   .CodeMirror-cursor{border-left:2px solid #fff}
   .CodeMirror-selected{background:#264f78 !important}
   .ed-root .CodeMirror .cm-keyword,.ed-root .CodeMirror .cm-operator.cm-keyword{color:#569CD6}
