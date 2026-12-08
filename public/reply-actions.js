@@ -315,7 +315,8 @@
     function dislike(m, i, cur) {
       m.disliked = !m.disliked; m.liked = false;
       if (!m.disliked) { app().save(); app().render(); return; }
-      app().render();
+      // كان بيرندر من غير حفظ، فعلامة عدم الإعجاب كانت بتضيع بعد إعادة التحميل
+      app().save(); app().render();
       const row = document.querySelector('#msgs .row[data-i="' + i + '"]');
       if (!row || row.querySelector('.fbrow')) return;
       const box = el('div', 'fbrow');
