@@ -436,9 +436,10 @@
         rows.className = 'allrows';
         items.forEach(function (it) { rows.appendChild(allPill(it, function () { draw(q ? q.value : ''); })); });
         wrap.appendChild(rows);
-        if (grp.art) wrap.appendChild(laptopArt());
         shown += items.length;
       });
+      // الرسمة الكبيرة بتاعة اللابتوب في المرجع كانت آخر الصفحة، مش بين الأقسام
+      if (!f && ALL_FEATURES.some(function (g) { return g.art; })) wrap.appendChild(laptopArt());
       if (!shown) {
         const n = document.createElement('div');
         n.className = 'hint';
