@@ -131,7 +131,7 @@
         '<label class="hint">لون 2<input id="thC2" type="color" value="#7c3aed" style="display:block;width:52px;height:34px;border:0;background:none" /></label>' +
         '<label class="hint">حجم الخط<input id="thFS" type="range" min="48" max="120" value="80" style="width:100%" /></label>' +
         '</div>' +
-        '<div class="filerow"><button type="button" id="thGo" class="genbtn">↻ ارسم</button><button type="button" id="thDl" class="ghost">⬇ نزّل PNG</button></div>' +
+        '<div class="filerow"><button type="button" id="thGo" class="genbtn">↻ ارسم</button><button type="button" id="thAI" class="ghost">خلفية بالـAI</button><button type="button" id="thDl" class="ghost">⬇ نزّل PNG</button></div>' +
         '<div class="pbox"><b>المعاينة</b><div id="thWrap" style="text-align:center"></div></div>' +
         '<div id="thMsg" class="hint"></div>';
     },
@@ -139,14 +139,25 @@
       const wrap = $('#thWrap');
       if (!wrap) return;
       const canvas = document.createElement('canvas');
+      // نفس فكرة الملصقات: خلفية مولّدة بالـAI (اختياري) بتترسم «تغطية» مع تعتيم،
+      // ولو مفيش بترجع للتدرج. التنزيل PNG زي ما هو.
+      let aiBg = null;
       const draw = function () {
         const W = 1280, H = 720;
         canvas.width = W; canvas.height = H;
         const c = canvas.getContext('2d');
-        const g = c.createLinearGradient(0, 0, W, H);
-        g.addColorStop(0, val('#thC1'));
-        g.addColorStop(1, val('#thC2'));
-        c.fillStyle = g; c.fillRect(0, 0, W, H);
+        if (aiBg && aiBg.width) {
+          const sc = Math.max(W / aiBg.width, H / aiBg.height);
+          const dw = aiBg.width * sc, dh = aiBg.height * sc;
+          c.drawImage(aiBg, (W - dw) / 2, (H - dh) / 2, dw, dh);
+          c.fillStyle = 'rgba(0,0,0,.45)';
+          c.fillRect(0, 0, W, H);
+        } else {
+          const g = c.createLinearGradient(0, 0, W, H);
+          g.addColorStop(0, val('#thC1'));
+          g.addColorStop(1, val('#thC2'));
+          c.fillStyle = g; c.fillRect(0, 0, W, H);
+        }
         const fs = Number(val('#thFS')) || 80;
         c.textAlign = 'right';
         c.font = '700 ' + fs + 'px Tahoma, sans-serif';
@@ -172,7 +183,30 @@
         say('#thMsg', 'المقاس 1280×720.');
       };
       ['#thT', '#thB', '#thC1', '#thC2', '#thFS'].forEach(function (s) { const e = $(s); if (e) { e.oninput = draw; e.onchange = draw; } });
-      $('#thGo').onclick = draw;
+      $('#thGo').onclick = function () { aiBg = null; draw(); say('#thMsg', 'رجعت للخلفية المتدرجة.'); };
+      const thAi = $('#thAI');
+      if (thAi) thAi.onclick = async function () {
+        const t = String(val('#thT') || '').trim();
+        if (!t) { say('#thMsg', 'اكتب عنوان الأول — هو اللي بيتبني عليه وصف الخلفية.'); return; }
+        thAi.disabled = true;
+        say('#thMsg', 'بيولّد خلفية بالـAI…');
+        try {
+          const h = { 'Content-Type': 'application/json', ...(window.authHdr ? await window.authHdr() : {}) };
+          const r = await fetch(window.apiUrl ? window.apiUrl('/api/image') : '/api/image', {
+            method: 'POST', headers: h,
+            body: JSON.stringify({ prompt: 'abstract blurred background for a youtube thumbnail about ' + t + ', no text, no letters, no words, no logo, empty space on the right, cinematic lighting' })
+          });
+          const j = await r.json().catch(function () { return null; });
+          if (!j || !j.data) { say('#thMsg', 'مش قادر أولّد دلوقتي: ' + ((j && j.error) || ('HTTP ' + r.status))); thAi.disabled = false; return; }
+          const img = new Image();
+          img.onload = function () { aiBg = img; draw(); say('#thMsg', 'الخلفية اتولّدت بالـAI (' + (j.provider || 'cloudflare') + ') والنص فوقها. تقدر تنزّلها PNG.'); thAi.disabled = false; };
+          img.onerror = function () { say('#thMsg', 'الصورة وصلت بس مش قادر أقراها — جرّب تاني.'); thAi.disabled = false; };
+          img.src = j.data;
+        } catch (e) {
+          say('#thMsg', 'مش قادر أولّد دلوقتي — جرّب تاني بعد شوية.');
+          thAi.disabled = false;
+        }
+      };
       $('#thDl').onclick = function () { canvas.toBlob(function (b) { dl('thumbnail.png', b); }); };
       draw();
     }
