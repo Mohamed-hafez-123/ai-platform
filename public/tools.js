@@ -724,14 +724,14 @@
     body: function () {
       return '<div class="hint">كل وكيل بيشتغل على آخر مشروع فتحته، بأدوات حقيقية على ملفاته، ونتيجته بتتسجّل في لوحة المشروع. مفيش موديل ولا مفتاح في المسار ده.</div>' +
         '<div id="agList">' + AGENTS.map((r) => '<div class="pbox"><b>' + r.ic + ' ' + esc(r.n) + '</b><div class="hint">' + esc(r.d) + '</div>' +
-          (r.k === 'dev'
+          (['dev', 'tester', 'reviewer'].indexOf(r.k) >= 0
             ? '<div class="hint">وكيل متعدد الخطوات: يفحص ← يقترح التغييرات ← توافق ← ينفّذ ← يعيد الفحص.</div>' +
-              '<button type="button" class="genbtn" data-dev="scan">① افحص المشروع</button>' +
-              '<div id="agDevPlan"></div>' +
-              '<div id="agDevAct" hidden><button type="button" class="genbtn" data-dev="apply">② موافقة وتنفيذ</button> ' +
-              '<button type="button" class="genbtn" data-dev="cancel">إلغاء</button></div>' +
-              '<button type="button" class="genbtn" data-dev="recheck" hidden>③ إعادة الفحص</button>' +
-              '<div id="agDevOut"></div>'
+              '<button type="button" class="genbtn" data-ms="' + r.k + '" data-msact="scan">① افحص المشروع</button>' +
+              '<div id="agMs-' + r.k + '-plan"></div>' +
+              '<div id="agMs-' + r.k + '-act" hidden><button type="button" class="genbtn" data-ms="' + r.k + '" data-msact="apply">② موافقة وتنفيذ</button> ' +
+              '<button type="button" class="genbtn" data-ms="' + r.k + '" data-msact="cancel">إلغاء</button></div>' +
+              '<button type="button" class="genbtn" data-ms="' + r.k + '" data-msact="recheck" hidden>③ إعادة الفحص</button>' +
+              '<div id="agMs-' + r.k + '-out"></div>'
             : (r.off
               ? '<div class="hint">⛔ مش شغال من غير موديل</div>'
               : '<button type="button" class="genbtn" data-r="' + r.k + '">▶ شغّله على المشروع</button>')) +
@@ -772,84 +772,78 @@
         };
       });
 
-      // ---- وكيل المطوّر متعدد الخطوات: فحص ← اقتراح ← موافقة ← تنفيذ ← إعادة فحص ----
-      const dvScan = document.querySelector('#agList [data-dev="scan"]');
-      if (dvScan) {
-        const dvPlan = document.getElementById('agDevPlan');
-        const dvAct = document.getElementById('agDevAct');
-        const dvOut = document.getElementById('agDevOut');
-        const dvRe = document.querySelector('#agList [data-dev="recheck"]');
-        const dvCancel = document.querySelector('#agList [data-dev="cancel"]');
-        const dvMsg = document.getElementById('agm-dev');
-        const row = (host, txt, cls) => {
+      // ---- وكلاء متعددو الخطوات: فحص ← اقتراح ← موافقة ← تنفيذ ← إعادة فحص ----
+      // نفس المحرك للتلاتة: الفحص بيرجع من الوكيل نفسه (dev/tester/reviewer)،
+      // والتنفيذ دايمًا من محرك الإصلاح الواحد، وإعادة الفحص بترجع للوكيل الأصلي.
+      ['dev', 'tester', 'reviewer'].forEach(function (role) {
+        const scanBtn = document.querySelector('#agList [data-ms="' + role + '"][data-msact="scan"]');
+        if (!scanBtn) return;
+        const plan = document.getElementById('agMs-' + role + '-plan');
+        const act = document.getElementById('agMs-' + role + '-act');
+        const out = document.getElementById('agMs-' + role + '-out');
+        const re = document.querySelector('#agList [data-ms="' + role + '"][data-msact="recheck"]');
+        const cancel = document.querySelector('#agList [data-ms="' + role + '"][data-msact="cancel"]');
+        const applyBtn = document.querySelector('#agList [data-ms="' + role + '"][data-msact="apply"]');
+        const msg = document.getElementById('agm-' + role);
+        const row = (host, txt) => {
           if (!host) return;
           const d = document.createElement('div');
-          d.className = cls || 'hint';
+          d.className = 'hint';
           d.textContent = txt;
           host.appendChild(d);
         };
         const pidNow = () => { try { return localStorage.projLast || null; } catch (e) { return null; } };
-        const devRun = async (dry) => api({ action: 'agentRun', id: pidNow(), role: 'dev', dry: !!dry });
 
         const scan = async function () {
           const pid = pidNow();
-          if (!pid) { if (dvMsg) dvMsg.textContent = 'افتح مشروع الأول من «مشاريعي».'; return; }
-          dvScan.disabled = true;
-          if (dvMsg) dvMsg.textContent = 'بيفحص ملفات المشروع...';
-          if (dvPlan) dvPlan.innerHTML = '';
-          if (dvOut) dvOut.innerHTML = '';
-          if (dvAct) dvAct.hidden = true;
+          if (!pid) { if (msg) msg.textContent = 'افتح مشروع الأول من «مشاريعي».'; return; }
+          scanBtn.disabled = true;
+          if (msg) msg.textContent = 'بيفحص ملفات المشروع...';
+          if (plan) plan.innerHTML = '';
+          if (out) out.innerHTML = '';
+          if (act) act.hidden = true;
           let r;
-          try { r = await devRun(true); }
-          catch (e) { dvScan.disabled = false; if (dvMsg) dvMsg.textContent = 'مش قادر أوصل للسيرفر.'; return; }
-          dvScan.disabled = false;
+          try { r = await api({ action: 'agentRun', id: pid, role: role, dry: true }); }
+          catch (e) { scanBtn.disabled = false; if (msg) msg.textContent = 'مش قادر أوصل للسيرفر.'; return; }
+          scanBtn.disabled = false;
           const v = r.body || {};
-          if (!v.ok) { if (dvMsg) dvMsg.textContent = v.why || v.error || 'الفحص مش راجع بنتيجة.'; return; }
-          if (dvMsg) dvMsg.textContent = v.title || 'خلص الفحص';
-          (v.applied || []).forEach((x) => row(dvPlan, '• ' + (typeof x === 'string' ? x : ((x.file || x.path || '') + ' — ' + (x.fix || x.what || '')))));
+          if (!v.ok) { if (msg) msg.textContent = v.why || v.error || 'الفحص مش راجع بنتيجة.'; return; }
+          if (msg) msg.textContent = v.title || 'خلص الفحص';
+          (v.lines || []).forEach((t) => row(plan, t));
           const props = v.propose || [];
           if (props.length) {
-            row(dvPlan, 'التغييرات المقترحة (' + props.length + ' ملف) — مش متكتبة لسه:');
-            props.forEach((f) => row(dvPlan, '  ' + f.path + (f.isNew ? ' (ملف جديد)' : '') + ' · ' + f.linesBefore + ' → ' + f.linesAfter + ' سطر'));
-            if (dvAct) dvAct.hidden = false;
+            row(plan, 'التغييرات المقترحة (' + props.length + ' ملف) — مش متكتبة لسه:');
+            props.forEach((f) => row(plan, '  ' + f.path + (f.isNew ? ' (ملف جديد)' : '') + ' · ' + f.linesBefore + ' → ' + f.linesAfter + ' سطر'));
+            if (act) act.hidden = false;
           } else {
-            row(dvPlan, v.honest || 'مفيش تغيير مقترح: مفيش مشكلة ليها إصلاح واحد صح في الملفات دي.');
+            row(plan, v.honest || 'مفيش تغيير مقترح: مفيش مشكلة ليها إصلاح واحد صح في الملفات دي.');
           }
-          if (dvRe) dvRe.hidden = true;
+          if (re) re.hidden = true;
         };
 
         const apply = async function () {
           const pid = pidNow();
           if (!pid) return;
-          dvScan.disabled = true;
-          if (dvMsg) dvMsg.textContent = 'بينفّذ التغييرات اللي وافقت عليها...';
+          scanBtn.disabled = true;
+          if (msg) msg.textContent = 'بينفّذ التغييرات اللي وافقت عليها...';
           let r;
-          try { r = await devRun(false); }
-          catch (e) { dvScan.disabled = false; if (dvMsg) dvMsg.textContent = 'مش قادر أوصل للسيرفر.'; return; }
-          dvScan.disabled = false;
+          try { r = await api({ action: 'agentRun', id: pid, role: 'dev', dry: false }); }
+          catch (e) { scanBtn.disabled = false; if (msg) msg.textContent = 'مش قادر أوصل للسيرفر.'; return; }
+          scanBtn.disabled = false;
           const v = r.body || {};
-          if (!v.ok) { if (dvMsg) dvMsg.textContent = v.why || v.error || 'التنفيذ فشل.'; return; }
-          if (dvMsg) dvMsg.textContent = v.title || 'خلص التنفيذ';
-          if (dvAct) dvAct.hidden = true;
-          if (dvOut) dvOut.innerHTML = '';
-          (v.lines || []).forEach((t) => row(dvOut, t));
-          if (dvRe) dvRe.hidden = false;
+          if (!v.ok) { if (msg) msg.textContent = v.why || v.error || 'التنفيذ فشل.'; return; }
+          if (msg) msg.textContent = v.title || 'خلص التنفيذ';
+          if (act) act.hidden = true;
+          if (out) out.innerHTML = '';
+          (v.lines || []).forEach((t) => row(out, t));
+          if (re) re.hidden = false;
         };
 
-        const recheck = async function () {
-          if (dvRe) dvRe.disabled = true;
-          await scan();
-          if (dvRe) dvRe.disabled = false;
-          const left = (dvPlan && dvPlan.textContent || '');
-          if (dvOut) row(dvOut, 'إعادة الفحص: ' + (left.indexOf('مفيش تغيير مقترح') >= 0 ? 'نضيف — مفيش إصلاح تاني متوقع.' : 'لسه فيه اقتراحات — راجعها فوق.'));
-        };
-
-        dvScan.onclick = scan;
-        if (dvCancel) dvCancel.onclick = function () { if (dvAct) dvAct.hidden = true; if (dvMsg) dvMsg.textContent = 'اتلغى — مفيش حاجة اتكتبت.'; };
-        const dvApply = document.querySelector('#agList [data-dev="apply"]');
-        if (dvApply) dvApply.onclick = apply;
-        if (dvRe) dvRe.onclick = recheck;
-      }
+        scanBtn.onclick = scan;
+        if (applyBtn) applyBtn.onclick = apply;
+        if (cancel) cancel.onclick = function () { if (act) act.hidden = true; if (msg) msg.textContent = 'اتلغى — مفيش حاجة اتكتبت.'; };
+        if (re) re.onclick = async function () { re.disabled = true; await scan(); re.disabled = false; };
+      });
     },
   };
 

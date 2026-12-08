@@ -1771,6 +1771,26 @@ export default async function handler(req, res) {
     let title = '';
     let added = 0;
 
+
+    // اقتراح موحّد: نفس محرك الإصلاح اللي بينفّذ، بس من غير كتابة — عشان شاشة الموافقة
+    // تعرض بالظبط اللي هيتكتب، مش وعد بكلام.
+    const proposeOf = function () {
+      const fx = autofix(files);
+      return {
+        applied: fx.applied || [],
+        propose: (fx.files || []).map(function (f) {
+          const before = (files || []).filter(function (x) { return x.path === f.path; })[0];
+          return {
+            path: f.path,
+            isNew: !before,
+            linesBefore: before ? String(before.content || '').split('\n').length : 0,
+            linesAfter: String(f.content || '').split('\n').length,
+            bytes: Buffer.byteLength(String(f.content || ''), 'utf8'),
+          };
+        }),
+        honest: fx.honest || '',
+      };
+    };
     if (role === 'arch') {
       const a = architecture(project.idea, files);
       a.layers.forEach(l => lines.push('طبقة «' + l.name + '»: ' + l.files.length + ' ملف — ' + l.files.slice(0, 4).join(', ')));
@@ -1848,6 +1868,10 @@ export default async function handler(req, res) {
       res2.forEach(r => lines.push((r.ok ? '✅ ' : '❌ ') + r.file + ' — ' + r.what));
       const bad = res2.filter(r => !r.ok).length;
       title = 'وكيل المختبر: ' + (res2.length - bad) + ' فحص نجح، ' + bad + ' فشل';
+      if (body.dry) {
+        const pr = proposeOf();
+        return res.json({ ok: true, dry: true, role, name, title, lines, applied: pr.applied, propose: pr.propose, honest: pr.honest, bad });
+      }
     } else if (role === 'security') {
       const s = security(files);
       if (!s.ok) return res.json({ ok: false, role, name, why: s.error || 'مش قادر أفحص' });
@@ -1867,6 +1891,10 @@ export default async function handler(req, res) {
       if (!q.ok) return res.json({ ok: false, role, name, why: q.error || 'مش قادر أراجع' });
       q.checks.forEach(c => lines.push((c.ok ? '✅ ' : '❌ ') + c.label + (c.detail ? ' — ' + c.detail : '')));
       title = 'وكيل المراجع: ' + q.passed + ' من ' + q.total + ' (تقييم ' + q.score + ')';
+      if (body.dry) {
+        const pr = proposeOf();
+        return res.json({ ok: true, dry: true, role, name, title, lines, applied: pr.applied, propose: pr.propose, honest: pr.honest, score: q.score, passed: q.passed, total: q.total });
+      }
     } else if (role === 'pm') {
       const gaps = [];
       files.forEach(function (f) {
