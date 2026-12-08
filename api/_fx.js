@@ -9,11 +9,12 @@ let cache = { at: 0, data: null, failedAt: 0 };
 // Arabic currency names → ISO code. Only the ones people actually ask about.
 const CURRENCIES = [
   [/دولار أمريكي|دولار امريكي|الدولار الأمريكي|الدولار الامريكي|دولار|\bUSD\b/i, 'USD', 'الدولار الأمريكي'],
-  [/جنيه مصري|الجنيه المصري|جنيه|\bEGP\b/i, 'EGP', 'الجنيه المصري'],
+  // «جنيه» لوحدها متطابقش «جنيه إسترليني» (كانت بتخلي سعر الإسترليني يتحسب مصري).
+  [/جنيه مصري|الجنيه المصري|جنيه(?!\s*ا?ل?[اإ]?سترليني)|\bEGP\b/i, 'EGP', 'الجنيه المصري'],
   [/ريال سعودي|الريال السعودي|ريال سعودي|\bSAR\b/i, 'SAR', 'الريال السعودي'],
   [/درهم إماراتي|درهم اماراتي|الدرهم الإماراتي|\bAED\b/i, 'AED', 'الدرهم الإماراتي'],
   [/يورو|اليورو|\bEUR\b/i, 'EUR', 'اليورو'],
-  [/جنيه إسترليني|جنيه استرليني|الإسترليني|\bGBP\b/i, 'GBP', 'الجنيه الإسترليني'],
+  [/[اإ]سترليني|\bGBP\b/i, 'GBP', 'الجنيه الإسترليني'],
   [/دينار كويتي|الدينار الكويتي|\bKWD\b/i, 'KWD', 'الدينار الكويتي'],
   [/ريال قطري|الريال القطري|\bQAR\b/i, 'QAR', 'الريال القطري'],
   [/دينار عراقي|الدينار العراقي|\bIQD\b/i, 'IQD', 'الدينار العراقي'],
@@ -28,10 +29,24 @@ const CURRENCIES = [
 export function rateQuestion(text) {
   const t = String(text || '');
   if (!/(سعر|أسعار|اسعار|بكام|كام|كم يساوي|صرف|تحويل|exchange|rate|price)/i.test(t)) return null;
-  const hits = CURRENCIES.filter(([re]) => re.test(t));
-  if (!hits.length) return null;
-  const target = hits.find(([, code]) => code !== 'USD') || hits[0];
-  const base = hits.find(([, code]) => code !== target[1]) || ['', 'USD', 'الدولار الأمريكي'];
+  // الترتيب هنا بترتيب ظهور العملة في السؤال نفسه، مش بترتيب الجدول فوق. ولو اتنين بيبدأوا عند نفس
+  // الحرف بناخد الأطول، عشان «جنيه إسترليني» تسبق «جنيه» المصري.
+  const found = [];
+  for (const c of CURRENCIES) {
+    const m = t.match(c[0]);
+    if (m) found.push({ c, i: m.index, len: m[0].length });
+  }
+  if (!found.length) return null;
+  found.sort((a, b) => (a.i - b.i) || (b.len - a.len));
+  const uniq = [];
+  for (const f of found) if (!uniq.some(u => u.c[1] === f.c[1])) uniq.push(f);
+  const usd = CURRENCIES.find(c => c[1] === 'USD');
+  const egp = CURRENCIES.find(c => c[1] === 'EGP');
+  const base = uniq[0].c;
+  // عملة واحدة في السؤال معناها «بكام بالجنيه»: المستخدم في مصر، والجنيه هو المقابل الافتراضي.
+  let target = uniq.length >= 2 ? uniq[uniq.length - 1].c : (base[1] === 'EGP' ? usd : egp);
+  // ممنوع نرجّع زوج عملة/عملة نفسه: كان بيرد «1 دولار أمريكي» على «سعر الدولار النهاردة».
+  if (!target || target[1] === base[1]) target = base[1] === 'EGP' ? usd : egp;
   return { base: base[1], baseName: base[2], target: target[1], targetName: target[2] };
 }
 
