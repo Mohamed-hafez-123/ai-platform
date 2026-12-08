@@ -260,9 +260,10 @@ function bubbleHTML(m) {
   }
   if (m.content == null && !m.img) return '<div class="md">تعذر عرض هذه الرسالة.</div>';
   let h = `<div class="md">${md(m.content)}</div>`;
+  // عدد المصادر وعدد اللينكات من نفس القايمة، والترقيم هنا هو نفسه اللي في نص الرد: أي [n] في
+  // الرد بيقابل اللينك رقم n. قبل كده كان في لوحة تانية بتترقّم لوحدها والرد مش مستشهد بيها،
+  // فالمستخدم كان يشوف «[1]» و«[2]» في الرد من غير لينكات، أو عدد مش مطابق.
   if (m.sources?.length) h += `<p class="hint">المصادر (${m.sources.length})</p><div class="sources">` + m.sources.map((s, i) => `<a class="src" target="_blank" rel="noopener" href="${esc(s.url)}">[${i + 1}] ${esc(s.title)}</a>`).join('') + '</div>';
-  // The search verified these pages but the reply did not cite them. Saying so beats an empty panel.
-  else if (m.checked?.length) h += `<p class="hint">الصفحات اللي البحث فحصها (${m.checked.length}) — الرد مش مستشهد بيها</p><div class="sources">` + m.checked.slice(0, 4).map((s, i) => `<a class="src" target="_blank" rel="noopener" href="${esc(s.url)}">[${i + 1}] ${esc(s.title)}</a>`).join('') + '</div>';
   // No "I searched and found nothing" line: a normal answer is just an answer. Sources, when a
   // search really ran and found something, still show under the reply.
   return h;

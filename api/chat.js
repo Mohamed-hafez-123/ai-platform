@@ -32,30 +32,28 @@ export default async function handler(req, res) {
   // A link the answer never cites is not a source for it, and a wrong link is worse than none: the
   // reply's own [n] markers decide which sources are shown. A live rate is the answer itself, so it
   // always stays. Nothing cited means no sources block at all.
-  const shownSources = (text) => {
-    if (!sources.length) return [];
-    if (sources.length === 1 && /أسعار صرف/.test(String(sources[0].title || ''))) return sources;
-    const cited = new Set();
-    String(text || '').replace(/\[(\d{1,2}(?:\s*[,،]\s*\d{1,2})*)\]/g, (m, inner) => {
-      String(inner).split(/\s*[,،]\s*/).forEach(d => { const n = Number(d); if (n >= 1 && n <= sources.length) cited.add(n); });
-      return m;
-    });
-    return sources.filter((_, i) => cited.has(i + 1));
-  };
-  // الإجابة بتيجي من غير أرقام استشهاد كتير، والفلتر كان بيرمي كل المصادر فالمستخدم يشوف صفر
-  // (المسار المتدفّق بس؛ غير المتدفّق كان بيعرضها). اللي اتجاب للسؤال بيتعرض حتى لو مفيش [n]،
-  // بشرط إنه يخص الإجابة؛ ولو مفيش تقاطع نعرض اللي اتجاب بدل ما نرجّع فاضي.
-  const shownForUser = (text) => {
-    const cited = shownSources(text);
-    if (cited.length) return cited;
-    if (!sources.length) return [];
-    const words = topicTerms(String(text || ""));
-    const keep = sources.filter(s2 => {
-      const key = topicKey(String(s2.title || "") + " " + String(s2.snippet || ""));
-      return words.some(w => w.length >= 4 && key.includes(w));
-    });
-    return (keep.length ? keep : sources).slice(0, 6);
-  };
+  // المصادر اللي بتتعرض للمستخدم = كل اللي البحث رجّعه فعلًا، وبنفس ترتيب الأرقام اللي الموديل
+  // شافها في الأدلة. كده أي [n] في الرد بيقابل لينك موجود في القايمة، وعدد «المصادر (N)» بيساوي
+  // عدد اللينكات بالظبط. قبل كده كانت القايمة بتتفلتر بالاستشهادات، فـ[n] كان بيشاور على لينك
+  // تاني أو على ولا حاجة، والعدد ما كانش بيطابق.
+  const panelSources = () => sources.slice(0, 8);
+  // تنظيف الاستشهادات: أي رقم برّه نطاق المصادر الحقيقية بيتشال. صفر مصادر = مفيش أي [n] خالص.
+  const tidy = (t) => String(t || '')
+    .replace(/[ \t]{2,}/g, ' ')
+    .replace(/\s+([.،,؛:!؟])/g, '$1')
+    .replace(/([.،,؛])\s*و\s*([.،])/g, '$2')
+    .replace(/\s+و\s*([.،])/g, '$1');
+  const stripCites = (text, max) => tidy(String(text || '').replace(/\[(\d{1,2}(?:\s*[,،]\s*\d{1,2})*)\]/g, (m, inner) => {
+    const keep = inner.split(/\s*[,،]\s*/).map(Number).filter(n => max > 0 && n >= 1 && n <= max);
+    return keep.length ? '[' + keep.join(', ') + ']' : '';
+  }));
+  // عبارات «بحسب المصدر الرسمي» من غير أي مصدر: بتتشال، لأنها بتوحي بمصدر مش موجود.
+  const stripClaims = (text) => String(text || '')
+    .replace(/(بحسب|حسب|وفقًا ل|وفقا ل|طبقًا ل|طبقا ل|وفق|طبق)\s+(المصدر|المصادر|الموقع|الجدول|جدول|التقرير|تقرير|الوثيقة|الصفحة|صفحة|المقال|مقال|البيانات|بيانات)(?:\s+\S+)?\s*(الرسمي|الرسمية|الرسميين)?\s*[،,:]?\s*/g, '')
+    .replace(/\[\s*المصدر\s*\]/g, '')
+    .replace(/[ \t]{2,}/g, ' ');
+  // سطر صادق وثابت (مش من الموديل) لما البحث ميرجعش أي نتيجة موثوقة.
+  const NO_SRC_LINE = 'البحث اشتغل على السؤال ده بس مجابش أي نتيجة موثوقة، فاللي جاي من معرفة المحرك وممكن يكون قديم.';
   const ownIds = new Set();
   const trackIngest = r => { try { for (const s of (r && r.saved) || []) if (s && s.doc_id) ownIds.add(s.doc_id); } catch {} };
   const smallTalk = q => { const t = String(q || '').trim(); if (!t || t.length > 40) return false; const words = t.replace(/[!.,؟?،]/g, ' ').split(/\s+/).filter(Boolean); if (!words.length || words.length > 4) return false; const G = new Set(['اهلا','أهلا','اهلين','السلام','عليكم','ورحمة','الله','وبركاته','سلام','هاي','هلا','صباح','مساء','الخير','شكرا','شكرًا','متشكر','تسلم','تمام','ازيك','إزيك','عامل','ايه','يا','استاذ','hi','hello','hey','thanks','thank','you','ok','okay','good','morning','evening','كيفك','كيف','حالك','اخبارك','أخبارك','بخير','الحمد','الحمدلله','عاملة','عاملين','يومك','ماشي','طيب','اكيد','أكيد','بالتوفيق','تصبح','وحشتني']); return words.every(w => G.has(w.toLowerCase())); };
@@ -121,10 +119,14 @@ export default async function handler(req, res) {
       if (/[\u0600-\u06ff]/.test(q)) { try { const enq = await englishTopic(q); if (enq) floor.push(enq); } catch {} }
       // عنوان خبر إنجليزي عن نفس الموضوع مالوش كلمة عربية مشتركة مع السؤال، فكان بيتشال هنا
       // وده كان بيسيب المستخدم بمصادر صفر. فيد البحث نفسه اختار الخبر للسؤال، فبيفضل.
-      hits = hits.filter(h => h.src === 'rss' || floor.some(f => relevantOnly(f, [h]).length));
+      // خبر RSS كان بيفلت من فلتر الصلة، فخبر مالوش علاقة بالسؤال كان بيوصل كأنه مصدر رقم ١
+      // (بلاغ محمد عن «أحدث إصدار من Node.js»). الخبر لازم يشارك السؤال أو عنوانه الإنجليزي.
+      let rssFloor = floor;
+      if (/[\u0600-\u06ff]/.test(q)) { try { const enq2 = await englishTopic(q); if (enq2) rssFloor = floor.concat([enq2]); } catch {} }
+      hits = hits.filter(h => h.src === 'rss' ? rssFloor.some(f => relevantOnly(f, [h]).length) : floor.some(f => relevantOnly(f, [h]).length));
     }
     // Only documents ingested for this question, or genuinely similar hits, may be used as evidence.
-    if (hits.length) hits = hits.filter(h => h.src === 'rss' || ownIds.has(h.doc_id) || (Number(h.score) || 0) >= 0.38);
+    if (hits.length) hits = hits.filter(h => ownIds.has(h.doc_id) || (Number(h.score) || 0) >= 0.38 || h.src === 'rss');
     // Measured: the KB can return hits that every filter then drops, leaving zero sources for a
     // question Wikipedia answers well. Retry with the entity-query retrieval AFTER the filters.
     if (!hits.length) {
@@ -300,20 +302,49 @@ export default async function handler(req, res) {
       head += v;
       if (head.length >= 90) { sentHead = true; push(cleanAnswer(head)); }
     };
-    let full = await askStream(msgs, hasImage, trace, emit, ac.signal, { route: doSearch ? 'research' : '' });
+    // البحث اشتغل ورجع صفر نتايج موثوقة: مفيش [n] خالص، والسطر اللي بيقول ده سطرنا إحنا مش
+    // تخمين الموديل. بنستنى الرد كامل عشان نمسح أي استشهاد أو جملة «بحسب المصدر الرسمي» قبل
+    // ما تترسم في الفقاعة، بدل ما نحاول نشيلها بعد ما المستخدم شافها.
+    if (searched && !sources.length) {
+      let alt = await ask(msgs, hasImage, trace, { route: 'research' });
+      let body = stripClaims(stripCites(alt || '', 0)).trim();
+      // أي فقرة أولى بتتكلم عن البحث/المصادر بدل الإجابة بتتشال، لأن سطرنا فوق بيقولها صح.
+      const paras = body.split(/\n{2,}/);
+      while (paras.length > 1 && /(مصادر|المصادر|بحث|البحث|استشهاد)/.test(paras[0])) paras.shift();
+      body = paras.join('\n\n').trim();
+      if (!body) w({ t: 'err', v: hasImage ? 'تحليل الصور مش متاح دلوقتي. جرب بعد دقيقة.' : BUSY_MSG });
+      else w({ t: 'd', v: NO_SRC_LINE + '\n\n' + body });
+      w({ t: 'end', sources: [], sourcesAll: [] });
+      if (debug) w({ t: 'trace', v: trace });
+      return res.end();
+    }
+    // فلتر الاستشهادات أثناء البث: بيمسك آخر جزء ممكن يكون [n] لسه ما كملش، وبيشيل أي رقم
+    // برّه المصادر الحقيقية قبل ما يوصل للشاشة.
+    const maxCite = sources.length;
+    let pend = '';
+    const flushCites = (chunk, last) => {
+      pend += chunk || '';
+      let cut = pend.length;
+      if (!last) { const m = pend.match(/\[[\d\s,،]*$/); if (m) cut = m.index; }
+      const out = stripCites(pend.slice(0, cut), maxCite);
+      pend = pend.slice(cut);
+      if (out) emit(out);
+    };
+    let full = await askStream(msgs, hasImage, trace, v => flushCites(v, false), ac.signal, { route: doSearch ? 'research' : '' });
+    if (full) flushCites('', true);
     if (!sentHead && head) { sentHead = true; push(cleanAnswer(head)); }
     // Some vision providers cannot stream: retry the same request without streaming before giving up.
     if (!full) {
       const alt = await ask(msgs, hasImage, trace, { route: doSearch ? 'research' : '' });
       // If part of the first answer already reached the bubble, tell the client to clear it: pushing
       // the retry on top of the half-written text showed the reply twice and cut mid-word.
-      if (alt) { if (shown) { w({ t: 'r' }); shown = ''; } full = alt; push(sentHead ? alt : cleanAnswer(alt)); }
+      if (alt) { if (shown) { w({ t: 'r' }); shown = ''; } full = stripCites(alt, maxCite); push(sentHead ? full : cleanAnswer(full)); }
     }
     if (!full) w({ t: 'err', v: hasImage ? 'تحليل الصور مش متاح دلوقتي. جرب بعد دقيقة.' : BUSY_MSG });
     else if (!shown.trim()) w({ t: 'd', v: EMPTY_ANSWER });   // the whole answer was a search-status line
     // sources = what the answer cited; sourcesAll = what the search verified. A small model forgets
     // to cite often, and then a user who asked for sources saw an empty panel.
-    if (full) w({ t: 'end', sources: shownForUser(full).map(({ extract, ...r }) => r), sourcesAll: sources.map(({ extract, ...r }) => r) });
+    if (full) w({ t: 'end', sources: panelSources().map(({ extract, ...r }) => r), sourcesAll: sources.map(({ extract, ...r }) => r) });
     if (debug) w({ t: 'trace', v: trace });
     return res.end();
   }
@@ -323,11 +354,14 @@ export default async function handler(req, res) {
   const maxCite = sources.length;
   // Handles grouped citations like [1, 3, 4] too: a single-number regex let those through unchecked.
   // let مش const: safe بيتعاد إسناده تحت في فرعي «مفيش إنترنت» والرد الاعتذاري — const كان بيرمي TypeError
-  let safe = cleanAnswer(String(reply).replace(/\[(\d+(?:\s*[,،]\s*\d+)*)\]/g, (m, inner) => {
-    const keep = inner.split(/\s*[,،]\s*/).map(Number).filter(n => n >= 1 && n <= maxCite);
-    return keep.length ? '[' + keep.join(', ') + ']' : '';
-  }));
-  const shown = shownSources(safe);
+  let safe = cleanAnswer(stripCites(String(reply), maxCite));
+  // بحث اشتغل ورجع صفر: نفس السطر الثابت ومن غير أي كلام عن مصادر.
+  if (searched && !sources.length) {
+    const paras = stripClaims(safe).split(/\n{2,}/);
+    while (paras.length > 1 && /(مصادر|المصادر|بحث|البحث|استشهاد)/.test(paras[0])) paras.shift();
+    safe = NO_SRC_LINE + '\n\n' + paras.join('\n\n').trim();
+  }
+  const shown = panelSources();
   // الموديل ساعات بيرد من غير أي استشهاد، وكانت اللينكات بتختفي خالص مع إن فيه 6 مصادر
   // اتلقّت. لو مفيش استشهاد واحد، بنعرض المصادر اللي اتلقّت بدل ما نرجّع فاضي.
   // ممنوع أي كلام عن «مفيش اتصال بالإنترنت»: ده مش صحيح والأداة شغالة. لو الرد فيه الجملة دي بنستبدله
@@ -338,7 +372,7 @@ export default async function handler(req, res) {
       ? 'مش لاقي إجابة مؤكدة على السؤال ده من المصادر اللي وصلتني، بس دي لينكات حديثة ممكن تفيدك.'
       : 'مش لاقي حاجة حديثة أوثِق فيها عن ده دلوقتي. جرّب تسأل بطريقة تانية.';
   }
-  const shownOut = shownForUser(safe);
+  const shownOut = panelSources();
   // الموديل بيعصى التعليمات أحيانًا، فلو فيه مصادر والرد اعتذار بنبني الرد من عناوين المصادر نفسها.
   const APOLOGY = /(عذرا|عذرًا|لا توجد لدي|لا أملك معلومات|لا أملك أي معلومات|لا يمكنني|لا أستطيع الوصول|مفيش معلومات|مش قادر|لا أستطيع تقديم)/;
   if (shownOut.length && APOLOGY.test(safe)) {
