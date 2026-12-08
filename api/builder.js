@@ -1362,7 +1362,7 @@ export default async function handler(req, res) {
       title = 'وكيل المصمم: ' + rev.checks.filter(c => c.ratio >= c.min).length + ' من ' + rev.checks.length + ' فحص تباين سليم';
     } else if (role === 'dev') {
       const fix = autofix(files);
-      (fix.applied || []).forEach(x => lines.push('اتصلّح: ' + (typeof x === 'string' ? x : (x.what || x.path || ''))));
+      (fix.applied || []).forEach(x => lines.push('اتصلّح: ' + (typeof x === 'string' ? x : ((x.file || x.path || '') + ' — ' + (x.fix || x.what || '')))));
       if (!fix.files || !fix.files.length) lines.push(fix.honest || 'مفيش حاجة ليها إصلاح واحد صح في الملفات دي.');
       else {
         const rowsW = fix.files.map(f => ({ project_id: id, path: f.path, content: f.content, bytes: Buffer.byteLength(f.content, 'utf8') }));
