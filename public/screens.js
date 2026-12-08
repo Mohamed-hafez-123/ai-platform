@@ -332,6 +332,8 @@
     ['التصميم والإبداع', 'image', 'pink', [
       ['الشعارات', 'logostudio', 'sparkle'], ['محرر الصور', 'imageeditor', 'image'],
       ['استوديو ألوان', 'colorstudio', 'image'], ['مصمم SVG', 'svgdesign', 'code'],
+      ['الملصقات', 'poster', 'file'], ['صور مصغرة', 'thumbnail', 'image'],
+      ['تنسيق الخطوط', 'typography', 'note'], ['إزالة خلفية', 'bgremove', 'sparkle'],
     ]]
   ];
   MORE_TOOLS.forEach(function (sec) {
