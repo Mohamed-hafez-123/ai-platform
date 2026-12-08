@@ -374,3 +374,11 @@ html{--kb:0px}
 .domh{margin:14px 0 2px!important}
 .allttl{gap:0!important}
 .allttl small{margin-top:-1px!important}
+.allpill{gap:6px!important;padding:7px 8px!important}
+.allpill i{width:22px!important;height:22px!important;border-radius:7px!important}
+.allpill i svg{width:13px!important;height:13px!important}
+.allpill .pill-tx b,.allpill b{font-size:11px!important;letter-spacing:-.25px!important;white-space:nowrap!important;overflow-wrap:normal!important}
+.allpill .pill-go{width:10px!important;min-width:10px!important}
+.allpill{gap:7px!important;padding:8px!important;min-height:46px!important}
+.allpill i{width:24px!important;height:24px!important;border-radius:8px!important}
+.allpill i svg{width:14px!important;height:14px!important}
