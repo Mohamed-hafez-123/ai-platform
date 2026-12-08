@@ -78,6 +78,7 @@
   .ed-console.on{display:flex}
   .ed-con-h{display:flex;align-items:center;gap:12px;background:#172C3F;padding:10px 12px;min-height:52px;box-sizing:border-box}
   .ed-con-h .ed-ic{background:none;border:0;color:#E8EEF4;font-size:18px;cursor:pointer}
+  .ed-top .ed-ic svg,.ed-con-h .ed-ic svg{width:19px;height:19px;display:block;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
   .ed-con-h b{margin-left:auto;color:#fff;font-size:13px;letter-spacing:.5px;font-family:system-ui,sans-serif}
   .ed-con-out{flex:1;overflow:auto;padding:10px 12px;color:#fff;font-size:13px;line-height:1.55;white-space:pre-wrap;word-break:break-word}
   .ed-con-out .err{color:#ff8f8f}
@@ -222,14 +223,15 @@
 
     const root = document.createElement('div');
     root.className = 'ed-root';
+    root.setAttribute('dir', 'ltr'); // المحرر زي المرجع: الأسماء والأيقونات على نفس الجانب
     root.innerHTML =
       '<style>' + CSS + '</style>' +
       '<div class="ed-top">' +
-      '<button class="ed-ic" data-a="menu">☰</button>' +
+      '<button class="ed-ic" data-a="menu" aria-label="القائمة"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>' +
       '<div class="ed-name" id="edName">new*</div>' +
-      '<button class="ed-ic" data-a="files">📁</button>' +
-      '<button class="ed-ic" data-a="hint">💡</button>' +
-      '<button class="ed-ic" data-a="more">⋮</button>' +
+      '<button class="ed-ic" data-a="files" aria-label="الملفات"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7.5A2.5 2.5 0 0 1 5.5 5h3.2c.6 0 1.2.2 1.6.6L12 7h6.5A2.5 2.5 0 0 1 21 9.5v7A2.5 2.5 0 0 1 18.5 19h-13A2.5 2.5 0 0 1 3 16.5z"/></svg></button>' +
+      '<button class="ed-ic" data-a="hint" aria-label="مساعدة"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a6 6 0 0 0-3.4 10.9c.5.4.9 1 .9 1.6v.5h5v-.5c0-.6.4-1.2.9-1.6A6 6 0 0 0 12 3z"/><path d="M9.5 19h5"/><path d="M10.5 21h3"/></svg></button>' +
+      '<button class="ed-ic" data-a="more" aria-label="المزيد"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="5" r="1.5" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.5" fill="currentColor" stroke="none"/><circle cx="12" cy="19" r="1.5" fill="currentColor" stroke="none"/></svg></button>' +
       '</div>' +
       '<div class="ed-tabs" id="edTabs"></div>' +
       '<div class="ed-body">' +

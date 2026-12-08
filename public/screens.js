@@ -385,7 +385,7 @@
       if (!shown) {
         const n = document.createElement('div');
         n.className = 'hint';
-        n.textContent = allMode === 'fav' ? 'مفيش أدوات في المفضلة لسه. دوس على القلب ♥ في أي أداة.' : 'مفيش أداة بالاسم ده.';
+        n.textContent = allMode === 'fav' ? 'مفيش أدوات في المفضلة لسه. المفضلة بتعرض الأكثر استخدامًا، فافتح أي أداة مرة وهتلاقيها هنا.' : 'مفيش أداة بالاسم ده.';
         wrap.appendChild(n);
       }
       if (window.fillIcons) fillIcons();
@@ -1735,6 +1735,10 @@
   };
 
   // Saved versions: the list and every row come from the server, and a restore is a real write.
+  // Restore needs two presses. The arm state is kept per version (not on the button element),
+  // so a redraw between the two presses cannot swallow the second one.
+  const verArm = {};
+  const VER_ARM_MS = 12000;
   async function verLoad() {
     const box = $('#pdverList'); if (!box || !projCur) return;
     box.innerHTML = '<div>بجيب النسخ...</div>';
@@ -1751,20 +1755,31 @@
       t.textContent = when + ' · ' + (v.note || 'نسخة') + ' · ' + (v.files || 0) + ' ملف';
       const b = document.createElement('button');
       b.type = 'button'; b.className = 'ghost'; b.textContent = '↩ استرجاع';
+      b.style.touchAction = 'manipulation';
+      const vkey = 'v' + v.v;
+      if (verArm[vkey] && Date.now() - verArm[vkey] < VER_ARM_MS) {
+        b.textContent = 'متأكد؟ اضغط تاني';
+        b.classList.add('arm');
+      }
       b.onclick = async function () {
-        // تأكيد جوه الصفحة: أول ضغطة بتسلّح الزرار، والتانية بتنفّذ. مفيش استرجاع من غير ضغطتين.
-        if (b.dataset.arm !== '1') {
-          b.dataset.arm = '1';
+        // تأكيد جوه الصفحة: أول ضغطة بتسلّح، والتانية بتنفّذ خلال 12 ثانية. مفيش استرجاع من غير ضغطتين.
+        const now = Date.now();
+        if (!verArm[vkey] || now - verArm[vkey] > VER_ARM_MS) {
+          verArm[vkey] = now;
           b.textContent = 'متأكد؟ اضغط تاني';
           b.classList.add('arm');
           const mm = $('#pdverMsg');
           if (mm) mm.textContent = 'الاسترجاع هيرجّع ملفات النسخة دي وهيشيل أي ملف اتضاف بعدها. اضغط «متأكد؟ اضغط تاني» لو عايز.';
           setTimeout(function () {
-            if (b.dataset.arm === '1') { b.dataset.arm = ''; b.textContent = '↩ استرجاع'; b.classList.remove('arm'); }
-          }, 8000);
+            if (verArm[vkey] && Date.now() - verArm[vkey] >= VER_ARM_MS) {
+              delete verArm[vkey];
+              if (document.body.contains(b)) { b.textContent = '↩ استرجاع'; b.classList.remove('arm'); }
+            }
+          }, VER_ARM_MS + 100);
           return;
         }
-        b.dataset.arm = ''; b.classList.remove('arm'); b.textContent = '↩ استرجاع';
+        delete verArm[vkey];
+        b.classList.remove('arm'); b.textContent = '↩ استرجاع';
         const msg = $('#pdverMsg');
         b.disabled = true;
         if (msg) msg.textContent = 'برجع الملفات...';
