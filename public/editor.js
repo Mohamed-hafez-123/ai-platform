@@ -539,11 +539,54 @@
           return;
         }
         if (lang === 'py') { runPy(code); return; }
+        if (lang === 'sql') { runSql(code); return; }
         const bh = bracketHint(code);
         // ممنوع أي كلام عن «خدمة مدفوعة»: تشغيل اللغات التانية في المتصفح مجاني (Pyodide) ولسه مش موصّل.
         note('▶ ' + NAMES[lang] + ': الكود اتقرا' + (bh ? (' — ملاحظة: ' + bh) : '') + '. التشغيل الفعلي دلوقتي لـ JavaScript بس، و' + NAMES[lang] + ' لسه مش متوصّل.');
       }
     });
+
+    // SQL حقيقي في المتصفح بـ sql.js (SQLite WebAssembly): مجاني، ~660 كيلو، مفيش سيرفر.
+    const SQLJS_BASE = 'https://cdn.jsdelivr.net/npm/sql.js@1.13.0/dist/';
+    let sqlLoader = null;
+    function loadSqlJs() {
+      if (sqlLoader) return sqlLoader;
+      sqlLoader = new Promise(function (resolve, reject) {
+        if (window.initSqlJs) return resolve(window.initSqlJs);
+        const sc = document.createElement('script');
+        sc.src = SQLJS_BASE + 'sql-wasm.js';
+        sc.onload = function () { resolve(window.initSqlJs); };
+        sc.onerror = function () { reject(new Error('مش قادر أحمّل محرك SQL من الشبكة')); };
+        document.head.appendChild(sc);
+      });
+      return sqlLoader;
+    }
+    async function runSql(code) {
+      say('▶ SQL ...');
+      try {
+        if (!window.__sqldb) {
+          note('بيحمّل محرك SQLite (~660 كيلو) أول مرة… بعد كده بيفضل جاهز.');
+          const init = await loadSqlJs();
+          const SQL = await init({ locateFile: function (f) { return SQLJS_BASE + f; } });
+          window.__sqldb = new SQL.Database();
+        }
+        const db = window.__sqldb;
+        const stmts = code.split(/;\s*(?:\n|$)/).map(function (x) { return x.trim(); }).filter(Boolean);
+        let rows = 0, shown = 0;
+        for (const st of stmts) {
+          const res = db.exec(st);
+          if (!res.length) { note('✓ ' + st.replace(/\s+/g, ' ').slice(0, 48)); continue; }
+          for (const r of res) {
+            if (!shown) { say(r.columns.join(' | ')); shown = 1; }
+            for (const row of r.values.slice(0, 50)) say(row.map(function (v) { return v === null ? 'NULL' : String(v); }).join(' | '));
+            rows += r.values.length;
+          }
+        }
+        note('✓ خلص — ' + rows + ' صف اتقرا.');
+      } catch (e) {
+        say('✖ ' + String((e && e.message) || e), true);
+      }
+    }
 
     // بايثون حقيقي في المتصفح بـ Pyodide: مجاني، WebAssembly، مفيش سيرفر ولا مفاتيح ولا فلوس.
     // بيتحمّل أول مرة بس (~10 ميجا) وبعدها بيفضل جاهز في الصفحة.
