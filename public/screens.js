@@ -65,8 +65,9 @@
     '<div class="filerow"><button type="button" id="pdtests" class="ghost">🧪 الاختبارات</button><button type="button" id="pdautofix" class="ghost">🛠 أصلح الأخطاء</button><button type="button" id="pdperf" class="ghost">⚡ اختبار الأداء</button><button type="button" id="pdsec" class="ghost">🔒 اختبار الأمان</button></div>' +
     '<div class="filerow"><button type="button" id="pdauto" class="genbtn">🤖 نفّذ الخطة تلقائيًا</button></div>' +
     '<div id="pdautofixBox" class="facts" hidden></div>' +
-    '<div class="filerow"><button type="button" id="pdqual" class="ghost">🎯 تقييم الجودة</button></div>' +
+    '<div class="filerow"><button type="button" id="pdqual" class="ghost">🎯 تقييم الجودة</button><button type="button" id="pdreport" class="ghost">📄 تقرير التسليم</button></div>' +
     '<div id="pdqualBox" class="facts" hidden></div>' +
+    '<div id="pdreportBox" class="facts" hidden></div>' +
     '<button type="button" id="pdscaf" class="ghost" hidden>🧱 جهّز ملفات البداية</button>' +
     '<div class="sty-h" id="sec-api">مختبر الـAPI</div>' +
     '<div class="pbox"><b>ابعت طلب</b>'
@@ -880,6 +881,33 @@
     if (!r.body || !r.body.ok) { if (msg) msg.textContent = (r.body && r.body.error) || 'مش قادر أحفظ الصف.'; return; }
     if (msg) msg.textContent = dbEdit ? 'اتعدّل الصف.' : 'اتضاف الصف في قاعدة البيانات.';
     await dbRowsLoad(dbOpen, null);
+  };
+
+  // تقرير التسليم: بيتولّد من حالة المشروع الحقيقية وبيتكتب ملف في المشروع.
+  const pdreport = $('#pdreport');
+  if (pdreport) pdreport.onclick = async function () {
+    if (!projCur) return;
+    const box = $('#pdreportBox');
+    pdreport.disabled = true;
+    if (box) { box.hidden = false; box.textContent = 'بجمع أرقام المشروع وبكتب التقرير...'; }
+    const r = await projApi({ action: 'deliveryReport', id: projCur });
+    pdreport.disabled = false;
+    if (!r.body || !r.body.ok) { if (box) box.textContent = (r.body && r.body.error) || 'مش قادر أطلّع التقرير دلوقتي.'; return; }
+    const v = r.body;
+    if (box) {
+      box.innerHTML = '';
+      const h = document.createElement('div');
+      h.className = 'fh';
+      h.textContent = 'التقرير اتكتب في ' + v.path;
+      box.appendChild(h);
+      const d = document.createElement('div');
+      d.textContent = v.honest || '';
+      box.appendChild(d);
+      const pre = document.createElement('pre');
+      pre.className = 'snpre';
+      pre.textContent = String(v.md || '').slice(0, 1500);
+      box.appendChild(pre);
+    }
   };
 
   // تقييم الجودة: بنود بتتقاس على ملفات المشروع.

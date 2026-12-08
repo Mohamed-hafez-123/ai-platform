@@ -159,7 +159,7 @@
     body: function () {
       return '<div class="pbox"><b>اللون الأساسي (HEX)</b><input id="csHex" dir="ltr" style="text-align:left" value="#7C3AED" autocapitalize="off" autocomplete="off" spellcheck="false">' +
         '<div class="swrow" id="csPre">' + ['#7C3AED', '#4F7BFF', '#16A34A', '#DC2626', '#F59E0B', '#0EA5E9', '#111827'].map((h) => '<button type="button" class="swdot" data-hex="' + h + '" style="background:' + h + '"></button>').join('') + '</div></div>' +
-        '<button type="button" id="csGo" class="genbtn">🎨 ولّد اللوحة</button><div id="csMsg" class="hint"></div>' +
+        '<div class="filerow"><button type="button" id="csGo" class="genbtn">🎨 ولّد اللوحة</button><button type="button" id="csApply" class="ghost">🎯 طبّق على المشروع</button></div><div id="csMsg" class="hint"></div>' +
         '<div id="csOut"></div>';
     },
     bind: function () {
@@ -167,6 +167,24 @@
       const pre = $('#csPre');
       if (pre) pre.querySelectorAll('.swdot').forEach((b) => { b.onclick = function () { const h = $('#csHex'); if (h) h.value = b.dataset.hex; render(); }; });
       if (go) go.onclick = render;
+      const apply = $('#csApply');
+      if (apply) apply.onclick = async function () {
+        let pid = null;
+        try { pid = localStorage.projLast || null; } catch (e) {}
+        if (!pid) { say('#csMsg', 'افتح مشروع الأول من «مشاريعي».'); return; }
+        const base = hex2rgb($('#csHex').value || '');
+        if (!base) { say('#csMsg', 'اكتب لون صح بالشكل ده: #7C3AED'); return; }
+        apply.disabled = true;
+        say('#csMsg', 'بطبّق اللون على المشروع...');
+        const h = { 'Content-Type': 'application/json', ...(window.authHdr ? await window.authHdr() : {}) };
+        let v = {};
+        try {
+          const r = await fetch(window.apiUrl ? window.apiUrl('/api/builder') : '/api/builder', { method: 'POST', headers: h, body: JSON.stringify({ action: 'colorApply', id: pid, hex: rgb2hex(base) }) });
+          v = await r.json();
+        } catch (e) { v = {}; }
+        apply.disabled = false;
+        say('#csMsg', v.ok ? (v.honest || 'اتطبّق على المشروع.') : (v.error || 'مش قادر أطبّق اللون دلوقتي.'));
+      };
       function render() {
         const raw = ($('#csHex').value || '').trim();
         const base = hex2rgb(raw);

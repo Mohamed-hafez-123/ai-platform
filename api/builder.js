@@ -1381,6 +1381,95 @@ export default async function handler(req, res) {
     return out;
   };
 
+  // تطبيق لون على المشروع: بيكتب theme/brand.css حقيقي وبيوصّله بكل صفحة HTML ناقصها.
+  if (action === 'colorApply') {
+    const id = String(body.id || '');
+    if (!/^[0-9a-f-]{36}$/i.test(id)) return res.status(400).json({ ok: false, error: 'معرّف المشروع غلط' });
+    const hex = String(body.hex || '').trim().toUpperCase();
+    if (!/^#[0-9A-F]{6}$/.test(hex)) return res.status(400).json({ ok: false, error: 'اللون لازم يكون بالشكل #7C3AED' });
+    const files = (await codeFiles(id)) || [];
+    if (!files.length) return res.status(400).json({ ok: false, error: 'المشروع مفيهوش ملفات لسه' });
+    const css = '/* لون المشروع الأساسي — بيتغير من «استوديو الألوان» */\n'
+      + ':root{--brand:' + hex + ';--brand-ink:#ffffff}\n'
+      + 'a{color:var(--brand)}\n'
+      + 'button,.btn,.genbtn{background:var(--brand);color:var(--brand-ink);border-color:var(--brand)}\n'
+      + '.brand-text{color:var(--brand)}\n';
+    const rowsW = [{ project_id: id, path: 'theme/brand.css', content: css, bytes: Buffer.byteLength(css, 'utf8') }];
+    let linked = 0;
+    const TAG = '<link rel="stylesheet" href="theme/brand.css">';
+    for (const f of files) {
+      if (!/\.html?$/i.test(String(f.path))) continue;
+      const code = String(f.content || '');
+      if (code.indexOf('theme/brand.css') > -1) continue;
+      if (!/<\/head>/i.test(code)) continue;
+      const next = code.replace(/<\/head>/i, '  ' + TAG + '\n</head>');
+      rowsW.push({ project_id: id, path: String(f.path), content: next, bytes: Buffer.byteLength(next, 'utf8') });
+      linked++;
+    }
+    const w = await rest('builder_files?on_conflict=project_id,path', {
+      method: 'POST', headers: { Prefer: 'resolution=merge-duplicates,return=minimal' }, body: JSON.stringify(rowsW),
+    });
+    if (!w.ok) return res.status(502).json({ ok: false, error: 'مش قادر أكتب اللون في المشروع دلوقتي' });
+    await touchProject(id);
+    return res.json({
+      ok: true, hex, file: 'theme/brand.css', pages: linked,
+      honest: linked
+        ? 'اللون اتكتب في theme/brand.css واتوصل بـ' + linked + ' صفحة. أي حاجة في الصفحات بتستخدم اللون الأساسي هتتغير.'
+        : 'اللون اتكتب في theme/brand.css، بس مفيش صفحة HTML ناقصها اللينك (يا إما كلها متوصلة، يا إما مفيش صفحة فيها </head>).',
+    });
+  }
+
+  // تقرير التسليم: بيتولّد من حالة المشروع نفسها (ملفات، مهام، جودة، أمان، أداء) — مش مكتوب بإيد.
+  if (action === 'deliveryReport') {
+    const id = String(body.id || '');
+    if (!/^[0-9a-f-]{36}$/i.test(id)) return res.status(400).json({ ok: false, error: 'معرّف المشروع غلط' });
+    const pj = await rest('builder_projects?id=eq.' + id + '&select=id,name,status,idea,updated_at&limit=1');
+    const pjRows = await pj.json().catch(() => null);
+    if (!pj.ok || !Array.isArray(pjRows) || !pjRows[0]) return res.status(404).json({ ok: false, error: 'المشروع مش موجود' });
+    const project = pjRows[0];
+    const files = (await codeFiles(id)) || [];
+    if (!files.length) return res.status(400).json({ ok: false, error: 'المشروع مفيهوش ملفات لسه — مفيش حاجة أتقرير عنها' });
+    const tasks = (await readTasks(id)) || [];
+    const q = qualityScore(files);
+    const sec = security(files);
+    const pf = perf(files);
+    const bytes = files.reduce((n, f) => n + Buffer.byteLength(String(f.content || ''), 'utf8'), 0);
+    const done = tasks.filter(t => t.status === 'done').length;
+    const md = [
+      '# تقرير التسليم — ' + String(project.name || 'مشروع'),
+      '',
+      'اتولّد من حالة المشروع نفسها في ' + new Date().toISOString().slice(0, 16).replace('T', ' ') + '.',
+      '',
+      '## الفكرة',
+      String(project.idea || '').slice(0, 600),
+      '',
+      '## الأرقام',
+      '- الملفات: ' + files.length + ' (' + Math.round(bytes / 1024) + ' كيلوبايت)',
+      '- المهام: ' + done + ' خلصت من ' + tasks.length,
+      '- تقييم الجودة: ' + q.score + ' (' + q.passed + ' من ' + q.total + ' بند)',
+      '- فحص الأمان: ' + sec.counts.danger + ' خطر، ' + sec.counts.warn + ' تحذير',
+      '- الأداء: ' + pf.counts.kb + ' كيلوبايت، تقييم ' + pf.score,
+      '',
+      '## الملفات',
+      files.map(f => '- ' + f.path).join('\n'),
+      '',
+      '## بنود الجودة اللي فشلت',
+      (q.checks.filter(c => !c.ok).map(c => '- ' + c.label + (c.detail ? ' — ' + c.detail : '')).join('\n') || '- مفيش'),
+      '',
+      '## اللي لسه محتاج شغل',
+      (tasks.filter(t => t.status !== 'done').map(t => '- ' + t.title).slice(0, 20).join('\n') || '- مفيش مهام مفتوحة'),
+      '',
+      '> التقرير ده اتولّد من ملفات المشروع وسجلاته. مش تقييم لموديل ولا وعد بنتيجة.',
+    ].join('\n');
+    const w = await rest('builder_files?on_conflict=project_id,path', {
+      method: 'POST', headers: { Prefer: 'resolution=merge-duplicates,return=minimal' },
+      body: JSON.stringify([{ project_id: id, path: 'تقرير-التسليم.md', content: md, bytes: Buffer.byteLength(md, 'utf8') }]),
+    });
+    if (!w.ok) return res.status(502).json({ ok: false, error: 'مش قادر أكتب التقرير دلوقتي' });
+    await touchProject(id);
+    return res.json({ ok: true, path: 'تقرير-التسليم.md', md: md.slice(0, 6000), honest: 'التقرير اتكتب في ملف المشروع من أرقام المشروع الحقيقية.' });
+  }
+
   if (action === 'agentRun') {
     const id = String(body.id || '');
     if (!/^[0-9a-f-]{36}$/i.test(id)) return res.status(400).json({ ok: false, error: 'معرّف المشروع غلط' });
