@@ -113,12 +113,13 @@
   // ── النص لصوت ────────────────────────────────────────────────────────────
   reg('tts', 'النص لصوت', '🔊', {
     body: function () {
-      return '<div class="hint">اكتب نص واسمع نطقه بالعربي أو الإنجليزي. الصوت بيتولد على سيرفر المنصة (مجاني، بدون مفتاح) — ولو السيرفر مش متاح بيستخدم صوت المتصفح.</div>' +
+      return '<div class="hint">اكتب النص واسمعه بالعربي أو الإنجليزي. الصوت بيتولّد على سيرفر المنصة (مجاني، بدون مفتاح)، ولو السيرفر مش متاح بيشتغل بصوت المتصفح.</div>' +
         '<textarea id="tsText" rows="4" style="' + INP + '" placeholder="اكتب النص هنا…">أهلاً بيك في منصتي الذكية.</textarea>' +
         '<div class="filerow" style="gap:8px;margin-top:8px;align-items:center">' +
         '<select id="tsLang" style="' + INP + ';max-width:140px"><option value="ar">عربي</option><option value="en">إنجليزي</option><option value="fr">فرنسي</option><option value="es">إسباني</option><option value="de">ألماني</option></select>' +
         '<button type="button" id="tsPlay" class="genbtn" style="flex:1;min-width:0">▶ اسمَع</button>' +
         '<button type="button" id="tsStop" class="ghost" style="flex:0 0 auto;width:auto">■ وقف</button></div>' +
+        '<audio id="tsAudio" controls preload="none" style="width:100%;margin-top:8px;display:none;color-scheme:dark;border-radius:12px"></audio>' +
         '<div class="pbox"><b>أجزاء الصوت</b><div id="tsParts" class="hint">لسه مفيش صوت.</div></div>' +
         '<div class="filerow"><button type="button" id="tsDl" class="ghost">⬇ نزّل الصوت</button></div>' +
         '<div id="tsMsg" class="hint"></div>';
@@ -127,7 +128,10 @@
       const play = $('#tsPlay');
       if (!play) return;
       const CH = 190;
-      let queue = [], idx = 0, audio = null, parts = [], stopped = false;
+      // One playback path only: the player in the page is the thing that makes the sound. A second
+      // detached Audio() object would either double up or leave the visible player stuck at 0:00.
+      const player = $('#tsAudio');
+      let queue = [], idx = 0, parts = [], stopped = false;
       const chunk = function (t) {
         const out = [];
         String(t).split(/\n+/).forEach(function (line) {
@@ -152,11 +156,12 @@
       };
       const stopAll = function () {
         stopped = true;
-        if (audio) { try { audio.pause(); } catch (e) {} audio = null; }
+        if (player) { try { player.pause(); } catch (e) {} }
         try { if (window.speechSynthesis) speechSynthesis.cancel(); } catch (e) {}
         say('#tsMsg', '');
       };
       const speakBrowser = function (text, lang) {
+        if (player) player.style.display = 'none';
         if (!window.speechSynthesis) { say('#tsMsg', 'مفيش صوت متاح في المتصفح ده — جرّب على اللايف بعد النشر.'); return; }
         const u = new SpeechSynthesisUtterance(text);
         u.lang = lang === 'ar' ? 'ar-EG' : lang;
@@ -171,16 +176,20 @@
         const text = queue[idx++];
         const lang = val('#tsLang') || 'ar';
         const src = '/api/tts?t=' + encodeURIComponent(text) + '&lang=' + encodeURIComponent(lang);
-        audio = new Audio(src);
+        if (!player) { speakBrowser(text, lang); return; }
         let fell = false;
-        audio.onended = function () { next(); };
-        audio.onerror = function () {
-          if (fell) { next(); return; }
+        const fallBack = function () {
+          if (fell) return;
           fell = true;
+          say('#tsMsg', 'صوت السيرفر مش متاح دلوقتي — بيشتغل بصوت المتصفح.');
           speakBrowser(text, lang);
         };
-        const pr = audio.play();
-        if (pr && pr.catch) pr.catch(function () { if (!fell) { fell = true; speakBrowser(text, lang); } });
+        player.onended = function () { next(); };
+        player.onerror = function () { fallBack(); };
+        player.style.display = 'block';
+        player.src = src;
+        const pr = player.play();
+        if (pr && pr.catch) pr.catch(fallBack);
       };
       play.onclick = function () {
         const t = val('#tsText').trim();
