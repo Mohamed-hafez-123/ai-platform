@@ -1081,6 +1081,13 @@
     // ---- «افهم صورة → كود»: نفس محرك /api/chat اللي بيشوف الصور (Gemini/Groq/Cloudflare vision) ----
     // الصورة بتتصغّر لـ768px وبتتحول JPEG قبل الإرسال: الصور الكبيرة بتتقطع أو تترفض.
     let visImg = '';
+    function codeOfReply(t) {
+      const txt = String(t || '');
+      const m = txt.match(/```[a-zA-Z0-9+#._-]*[ \t]*\r?\n([\s\S]*?)```/);
+      if (m) return m[1].replace(/\s+$/, '');
+      const noFence = txt.replace(/^```[a-zA-Z0-9+#._-]*[ \t]*\r?\n?/, '').replace(/```[ \t]*$/, '');
+      return noFence.trim();
+    }
     function openVision() {
       const old = $('#edVis');
       if (old) { old.remove(); return; }
@@ -1094,7 +1101,7 @@
         '<input id="edVisPrompt" value="حوّل الصورة دي لكود HTML وCSS مطابق للشكل. اكتب الكود بس." style="width:100%;box-sizing:border-box;padding:8px;border-radius:8px;border:1px solid #2b3d4d;background:#0f1a22;color:#E9EDF2;margin-bottom:8px">' +
         '<button type="button" class="genbtn" id="edVisGo">حوّلها</button> ' +
         '<button type="button" class="genbtn" id="edVisClose">إغلاق</button>' +
-        '<div id="edVisOut" style="margin-top:8px;white-space:pre-wrap;line-height:1.7;unicode-bidi:plaintext;text-align:start"></div>';
+        '<div id="edVisOut" style="margin-top:8px;white-space:pre-wrap;line-height:1.7;unicode-bidi:plaintext;text-align:start;max-height:40vh;overflow:auto"></div>';
       root.appendChild(box);
       const vo = box.querySelector('#edVisOut');
       box.querySelector('#edVisClose').onclick = function () { box.remove(); };
@@ -1132,15 +1139,16 @@
           put.className = 'genbtn';
           put.textContent = 'حطّه في المحرر';
           put.onclick = function () {
-            const code = txt.replace(/^```[a-z]*\s*/i, '').replace(/```\s*$/, '');
-            if (cm) { cm.replaceSelection(code); cm.focus(); }
+            // الموديل بيرد غالبًا بسطر كلام قبل الكود وبعده: ناخد أول بلوك كود بس
+            const code = codeOfReply(txt);
+            if (cm) { cm.replaceSelection(/\n$/.test(code) ? code : code + '\n'); cm.focus(); }
             box.remove();
             say('اتحط رد الصورة في المحرر (' + code.split('\n').length + ' سطر).');
           };
           const wrap = document.createElement('div');
           wrap.style.marginTop = '8px';
           wrap.appendChild(put);
-          vo.appendChild(wrap);
+          box.appendChild(wrap);
         } catch (e) {
           vo.textContent = 'مش قادر أقرا الصورة دلوقتي: ' + (e && e.message ? e.message : e) + ' — لو إنت على Cloudflare فالمحرك ده محتاج فيرسل.';
         }
