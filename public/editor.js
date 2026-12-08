@@ -23,7 +23,7 @@
     py: 'Python', js: 'JavaScript', cpp: 'C++', java: 'Java', c: 'C', cs: 'C#', php: 'PHP', html: 'HTML', css: 'CSS', sql: 'SQL',
   };
   const TEMPLATE = {
-    py: 'from turtle import *\nimport math\n\nfor i in range(3):\n    print("hello", i)\n',
+    py: 'print("أهلاً! اكتب كودك هنا.")\n',
     js: 'const items = [1, 2, 3];\nconsole.log(items.map((n) => n * 2));\n',
     cpp: '#include <iostream>\nusing namespace std;\n\nint main() {\n    cout << "hello" << endl;\n    return 0;\n}\n',
     java: 'public class Main {\n    public static void main(String[] args) {\n        System.out.println("hello");\n    }\n}\n',
@@ -677,7 +677,7 @@
       turtleLoading = fetch('turtle.py?v=1').then(function (r) { return r.text(); }).then(function (src) {
         window.__pyodide.runPython(src);
         window.__turtleShimmed = true;
-      }).catch(function () { turtleLoading = null; });
+      }).catch(function (err) { turtleLoading = null; throw err; });
       return turtleLoading;
     }
     let pyLoader = null;
@@ -705,19 +705,22 @@
             window.__pyodide.setStdout({ batched: function (t) { if (String(t).trim()) say(t); } });
             window.__pyodide.setStderr({ batched: function (t) { if (String(t).trim()) say(t, true); } });
           } catch (e) {}
-          try { await ensureTurtle(); } catch (e) {}
         }
         clearTurtle();
+        // لازم تتندى في كل تشغيل: لو Pyodide كان سخن من تشغيل سابق، البلوك اللي فوق بيتخطّى والشيم
+        // ما كانش بيتحمّل خالص، فـ«import turtle» بيفشل رغم إنه موجود.
+        try { await ensureTurtle(); } catch (e) { note('مش قادر أحمّل موديول الرسم: ' + String((e && e.message) || e).slice(0, 140)); }
         await window.__pyodide.runPythonAsync(code);
         note('✓ خلص.');
       } catch (e) {
         const msg = String((e && e.message) || e);
-        // turtle محتاج شاشة رسم مش موجودة في بيئة المتصفح، فبنقول الحقيقة بدل خطأ غامض.
-        if (/turtle|tkinter|No module named/i.test(msg)) {
-          say('✖ ' + msg, true);
-          note('الموديول ده مش موجود في بيئة المتصفح. الرسم بـturtle شغال؛ لو محتاج موديول تاني، الأكواد العادية (طباعة، حسابات، نصوص، قوائم) شغالة.');
-        } else {
-          say('✖ ' + msg, true);
+        say('✖ ' + msg, true);
+        // الرسالة بتقول اسم الموديول الناقص بالحرف، مش كلام عام ممكن يكون مضلّل.
+        const miss = msg.match(/No module named '?([\w.]+)'?/);
+        if (miss) {
+          note('الموديول «' + miss[1] + '» مش موجود في بيئة المتصفح. الرسم بـturtle شغال، والموديولات الجاهزة (math, random, json, re) شغالة.');
+        } else if (/turtle|tkinter/i.test(msg)) {
+          note('الرسم بـturtle بيشتغل من غير أي تحميل زيادة؛ لو ظهر الخطأ ده تاني، جرّب تعيد تحميل الصفحة.');
         }
       }
     }
