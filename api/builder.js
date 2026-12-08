@@ -520,17 +520,13 @@ export default async function handler(req, res) {
   };
 
   if (action === 'snipsGet') {
-    const lib = await libraryProject(false);
-    if (lib.err) return res.status(502).json({ ok: false, error: lib.err });
-    if (lib.none) return res.json({ ok: true, snippets: [] });
-    // لو فيه أكتر من مكتبة (اتعملت مرتين بالغلط)، بنقرا اللي فيها مقتطفات فعلًا.
-    for (const pid of (lib.all || [lib.id])) {
-      const r = await rest('builder_files?project_id=eq.' + pid + '&path=eq.' + encodeURIComponent(SNIPS_PATH) + '&select=content&limit=1');
-      const rows = await r.json().catch(() => null);
-      if (!r.ok || !Array.isArray(rows)) continue;
-      if (!rows[0]) continue;
+    // بنقرا الملف نفسه على طول (RLS بتحدد صفوف المستخدم)، من غير ما ندور على مشروع المكتبة الأول.
+    const r = await rest('builder_files?path=eq.' + encodeURIComponent(SNIPS_PATH) + '&select=content,project_id');
+    const rows = await r.json().catch(() => null);
+    if (!r.ok || !Array.isArray(rows)) return res.status(502).json({ ok: false, error: 'مش قادر أقرا المكتبة' });
+    for (const row of rows) {
       let list = [];
-      try { const j = JSON.parse(rows[0].content || '[]'); list = Array.isArray(j) ? j : []; } catch { list = []; }
+      try { const j2 = JSON.parse(row.content || '[]'); list = Array.isArray(j2) ? j2 : []; } catch { list = []; }
       if (list.length) return res.json({ ok: true, snippets: list.slice(0, 300) });
     }
     return res.json({ ok: true, snippets: [] });
