@@ -52,12 +52,12 @@
   // ---- styles: الألوان مأخوذة بالبكسل من الصور المرجعية ----
   const CSS = `
   .ed-root{position:fixed;inset:0;z-index:60;background:#040404;display:flex;flex-direction:column;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:#D4D4D4}
-  .ed-top{display:flex;align-items:center;gap:12px;background:#172C3F;padding:10px 12px;min-height:56px;box-sizing:border-box}
+  .ed-top{display:flex;align-items:center;gap:12px;background:#172C3F;padding:8px 12px;min-height:58px;box-sizing:border-box}
   .ed-top .ed-ic{background:none;border:0;color:#E8EEF4;font-size:20px;line-height:1;padding:4px 6px;cursor:pointer}
   .ed-name{flex:1;font-weight:700;font-size:17px;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-family:system-ui,sans-serif}
   .ed-tabs{display:flex;overflow-x:auto;background:#172C3F;border-top:1px solid rgba(255,255,255,.06);scrollbar-width:none}
   .ed-tabs::-webkit-scrollbar{display:none}
-  .ed-tab{flex:0 0 auto;padding:10px 18px 9px;font-size:13px;color:#B7C1CB;background:none;border:0;border-bottom:2px solid transparent;white-space:nowrap;font-family:system-ui,sans-serif}
+  .ed-tab{flex:0 0 auto;padding:2px 14px 1px;font-size:12px;color:#B7C1CB;background:none;border:0;border-bottom:2px solid transparent;white-space:nowrap;font-family:system-ui,sans-serif}
   .ed-tab.on{color:#fff;border-bottom-color:#FFDC68}
   .ed-body{flex:1;display:flex;min-height:0;position:relative;background:#040404}
   .ed-main{flex:1;min-width:0;display:flex;flex-direction:column}
@@ -68,11 +68,11 @@
   .ed-preview{display:none;flex-direction:column;border-left:1px solid #14181d;background:#000}
   .ed-preview iframe{flex:1;border:0;background:#fff;width:100%}
   .ed-prev-h{background:#172C3F;color:#fff;font-size:12px;padding:6px 10px;font-family:system-ui,sans-serif}
-  .ed-run{position:absolute;right:16px;bottom:16px;width:60px;height:60px;border-radius:50%;background:#FFDC68;border:0;display:grid;place-items:center;box-shadow:0 6px 18px rgba(0,0,0,.5);z-index:5;cursor:pointer}
+  .ed-run{position:absolute;right:25px;bottom:10px;width:52px;height:52px;border-radius:50%;background:#FFDC68;border:0;display:grid;place-items:center;box-shadow:0 6px 18px rgba(0,0,0,.5);z-index:5;cursor:pointer}
   .ed-run:active{transform:scale(.96)}
-  .ed-run i{width:0;height:0;border-left:18px solid #10161d;border-top:11px solid transparent;border-bottom:11px solid transparent;margin-left:5px;display:block}
+  .ed-run i{width:0;height:0;border-left:16px solid #10161d;border-top:10px solid transparent;border-bottom:10px solid transparent;margin-left:4px;display:block}
   .ed-keys{display:flex;background:#172C3F;border-top:1px solid rgba(255,255,255,.08)}
-  .ed-keys button{flex:1;background:none;border:0;border-right:1px solid rgba(255,255,255,.14);color:#EAF1F7;font-size:15px;padding:11px 0;font-family:ui-monospace,monospace;cursor:pointer}
+  .ed-keys button{flex:1;background:none;border:0;border-right:1px solid rgba(255,255,255,.14);color:#EAF1F7;font-size:13px;padding:4px 0;font-family:ui-monospace,monospace;cursor:pointer}
   .ed-keys button:last-child{border-right:0}
   .ed-console{position:absolute;inset:0;background:#000;display:none;flex-direction:column;z-index:6}
   .ed-console.on{display:flex}
@@ -88,9 +88,9 @@
   .ed-menu button{display:block;width:100%;text-align:right;background:none;border:0;color:#EAF1F7;padding:9px 10px;border-radius:8px;font-size:13px;font-family:system-ui,sans-serif;cursor:pointer}
   .ed-menu button:hover{background:#263a4a}
   /* CodeMirror theme */
-  .CodeMirror{height:100%;background:#040404;color:#D4D4D4;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:14px;line-height:1.55}
-  .CodeMirror-gutters{background:#040404;border-right:1px solid #1b1f24}
-  .CodeMirror-linenumber{color:#808080}
+  .CodeMirror{height:100%;background:#040404;color:#D4D4D4;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:10px;line-height:17.7px}
+  .CodeMirror-gutters{background:#040404;border-right:1px solid #1b1f24;min-width:44px}
+  .CodeMirror-linenumber{color:#808080;min-width:38px;padding:0 5px 0 3px;text-align:right}
   .CodeMirror-cursor{border-left:2px solid #fff}
   .CodeMirror-selected{background:#264f78 !important}
   .ed-root .CodeMirror .cm-keyword,.ed-root .CodeMirror .cm-operator.cm-keyword{color:#7BA7D7}
