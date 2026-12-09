@@ -248,8 +248,10 @@
         if (k === 'fact') { expr += '!'; paint(expr); return; }
         if (k === 'inv') { expr += '1/('; paint(expr); return; }
         if (k === 'paren') {
-          const o = (expr.match(/\(/g) || []).length, c = (expr.match(/\)/g) || []).length;
-          expr += o > c ? ')' : '(';
+          // القوس بيتقفل بس لو اللي قبله رقم أو قوس مقفول؛ غير كده بيفتح قوس جديد.
+          // قبل كده كان بيقفل بمجرد وجود قوس مفتوح، فـ 2(3+ كان بيطلع 2(3+)
+          const last = expr.slice(-1);
+          expr += /[0-9)!]/.test(last) || /^(pi|e)$/.test(expr.slice(-2)) ? ')' : '(';
           paint(expr); return;
         }
         expr += k;
