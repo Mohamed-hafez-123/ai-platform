@@ -436,7 +436,7 @@
   // نتيجته في لوحة المشروع. الوكيل اللي محتاج موديل مكتوب عليه كده بصراحة بدل ما يطلع كلام عام.
   const AGENTS = [
     { k: 'pm', n: 'مدير المشروع', ic: 'folder', d: 'بيلاقي \u2066TODO\u2069 وروابط مكسورة وفحوصات فاشلة في المشروع ويحوّلها مهام في اللوحة.' },
-    { k: 'research', n: 'وكيل البحث', ic: 'web', d: 'محتاج بحث خارجي أو موديل — مش شغال من غير مفتاح.', off: true },
+    { k: 'research', n: 'وكيل البحث', ic: 'web', d: 'اكتب موضوع وهو يدوّر عليه ويرجّعلك موجز منظّم بمصادره — نفس مسار «مساعد البحث».' },
     { k: 'arch', n: 'المعماري', ic: 'grid', d: 'بيقرا ملفات المشروع ويطلع الطبقات والفجوات.' },
     { k: 'design', n: 'المصمم', ic: 'sparkle', d: 'بيقيس تباين الألوان في \u2066design/tokens.json\u2069.' },
     { k: 'dev', n: 'المطوّر', ic: 'code', d: 'بيصلّح الأخطاء اللي ليها حل واحد صح وبيكتبها في الملفات.' },
@@ -458,8 +458,9 @@
               '<button type="button" class="genbtn" data-ms="' + r.k + '" data-msact="cancel">إلغاء</button></div>' +
               '<button type="button" class="genbtn" data-ms="' + r.k + '" data-msact="recheck" hidden>③ إعادة الفحص</button>' +
               '<div id="agMs-' + r.k + '-out"></div>'
-            : (r.off
-              ? ''
+            : (r.k === 'research'
+              ? '<input id="agRsTopic" placeholder="موضوع البحث" style="width:100%;box-sizing:border-box;padding:10px 12px;border-radius:12px;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.04);color:inherit;font:inherit;font-size:13px" />' +
+                '<button type="button" class="genbtn" data-rs="1">ابحث دلوقتي</button>'
               : '<button type="button" class="genbtn" data-r="' + r.k + '">شغّله على المشروع</button>')) +
           '<div class="hint" id="agm-' + r.k + '"></div><div id="ago-' + r.k + '"></div></div>').join('') + '</div>';
     },
@@ -468,6 +469,31 @@
         const h = { 'Content-Type': 'application/json', ...(window.authHdr ? await window.authHdr() : {}) };
         const r = await fetch(window.apiUrl ? window.apiUrl('/api/builder') : '/api/builder', { method: 'POST', headers: h, body: JSON.stringify(payload) });
         return { status: r.status, body: await r.json().catch(() => ({})) };
+      };
+      // وكيل البحث: نفس مسار «مساعد البحث» بالظبط (نفس /api/chat ونفس البحث) من كارت الوكلاء.
+      const rsBtn = document.querySelector('#agList [data-rs]');
+      if (rsBtn) rsBtn.onclick = async function () {
+        const inp = document.querySelector('#agRsTopic');
+        const topic = inp ? String(inp.value || '').trim() : '';
+        const out = document.querySelector('#ago-research');
+        if (topic.length < 3) { say('#agm-research', 'اكتب موضوع البحث الأول.'); return; }
+        rsBtn.disabled = true;
+        say('#agm-research', 'بيدوّر…');
+        const q = 'اعمل موجز بحث منظّم عن: ' + topic + '\nاكتب بالعربي بعناوين قصيرة، واذكر [1] [2] جوه الكلام لكل مصدر تستخدمه. ممنوع تمامًا تذكر أي جهة أو نسبة أو رقم منسوب لمصدر لو مفيش لينك حقيقي في المصادر.';
+        try {
+          const r = await streamChat({ messages: [{ role: 'user', content: q }], useSearch: true, allSources: true }, function (t) {
+            if (out && t) out.innerHTML = '<div style="white-space:pre-wrap;font-size:13px;line-height:1.85">' + esc(t) + '</div>';
+            say('#agm-research', 'بيكتب الموجز…');
+          });
+          const srcs = (r.sources || []).filter(function (s) { return s && /^https?:\/\//i.test(String(s.url || '')); });
+          if (out) out.innerHTML = '<div style="white-space:pre-wrap;font-size:13px;line-height:1.85">' + esc(r.reply) + '</div>' +
+            (srcs.length ? '<div style="margin-top:8px">' + srcs.map(function (s, i) {
+              return '<div style="margin:4px 0;font-size:12px">[' + (i + 1) + '] <a href="' + esc(s.url) + '" target="_blank" rel="noopener" style="color:#a78bfa;word-break:break-all">' + esc(s.title || s.url) + '</a></div>';
+            }).join('') + '</div>' : '');
+          say('#agm-research', srcs.length ? 'خلص — ' + srcs.length + ' مصدر.' : 'خلص.');
+        } catch (e) {
+          say('#agm-research', window.arErr ? window.arErr(e) : 'مش قادر أدوّر دلوقتي.');
+        } finally { rsBtn.disabled = false; }
       };
       document.querySelectorAll('#agList [data-r]').forEach((b) => {
         b.onclick = async function () {
