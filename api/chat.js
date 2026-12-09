@@ -82,6 +82,17 @@ function markTruncated(text) {
 const RELEASE_FEEDS = [
   { re: /node(?:\.js|js)?\b/i, url: 'https://nodejs.org/dist/index.json', name: 'Node.js' },
 ];
+// التاريخ اللي في nodejs.org/dist/index.json هو تاريخ مسجّل في الفهرس نفسه، ومش دايمًا نفس
+// تاريخ صفحة الإصدار: v26.15.0 الفهرس بيقول 2026-12-07 والصفحة بتقول 2026-12-09. فالسطر بينسب
+// التاريخ للفهرس بالاسم بدل ما يدّعي إنه «تاريخ الإصدار» المطلق، والرقم واسم الـLTS زي ما هما.
+export function releaseLine(rel) {
+  if (!rel || !rel.latest) return '';
+  const d = rel.date ? ' (الفهرس الرسمي مسجّل تاريخ ' + rel.date + ')' : '';
+  const l = rel.lts
+    ? '، وأحدث إصدار LTS هو v' + rel.lts.v + ' (اسمه ' + rel.lts.name + (rel.lts.date ? '، والفهرس مسجّل تاريخ ' + rel.lts.date : '') + ')'
+    : '';
+  return 'أحدث إصدار مستقر من ' + rel.name + ' هو v' + rel.latest + d + l;
+}
 async function releaseFact(q, capped) {
   const t = String(q || '');
   // «اخر اصدار» من غير همزات ماكانتش بتتطابق، فالسؤال نفسه كان بياخد طريق تاني تمامًا ويرجع
@@ -450,11 +461,10 @@ export default async function handler(req, res) {
     let releaseMsg = null;
     const rel = await releaseFact(lastQ, capped);
     if (rel) {
-      const line = 'أحدث إصدار مستقر من ' + rel.name + ' هو v' + rel.latest + (rel.date ? ' (تاريخ الإصدار ' + rel.date + ')' : '')
-        + (rel.lts ? '، وأحدث إصدار LTS هو v' + rel.lts.v + ' (اسمه ' + rel.lts.name + (rel.lts.date ? '، ' + rel.lts.date : '') + ')' : '');
+      const line = releaseLine(rel);
       sources = [{ title: rel.name + ' — فهرس الإصدارات الرسمي', url: rel.url, published: rel.date || null, reliability: 1, snippet: line, score: 1 }];
       hits = [{ title: rel.name + ' release index', src: 'nodejs.org', published: rel.date || null, reliability: 1, body: line, url: rel.url }];
-      releaseMsg = { role: 'system', content: 'الرقم اللي فوق من المصدر الرسمي للمنتج نفسه، وهو الأدق: ' + line + '. استخدمه بالحرف مع تاريخه، ومتكتبش أي رقم إصدار تاني، ومتستخدمش رقم من مقال.' };
+      releaseMsg = { role: 'system', content: 'الرقم اللي فوق من المصدر الرسمي للمنتج نفسه، وهو الأدق: ' + line + '. استخدمه بالحرف، ومتكتبش أي رقم إصدار تاني، ومتستخدمش رقم من مقال. التاريخ اللي في السطر هو التاريخ المسجّل في فهرس الإصدارات الرسمي؛ لو ذكرته انسبه للفهرس نفسه، ومتقولش إنه تاريخ إعلان الموقع، ومتغيّرش الرقم ولا اسم الـLTS.' };
       try { trace.push('release:' + rel.name + ':' + rel.latest); } catch (e) {}
     }
     // A question that asks for a live figure (price, rate, "today") cannot be answered from an
