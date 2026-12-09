@@ -682,7 +682,19 @@
   async function projRender() {
     const msg = $('#pmsg'); if (msg) msg.textContent = 'بجيب مشاريعك...';
     const r = await projApi({ action: 'list' });
-    if (r.status === 401) { if (msg) msg.textContent = 'سجّل الدخول الأول عشان تشوف مشاريعك.'; return; }
+    if (r.status === 401) {
+      // زائر مش مسجّل: مفيش «مشاريعك: مفيش مشاريع» ولا أرشيف فاضي — دول بيوحّحوا إن الحساب فاضي،
+      // والمشكلة الحقيقية إنه لسه مسجّلش. بقى فيه زرار دخول في نفس المكان.
+      if (msg) msg.textContent = '';
+      const l = $('#plist');
+      if (l) l.innerHTML = '<div style="line-height:1.8">مشاريعك هتظهر هنا بعد ما تسجّل دخولك.</div><button type="button" class="genbtn" data-signin="1" style="margin-top:10px">تسجيل الدخول</button>';
+      const ar = $('#plistArch');
+      if (ar) ar.innerHTML = '<div class="hint">الأرشيف كمان بيظهر بعد تسجيل الدخول.</div>';
+      // زرار «إنشاء المشروع» كان بيفضل شكله شغال وهو مستحيل ينجح من غير حساب: بيفتح تسجيل الدخول بدل ما يفشل.
+      const c = $('#pcreate'); if (c) c.dataset.signinOnly = '1';
+      return;
+    }
+    { const c = $('#pcreate'); if (c) delete c.dataset.signinOnly; }
     if (!r.body || !r.body.ok) {
       // الفشل مايتعرضش كإنه «مفيش مشاريع»: الرسالة بتتحط جوه القايمة نفسها ومعاها زرار «جرّب تاني»،
       // عشان يعرف إن ده عطل مش حساب فاضي.
@@ -798,6 +810,13 @@
       const b = e.target && e.target.closest ? e.target.closest('[data-golist]') : null;
       if (b) projShowSection('list');
     });
+  });
+  // زرار الدخول جوه «مشاريعي»: بينده نفس زرار الدخول اللي في الدرج بدل ما يفتح مسار تاني.
+  document.addEventListener('click', function (e) {
+    const b = e.target && e.target.closest ? e.target.closest('[data-signin]') : null;
+    if (!b) return;
+    const a = document.getElementById('authBtn');
+    if (a) a.click();
   });
   window.projShowSection = projShowSection;
   document.querySelectorAll('#pseg [data-psec]').forEach(function (b) {
@@ -2467,6 +2486,7 @@
   const pcreateBtn = $('#pcreate');
   async function doCreate(idea) {
     const msg = $('#pmsg');
+    if (pcreateBtn.dataset.signinOnly) { const a = document.getElementById('authBtn'); if (a) a.click(); return; }
     pcreateBtn.disabled = true;
     if (msg) msg.textContent = 'بفكر في الخطة...';
     let r;
