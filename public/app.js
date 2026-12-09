@@ -1022,18 +1022,18 @@ renderHomeTabs('study');
       .catch(function () {});
   }
   function stamp() {
-    const box = document.getElementById('setModal');
+    const box = document.querySelector('#setModal .modal-box') || document.getElementById('setModal');
     if (!box || document.getElementById('buildRow')) return;
     const tok = runningToken() || '—';
     const row = document.createElement('button');
     row.id = 'buildRow'; row.type = 'button'; row.className = 'ghost';
     row.title = 'اضغط لنسخ رقم النسخة';
-    row.textContent = 'النسخة: ' + tok;
+    row.innerHTML = 'النسخة: <b style="direction:ltr;unicode-bidi:isolate;font-variant-numeric:tabular-nums">' + tok + '</b>';
     row.onclick = function () {
       try {
         navigator.clipboard.writeText(tok);
         row.textContent = 'تم نسخ رقم النسخة';
-        setTimeout(function () { row.textContent = 'النسخة: ' + tok; }, 1500);
+        setTimeout(function () { row.innerHTML = 'النسخة: <b style="direction:ltr;unicode-bidi:isolate;font-variant-numeric:tabular-nums">' + tok + '</b>'; }, 1500);
       } catch (e) {}
     };
     const clear = document.getElementById('clrChats');
