@@ -1823,6 +1823,10 @@ function stepInstrument(src, targetLine) {
       if (m) return Number(m[1]);
       m = t.match(/<anonymous>:(\d+):\d+/);
       if (m) return Number(m[1]);
+      // مسارات المشغّل البعيد: prog.java:4 / prog.cpp:7 — من غيرها الخطأ كان بيتعرض من غير
+      // ما السطر يتعلّم في المحرر، لأن النص مافيهوش كلمة line.
+      m = t.match(/\b[\w.-]+\.(?:java|c|cc|cpp|cs|php|js|ts|py):(\d+)/);
+      if (m) return Number(m[1]);
       return 0;
     }
     // رسالة بايثون الطويلة (Traceback …) بتدفن آخر سطر مفيد وسط مسارات داخلية للـPyodide.
@@ -1874,9 +1878,37 @@ function stepInstrument(src, targetLine) {
       pick = pick.replace(/\s+in\s+\/[^\s]+/g, '').replace(/\s+on line (\d+)/, ' — سطر $1').trim();
       return pick.slice(0, 160);
     }
+    // Java وC# وC++ وPHP بيرجّعوا نص الاستثناء إنجليزي خام، وC لوحده بيرجّع جملة عربية من
+    // EXIT_WHY. الشكل لازم يبقى واحد في نفس المحرر: جملة عربية بتقول اللي حصل، ورسالة
+    // الاستثناء نفسه ظاهرة جوّاها، والـstack كامل في «التفاصيل الكاملة».
+    // النصوص دي متقاسة من المشغّل الحقيقي، مش متخيّلة:
+    //   Java: Exception in thread "main" java.lang.RuntimeException: QA_CRASH
+    //   C#  : Unhandled Exception:\nSystem.Exception: QA_CRASH
+    //   C++ : terminate called after throwing an instance of 'std::runtime_error' / what():  QA_CRASH
+    //   PHP : Fatal error: Uncaught Error: Call to undefined function x() in /home/wandbox/prog.php:1
+    function runtimeErr(raw) {
+      const t = String(raw || '');
+      const one = function (x) { return String(x || '').replace(/\s+/g, ' ').trim(); };
+      let m = t.match(/Exception in thread "[^"]*"\s+([\w.$]+)(?::\s*([^\n]*))?/);
+      if (m) return { msg: one(m[2]) };
+      m = t.match(/\b((?:[A-Za-z_][\w]*\.)*\w*Exception)[ \t]*:[ \t]*([^\n]+)/);
+      if (m) return { msg: one(m[2]) };
+      m = t.match(/terminate called after throwing an instance of '([^']+)'/);
+      if (m) { const w = t.match(/what\(\)\s*:\s*([^\n]*)/); return { msg: one(w && w[1]) }; }
+      m = t.match(/Fatal error:\s*Uncaught\s+([\w\\]+)\s*:\s*([^\n]*)/);
+      if (m) return { msg: one(m[2]).replace(/\s+in\s+\/[^\s]+.*$/, '') };
+      return null;
+    }
     function sayRunErr(text) {
       const raw = String(text || '');
       if (typeof INFRA_ERR !== 'undefined' && INFRA_ERR.test(raw)) { say('\u2716 ' + AR_DOWN, true); return; }
+      const rt = runtimeErr(raw);
+      if (rt) {
+        say('\u2716 ' + (rt.msg ? ('الكود وقف بخطأ: ' + rt.msg.slice(0, 160)) : 'الكود وقف بخطأ.'), true);
+        const ln0 = errLineOf(raw); if (ln0) markErrLine(ln0);
+        appendRawErr(raw);
+        return;
+      }
       const brief = runErrBrief(raw);
       say('\u2716 ' + brief, true);
       if (brief !== raw.trim()) appendRawErr(raw);
