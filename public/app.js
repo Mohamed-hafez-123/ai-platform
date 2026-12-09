@@ -489,7 +489,7 @@ async function send(opts) {
       cur.msgs.push(good ? { role: 'assistant', img: good } : { role: 'assistant', content: userFacing(r.error) || 'تعذر توليد الصورة دلوقتي. جرب تاني بعد شوية.' });
       // An edit result becomes the picture the next instruction works on, so "وبعدين خليها ليل"
       // edits the picture you just got instead of starting again from the original.
-      if (editImg && good) { imageData = good; fileName = 'نسخة معدّلة'; const c2 = $('#filechip'); if (c2) { c2.hidden = false; c2.innerHTML = '🖼 نسخة معدّلة <button type="button">✕</button>'; c2.querySelector('button').onclick = () => { imageData = ''; c2.hidden = true; }; } }
+      if (editImg && good) { imageData = good; fileName = 'نسخة معدّلة'; const c2 = $('#filechip'); if (c2) { c2.hidden = false; c2.innerHTML = 'نسخة معدّلة <button type="button">✕</button>'; c2.querySelector('button').onclick = () => { imageData = ''; c2.hidden = true; }; } }
       imgOn = false; if ($('#img')) $('#img').classList.remove('on'); // back to normal chat after one image
     } else {
       const m = { id: uid(), role: 'assistant', content: '', sources: [], ts: Date.now(), answers: userMsg.id }; let started = false;
@@ -619,13 +619,13 @@ $('#file').onchange = async e => {
   const f = e.target.files[0]; if (!f) return;
   // Some Android pickers (gallery / My Files) hand over a photo with an empty or generic MIME type: go by the extension too.
   const looksImg = /^image\//.test(f.type) || /\.(jpe?g|png|webp|gif|bmp|heic|heif|avif)$/i.test(f.name || '');
-  if (looksImg) { try { imageData = await shrink(f); } catch (err) { alert('تعذر قراءة الصورة دي (غالبًا صيغة HEIC أو تالفة). جرب صورة JPG أو PNG، أو خد لقطة شاشة للصورة.'); e.target.value = ''; return; } fileName = f.name; const c = $('#filechip'); const fs = f.size >= 1048576 ? (f.size / 1048576).toFixed(1) + ' \u0645\u064a\u062c\u0627' : Math.max(1, Math.round(f.size / 1024)) + ' \u0643.\u0628'; c.hidden = false; c.innerHTML = `📷 ${esc(f.name)} <span class="fz">${fs}</span> <button type="button">✕</button>`; c.querySelector('button').onclick = () => { imageData = ''; c.hidden = true; $('#file').value = ''; }; return; }
+  if (looksImg) { try { imageData = await shrink(f); } catch (err) { alert('تعذر قراءة الصورة دي (غالبًا صيغة HEIC أو تالفة). جرب صورة JPG أو PNG، أو خد لقطة شاشة للصورة.'); e.target.value = ''; return; } fileName = f.name; const c = $('#filechip'); const fs = f.size >= 1048576 ? (f.size / 1048576).toFixed(1) + ' \u0645\u064a\u062c\u0627' : Math.max(1, Math.round(f.size / 1024)) + ' \u0643.\u0628'; c.hidden = false; c.innerHTML = `<i data-ic="image"></i> ${esc(f.name)} <span class="fz">${fs}</span> <button type="button">✕</button>`; if (window.fillIcons) window.fillIcons(c); c.querySelector('button').onclick = () => { imageData = ''; c.hidden = true; $('#file').value = ''; }; return; }
   if (f.size > 2.8 * 1024 * 1024) { alert('الملف كبير (' + (f.size / 1048576).toFixed(1) + ' ميجا). الحد الأقصى حوالي 2.8 ميجا. جرب ملف أصغر أو قسّمه.'); e.target.value = ''; return; }
   const b64 = await new Promise(r => { const x = new FileReader(); x.onload = () => r(x.result.split(',')[1]); x.readAsDataURL(f); });
   // حالة الرفع بتظهر على الشريط نفسه: بيترفع… → جاهز، ومعاها نوع الملف وحجمه.
   const chipEl = $('#filechip');
   const showChip = (state) => { if (!chipEl) return; chipEl.hidden = false; chipEl.innerHTML = state; };
-    showChip(`⏳ ${esc(f.name)} <span class="fz">بيترفع…</span>`);
+    showChip(`<i data-ic="clock"></i> ${esc(f.name)} <span class="fz">بيترفع…</span>`);
     let r; try { r = await post('/api/extract', { name: f.name, data: b64 }); } catch { r = { error: 'تعذر رفع الملف. اتأكد من النت وجرب تاني.' }; }
   if (r.__status === 413) { if (chipEl) chipEl.hidden = true; alert('الملف كبير على الرفع (' + arNum((f.size / 1048576).toFixed(1)) + ' ميجا). جرّب ملف أصغر أو قسّمه على أكتر من ملف.'); e.target.value = ''; return; }
   if (r.error) { if (chipEl) chipEl.hidden = true; alert(userFacing(r.error) || 'تعذر رفع الملف. اتأكد من النت وحاول تاني.'); e.target.value = ''; return; }
@@ -633,7 +633,10 @@ $('#file').onchange = async e => {
 fileText = r.text; fileName = f.name;
   const c = $('#filechip'); const fs = f.size >= 1048576 ? (f.size / 1048576).toFixed(1) + ' \u0645\u064a\u062c\u0627' : Math.max(1, Math.round(f.size / 1024)) + ' \u0643.\u0628';
   const ty = /\.pdf$/i.test(f.name) ? 'PDF' : /\.docx$/i.test(f.name) ? 'DOCX' : /\.(txt|md|csv)$/i.test(f.name) ? 'نص' : 'ملف';
-  c.hidden = false; c.innerHTML = `📄 ${esc(f.name)} <span class="fz">${ty} · ${fs} · جاهز</span> <button type="button">✕</button>`;
+  c.hidden = false; // أيقونة الشريحة من مجموعة الأيقونات نفسها بدل إيموجي: الإيموجي كان بيطلع مربع فاضي على أجهزة ناقصة الخط.
+  const ic = /^PDF$|^DOCX$/.test(ty) ? 'file' : 'note';
+  c.innerHTML = `<i data-ic="${ic}"></i> ${esc(f.name)} <span class="fz">${ty} · ${fs} · جاهز</span> <button type="button">✕</button>`;
+  if (window.fillIcons) window.fillIcons(c);
   c.querySelector('button').onclick = () => { fileText = ''; c.hidden = true; $('#file').value = ''; };
 };
 async function shrink(file) {

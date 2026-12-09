@@ -695,3 +695,7 @@ body.is-home #msgs{display:none}body.is-home #welcome{margin-top:4px}
 
 /* أيقونة زر «محادثة جديدة» في الدُرج: كانت بتترسم مربع أسود لأن الـSVG كان بياخد التعبئة الافتراضية. */
 #new i svg,.dr-primary i svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+
+/* أيقونة شريحة المرفق: SVG من مجموعة التطبيق بدل إيموجي */
+.filechip i{display:inline-flex;align-items:center;margin-inline-end:5px;vertical-align:-2px}
+.filechip i svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
