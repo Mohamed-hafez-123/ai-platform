@@ -49,7 +49,7 @@
     php: '<?php\n$name = "world";\necho "hello $name";\n',
     html: '<!doctype html>\n<html lang="ar" dir="rtl">\n<head><meta charset="utf-8"><title>صفحة</title></head>\n<body>\n  <h1>مرحبا</h1>\n</body>\n</html>\n',
     css: ':root { --brand: #172C3F; }\nbody { background: #040404; color: #D4D4D4; }\n',
-    sql: 'select id, name from users where id = 1;\n',
+    sql: '-- جدول مؤقت جوه الاستعلام نفسه: شغّله زي ما هو\nwith items(name, qty) as (values (\'tea\', 2), (\'coffee\', 3))\nselect name, qty, qty * 10 as total from items;\n',
     ts: 'const nums: number[] = [1, 2, 3];\nconst doubled: number[] = nums.map((n: number) => n * 2);\nconsole.log(doubled);\n',
   };
   const langOf = (path) => {
