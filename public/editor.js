@@ -2134,7 +2134,12 @@ function stepInstrument(src, targetLine) {
       try {
         const h = { 'content-type': 'application/json' };
         try { if (window.authHdr) Object.assign(h, await window.authHdr()); } catch (e) {}
-        const r = await fetch('/api/reply', { method: 'POST', headers: h, body: JSON.stringify({ action: 'run', lang: lang, code: code }) });
+        // سقف زمني: من غير كده الشاشة بتفضل «بيشتغل…» للأبد لو الخدمة مش بترد.
+        const a1 = new AbortController(); const t1 = setTimeout(function () { a1.abort(); }, 20000);
+        let r;
+        try { r = await fetch('/api/reply', { method: 'POST', headers: h, body: JSON.stringify({ action: 'run', lang: lang, code: code }), signal: a1.signal }); }
+        catch (e1) { clearTimeout(t1); say('الخدمة اللي بتنفذ الكود مش بترد (أكتر من 20 ثانية). جرب تاني، أو شغل JavaScript اللي بيشتغل جوه المتصفح.', true); return; }
+        clearTimeout(t1);
         const j = await r.json().catch(function () { return null; });
         if (!j || !j.ok) {
           const e1 = String((j && j.error) || '');
@@ -2143,7 +2148,11 @@ function stepInstrument(src, targetLine) {
           if (INFRA_ERR.test(e1) || !e1) {
             await new Promise(function (ok) { setTimeout(ok, 900); });
             try {
-              const r2 = await fetch('/api/reply', { method: 'POST', headers: h, body: JSON.stringify({ action: 'run', lang: lang, code: code }) });
+              const a2c = new AbortController(); const t2 = setTimeout(function () { a2c.abort(); }, 20000);
+              let r2;
+              try { r2 = await fetch('/api/reply', { method: 'POST', headers: h, body: JSON.stringify({ action: 'run', lang: lang, code: code }), signal: a2c.signal }); }
+              catch (e2) { clearTimeout(t2); say('الخدمة اللي بتنفذ الكود مش بترد (أكتر من 20 ثانية). جرب تاني بعد شوية.', true); return; }
+              clearTimeout(t2);
               const j2 = await r2.json().catch(function () { return null; });
               if (j2 && j2.ok) {
                 if (j2.out) say(j2.out);
