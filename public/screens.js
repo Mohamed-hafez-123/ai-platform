@@ -2014,8 +2014,16 @@
     if (!path) { if (m) m.textContent = 'اكتب المسار الأول'; return; }
     pdfmkok.disabled = true;
     if (m) m.textContent = 'بجهّز...';
-    const r = await projApi({ action: wasFolder ? 'newFolder' : 'newFile', id: projCur, path: path, content: '' });
+    const r = await (async function () {
+      // «بجهّز...» كانت تقعد للأبد لو /api/builder ما ردّش: مفيش سقف زمني، والزرار بيفضل مقفول.
+      const ctl = new AbortController();
+      const tm = setTimeout(function () { ctl.abort(); }, 15000);
+      const rr = await projApi({ action: wasFolder ? 'newFolder' : 'newFile', id: projCur, path: path, content: '' }, ctl.signal);
+      clearTimeout(tm);
+      return rr;
+    })();
     pdfmkok.disabled = false;
+    if (r.body && r.body.aborted) { if (m) m.textContent = 'السيرفر اتأخر في الرد — جرّب تاني.'; return; }
     if (!r.body || !r.body.ok) {
       const err = (r.body && r.body.error) || 'مش قادر أعمل ده دلوقتي';
       // لو الاسم موجود بالفعل، القايمة بتترجع من السيرفر فالمستخدم يشوف الملف اللي موجود بدل ما يفضل يدوس.

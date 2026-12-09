@@ -1405,10 +1405,15 @@
       }
       paintTree();
     }
+    let swGen = 0;
     async function switchTo(i) {
+      // لو اتبدّل لتبويبين ورا بعض، الأول كان بيكمّل بعد التاني ويخلي التبويب الظاهر
+      // مش صاحب المحتوى اللي في المحرر. الجيل بيتأكد إن آخر تبديل بس هو اللي بيرسم.
+      const gen = ++swGen;
       if (cm) tabs[active].content = cm.getValue();
       active = i;
       await loadMode(tabs[i].lang);
+      if (gen !== swGen) return;
       renderKeys(tabs[i].lang);
       const syms = $('#edSyms'); if (syms) syms.remove();
       if (cm) {
@@ -1422,7 +1427,7 @@
       if (cm) tabs[active].content = cm.getValue();
       const l = lang || 'js';
       tabs.push({ name: name || ('new' + (tabs.length + 1) + EXT[l]), content: (content != null ? String(content) : (TEMPLATE[l] || '')), lang: l });
-      switchTo(tabs.length - 1);
+      return switchTo(tabs.length - 1);
     }
     // مساعد المنصة: بيستخدم نفس محرك المنصة المجاني (/api/chat) اللي بيشغّل باقي الأدوات.
     // قبل كده الزرار كان بيكتب رسالة بتقول إن المساعد محتاج خدمة بفلوس — كلام غلط وزرار ميت.
