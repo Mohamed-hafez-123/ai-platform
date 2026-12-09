@@ -16,13 +16,55 @@ const LATIN_STOP = new Set(['latest','version','versions','release','releases','
 const AR_STOP = new Set(['أحدث','احدث','إصدار','اصدار','إصداره','اصداره','نسخه','نسخة','جديد','جديده','جديدة','حديث','حديثه','آخر','اخر','أفضل','افضل','معلومات','معلومه','تفاصيل','طريقة','طريقه','شرح','معنى','يعني','ايه','إيه','ليه','ازاي','إزاي','امتى','إمتى','ممكن','عايز','محتاج','فيه','فيها','على','عن','من','الى','إلى','اللي','التي','الذي','دلوقتي','النهاردة','النهارده','اليوم','رقم','ارقام','أرقام','قيمة','قيمه','سعر','أسعار','اسعار','كام','هل','ولا','بس','كمان','جدا','أوي','اوي','ده','دي','هو','هي','انا','أنا']);
 // كلمات عامة (عربي ولاتيني) مش بتحدد موضوع: «أحدث/إصدار/version/latest» كانت بتخلي خبر جيتكس
 // مالوش علاقة بـ Node.js يتحسب مصدر. بعد شيلها السؤال «أحدث إصدار من Node.js» فاضل منه «node.js» بس.
-const relTerms = q => String(q).replace(/[?!.,:;\"'()\u060c\u061b]/g, ' ').split(/\s+/).filter(w => w.length >= 3).map(normW).filter(t => !LATIN_STOP.has(t) && !AR_STOP.has(t));
+// نقطة جوّه اسم تقني (Node.js، Vue.js، socket.io) كانت بتتقري كمسافة، فالسؤال «أحدث إصدار من Node.js»
+// بيبقى فيه كلمة واحدة هي «node» — وهي اللي طابقت «Node (disambiguation)» و«Lymph node».
+// بنحوّل النقطة الداخلية لعلامة مؤقتة قبل شيل الترقيم وبنرجّعها بعدين، فالكلمة تفضل «node.js».
+const relTerms = q => String(q)
+  .replace(/([A-Za-z0-9])\.([A-Za-z0-9])/g, '$1\u0001$2')
+  .replace(/[?!.,:;\"'()\u060c\u061b]/g, ' ')
+  .replace(/\u0001/g, '.')
+  .split(/\s+/).filter(w => w.length >= 3).map(normW).filter(t => !LATIN_STOP.has(t) && !AR_STOP.has(t));
 const escRe = t => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 // كلمة لاتينية لازم تتطابق ككلمة كاملة وب٤ حروف على الأقل: «node» كانت بتطابق «nodes» في ورقة
 // بحثية عن حاجة تانية خالص، فكانت بتتحسب مصدر لسؤال عن Node.js.
 const hasTerm = (hay, t) => /^[a-z0-9][a-z0-9.+#_-]*$/.test(t)
   ? (t.length >= 4 && new RegExp('(^|[^a-z0-9])' + escRe(t) + '([^a-z0-9]|$)').test(hay))
   : hay.indexOf(t) >= 0;
+// استشهاد على جملة المصدر مش بيقولها = استشهاد ملفّق. بنشيل أي [n] جملته مالهاش ولا كلمة محتوى
+// مشتركة مع عنوان المصدر أو مقتطفه، بدل ما نسيب رقم بيوهم القارئ إن الجملة موثّقة.
+const cw = s => String(s || '').toLowerCase().match(/[\u0600-\u06ff]{3,}|[a-z][a-z0-9.+#-]{2,}/g) || [];
+function pruneWeakCites(text, srcs) {
+  if (!srcs || !srcs.length) return String(text || '');
+  // التقسيم على «نقطة + مسافة»: النقطة اللي جوّه Node.js مش نهاية جملة.
+  return String(text).split(/(?<=[.!?\u061f])\s+/).map(function (sent) {
+    if (sent.indexOf('[') < 0) return sent;
+    return sent.replace(/\[(\d+(?:\s*[,\u060c]\s*\d+)*)\]/g, function (all, nums) {
+      const sw = cw(sent);
+      const keep = String(nums).split(/[,\u060c]/).map(function (n) { return parseInt(n.trim(), 10); }).filter(function (n) {
+        const src = srcs[n - 1];
+        if (!src) return false;
+        const set = new Set(cw((src.title || '') + ' ' + (src.snippet || '')));
+        return sw.some(function (w) { return set.has(w); });
+      });
+      return keep.length ? '[' + keep.join(', ') + ']' : '';
+    });
+  }).join(' ');
+}
+// رد اتقطع في نص جملة لازم يقول كده. السكوت بيخلي القارئ يفكر إن ده كل اللي عندنا.
+function markTruncated(text) {
+  const t = String(text || '').trim();
+  if (t.length < 60) return t;
+  return /[.!?\u061f\u2026»)\]\u06d4]$/.test(t) ? t : t + '\n\n…(الرد اتقطع قبل الآخر — اسأل تاني لو محتاج الباقي)';
+}
+// صفحة توضيح، أو صفحة عنوانها مش حامل الاسم التقني نفسه، مش مصدر لسؤال عنه: «Node.js» لازم يسيب
+// صفحة Node.js ويسيب «Node (disambiguation)» و«Lymph node» برّه.
+function preferTech(q, docs) {
+  let list = (docs || []).filter(d => !/disambiguation|توضيح|التوضيح/i.test(String(d.title || '')));
+  const tech = (String(q).match(/[A-Za-z][A-Za-z0-9]*(?:\.[A-Za-z0-9]+)+/g) || []).map(t => t.toLowerCase());
+  if (!tech.length) return list;
+  const titled = list.filter(d => { const t2 = String(d.title || '').toLowerCase(); return tech.some(t => t2.includes(t)); });
+  return titled.length ? titled : list;
+}
 const relevantOnly = (q, docs) => { const ts = relTerms(q); if (!ts.length) return docs || []; return (docs || []).filter(d => { const hay = normW(d.title || '') + ' ' + normW(String(d.text || d.body || '').slice(0, 400)); return ts.some(t => hasTerm(hay, t)); }); };
 // ٦٠ ثانية كانت أقل من زمن التوليد الفعلي للأدوات الطويلة (الـQA استنى ٦٥ وشاف 504).\n// builder.js شغال بـ١٢٠ على نفس الباقة، فبنرفعها لنفس الرقم.\nexport const config = { maxDuration: 120, api: { bodyParser: { sizeLimit: '4mb' } } };
 export default async function handler(req, res) {
@@ -88,7 +130,15 @@ export default async function handler(req, res) {
   const doSearch = !!(msgs.length && !smallTalk(lastQ) && !tool && searchAllowed && needsSearch(lastQ));
   if (doSearch) {
     searched = true;
-    const q = lastQ;
+    // الأدوات بتحط تعليمة تنسيق في آخر السؤال («جاوب باختصار… واذكر رقم المصدر [1] [2]»)، وكانت
+    // بتتحسب كلمات بحث مع السؤال نفسه، فسؤال «آخر إصدار من Node.js» بيتحوّل لخليط. بنشيل الأقواس
+    // وطلب التنسيق قبل بناء استعلام البحث.
+    const cleanAsk = t2 => String(t2 || '')
+      .replace(/[\uff08(][^()\uff08\uff09]{0,240}[)\uff09]/g, ' ')
+      .replace(/(جاوب|اذكر|اكتب|اختصر|لخّص|باختصار|رقم المصدر)[^\n]{0,140}$/i, ' ')
+      .replace(/[ \t]{2,}/g, ' ')
+      .trim();
+    const q = cleanAsk(lastQ) || lastQ;
     let hits = [], newsHits = [];
     // سقف زمني لخطوة البحث كلها: كل نداء شبكة جوه البحث بياخد وقت، والرد ماينفعش يفضل معلّق
     // على مصدر بطيء. ٧ ثواني للبحث كله، وكل خطوة بتاخد من الفاضي بس.
@@ -279,6 +329,7 @@ export default async function handler(req, res) {
         }
       }
     }
+    hits = preferTech(q, hits);
     // One entry per document for display (chunks of the same article collapse), full evidence in the prompt.
     const seen = new Set();
     sources = hits.filter(h => { const k = h.url || h.title; if (seen.has(k)) return false; seen.add(k); return true; })
@@ -325,7 +376,7 @@ export default async function handler(req, res) {
     }
     if (sources.length) {
       const ctx = hits.map((h, i) => `[${i + 1}] ${h.title} — ${h.src || 'مصدر'}${h.published ? '، ' + h.published : ''}، موثوقية: ${REL[h.reliability] || 'مرجع'}\n${String(h.body || '').slice(0, 1200)}\n${h.url || ''}`).join('\n\n');
-      msgs = [{ role: 'system', content: `الأرقام المسموح بها للاستشهاد هي من [1] إلى [${sources.length}] فقط، وأي رقم خارجها ممنوع. استخدم الأدلة التالية لو كانت فعلًا بتجاوب على السؤال. دي نتايج بحث حديثة اتجابتلك دلوقتي: اعتمد عليها واستشهد بيها. ممنوع تقول إنك مش عارف أو مفيش معلومات أو مفيش اتصال بالإنترنت — عندك المصادر دي. لو مش فيها إجابة مباشرة للسؤال، قول «لقيت دي بس، ومش فيها إجابة مباشرة» واستشهد باللي عندك. استشهد برقم المصدر [n] بعد كل معلومة، واذكر تاريخ المصدر لو موجود. ميّز بوضوح بين حقيقة ثابتة ونتيجة بحث وفرضية. لو الأدلة ضعيفة أو متعارضة قل ذلك بصراحة بدل التخمين، وممنوع تمامًا اختراع مصادر أو أرقام أو روابط. ابدأ بالإجابة نفسها مباشرة: ممنوع أي جملة افتتاحية عن الأدلة أو المصادر أو البحث. الأدلة المسموح بها هي المذكورة في هذه الرسالة فقط: لا تنقل معلومات ولا أرقام استشهاد من رسائل سابقة في المحادثة، ولو كان السؤال عن موضوع مختلف فتجاهل أي مادة قديمة تمامًا:\n\n${ctx}` }, ...msgs];
+      msgs = [{ role: 'system', content: `الأرقام المسموح بها للاستشهاد هي من [1] إلى [${sources.length}] فقط، وأي رقم خارجها ممنوع. استخدم الأدلة التالية لو كانت فعلًا بتجاوب على السؤال. دي نتايج بحث حديثة اتجابتلك دلوقتي: اعتمد عليها واستشهد بيها. ممنوع تقول إنك مش عارف أو مفيش معلومات أو مفيش اتصال بالإنترنت — عندك المصادر دي. لو مش فيها إجابة مباشرة للسؤال، قول «لقيت دي بس، ومش فيها إجابة مباشرة» واستشهد باللي عندك. استشهد برقم المصدر [n] بعد كل معلومة موجودة فعلًا في المصدر ده، واذكر تاريخ المصدر لو موجود. ممنوع تحط [n] على جملة المصدر مش بيقولها — لو مش متأكد إن الجملة من المصدر، اكتبها بلا أي استشهاد. ميّز بوضوح بين حقيقة ثابتة ونتيجة بحث وفرضية. لو الأدلة ضعيفة أو متعارضة قل ذلك بصراحة بدل التخمين، وممنوع تمامًا اختراع مصادر أو أرقام أو روابط. ابدأ بالإجابة نفسها مباشرة: ممنوع أي جملة افتتاحية عن الأدلة أو المصادر أو البحث. الأدلة المسموح بها هي المذكورة في هذه الرسالة فقط: لا تنقل معلومات ولا أرقام استشهاد من رسائل سابقة في المحادثة، ولو كان السؤال عن موضوع مختلف فتجاهل أي مادة قديمة تمامًا:\n\n${ctx}` }, ...msgs];
       // Last line the model reads before answering: an uncited answer loses its sources panel.
       msgs = [...msgs, { role: 'system', content: 'قبل ما ترسل الرد: كل معلومة جاية من الأدلة لازم يتبعها رقم المصدر [n] في نفس الجملة. الرد اللي من غير أرقام استشهاد بيتعامل كأنه من غير مصادر.' }];
     }
@@ -442,7 +493,11 @@ export default async function handler(req, res) {
     else if (!shown.trim()) w({ t: 'd', v: EMPTY_ANSWER });   // the whole answer was a search-status line
     // sources = what the answer cited; sourcesAll = what the search verified. A small model forgets
     // to cite often, and then a user who asked for sources saw an empty panel.
-    if (full) w({ t: 'end', sources: panelSources().map(({ extract, ...r }) => r), sourcesAll: sources.map(({ extract, ...r }) => r) });
+    if (full) {
+      const fixed = markTruncated(pruneWeakCites(shown, sources));
+      if (fixed && fixed !== shown) { w({ t: 'r' }); w({ t: 'd', v: fixed }); shown = fixed; }
+      w({ t: 'end', sources: panelSources().map(({ extract, ...r }) => r), sourcesAll: sources.map(({ extract, ...r }) => r) });
+    }
     if (debug) w({ t: 'trace', v: trace });
     return res.end();
   }
@@ -452,7 +507,7 @@ export default async function handler(req, res) {
   const maxCite = sources.length;
   // Handles grouped citations like [1, 3, 4] too: a single-number regex let those through unchecked.
   // let مش const: safe بيتعاد إسناده تحت في فرعي «مفيش إنترنت» والرد الاعتذاري — const كان بيرمي TypeError
-  let safe = cleanAnswer(stripCites(String(reply), maxCite));
+  let safe = markTruncated(pruneWeakCites(cleanAnswer(stripCites(String(reply), maxCite)), sources));
   // بحث اشتغل ورجع صفر: نفس السطر الثابت ومن غير أي كلام عن مصادر.
   if (searched && !sources.length) {
     const paras = stripClaims(safe).split(/\n{2,}/);
