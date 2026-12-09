@@ -410,5 +410,43 @@
     }
   });
 
+  // ---- مختبر SQL ---------------------------------------------------------------------------
+  // محرك SQL كان مكتوب بالكامل (SELECT/CREATE/INSERT/DELETE مع WHERE وGROUP BY وORDER BY وLIMIT)
+  // من غير شاشة. الشاشة دي بتشتغل على قاعدة بيانات تجريبية جاهزة.
+  const SQL_SAMPLE = 'SELECT name, city, age FROM users WHERE age > 25 ORDER BY age DESC';
+  reg('sqlplay', 'مختبر SQL', '🗄', {
+    body: function () {
+      return '<div class="hint">اكتب جملة SQL وشوف النتيجة على قاعدة بيانات تجريبية جوه المتصفح. المدعوم: SELECT و CREATE TABLE و INSERT و DELETE، مع WHERE و GROUP BY و ORDER BY و LIMIT.</div>' +
+        '<div class="pbox"><b>الاستعلام</b><textarea id="sqQ" rows="4" spellcheck="false" style="font-family:ui-monospace,monospace;direction:ltr">' + esc(SQL_SAMPLE) + '</textarea></div>' +
+        '<div class="filerow"><button type="button" id="sqGo" class="genbtn">شغّل</button><button type="button" id="sqClear" class="ghost">امسح النتيجة</button><button type="button" id="sqReset" class="ghost">رجّع البيانات الأصلية</button></div>' +
+        '<div id="sqMsg" class="hint"></div>' +
+        '<div class="pbox"><b>الجداول</b><div id="sqTables"></div></div>' +
+        '<div id="sqOut"></div>';
+    },
+    bind: function () {
+      const go = $('#sqGo');
+      if (!go) return;
+      let db = seedDb();
+      const paint = function () { const t = $('#sqTables'); if (t) t.innerHTML = dbTablesHtml(db); };
+      paint();
+      go.onclick = function () {
+        const out = $('#sqOut');
+        try {
+          const res = runSql(db, val('#sqQ'));
+          renderResults(out, res);
+          say('#sqMsg', '');
+        } catch (e) {
+          if (out) out.innerHTML = '';
+          say('#sqMsg', String(e && e.message ? e.message : e));
+        }
+        paint();
+      };
+      const clr = $('#sqClear');
+      if (clr) clr.onclick = function () { const out = $('#sqOut'); if (out) out.innerHTML = ''; say('#sqMsg', ''); };
+      const rs = $('#sqReset');
+      if (rs) rs.onclick = function () { db = seedDb(); paint(); const out = $('#sqOut'); if (out) out.innerHTML = ''; say('#sqMsg', 'البيانات رجعت زي ما كانت.'); };
+    },
+  });
+
   window.__tools60e = ['sqlplay', 'apitest', 'webpreview'];
 })();
