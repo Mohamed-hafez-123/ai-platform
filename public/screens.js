@@ -60,15 +60,15 @@
     '<button type="button" data-go="code"><i data-ic="code"></i><b>البرمجة</b><small>وتشغيل الأكواد</small></button>' +
     '<button type="button" data-go="voice"><i data-ic="voice"></i><b>المحادثة الصوتية</b><small>والصوت</small></button>' +
     '<button type="button" data-go="agent"><i data-ic="agent"></i><b>AI Agent</b><small>الوكيل الذكي</small></button></div>' +
-    '<div class="facts"><div class="fh">💡 معلومات سريعة</div><div>✅ ذاكرة تحفظها بنفسك وتتزامن مع حسابك</div><div>✅ عدة نماذج ذكاء اصطناعي تعمل بالتناوب</div><div>✅ مفاتيح الخدمة محفوظة على الخادم وليست في الصفحة</div></div>' +
+    '<div class="facts"><div class="fh">' + ico('info') + ' معلومات سريعة</div><div>✅ ذاكرة تحفظها بنفسك وتتزامن مع حسابك</div><div>✅ عدة نماذج ذكاء اصطناعي تعمل بالتناوب</div><div>✅ مفاتيح الخدمة محفوظة على الخادم وليست في الصفحة</div></div>' +
     '</div></section>');
-  const img = mk('<section id="imgScr" class="view" hidden><div class="vhead">' + back + '<b>إنشاء الصور</b><span class="vic">🖼</span></div><div class="vbody">' +
+  const img = mk('<section id="imgScr" class="view" hidden><div class="vhead">' + back + '<b>إنشاء الصور</b><span class="vic">' + ico('image') + '</span></div><div class="vbody">' +
     '<div class="pbox"><b>وصف الصورة التي تريد إنشاءها</b><textarea id="ipr" rows="3" placeholder="مثال: منظر طبيعي رائع عند غروب الشمس"></textarea></div>' +
     '<div class="sty-h">الأسلوب الفني (اختياري)</div><div class="stys" id="stys">' +
-    '<button type="button" data-s="fantasy art, magical, vivid colors"><span style="background:linear-gradient(135deg,#6a3fd0,#e86bd9)">🧙</span>خيالي</button>' +
-    '<button type="button" data-s="artistic oil painting, expressive brush strokes"><span style="background:linear-gradient(135deg,#f6a23a,#c0392b)">🎨</span>فني</button>' +
-    '<button type="button" data-s="cartoon style, bold outlines, colorful"><span style="background:linear-gradient(135deg,#3fd0a0,#2f9bff)">🧸</span>كرتوني</button>' +
-    '<button type="button" data-s="photorealistic, ultra detailed, natural light"><span style="background:linear-gradient(135deg,#4f7bff,#38d6ff)">📷</span>واقعي</button></div>' +
+    '<button type="button" data-s="fantasy art, magical, vivid colors"><span style="background:linear-gradient(135deg,#6a3fd0,#e86bd9)">' + ico('sparkle') + '</span>خيالي</button>' +
+    '<button type="button" data-s="artistic oil painting, expressive brush strokes"><span style="background:linear-gradient(135deg,#f6a23a,#c0392b)">' + ico('image') + '</span>فني</button>' +
+    '<button type="button" data-s="cartoon style, bold outlines, colorful"><span style="background:linear-gradient(135deg,#3fd0a0,#2f9bff)">' + ico('film') + '</span>كرتوني</button>' +
+    '<button type="button" data-s="photorealistic, ultra detailed, natural light"><span style="background:linear-gradient(135deg,#4f7bff,#38d6ff)">' + ico('image') + '</span>واقعي</button></div>' +
     '<button type="button" id="igen" class="genbtn">' + ico('sparkle') + ' إنشاء الصورة</button><div id="imsg" class="hint"></div>' +
     '<div id="ires" class="ires" hidden><img id="iout" alt="الصورة المولّدة"><div class="iact"><button type="button" id="isave">⬇ تحميل</button><button type="button" id="ishare">⤴ مشاركة</button><button type="button" id="izoom">⛶</button></div></div>' +
     '</div></section>');
