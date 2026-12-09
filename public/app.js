@@ -1050,3 +1050,44 @@ renderHomeTabs('study');
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
   else init();
 })();
+
+// ── تنبيه: المحادثات محلية لما مش مسجل دخول ────────────────────────────────
+// من غير الحساب، المحادثات محفوظة في المتصفح بس؛ مسح بيانات المتصفح بيمسحها.
+// سطر واحد، بيتقفل بضغطة، ومش بيرجع تاني بعد ما يتقفل.
+(function () {
+  function signedIn() {
+    try { return !!localStorage.dataOwner; } catch (e) { return false; }
+  }
+  function dismissed() {
+    try { return localStorage.localNote === '1'; } catch (e) { return false; }
+  }
+  function hasChats() {
+    try {
+      const v = JSON.parse(localStorage.chats || '[]');
+      return Array.isArray(v) && v.some(function (c) { return c && (c.msgs || []).length; });
+    } catch (e) { return false; }
+  }
+  function show() {
+    if (signedIn() || dismissed() || document.getElementById('localNote')) return true;
+    if (!hasChats()) return false;
+    const n = document.createElement('div');
+    n.id = 'localNote';
+    n.setAttribute('role', 'status');
+    n.innerHTML = '<span>محادثاتك محفوظة على المتصفح ده بس — سجّل دخولك عشان تتحفظ في حسابك.</span><button type="button" id="localNoteX" aria-label="إغلاق التنبيه">&#10005;</button>';
+    const h = document.querySelector('header');
+    const host = h && h.parentNode;
+    if (host) host.insertBefore(n, h.nextSibling); else document.body.appendChild(n);
+    n.querySelector('#localNoteX').onclick = function () {
+      try { localStorage.localNote = '1'; } catch (e) {}
+      n.remove();
+    };
+    return true;
+  }
+  let tries = 0;
+  function tick() {
+    if (show()) return;
+    if (++tries < 8) setTimeout(tick, 4000);
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', function () { setTimeout(tick, 1200); });
+  else setTimeout(tick, 1200);
+})();
