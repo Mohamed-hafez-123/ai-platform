@@ -60,7 +60,11 @@ async function runCode(lang, code, stdin) {
     });
     const j = await r.json().catch(() => null);
     if (!j) throw new Error('bad-json');
-    return { ok: true, status: String(j.status == null ? '' : j.status), out: String(j.program_output || ''), err: String(j.compiler_error || j.compiler_message || '') };
+    // Wandbox بيرجّع نص البرنامج على stderr في program_error لوحده، وكنا بنرميه. النتيجة إن
+    // segfault (status 139) وJava exception وC# unhandled exception كانوا بيرجعوا من غير أي نص
+    // خالص. بنضمّه لمكان الخطأ، وبرنامج ناجح عنده تحذيرات بيرجع err مع status صفر (العميل بيعرضه
+    // كتحذير مش كفشل). program_message مش بنضمّه لأنه بيجمع stdout وstderr مع بعض فيتكرر الناتج.
+    return { ok: true, status: String(j.status == null ? '' : j.status), out: String(j.program_output || ''), err: String(j.compiler_error || j.compiler_message || j.program_error || '') };
   } catch (e) {
     return { ok: false, error: 'السيرفر المجاني مش راضي دلوقتي، جرّب تاني بعد شوية.' };
   }
