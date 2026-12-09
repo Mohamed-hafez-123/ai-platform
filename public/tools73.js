@@ -449,7 +449,7 @@
       return '<div class="hint">الصق نص أو افتح ملف (TXT · MD · PDF · DOCX) وهو يطلعلك أهم الجمل بترتيبها في النص، وبنسبة اختصار. التلخيص ده بيشتغل من غير إنترنت.</div>' +
         '<div style="position:relative"><textarea id="fsText" rows="7" style="' + INP + ';display:block;background:var(--panel2);height:auto;min-height:110px;line-height:22px;resize:none;overflow-y:auto" placeholder="الصق النص هنا…"></textarea>' +
         '<div id="fsFade" aria-hidden="true" style="position:absolute;left:1px;right:1px;bottom:1px;height:28px;border-radius:0 0 12px 12px;background:linear-gradient(to top,var(--panel2) 35%,rgba(0,0,0,0));pointer-events:none;opacity:0;transition:opacity .12s"></div></div>' +
-        '<div class="filerow" style="gap:6px;align-items:center;margin-top:8px"><input type="file" id="fsFile" accept=".txt,.md,.csv,.pdf,.docx" style="' + INP + ';padding:8px;flex:1;min-width:0" />' +
+        '<div class="filerow" style="gap:6px;align-items:center;margin-top:8px"><input type="file" id="fsFile" aria-label="اختار ملف للتلخيص" accept=".txt,.md,.csv,.pdf,.docx" style="' + INP + ';padding:8px;flex:1;min-width:0" />' +
         '<input id="fsN" type="number" min="2" max="12" value="5" style="' + INP + ';max-width:70px" /><button type="button" id="fsGo" class="genbtn" style="flex:0 0 auto;width:auto">لخّص</button></div>' +
         '<div class="pbox"><b>الملخّص</b><div id="fsOut" class="hint">—</div></div>' +
         '<div class="pbox"><b>الأرقام</b><div id="fsStat" class="hint">—</div></div>' +
@@ -524,7 +524,10 @@
               fr.readAsDataURL(file);
             });
             const j = await post('/api/extract', { name: file.name, data: b64 });
-            $('#fsText').value = String(j.text || '');
+            // لو الاستخراج رجع فاضي، لازم نقول كده بصراحة بدل ما نقول «النص قصير» ونلبّس الغلط للمستخدم.
+            const ex = String((j && j.text) || '');
+            if (ex.trim().length < 20) { say('#fsMsg', 'مش قادر أطلع نص من الملف ده دلوقتي. جرّب TXT أو MD، أو الصق النص بنفسك.'); return; }
+            $('#fsText').value = ex;
             fitBox();
             summarize();
           }
