@@ -156,7 +156,14 @@
     // الكانفس كان بعرض 680 ثابت جوه صندوق أضيق، وفي واجهة RTL الجزء الشمال بيتقص، فاسم الكوميت
     // كان بيظهر مقصوص من أول حرف والعقدة على حدود الصندوق. بقى بياخد عرض الصندوق نفسه.
     const box = c.parentElement;
-    const cssW = Math.max(240, Math.min(680, (box ? box.clientWidth : 680) - 4 || 680));
+    // أول رسم بيحصل قبل ما الشاشة تبقى ظاهرة، فالعرض المقاس بيطلع صفر والكانفس بيترسم على أصغر
+    // عرض (240) ويفضل صغير في نص الصندوق. لو المقاس مش معقول بنعيد الرسم بعد ما الشاشة تظهر.
+    const measured = Math.round((box ? box.getBoundingClientRect().width : 0) || c.getBoundingClientRect().width || 0);
+    const cssW = Math.max(240, Math.min(680, (measured || 680) - 4));
+    if (measured < 300) {
+      gitDraw.tries = (gitDraw.tries || 0) + 1;
+      if (gitDraw.tries <= 8) setTimeout(gitDraw, 90);
+    } else { gitDraw.tries = 0; }
     // ترتيب مهم: تغيير c.width أو c.height بيرجّع كل إعدادات الكانفس للافتراضي (textAlign='start'
     // وdirection='inherit')، فلو اتظبطوا قبله بيضيعوا. الأول المقاس، وبعده الاتجاه والمحاذاة.
     c.width = cssW;
