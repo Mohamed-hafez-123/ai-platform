@@ -280,6 +280,38 @@
       const uEl = $('#atU');
       // العنوان يبان كتلميح رمادي مش كقيمة مكتوبة: القيمة المكتوبة في الخانة بتبان كأنها بيانات المستخدم.
       if (uEl) { uEl.placeholder = location.origin + '/api/version'; uEl.value = ''; }
+      // آخر طلب وآخر رد كانوا بيضيعوا مع أول تحديث للصفحة. بقوا محفوظين في المتصفح وبيترجعوا
+      // لما الشاشة تفتح، عشان تقدر ترجع لرد شفته قبل كده من غير ما تبعته تاني.
+      const AKEY = 'mansati_apitest_v1';
+      const saveReq = function (rec) { try { localStorage.setItem(AKEY, JSON.stringify(rec)); } catch (e) {} };
+      const renderRes = function (rec, restored) {
+        const out = $('#atOut');
+        if (!out || !rec) return;
+        out.innerHTML = '';
+        const head = document.createElement('div');
+        head.className = 'hint';
+        head.innerHTML = (restored ? '<span style="color:#a78bfa">آخر رد محفوظ من طلب سابق</span> · ' : '') +
+          '<b style="color:' + (rec.ok ? '#4ade80' : '#f87171') + '">' + esc(String(rec.status)) + ' ' + esc(String(rec.statusText || '')) + '</b> · ' + rec.ms + ' مللي ثانية · ' + String(rec.body || '').length + ' حرف · ' + (rec.isJson ? 'JSON' : 'نص');
+        out.appendChild(head);
+        if (rec.headers) {
+          const h1 = document.createElement('div'); h1.className = 'hint'; h1.textContent = 'هيدرز الرد:';
+          out.appendChild(h1);
+          const preH = document.createElement('pre'); preH.className = 'snpre'; preH.style.cssText = 'max-height:120px;overflow:auto;' + MONO;
+          preH.textContent = rec.headers; out.appendChild(preH);
+        }
+        const pre = document.createElement('pre'); pre.className = 'snpre'; pre.style.cssText = 'max-height:320px;overflow:auto;' + MONO;
+        pre.textContent = String(rec.body || '').slice(0, 20000); out.appendChild(pre);
+      };
+      try {
+        const last = JSON.parse(localStorage.getItem(AKEY) || 'null');
+        if (last && last.req) {
+          if (last.req.method) { const m0 = $('#atM'); if (m0) m0.value = last.req.method; }
+          if (last.req.url) { const u0 = $('#atU'); if (u0) u0.value = last.req.url; }
+          if (last.req.headers) { const h0 = $('#atH'); if (h0) h0.value = last.req.headers; }
+          if (last.req.body) { const b0 = $('#atB'); if (b0) b0.value = last.req.body; }
+          if (last.res) renderRes(last.res, true);
+        }
+      } catch (e) {}
       go.onclick = async function () {
         const url = val('#atU').trim();
         if (!url) { say('#atMsg', 'اكتب عنوان الأول.'); return; }
@@ -306,19 +338,9 @@
           try { shown = JSON.stringify(JSON.parse(text), null, 2); isJson = true; } catch (e) {}
           const hs = [];
           res.headers.forEach(function (v, k) { hs.push(k + ': ' + v); });
-          if (out) {
-            out.innerHTML = '';
-            const head = document.createElement('div');
-            head.className = 'hint';
-            head.innerHTML = '<b style="color:' + (res.ok ? '#4ade80' : '#f87171') + '">' + res.status + ' ' + esc(res.statusText) + '</b> · ' + ms + ' مللي ثانية · ' + shown.length + ' حرف · ' + (isJson ? 'JSON' : 'نص');
-            out.appendChild(head);
-            const h1 = document.createElement('div'); h1.className = 'hint'; h1.textContent = 'هيدرز الرد:';
-            out.appendChild(h1);
-            const preH = document.createElement('pre'); preH.className = 'snpre'; preH.style.cssText = 'max-height:120px;overflow:auto;' + MONO;
-            preH.textContent = hs.join('\n'); out.appendChild(preH);
-            const pre = document.createElement('pre'); pre.className = 'snpre'; pre.style.cssText = 'max-height:320px;overflow:auto;' + MONO;
-            pre.textContent = shown.slice(0, 20000); out.appendChild(pre);
-          }
+          const rec = { ok: !!res.ok, status: res.status, statusText: res.statusText, ms: ms, isJson: isJson, headers: hs.join('\n'), body: shown.slice(0, 20000) };
+          saveReq({ req: { method: method, url: url, headers: rawH, body: body }, res: rec });
+          renderRes(rec, false);
           say('#atMsg', res.ok ? '' : 'الرد رجع بحالة ' + res.status + ' — ده رد السيرفر نفسه، مش خطأ في الأداة.');
         } catch (e) {
           clearTimeout(timer);
@@ -330,7 +352,7 @@
         }
       };
       const clr = $('#atClr');
-      if (clr) clr.onclick = function () { say('#atOut', ''); say('#atMsg', ''); const o = $('#atOut'); if (o) o.innerHTML = '<div class="hint">لسه مفيش طلب.</div>'; };
+      if (clr) clr.onclick = function () { say('#atOut', ''); say('#atMsg', ''); const o = $('#atOut'); if (o) o.innerHTML = '<div class="hint">لسه مفيش طلب.</div>'; try { localStorage.removeItem(AKEY); } catch (e) {} };
       document.querySelectorAll('[data-u]').forEach(function (b) {
         b.onclick = function () {
           const u = $('#atU'), m = $('#atM');
