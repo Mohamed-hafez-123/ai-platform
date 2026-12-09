@@ -39,10 +39,10 @@
         }).join('');
       };
       return '<div class="hint">أسعار صرف حقيقية من سيرفر المنصة (مصدر مجاني بيتحدّث مرة في اليوم)، والتحويل بيتحسب لحظيًا. لو الأسعار مش متاحة تقدر تكتب السعر بإيدك.</div>' +
-        '<div class="filerow" style="gap:6px;align-items:center"><input id="cuAmt" type="number" step="any" value="100" style="' + INP + ';flex:1;min-width:0" />' +
-        '<select id="cuFrom" style="' + INP + ';max-width:170px">' + opts('USD') + '</select></div>' +
+        '<div class="filerow" style="gap:6px;align-items:center"><span class="hint" style="white-space:nowrap">المبلغ</span><input id="cuAmt" type="number" step="any" value="100" aria-label="المبلغ" style="' + INP + ';flex:1;min-width:0" />' +
+        '<span class="hint" style="white-space:nowrap">من</span><select id="cuFrom" aria-label="من عملة" style="' + INP + ';max-width:170px">' + opts('USD') + '</select></div>' +
         '<div class="filerow" style="margin:6px 0"><button type="button" id="cuSwap" class="ghost">⇅ اقلب</button></div>' +
-        '<div class="filerow" style="gap:6px;align-items:center"><select id="cuTo" style="' + INP + ';max-width:170px">' + opts('EGP') + '</select></div>' +
+        '<div class="filerow" style="gap:6px;align-items:center"><span class="hint" style="white-space:nowrap">إلى</span><select id="cuTo" aria-label="إلى عملة" style="' + INP + ';max-width:170px">' + opts('EGP') + '</select></div>' +
         '<div class="pbox"><b>النتيجة</b><div id="cuOut" class="hint">—</div><div id="cuRate" class="hint"></div></div>' +
         '<div class="filerow" style="gap:6px;align-items:center"><input id="cuManual" type="number" step="any" style="' + INP + ';flex:1;min-width:0" placeholder="سعر الصرف بإيدك (اختياري)" /><button type="button" id="cuUse" class="ghost" style="flex:0 0 auto;width:auto">استخدمه</button></div>' +
         '<div class="pbox"><b>مقارنة سريعة</b><div id="cuTable" class="hint">—</div></div>' +

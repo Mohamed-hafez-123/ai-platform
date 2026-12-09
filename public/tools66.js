@@ -235,7 +235,7 @@
         '<div class="pbox"><b>ولّد أسئلة من موضوع</b>' +
         '<div class="hint">اكتب الموضوع أو الصق جزء من مذكراتك — التوليد بيشتغل لما تدوس الزرار بس.</div>' +
         '<input id="qzTopic" placeholder="مثال: الخلية ومكوناتها" style="' + INP + ';margin-bottom:6px" />' +
-        '<div class="filerow" style="gap:6px;align-items:center"><input id="qzN" type="number" min="1" max="10" value="5" style="' + INP + ';max-width:80px" /><button type="button" id="qzGen" class="genbtn" style="flex:1;min-width:0">ولّد الأسئلة</button></div>' +
+        '<div class="filerow" style="gap:6px;align-items:center"><span class="hint" style="white-space:nowrap">عدد الأسئلة</span><input id="qzN" type="number" min="1" max="10" value="5" aria-label="عدد الأسئلة" style="' + INP + ';max-width:80px" /><button type="button" id="qzGen" class="genbtn" style="flex:1;min-width:0">ولّد الأسئلة</button></div>' +
         '<div id="qzGenMsg" class="hint"></div></div>' +
         '<div class="pbox"><b>سؤال جديد</b>' +
         '<input id="qzQ" placeholder="نص السؤال" style="' + INP + ';margin-bottom:6px" />' +

@@ -69,10 +69,10 @@
         '<div class="filerow"><input type="file" id="veFile" accept="video/*" /></div>' +
         '<div class="pbox"><video id="veVid" controls playsinline style="width:100%;border-radius:12px;background:#000"></video>' +
         '<div id="veInfo" class="hint">لسه مفيش فيديو.</div></div>' +
-        '<div class="filerow" style="gap:6px;align-items:center"><input id="veStart" type="number" step="0.1" min="0" style="' + INP + ';flex:1;min-width:0" placeholder="من (ث)" /><input id="veEnd" type="number" step="0.1" min="0" style="' + INP + ';flex:1;min-width:0" placeholder="إلى (ث)" /></div>' +
+        '<div class="filerow" style="gap:6px;align-items:center"><input id="veStart" type="number" step="0.1" min="0" aria-label="بداية المقطع بالثواني" style="' + INP + ';flex:1;min-width:0" placeholder="من (ث)" /><input id="veEnd" type="number" step="0.1" min="0" aria-label="نهاية المقطع بالثواني" style="' + INP + ';flex:1;min-width:0" placeholder="إلى (ث)" /></div>' +
         '<div class="filerow" style="gap:6px;align-items:center;margin-top:6px"><input id="veText" style="' + INP + ';flex:1;min-width:0" placeholder="نص فوق الفيديو (اختياري)" /></div>' +
-        '<div class="filerow" style="gap:6px;align-items:center;margin-top:6px"><select id="veRatio" style="' + INP + ';max-width:150px"><option value="orig">المقاس الأصلي</option><option value="9:16">9:16 ريلز</option><option value="1:1">1:1 مربع</option><option value="16:9">16:9</option></select>' +
-        '<select id="veSpeed" style="' + INP + ';max-width:120px"><option value="1">سرعة عادية</option><option value="0.75">أبطأ 0.75×</option><option value="1.5">أسرع 1.5×</option><option value="2">أسرع 2×</option></select></div>' +
+        '<div class="filerow" style="gap:6px;align-items:center;margin-top:6px"><select id="veRatio" aria-label="مقاس المقطع" style="' + INP + ';max-width:150px"><option value="orig">المقاس الأصلي</option><option value="9:16">9:16 ريلز</option><option value="1:1">1:1 مربع</option><option value="16:9">16:9</option></select>' +
+        '<select id="veSpeed" aria-label="سرعة المقطع" style="' + INP + ';max-width:120px"><option value="1">سرعة عادية</option><option value="0.75">أبطأ 0.75×</option><option value="1.5">أسرع 1.5×</option><option value="2">أسرع 2×</option></select></div>' +
         '<div class="filerow" style="margin-top:6px"><button type="button" id="vePreview" class="ghost">معاينة المقطع</button><button type="button" id="veExport" class="genbtn" style="flex:1;min-width:0">تصدير</button></div>' +
         '<div class="pbox"><b>الناتج</b><div id="veOut" class="hint">—</div></div>' +
         '<div id="veMsg" class="hint"></div>';
