@@ -58,7 +58,10 @@
       return acc;
     } catch (e) {
       if (out) out.textContent = '';
-      if (msg) msg.textContent = 'مش قادر أوصل لخدمة الذكاء دلوقتي — ' + window.arErr(e) + ' على النسخة المنشورة بيشتغل، ومحليًا محتاج السيرفر.';
+      // جملة «على النسخة المنشورة بيشتغل، ومحليًا محتاج السيرفر» اتشالت: كلام مطوّرين في وش المستخدم،
+      // وبيدّيه إحساس إن الأداة شغالة في مكان تاني. التفاصيل بتتكتب في الكونسول بس.
+      try { console.warn('[ai] request failed:', e); } catch (e2) {}
+      if (msg) msg.textContent = 'مش قادر أوصل لخدمة الذكاء دلوقتي — ' + window.arErr(e);
       return '';
     } finally { clearInterval(tick); }
   }
