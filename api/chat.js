@@ -247,11 +247,17 @@ export default async function handler(req, res) {
         // One shared common word is not a topic: a question with three or more terms needs a page to
         // match at least two of them, so "مين رئيس مصر الحالي؟" stops pulling "النادي الأهلي (مصر)".
         const need = terms.length >= 3 ? 2 : 1;
+        // كلمة عامة زي «version» أو «إصدار» بتدعم المطابقة بس مابتعملهاش لوحدها: من غير كده
+        // «Linux kernel version history» بيبقى مصدر لسؤال عن إصدار Node.js.
+        const GENERIC = new Set(['version', 'versions', 'release', 'releases', 'update', 'updates', 'latest', 'newest',
+          'history', 'news', 'اصدار', 'إصدار', 'نسخه', 'نسخة', 'تحديث', 'اخبار', 'أخبار', 'تاريخ']);
         const strong = hits.filter(h => {
           // `if (h.src === 'rss') return true;` كان بيسيب أي خبر يعدّي بلا أي صلة — ده اللي كان
           // بيرجّع أخبار الذكاء الاصطناعي كمصدر لسؤال عن Node.js. الخبر بيتعامل زي أي مصدر تاني.
           const key = topicKey(h.title);
-          return terms.filter(w => key.includes(w)).length >= need;
+          const got = terms.filter(w => key.includes(w));
+          if (got.length < need) return false;
+          return got.some(w => !GENERIC.has(w));
         });
         hits = strong;
         if (!hits.length) {
