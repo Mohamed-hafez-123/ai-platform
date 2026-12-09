@@ -37,7 +37,11 @@ const COMMON_WORDS = new Set(['هي', 'هو', 'في', 'من', 'على', 'عن', 
   'مدينة', 'مدينه', 'دولة', 'دوله', 'عاصمة', 'عاصمه', 'رسمية', 'رسميه', 'واحدة', 'واحده', 'كبيرة', 'كبيره',
   'the', 'and', 'for', 'with', 'from', 'that', 'this', 'was', 'are', 'its', 'his', 'her', 'their', 'city',
   'capital', 'official', 'country', 'according', 'also', 'have', 'has', 'been', 'which', 'about']);
-function pruneWeakCites(text, srcs) {
+const bare = (w) => String(w || '').replace(/^و/, '').replace(/^ال/, '').replace(/^لل/, '');
+function pruneWeakCites(text, srcs, qText) {
+  // كلمات السؤال نفسها مش دليل على إن المصدر بيدعم الجملة: مقال عن «سفارة أستراليا» بيتشارك
+  // «أستراليا» مع أي سؤال عن أستراليا. الدعم لازم يجي بكلمة من برّه السؤال.
+  const qWords = new Set(cw(qText || '').map(bare));
   if (!srcs || !srcs.length) return String(text || '');
   // التقسيم على «نقطة + مسافة»: النقطة اللي جوّه Node.js مش نهاية جملة.
   return String(text).split(/(?<=[.!?\u061f])\s+/).map(function (sent) {
@@ -47,13 +51,20 @@ function pruneWeakCites(text, srcs) {
       // كلمة واحدة مشتركة مش دليل: «عاصمة أستراليا هي مدينة كانبيرا» ومقال عن «سفارة أستراليا في
       // واشنطن» بيتشاركوا كلمة «أستراليا» بس، والاستشهاد كان بيعدّي فيبان مصدرًا للإجابة وهو مش
       // عنها. الجملة الطويلة بقت محتاجة كلمتين مميزتين على الأقل، والكلمات العامة مش محسوبة.
-      const NEED = sw.length >= 4 ? 2 : 1;
+      // عدد الكلمات بيتحسب من كلمات المعنى بس: «هي» و«في» مش دليل على حاجة.
+      const swContent = sw.map(bare).filter(function (w) { return w.length >= 3 && !COMMON_WORDS.has(w); });
+      const NEED = swContent.length >= 3 ? 2 : 1;
       const keep = String(nums).split(/[,\u060c]/).map(function (n) { return parseInt(n.trim(), 10); }).filter(function (n) {
         const src = srcs[n - 1];
         if (!src) return false;
-        const set = new Set(cw((src.title || '') + ' ' + (src.snippet || '')));
-        const shared = sw.filter(function (w) { return set.has(w) && w.length >= 3 && !COMMON_WORDS.has(w); });
-        return shared.length >= NEED;
+        // «وكانبيرا» و«العاصمة» مش نفس «كانبيرا» و«عاصمة» لو قارنّا الحروف زي ما هي، فالتطبيع
+        // (شيل و/ال من الأول) شرط لأي مقارنة كلمات عربية.
+        const set = new Set(cw((src.title || '') + ' ' + (src.snippet || '')).map(bare));
+        const shared = sw.map(bare).filter(function (w) { return w.length >= 3 && set.has(w) && !COMMON_WORDS.has(w); });
+        if (shared.length < NEED) return false;
+        // لازم كلمة دعم واحدة على الأقل من برّه كلمات السؤال، وإلا المصدر مالوش إضافة على السؤال.
+        if (qWords.size && !shared.some(function (w) { return !qWords.has(w); })) return false;
+        return true;
       });
       return keep.length ? '[' + keep.join(', ') + ']' : '';
     });
@@ -664,7 +675,7 @@ export default async function handler(req, res) {
     // sources = what the answer cited; sourcesAll = what the search verified. A small model forgets
     // to cite often, and then a user who asked for sources saw an empty panel.
     if (full) {
-      const fixed = markTruncated(pruneWeakCites(shown, sources));
+      const fixed = markTruncated(pruneWeakCites(shown, sources, searchAsk));
       if (fixed && fixed !== shown) { w({ t: 'r' }); w({ t: 'd', v: fixed }); shown = fixed; }
       citedNow = citedIdx(shown);
       w({ t: 'end', sources: panelSources().map(({ extract, ...r }) => r), sourcesAll: sources.map(({ extract, ...r }) => r) });
@@ -678,7 +689,7 @@ export default async function handler(req, res) {
   const maxCite = sources.length;
   // Handles grouped citations like [1, 3, 4] too: a single-number regex let those through unchecked.
   // let مش const: safe بيتعاد إسناده تحت في فرعي «مفيش إنترنت» والرد الاعتذاري — const كان بيرمي TypeError
-  let safe = markTruncated(pruneWeakCites(dropSourceBlock(cleanAnswer(stripCites(String(reply), maxCite))), sources));
+  let safe = markTruncated(pruneWeakCites(dropSourceBlock(cleanAnswer(stripCites(String(reply), maxCite))), sources, searchAsk));
   // رقم قديم متزيّن باستشهاد = المصدر اللي جنبه بيقول عكسه. بيتشال قبل أي حاجة تانية.
   safe = guardLatest(safe, hits);
   // تعليمة مكتوبة للموديل مالهاش لازمة في وشّ الشخص.
@@ -713,7 +724,7 @@ export default async function handler(req, res) {
   if (!hasSubstance(safe)) {
     try {
       const fix = await ask([...msgs, { role: 'system', content: 'الرد اللي فات طلع فاضي أو مجرد عناوين. اكتب دلوقتي إجابة كاملة من سطرين على الأقل من الأدلة اللي عندك، أو قول بصراحة إن البحث مجابش إجابة قابلة للاستخدام.' }], hasImage, trace, { route: 'research' });
-      const fixed = stripMeta(guardLatest(pruneWeakCites(dropSourceBlock(cleanAnswer(stripCites(String(fix || ''), maxCite))), sources), hits));
+      const fixed = stripMeta(guardLatest(pruneWeakCites(dropSourceBlock(cleanAnswer(stripCites(String(fix || ''), maxCite))), sources, searchAsk), hits));
       if (hasSubstance(fixed)) { safe = fixed; try { trace.push('repaired'); } catch (e) {} }
     } catch (e) { try { trace.push('repair-fail'); } catch (e2) {} }
   }
