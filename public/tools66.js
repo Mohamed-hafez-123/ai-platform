@@ -122,17 +122,34 @@
     let s = esc(src);
     const SYM = { '\\alpha': 'α', '\\beta': 'β', '\\gamma': 'γ', '\\delta': 'δ', '\\pi': 'π', '\\theta': 'θ', '\\lambda': 'λ', '\\mu': 'μ', '\\sigma': 'σ', '\\omega': 'ω', '\\times': '×', '\\div': '÷', '\\pm': '±', '\\le': '≤', '\\ge': '≥', '\\neq': '≠', '\\approx': '≈', '\\infty': '∞', '\\sum': 'Σ', '\\int': '∫', '\\partial': '∂', '\\to': '→', '\\cdot': '·' };
     Object.keys(SYM).forEach(function (k) { s = s.split(k).join(SYM[k]); });
-    for (let i = 0; i < 6; i++) {
-      const before = s;
-      s = s.replace(/\\frac\{([^{}]*)\}\{([^{}]*)\}/g, function (m, a, b) {
-        return '<span style="display:inline-flex;flex-direction:column;vertical-align:middle;text-align:center;margin:0 2px"><span style="border-bottom:1px solid currentColor;padding:0 4px">' + a + '</span><span style="padding:0 4px">' + b + '</span></span>';
-      });
-      if (s === before) break;
+    // الكسور: لازم نتّبع الأقواس المتداخلة. القاعدة القديمة كانت بتقف عند أول قوس، فمعادلة
+    // الدرجة التانية (بسطها فيه \sqrt{...}) ماكانتش بتترسم خالص وتفضل LaTeX خام تحت «المعاينة».
+    const group = function (str, i) {
+      if (str[i] !== '{') return null;
+      let d = 0;
+      for (let k = i; k < str.length; k++) {
+        if (str[k] === '{') d++;
+        else if (str[k] === '}') { d--; if (!d) return { body: str.slice(i + 1, k), end: k }; }
+      }
+      return null;
+    };
+    for (let guard = 0; guard < 50; guard++) {
+      let pos = s.lastIndexOf('\\frac'), hit = null;
+      while (pos >= 0 && !hit) {
+        const a = group(s, pos + 5);
+        if (a) { const b = group(s, a.end + 1); if (b) hit = { pos: pos, a: a, b: b }; }
+        pos = pos > 0 ? s.lastIndexOf('\\frac', pos - 1) : -1;
+      }
+      if (!hit) break;
+      s = s.slice(0, hit.pos) + '<span style="display:inline-flex;flex-direction:column;vertical-align:middle;text-align:center;margin:0 2px"><span style="border-bottom:1px solid currentColor;padding:0 4px">' + hit.a.body + '</span><span style="padding:0 4px">' + hit.b.body + '</span></span>' + s.slice(hit.b.end + 1);
     }
     s = s.replace(/\\sqrt\{([^{}]*)\}/g, '√($1)');
-    s = s.replace(/\^\{([^{}]*)\}/g, '<sup>$1</sup>').replace(/\^(\w)/g, '<sup>$1</sup>');
-    s = s.replace(/_\{([^{}]*)\}/g, '<sub>$1</sub>').replace(/_(\w)/g, '<sub>$1</sub>');
+    s = s.replace(/\^(\{[^{}]*\}|[A-Za-z0-9])/g, function (m, a) { return '<sup>' + (a.charAt(0) === '{' ? a.slice(1, -1) : a) + '</sup>'; });
+    s = s.replace(/_(\{[^{}]*\}|[A-Za-z0-9])/g, function (m, a) { return '<sub>' + (a.charAt(0) === '{' ? a.slice(1, -1) : a) + '</sub>'; });
     s = s.replace(/\\left|\\right/g, '').replace(/\\\\/g, '<br>');
+    // لو فضل أي أمر LaTeX أو قوس مفتوح، الرسمة ناقصة: بنقول كده بصراحة بدل ما نعرض الكود الخام
+    // تحت عنوان «المعاينة» — معاينة بتعرض المصدر بتكدب على اللي بيقراها.
+    if (/\\[A-Za-z]+|[{}]/.test(s)) return null;
     return s;
   }
 
@@ -155,7 +172,13 @@
     bind: function () {
       const inp = $('#eqIn');
       if (!inp) return;
-      const paint = function () { const o = $('#eqOut'); if (o) o.innerHTML = renderMath(inp.value); };
+      const paint = function () {
+        const o = $('#eqOut'); if (!o) return;
+        const html = renderMath(inp.value);
+        o.innerHTML = html === null
+          ? '<div class="hint" style="font-size:13.5px;line-height:1.7">الصيغة دي فيها حاجة الأداة مش قادرة ترسمها. جرّب صيغة أبسط، أو اضغط «انسخ LaTeX» وكمّلها في محرر تاني.</div>'
+          : html;
+      };
       inp.oninput = paint;
       paint();
       document.querySelectorAll('[data-t]').forEach(function (b) {
@@ -165,7 +188,9 @@
       if (cp) cp.onclick = async function () { say('#eqMsg', (await copy(inp.value)) ? 'اتنسخت صيغة LaTeX.' : 'مش قادر أنسخ.'); };
       const png = $('#eqPng');
       if (png) png.onclick = function () {
-        const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="600" height="120"><foreignObject width="600" height="120"><div xmlns="http://www.w3.org/1999/xhtml" style="font:22px system-ui;direction:ltr;padding:16px">' + renderMath(inp.value) + '</div></foreignObject></svg>';
+        const math = renderMath(inp.value);
+        if (math === null) { say('#eqMsg', 'مش قادر أرسم الصيغة دي كصورة. جرّب صيغة أبسط.'); return; }
+        const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="600" height="120"><foreignObject width="600" height="120"><div xmlns="http://www.w3.org/1999/xhtml" style="font:22px system-ui;direction:ltr;padding:16px">' + math + '</div></foreignObject></svg>';
         const a = document.createElement('a');
         a.href = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' }));
         a.download = 'equation.svg';
