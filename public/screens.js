@@ -7,6 +7,12 @@
   const back = '<button type="button" class="icon vback" aria-label="رجوع"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>';
   // مجموعة أيقونات SVG صغيرة للشاشات دي: الإيموجي الملوّن كان بيطلع مربع فاضي على أجهزة كتير.
   const IC = {
+    search: '<circle cx="11" cy="11" r="6.5"/><path d="m20 20-3.8-3.8"/>',
+    film: '<rect x="3.5" y="5.5" width="17" height="13" rx="2.5"/><path d="M8 5.5v13M16 5.5v13"/>',
+    download: '<path d="M12 4v11"/><path d="m7.5 11 4.5 4.5L16.5 11"/><path d="M5 20h14"/>',
+    upload: '<path d="M12 20V9"/><path d="m7.5 13 4.5-4.5L16.5 13"/><path d="M5 4h14"/>',
+    stop: '<rect x="6.5" y="6.5" width="11" height="11" rx="1.5" fill="currentColor" stroke="none"/>',
+    clipboard: '<rect x="6" y="4.5" width="12" height="16" rx="2"/><path d="M9.5 4.5V3h5v1.5"/><path d="M9 10h6M9 14h6"/>',
     grid: '<rect x="3.5" y="3.5" width="7" height="7" rx="1.6"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.6"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.6"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.6"/>',
     sparkle: '<path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/>',
     folder: '<path d="M3 7.5A2.5 2.5 0 0 1 5.5 5h3.2c.6 0 1.2.2 1.6.6L12 7h6.5A2.5 2.5 0 0 1 21 9.5v7A2.5 2.5 0 0 1 18.5 19h-13A2.5 2.5 0 0 1 3 16.5z"/>',
@@ -140,14 +146,14 @@
     '<div class="pbox"><b>افحص صفحة</b>'
     + '<div class="hint">بيفحص صفحة واحدة من برّه: الحالة، السرعة، العنوان، الموبايل، الصور من غير alt.</div>'
     + '<input id="scurl" autocapitalize="off" autocomplete="off" spellcheck="false" placeholder="example.com">'
-    + '<button type="button" id="scgo" class="genbtn">🔎 افحص الصفحة</button>'
+    + '<button type="button" id="scgo" class="genbtn">' + ico('search') + ' افحص الصفحة</button>'
     + '<div id="scmsg" class="hint"></div></div>' +
     '<div class="sty-h" id="sec-slides">استوديو العروض</div>' +
     '<div class="pbox"><b>اعمل عرض</b>'
     + '<div class="hint">سطر عنوان، وبعده السطور. أي سطر بينتهي بنقطتين (:) يبدأ شريحة جديدة.</div>'
     + '<input id="sltitle" autocapitalize="off" autocomplete="off" spellcheck="false" placeholder="عنوان العرض">'
     + '<textarea id="sllines" rows="4" spellcheck="false" placeholder="مقدمة:\nمشروع بيبيع كتب\nليه احنا:\nسعر أقل"></textarea>'
-    + '<button type="button" id="slgo" class="genbtn">🎬 اعمل العرض</button>'
+    + '<button type="button" id="slgo" class="genbtn">' + ico('film') + ' اعمل العرض</button>'
     + '<div id="slmsg" class="hint"></div></div>' +
     '<div class="sty-h" id="sec-brand">استوديو الهوية</div>' +
     '<div class="pbox"><b>هوية المشروع</b>'
@@ -171,47 +177,47 @@
     '<div class="pbox"><b>جداول المشروع</b>'
     + '<div class="hint">كل سطر جدول بالشكل: الاسم: عمود نوع, عمود نوع — مثال: notes: id uuid pk, title text, created_at timestamptz</div>'
     + '<textarea id="dbschema" rows="4" spellcheck="false" autocapitalize="off" autocomplete="off" placeholder="notes: id uuid pk, title text"></textarea>'
-    + '<div class="filerow"><button type="button" id="dbsave" class="genbtn">🗄 احفظ واعمل SQL</button><button type="button" id="dbget" class="ghost">📥 هات المحفوظ</button></div>'
+    + '<div class="filerow"><button type="button" id="dbsave" class="genbtn">' + ico('folder') + ' احفظ واعمل SQL</button><button type="button" id="dbget" class="ghost">' + ico('download') + ' هات المحفوظ</button></div>'
     + '<div id="dbmsg" class="hint"></div></div>' +
     '<div id="dbTablesBox" class="facts" hidden></div>' +
     '<div id="dbRowsBox" class="facts" hidden></div>' +
     '<div class="pbox" id="dbAddBox" hidden><b id="dbAddTitle">صف جديد</b><div id="dbAddFields"></div>' +
-    '<button type="button" id="dbAddGo" class="genbtn">➕ احفظ الصف</button><div id="dbAddMsg" class="hint"></div></div>' +
-    '<div class="filerow"><button type="button" id="pdest" class="ghost">📐 تقدير الحجم</button></div>' +
+    '<button type="button" id="dbAddGo" class="genbtn">+ احفظ الصف</button><div id="dbAddMsg" class="hint"></div></div>' +
+    '<div class="filerow"><button type="button" id="pdest" class="ghost">' + ico('grid') + ' تقدير الحجم</button></div>' +
     '<div id="pdestBox" class="facts" hidden></div>' +
     '<div class="sty-h">الربط بـGitHub</div>' +
     '<div class="pbox"><b>ارفع المشروع على GitHub</b>'
     + '<input id="ghrepo" autocapitalize="off" autocomplete="off" spellcheck="false" placeholder="owner/repo">'
     + '<input id="ghtok" type="password" autocapitalize="off" autocomplete="off" spellcheck="false" placeholder="GitHub token (بيتطلب كل مرة ومش بيتخزن)">'
     + '<div id="ghmsg" class="hint"></div>'
-    + '<button type="button" id="ghgo" class="genbtn">⬆️ ارفع المشروع</button></div>' +
+    + '<button type="button" id="ghgo" class="genbtn">' + ico('upload') + ' ارفع المشروع</button></div>' +
     '<div class="sty-h">التحكم في البناء</div>' +
-    '<div class="filerow"><button type="button" id="pdpause" class="ghost">⏸ إيقاف مؤقت</button><button type="button" id="pdstop" class="ghost">⏹ إيقاف نهائي</button></div>' +
+    '<div class="filerow"><button type="button" id="pdpause" class="ghost">⏸ إيقاف مؤقت</button><button type="button" id="pdstop" class="ghost">' + ico('stop') + ' إيقاف نهائي</button></div>' +
     '<div id="pdctlMsg" class="hint"></div>' +
     '<div class="sty-h">مراجعة التصميم</div>' +
-    '<div class="filerow"><button type="button" id="pdrev" class="ghost">🔍 راجع التصميم</button><button type="button" id="pdrevfix" class="ghost" hidden>🛠 طبّق التعديل</button></div>' +
+    '<div class="filerow"><button type="button" id="pdrev" class="ghost">' + ico('search') + ' راجع التصميم</button><button type="button" id="pdrevfix" class="ghost" hidden>' + ico('gear') + ' طبّق التعديل</button></div>' +
     '<div id="pdrevBox" class="facts" hidden></div>' +
     '<div id="pdrevMsg" class="hint"></div>' +
     '<div class="sty-h">مكوّنات تفاعلية</div>' +
-    '<div class="filerow"><button type="button" id="pdcomp" class="ghost">🧩 اكتب المكوّنات في المشروع</button></div>' +
+    '<div class="filerow"><button type="button" id="pdcomp" class="ghost">' + ico('grid') + ' اكتب المكوّنات في المشروع</button></div>' +
     '<div id="pdcompBox" class="facts" hidden></div>' +
     '<div id="pdcompMsg" class="hint"></div>' +
     '<div class="sty-h">تصميم الواجهة</div>' +
     '<div class="filerow" id="pdstyleRow"><button type="button" class="ghost" data-style="modern">حديث</button><button type="button" class="ghost" data-style="minimal">بسيط</button><button type="button" class="ghost" data-style="classic">كلاسيكي</button><button type="button" class="ghost" data-style="bold">جرافيك</button></div>' +
-    '<div class="filerow"><input id="pdaccent" value="#7c5cff" autocapitalize="off" spellcheck="false" style="max-width:120px" aria-label="اللون الأساسي"><button type="button" id="pddesign" class="genbtn">🎨 ولّد التصميم</button></div>' +
+    '<div class="filerow"><input id="pdaccent" value="#7c5cff" autocapitalize="off" spellcheck="false" style="max-width:120px" aria-label="اللون الأساسي"><button type="button" id="pddesign" class="genbtn"> ولّد التصميم</button></div>' +
     '<div id="pddesignBox" class="facts" hidden></div>' +
     '<div id="pddesignMsg" class="hint"></div>' +
     '<div class="sty-h">معمارية المشروع</div>' +
-    '<div class="filerow"><button type="button" id="pdarch" class="ghost">🏗 اعرض المعمارية</button></div>' +
+    '<div class="filerow"><button type="button" id="pdarch" class="ghost">' + ico('clipboard') + ' اعرض المعمارية</button></div>' +
     '<div id="pdarchBox" class="facts" hidden></div>' +
     '<div id="pdarchMsg" class="hint"></div>' +
     '<div class="sty-h">النسخ المحفوظة</div>' +
-    '<div class="filerow"><button type="button" id="pdver" class="ghost">💾 احفظ نسخة</button></div>' +
+    '<div class="filerow"><button type="button" id="pdver" class="ghost"> احفظ نسخة</button></div>' +
     '<div id="pdverList" class="facts"><div>مفيش نسخ محفوظة بعد.</div></div>' +
     '<div id="pdverMsg" class="hint"></div>' +
     '</div></section>');
   // Project board: progress, tasks and a real activity log, all from one server call.
-  const board = mk('<section id="pbScr" class="view" hidden><div class="vhead">' + back + '<b id="pbt">لوحة المشروع</b><span class="vic">📊</span></div><div class="vbody">' +
+  const board = mk('<section id="pbScr" class="view" hidden><div class="vhead">' + back + '<b id="pbt">لوحة المشروع</b><span class="vic">' + ico('chart') + '</span></div><div class="vbody">' +
     '<div id="pbstat" class="facts"><div>بجيب بيانات المشروع...</div></div>' +
     '<div class="sty-h" id="pbtasksH">المهام</div><div id="pbtasks" class="facts"><div>مفيش مهام بعد.</div></div>' +
     '<div class="sty-h" id="pbactH">النشاط</div><div id="pbact" class="facts"><div>مفيش نشاط بعد.</div></div>' +
