@@ -509,8 +509,10 @@
       res = v * set[from] / set[to];
     }
     out.hidden = false;
+    // الحرارة مش ليها معامل ثابت (نقطة البداية مختلفة)، فسطر «١ وحدة = كام» مش صحيح ليها ومش بيتعرض.
     out.innerHTML = '<div><b>' + fmt(v) + ' ' + esc(from) + ' = ' + fmt(res, 6) + ' ' + esc(to) + '</b></div>' +
-      '<div class="hint">' + esc(cat) + ' · 1 ' + esc(from) + ' = ' + fmt((cat === 'حرارة' ? null : set[from] / set[to]), 6) + (cat === 'حرارة' ? '' : ' ' + esc(to)) + '</div>';
+      (cat === 'حرارة' ? '<div class="hint">' + esc(cat) + ' · التحويل عن طريق الكلفن</div>'
+        : '<div class="hint">' + esc(cat) + ' · 1 ' + esc(from) + ' = ' + fmt(set[from] / set[to], 6) + ' ' + esc(to) + '</div>');
     say('#unMsg', '');
   }
   reg('units', 'محوّل الوحدات', '📐', {
