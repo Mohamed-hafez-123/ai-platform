@@ -134,8 +134,8 @@
 
   reg('dates', 'حساب التواريخ', '📅', {
     body: function () {
-      return '<div class="pbox"><b>من تاريخ</b><input id="dtA" type="date"></div>' +
-        '<div class="pbox"><b>إلى تاريخ</b><input id="dtB" type="date"></div>' +
+      return '<div class="pbox"><b>من تاريخ</b><input id="dtA" type="date" lang="ar-EG"></div>' +
+        '<div class="pbox"><b>إلى تاريخ</b><input id="dtB" type="date" lang="ar-EG"></div>' +
         '<div class="filerow"><button type="button" id="dtGo" class="genbtn">احسب الفرق</button></div>' +
         '<div class="facts" id="dtOut" hidden></div><div id="dtMsg" class="hint"></div>';
     },
@@ -161,7 +161,8 @@
         const out = $('#dtOut');
         if (out) {
           out.hidden = false;
-          out.innerHTML = '<div><b>' + Math.abs(days) + ' يوم</b> (' + (days >= 0 ? 'بعد' : 'قبل') + ')</div>' +
+          out.innerHTML = '<div>' + dmy(d1) + ' ← ' + dmy(d2) + '</div>' +
+          '<div><b>' + Math.abs(days) + ' يوم</b> (' + (days >= 0 ? 'بعد' : 'قبل') + ')</div>' +
             '<div>' + (Math.abs(days) / 7).toFixed(1) + ' أسبوع · ' + (Math.abs(days) / 30.44).toFixed(1) + ' شهر</div>' +
             '<div>أيام عمل (بدون جمعة وسبت): ' + work + '</div>';
         }
@@ -172,7 +173,7 @@
 
   reg('hijri', 'التاريخ الهجري', '🌙', {
     body: function () {
-      return '<div class="pbox"><b>تاريخ ميلادي</b><input id="hjIn" type="date"></div>' +
+      return '<div class="pbox"><b>تاريخ ميلادي</b><input id="hjIn" type="date" lang="ar-EG"></div>' +
         '<div class="filerow"><button type="button" id="hjGo" class="genbtn">حوّل للهجري</button></div>' +
         '<div class="facts" id="hjOut" hidden></div><div id="hjMsg" class="hint"></div>' +
         '<div class="hint">التحويل بيستخدم تقويم أم القرى اللي في المتصفح، وممكن يفرق يوم عن التقويم المحلي.</div>';
@@ -188,7 +189,7 @@
           const h = new Intl.DateTimeFormat('ar-SA-u-ca-islamic-umalqura', { dateStyle: 'full' }).format(d);
           const g = new Intl.DateTimeFormat('ar-EG', { dateStyle: 'full' }).format(d);
           const out = $('#hjOut');
-          if (out) { out.hidden = false; out.innerHTML = '<div><b>' + esc(h) + '</b></div><div class="hint">' + esc(g) + '</div>'; }
+          if (out) { out.hidden = false; out.innerHTML = '<div><b>' + esc(h) + '</b></div><div class="hint">' + esc(g) + '</div>' + (window.dmy ? '<div class="hint">الميلادي: ' + esc(window.dmy(v)) + '</div>' : ''); }
           say('#hjMsg', '');
         } catch (e) { say('#hjMsg', 'المتصفح ده مش بيدعم التقويم الهجري.'); }
       };

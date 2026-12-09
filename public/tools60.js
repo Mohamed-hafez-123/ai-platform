@@ -27,11 +27,21 @@
   const ar2en = (s) => String(s).replace(/[\u0660-\u0669]/g, (d) => String(d.charCodeAt(0) - 0x0660)).replace(/[\u06F0-\u06F9]/g, (d) => String(d.charCodeAt(0) - 0x06F0));
   // خانة فاضية كانت بترجع صفر (Number('') = 0)، فالحاسبة كانت تطبع «0% من 0 = 0» كأنها نتيجة.
   const num = (v) => { const t = ar2en(v).replace(/[٫٬]/g, (c) => c === '٬' ? '' : '.').replace(/,/g, '').trim(); if (t === '') return null; const n = Number(t); return isFinite(n) ? n : null; };
+  // تنسيق واحد لكل الأرقام في التطبيق: فاصلة للآلاف ونقطة للعشري (4,707.35). قبل كده كان
+  // في أدوات بتطبع 112.976,33 جنب 4,707.35 على نفس الشاشة، والشكل بيبان غير مكتمل.
   const fmt = (n, d) => {
     if (!isFinite(n)) return '—';
-    const r = Math.round(n * Math.pow(10, d == null ? 4 : d)) / Math.pow(10, d == null ? 4 : d);
-    return String(r).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+    const dd = d == null ? 4 : d;
+    return Number(n).toLocaleString('en-US', { maximumFractionDigits: dd });
   };
+  // التاريخ بنفس الصيغة في كل شاشة: يوم/شهر/سنة (09/12/2026)، مش صيغة المتصفح.
+  const dmy = (v) => {
+    const d = (v instanceof Date) ? v : new Date(String(v || '') + 'T00:00:00');
+    if (isNaN(d.getTime())) return '';
+    const p2 = (x) => (x < 10 ? '0' : '') + x;
+    return p2(d.getDate()) + '/' + p2(d.getMonth() + 1) + '/' + d.getFullYear();
+  };
+  window.dmy = dmy;
   // عرض الرقم على الشاشة: 12 رقم معنوي على الأكثر وشيل الأصفار الزيادة،
   // عشان sin 30 تطلع 0.5 مش 0.49999999999999994. الحساب جوه بيفضل بدقته الكاملة.
   const disp = (n) => {
@@ -374,7 +384,7 @@
   // ---- 6) حاسبة العمر ------------------------------------------------------------------------
   reg('age', 'حاسبة العمر', '🎂', {
     body: function () {
-      return '<div class="pbox"><b>تاريخ الميلاد</b><input id="agD" type="date"></div>' +
+      return '<div class="pbox"><b>تاريخ الميلاد</b><input id="agD" type="date" lang="ar-EG"></div>' +
         '<div class="filerow"><button type="button" id="agGo" class="genbtn">احسب</button></div>' +
         '<div id="agMsg" class="hint"></div><div class="facts" id="agOut" hidden></div>';
     },
@@ -405,6 +415,7 @@
         if (out) {
           out.hidden = false;
           out.innerHTML = '<div><b>' + y + ' سنة و ' + m + ' شهر و ' + d + ' يوم</b></div>' +
+            '<div>تاريخ الميلاد: ' + dmy(b) + '</div>' +
             '<div>يعني ' + fmt(days) + ' يوم</div>' +
             '<div>عيد الميلاد الجاي بعد ' + left + ' يوم</div>';
         }
