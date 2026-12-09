@@ -137,8 +137,12 @@
         '.cltop .sp{flex:1}' +
         '.clic{width:42px;height:42px;border:0;background:none;color:#d4d4d4;display:grid;place-items:center;border-radius:50%;padding:0}' +
         '.clic:active{background:#191919}' +
-        '.cldisp{flex:1;display:flex;align-items:flex-end;justify-content:flex-end;font-size:60px;font-weight:300;overflow:hidden;padding:0 6px 10px;white-space:nowrap;direction:ltr;unicode-bidi:isolate;min-height:0}' +
-        '.cldisp.small{font-size:34px}' +
+        // flex:1 مع min-height:0 كان بيخلّي الشاشة تنضغط ل١٠ بكسل لما الصفوف تاخد المساحة كلها،
+        // فالطالب يدوس 17×23 ومايشوفش أي رقم. الشاشة بقت عنصر بارتفاع حقيقي: سطر للتعبير وسطر للنتيجة.
+        '.cldisp{flex:0 0 auto;min-height:104px;display:flex;flex-direction:column;align-items:flex-end;justify-content:flex-end;gap:2px;overflow:hidden;padding:6px 6px 10px;direction:ltr;unicode-bidi:isolate}' +
+        '.cldisp .expr{font-size:15px;color:#9aa0a6;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-height:18px;font-weight:400}' +
+        '.cldisp .val{font-size:56px;font-weight:300;line-height:1.15;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}' +
+        '.cldisp.small .val{font-size:34px}' +
         '.clrow{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:10px;flex:none}' +
         '.clk{border:0;background:#1f1f1f;color:#fff;border-radius:50%;aspect-ratio:1;font-size:25px;font-weight:500;display:grid;place-items:center;padding:0;direction:ltr;unicode-bidi:isolate;line-height:1}' +
         '.clk:active{filter:brightness(1.45)}' +
@@ -176,7 +180,7 @@
             '<button type="button" class="clic" id="clUnits" aria-label="محوّل الوحدات">' + ic.ruler + '</button>' +
             '<button type="button" class="clic" id="clPadBtn" aria-label="الدوال العلمية">' + ic.padOff + '</button>' +
           '</div>' +
-          '<div class="cldisp" id="clOut">0</div>' +
+          '<div class="cldisp" id="clOut"><div class="expr" id="clExpr"></div><div class="val" id="clVal">0</div></div>' +
           row(K('mode', '⟳') + K('mode', 'Rad') + K('sqrt(', '√') + K('abs(', '|x|'), true) +
           row(K('sin(', 'sin') + K('cos(', 'cos') + K('tan(', 'tan') + K('pi', 'π'), true) +
           row(K('ln(', 'ln') + K('log(', 'log') + K('inv', '1/x') + K('e', 'e'), true) +
@@ -190,7 +194,7 @@
         '</div>';
     },
     bind: function () {
-      const app = $('#clApp'), scr = document.getElementById('toolScr'), out = $('#clOut');
+      const app = $('#clApp'), scr = document.getElementById('toolScr'), out = $('#clVal'), outExpr = $('#clExpr');
       if (!app || !out) return;
       if (scr) scr.classList.add('clfull');
       const back = $('#clBack'); if (back) back.onclick = function () { const b = document.getElementById('tBack'); if (b) b.click(); };
@@ -200,7 +204,10 @@
       const paint = function (v) {
         const t = String(v == null ? '' : v);
         out.textContent = t || '0';
-        out.classList.toggle('small', t.length > 11);
+        // السطر الصغير فوق بيعرض العملية اللي اتكتبت، عشان الطالب يشوف «17×23» قبل وبعد النتيجة.
+        if (outExpr) outExpr.textContent = (expr && expr !== t) ? expr : '';
+        const box = out.parentElement;
+        if (box) box.classList.toggle('small', t.length > 11);
       };
       const hist = function () { try { return JSON.parse(localStorage.getItem('calcHist') || '[]'); } catch (e) { return []; } };
       const push = function (e, r) {
