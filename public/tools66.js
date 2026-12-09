@@ -295,43 +295,62 @@
         const n = Math.max(1, Math.min(10, parseInt(val('#qzN'), 10) || 5));
         if (topic.length < 3) { say('#qzGenMsg', 'اكتب الموضوع الأول (٣ حروف على الأقل).'); return; }
         gen.disabled = true;
-        say('#qzGenMsg', 'بيولّد…');
+        const t0 = Date.now();
+        // «بيولّد…» ثابتة كانت بتقعد دقيقة كاملة من غير أي إشارة إن فيه حاجة بتحصل.
+        const tick = setInterval(function () { say('#qzGenMsg', 'بحضّر الأسئلة… ' + Math.round((Date.now() - t0) / 1000) + 'ث'); }, 1000);
+        say('#qzGenMsg', 'بحضّر الأسئلة… 0ث');
         try {
           const h = { 'Content-Type': 'application/json' };
           try { if (window.authHdr) Object.assign(h, await window.authHdr()); } catch (e) {}
-          const ask = 'اعمل ' + n + ' سؤال اختيار من متعدد (٤ اختيارات لكل سؤال، إجابة صح واحدة) عن الموضوع ده:\n' + topic.slice(0, 3000) +
-            '\n\nرجّع JSON بس من غير أي كلام تاني، بالشكل ده بالظبط:\n[{"q":"نص السؤال","opts":["اختيار 1","اختيار 2","اختيار 3","اختيار 4"],"k":0}]\n(k رقم الاختيار الصح من 0 لـ3)';
-          const r = await fetch('/api/chat', { method: 'POST', headers: h, body: JSON.stringify({ messages: [{ role: 'user', content: ask }] }) });
-          const ct = String(r.headers.get('content-type') || '');
-          let reply = '';
-          if (ct.indexOf('ndjson') >= 0) {
-            const rd = r.body.getReader(), dec = new TextDecoder();
-            let buf = '';
-            for (;;) {
-              const st = await rd.read(); if (st.done) break;
-              buf += dec.decode(st.value, { stream: true });
-              let i;
-              while ((i = buf.indexOf('\n')) >= 0) {
-                const line = buf.slice(0, i).trim(); buf = buf.slice(i + 1);
-                if (!line) continue;
-                let o = null;
-                try { o = JSON.parse(line); } catch (e) { continue; }
-                if (o && o.t === 'd' && o.v) reply += o.v;
-                if (o && o.t === 'error' && o.v) throw new Error(o.v);
+          const baseAsk = 'اعمل ' + n + ' سؤال اختيار من متعدد (٤ اختيارات لكل سؤال، إجابة صح واحدة) عن الموضوع ده:\n' + topic.slice(0, 3000) +
+            '\n\nرجّع JSON بس من غير أي كلام تاني، بالشكل ده بالظبط:\n[{"q":"نص السؤال","opts":["اختيار 1","اختيار 2","اختيار 3","اختيار 4"],"k":0}]\n(k رقم الاختيار الصح من 0 لـ3)' +
+            '\n\nكل الأسئلة والاختيارات بالعربي الفصيح. ممنوع أي كلمة إنجليزية إلا اسم علم أو صيغة رياضية.';
+          const arabic = /[\u0600-\u06FF]/.test(topic);
+          const hasLatin = function (list) {
+            if (!arabic) return false;
+            const latin = /[A-Za-z]{3,}/;
+            return list.some(function (q) { return latin.test(String(q.q || '')) || (q.opts || []).some(function (o) { return latin.test(String(o || '')); }); });
+          };
+          const askQuiz = async function (note) {
+            const r = await fetch('/api/chat', { method: 'POST', headers: h, body: JSON.stringify({ messages: [{ role: 'user', content: baseAsk + (note || '') }] }) });
+            const ct = String(r.headers.get('content-type') || '');
+            let reply = '';
+            if (ct.indexOf('ndjson') >= 0) {
+              const rd = r.body.getReader(), dec = new TextDecoder();
+              let buf = '';
+              for (;;) {
+                const st = await rd.read(); if (st.done) break;
+                buf += dec.decode(st.value, { stream: true });
+                let i;
+                while ((i = buf.indexOf('\n')) >= 0) {
+                  const line = buf.slice(0, i).trim(); buf = buf.slice(i + 1);
+                  if (!line) continue;
+                  let o = null;
+                  try { o = JSON.parse(line); } catch (e) { continue; }
+                  if (o && o.t === 'd' && o.v) reply += o.v;
+                  if (o && (o.t === 'error' || o.t === 'err') && o.v) throw new Error(o.v);
+                }
               }
+            } else {
+              const j = await r.json().catch(function () { return null; });
+              if (!r.ok || !j) throw new Error((j && (j.error || j.reply)) || ('HTTP ' + r.status));
+              reply = String(j.reply || j.text || '');
             }
-          } else {
-            const j = await r.json().catch(function () { return null; });
-            if (!r.ok || !j) throw new Error((j && (j.error || j.reply)) || ('HTTP ' + r.status));
-            reply = String(j.reply || j.text || '');
+            return qzParse(reply);
+          };
+          let got = await askQuiz('');
+          // سؤال عربي جواه كلمة إنجليزي عيب بيبان للطالب: بنعيد التوليد مرة واحدة بطلب أشد،
+          // ولو لسه فيه كلمة إنجليزية بنقولها بصراحة بدل ما نسلّمها كأنها سليمة.
+          if (got.length && hasLatin(got)) {
+            const again = await askQuiz('\n\nمهم: الأسئلة اللي فاتت كان فيها كلمات إنجليزية جوه جمل عربية. اكتب كل حاجة بالعربي، وأي مصطلح إنجليزي اكتبه بالعربي أو بين قوسين.');
+            if (again.length) got = again;
           }
-          const got = qzParse(reply);
           if (!got.length) { say('#qzGenMsg', 'الرد مكنش على شكل أسئلة — جرّب تاني أو اكتب الموضوع أوضح.'); return; }
           qs = qs.concat(got); qzSave(qs); paint();
-          say('#qzGenMsg', 'اتولد ' + got.length + ' سؤال واتضافوا تحت. دوس «تعديل» على أي سؤال لو عايز تغيّره.');
+          say('#qzGenMsg', 'اتولد ' + got.length + ' سؤال واتضافوا تحت. دوس «تعديل» على أي سؤال لو عايز تغيّره.' + (hasLatin(got) ? ' لاحظ: فيه سؤال فيه كلمة إنجليزي — دوس «تعديل» وغيّرها.' : ''));
         } catch (e) {
           say('#qzGenMsg', 'مش قادر أولّد دلوقتي — ' + (window.arErr ? window.arErr(e) : (e && e.message) || 'خطأ'));
-        } finally { gen.disabled = false; }
+        } finally { clearInterval(tick); gen.disabled = false; }
       };
       const wipe = $('#qzWipe');
       if (wipe) wipe.onclick = function () { qs = []; qzSave(qs); paint(); const r = $('#qzRun'); if (r) r.hidden = true; say('#qzMsg', 'اتمسحت كل الأسئلة.'); };

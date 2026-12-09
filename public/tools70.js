@@ -20,6 +20,13 @@
     const out = $(outSel), msg = $(msgSel);
     if (out) out.textContent = 'بيتكتب...';
     if (msg) msg.textContent = '';
+    // عدّاد وقت بدل كلمة ثابتة: الأدوات دي بتاخد من ٢٠ لـ٦٠ ثانية، وكلمة واحدة ساكنة بتبان كأنها واقفة.
+    let gotFirst = false;
+    const t0 = Date.now();
+    const tick = setInterval(function () {
+      if (gotFirst || !out) return;
+      out.textContent = 'بيتكتب… ' + Math.round((Date.now() - t0) / 1000) + 'ث';
+    }, 1000);
     try {
       const res = await fetch('/api/reply', {
         method: 'POST',
@@ -42,7 +49,7 @@
           if (!t) continue;
           try {
             const o = JSON.parse(t);
-            if (o.t === 'd' && o.v) { acc += o.v; if (out) out.textContent = acc; }
+            if (o.t === 'd' && o.v) { acc += o.v; gotFirst = true; if (out) out.textContent = acc; }
             if ((o.t === 'error' || o.t === 'err') && o.v && msg) msg.textContent = o.v;
           } catch (e) {}
         }
@@ -53,7 +60,7 @@
       if (out) out.textContent = '';
       if (msg) msg.textContent = 'مش قادر أوصل لخدمة الذكاء دلوقتي — ' + window.arErr(e) + ' على النسخة المنشورة بيشتغل، ومحليًا محتاج السيرفر.';
       return '';
-    }
+    } finally { clearInterval(tick); }
   }
 
 
