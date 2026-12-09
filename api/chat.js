@@ -3,7 +3,7 @@ import { ask, askStream, searchBetter, searchRich, BUSY_MSG, SYSTEM_PROMPT, rate
 import { searchPages } from './_search.js';
 import { stylePrompt } from './_style.js';
 import { exchangeRate } from './_fx.js';
-import { needsSearch, cleanAnswer, EMPTY_ANSWER, topicTerms, topicKey } from './_intent.js';
+import { needsSearch, wantsSources, cleanAnswer, EMPTY_ANSWER, topicTerms, topicKey } from './_intent.js';
 import { curriculumContext } from './_curr.js';
 import { kbSearch, kbIngest, englishTopic, newsSearch } from './_kb.js';
 
@@ -678,7 +678,7 @@ export default async function handler(req, res) {
       const fixed = markTruncated(pruneWeakCites(shown, sources, searchAsk));
       if (fixed && fixed !== shown) { w({ t: 'r' }); w({ t: 'd', v: fixed }); shown = fixed; }
       citedNow = citedIdx(shown);
-      w({ t: 'end', sources: panelSources().map(({ extract, ...r }) => r), sourcesAll: sources.map(({ extract, ...r }) => r) });
+      w({ t: 'end', sources: panelSources().map(({ extract, ...r }) => r), sourcesAll: sources.map(({ extract, ...r }) => r), wantsSources: wantsSources(lastQ) });
     }
     if (debug) w({ t: 'trace', v: trace });
     return res.end();
@@ -735,5 +735,5 @@ export default async function handler(req, res) {
   }
   citedNow = citedIdx(safe);
   if (debug) trace.push('src:' + sources.length + ':shown:' + shown.length + ':cited:' + citedNow.size);
-  res.json({ reply: safe.trim() ? safe : EMPTY_ANSWER, sources: shownOut.map(({ extract, ...r }) => r), sourcesAll: sources.map(({ extract, ...r }) => r), ...(debug ? { trace } : {}) });
+  res.json({ reply: safe.trim() ? safe : EMPTY_ANSWER, sources: shownOut.map(({ extract, ...r }) => r), sourcesAll: sources.map(({ extract, ...r }) => r), wantsSources: wantsSources(lastQ), ...(debug ? { trace } : {}) });
 }

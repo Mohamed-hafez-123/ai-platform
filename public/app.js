@@ -538,7 +538,7 @@ async function send(opts) {
       if (/^application\/json/.test(res.headers.get('content-type') || '')) {
         const r = await res.json();
         const answered = () => cur.msgs.some(x => x && x.answers === userMsg.id);
-        if (cur.req === reqId && !answered()) { const at = cur.msgs.indexOf(userMsg); cur.msgs.splice(at + 1, 0, { id: uid(), role: 'assistant', content: fixApology(r.reply || userFacing(r.error) || 'حصل خطأ، جرب تاني.', r.sources), sources: r.sources, checked: r.sourcesAll || [], searched: !!webOn, wantsSources: (!!webOn || wantsSourcesAsk(userMsg.content)), ts: Date.now(), answers: userMsg.id }); }
+        if (cur.req === reqId && !answered()) { const at = cur.msgs.indexOf(userMsg); cur.msgs.splice(at + 1, 0, { id: uid(), role: 'assistant', content: fixApology(r.reply || userFacing(r.error) || 'حصل خطأ، جرب تاني.', r.sources), sources: r.sources, checked: r.sourcesAll || [], searched: !!webOn, wantsSources: (typeof r.wantsSources === 'boolean' ? (r.wantsSources || !!webOn) : (!!webOn || wantsSourcesAsk(userMsg.content))), ts: Date.now(), answers: userMsg.id }); }
       } else {
         const rd = res.body.getReader(), dec = new TextDecoder(); let buf = '', err = '';
         // A reply for an older request must never touch this conversation any more.
@@ -559,7 +559,7 @@ async function send(opts) {
             let o; try { o = JSON.parse(line); } catch { continue; }
             if (o.t === 'd') { if (stale()) continue; m.content += o.v; paint(); }
             else if (o.t === 'r') { if (stale()) continue; m.content = ''; paint(); }   // the server is retrying: start the bubble clean
-            else if (o.t === 'end') { m.sources = o.sources || []; m.checked = o.sourcesAll || []; m.content = fixApology(m.content, m.sources); } else if (o.t === 'err') err = o.v;
+            else if (o.t === 'end') { m.sources = o.sources || []; m.checked = o.sourcesAll || []; if (typeof o.wantsSources === 'boolean') m.wantsSources = o.wantsSources || !!webOn; m.content = fixApology(m.content, m.sources); } else if (o.t === 'err') err = o.v;
           }
         }
         m.searched = !!webOn;
