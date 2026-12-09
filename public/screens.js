@@ -274,6 +274,12 @@
   };
 
   const views = { hub, img, lib, proj, projDet, pb: board, all: allScr };
+  // شاشة «مشاريعي» بترسم مرة واحدة عند الفتح، فلو الطالب سجّل الدخول وهو واقف عليها كانت تفضل
+  // شايفة «مشاريعك هتظهر هنا بعد ما تسجّل دخولك» والاسم في القايمة الجانبية يقول مسجّل — أول
+  // انطباع إن مشاريعه ضاعت. بقت بتترسم تاني أول ما حالة الدخول تتغير.
+  window.addEventListener('instinct:auth', function () {
+    try { if (!proj.hidden) projRender(); } catch (e) {}
+  });
   // Later files (tools.js) add their own screen without editing this map.
   window.registerView = (k, el) => { views[k] = el; };
   let style = '';

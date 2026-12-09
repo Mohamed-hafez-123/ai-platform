@@ -249,6 +249,9 @@
     window.authHdr = async () => { try { const { data } = await sb.auth.getSession(); const t = data && data.session && data.session.access_token; return t ? { Authorization: 'Bearer ' + t } : {}; } catch { return {}; } };
     sb.auth.onAuthStateChange((ev, session) => {
       const was = user; user = session ? session.user : null; ui();
+      // أي شاشة بتحتاج تعرف إن حالة الدخول اتغيرت بتسمع الحدث ده. شاشة «مشاريعي» كانت بتترسم
+      // مرة واحدة عند الفتح، فلو سجّل الدخول من جوّاها بتفضل شايفة حالة الزائر لحد الريفريش.
+      try { window.dispatchEvent(new Event('instinct:auth')); } catch (e) {}
       if (user && (!was || was.id !== user.id)) {
         // Whose data is on this device? If it belongs to another account, drop it before merging:
         // a different person signing in must never see the previous account's history.
