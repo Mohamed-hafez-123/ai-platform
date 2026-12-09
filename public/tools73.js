@@ -238,7 +238,7 @@
   // ── تحليل البيانات ───────────────────────────────────────────────────────
   reg('dataanalyzer', 'تحليل البيانات', '📊', {
     body: function () {
-      return '<div class="hint">الصق \u2066CSV\u2069 (أو ارفع ملف) وهو يطلعلك إحصاء كل عمود — المتوسط والأقل والأكتر والقيم المختلفة — ورسم بياني لأول عمود رقمي. كل الحساب جوه المتصفح.</div>' +
+      return '<div class="hint">الصق CSV (أو ارفع ملف) وهو يطلعلك إحصاء كل عمود — المتوسط والأقل والأكتر والقيم المختلفة — ورسم بياني لأول عمود رقمي. كل الحساب جوه المتصفح.</div>' +
         '<textarea id="daText" rows="5" style="' + INP + '" placeholder="الاسم,المبيعات,الشهر\nأحمد,1200,يناير\nسارة,1800,يناير\nعلي,900,فبراير"></textarea>' +
         '<div class="filerow" style="margin-top:8px"><input type="file" id="daFile" accept=".csv,.txt" style="' + INP + ';padding:8px" /></div>' +
         '<label style="display:flex;gap:8px;align-items:center;margin-top:8px;font-size:12.5px;cursor:pointer"><input type="checkbox" id="daHead" /> السطر الأول عنوان (مش بيانات)</label>' +
@@ -445,7 +445,7 @@
   // ── ملخّص الملفات ────────────────────────────────────────────────────────
   reg('filesummary', 'ملخّص الملفات', '🗒', {
     body: function () {
-      return '<div class="hint">الصق نص أو افتح ملف (\u2066TXT · MD · PDF · DOCX\u2069) وهو يطلعلك أهم الجمل بترتيبها في النص، وبنسبة اختصار. التلخيص ده بيشتغل من غير إنترنت.</div>' +
+      return '<div class="hint">الصق نص أو افتح ملف (TXT · MD · PDF · DOCX) وهو يطلعلك أهم الجمل بترتيبها في النص، وبنسبة اختصار. التلخيص ده بيشتغل من غير إنترنت.</div>' +
         '<div style="position:relative"><textarea id="fsText" rows="7" style="' + INP + ';display:block;background:var(--panel2);height:auto;min-height:110px;line-height:22px;resize:none;overflow-y:auto" placeholder="الصق النص هنا…"></textarea>' +
         '<div id="fsFade" aria-hidden="true" style="position:absolute;left:1px;right:1px;bottom:1px;height:28px;border-radius:0 0 12px 12px;background:linear-gradient(to top,var(--panel2) 35%,rgba(0,0,0,0));pointer-events:none;opacity:0;transition:opacity .12s"></div></div>' +
         '<div class="filerow" style="gap:6px;align-items:center;margin-top:8px"><input type="file" id="fsFile" accept=".txt,.md,.csv,.pdf,.docx" style="' + INP + ';padding:8px;flex:1;min-width:0" />' +

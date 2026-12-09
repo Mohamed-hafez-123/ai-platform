@@ -180,7 +180,7 @@
         '<button type="button" class="ghost on" data-sz="256">256</button><button type="button" class="ghost" data-sz="512">512</button><button type="button" class="ghost" data-sz="1024">1024</button></div>' +
         '<button type="button" id="qrGo" class="genbtn">▦ ولّد الكود</button><div id="qrMsg" class="hint"></div>' +
         '<div id="qrBox" hidden><div class="qrw"><canvas id="qrCv" width="256" height="256"></canvas></div>' +
-        '<button type="button" id="qrDl" class="ghost">نزّل الصورة \u2066(PNG)\u2069</button></div>';
+        '<button type="button" id="qrDl" class="ghost">نزّل الصورة (PNG)</button></div>';
     },
     bind: function () {
       let size = 256;
@@ -435,14 +435,14 @@
   // كل وكيل بيشغّل أداة حقيقية على ملفات المشروع (نفس الأدوات اللي في التبويبات التانية) وبيسجّل
   // نتيجته في لوحة المشروع. الوكيل اللي محتاج موديل مكتوب عليه كده بصراحة بدل ما يطلع كلام عام.
   const AGENTS = [
-    { k: 'pm', n: 'مدير المشروع', ic: 'folder', d: 'بيلاقي \u2066TODO\u2069 وروابط مكسورة وفحوصات فاشلة في المشروع ويحوّلها مهام في اللوحة.' },
+    { k: 'pm', n: 'مدير المشروع', ic: 'folder', d: 'بيلاقي TODO وروابط مكسورة وفحوصات فاشلة في المشروع ويحوّلها مهام في اللوحة.' },
     { k: 'research', n: 'وكيل البحث', ic: 'web', d: 'اكتب موضوع وهو يدوّر عليه ويرجّعلك موجز منظّم بمصادره — نفس مسار «مساعد البحث».' },
     { k: 'arch', n: 'المعماري', ic: 'grid', d: 'بيقرا ملفات المشروع ويطلع الطبقات والفجوات.' },
-    { k: 'design', n: 'المصمم', ic: 'sparkle', d: 'بيقيس تباين الألوان في \u2066design/tokens.json\u2069.' },
+    { k: 'design', n: 'المصمم', ic: 'sparkle', d: 'بيقيس تباين الألوان في design/tokens.json.' },
     { k: 'dev', n: 'المطوّر', ic: 'code', d: 'بيصلّح الأخطاء اللي ليها حل واحد صح وبيكتبها في الملفات.' },
     { k: 'db', n: 'قاعدة البيانات', ic: 'memory', d: 'جداول المشروع وأعمدتها وعدد صفوفها من القاعدة نفسها.' },
-    { k: 'tester', n: 'المختبر', ic: 'clipboard', d: 'بيفحص الملفات: \u2066JSON\u2069 و\u2066JS\u2069 و\u2066CSS\u2069 و\u2066HTML\u2069 والروابط المحلية.' },
-    { k: 'security', n: 'الأمان', ic: 'shield', d: 'أسرار مكتوبة في الكود، eval، \u2066innerHTML\u2069 بمتغير، وروابط \u2066http\u2069.' },
+    { k: 'tester', n: 'المختبر', ic: 'clipboard', d: 'بيفحص الملفات: JSON وJS وCSS وHTML والروابط المحلية.' },
+    { k: 'security', n: 'الأمان', ic: 'shield', d: 'أسرار مكتوبة في الكود، eval، innerHTML بمتغير، وروابط http.' },
     { k: 'perf', n: 'الأداء', ic: 'pulse', d: 'أحجام الملفات والصور والملفات الخارجية والستايل المباشر.' },
     { k: 'reviewer', n: 'المراجع', ic: 'clipboard', d: 'تقييم جودة على بنود مقاسة من الملفات.' },
   ];

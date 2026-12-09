@@ -214,7 +214,7 @@ window.apiUrl = function (p) { var b = String(window.API_BASE || "").replace(/\/
 <script>
 // محرر الأكواد (49 كيلو) مبقاش بيتحمّل مع كل زيارة: بيتحمّل أول ما حد يفتح المحرر.
 // نفس الشكل اللي كان، بس بعد الحاجة بدل قبلها.
-window.ED_SRC = "editor.js?v=20261209e3";
+window.ED_SRC = "editor.js?v=20261209v6";
 window.loadEditor = function () {
   if (window.__edScript) return window.__edScript;
   window.__edScript = new Promise(function (res) {
@@ -232,11 +232,11 @@ window.loadEditor = function () {
 <script src="rangeui.js?v=20261208a"></script>
 <script src="zip.js?v=20261208a"></script>
 <script src="vendor/qrcode.js"></script>
-<script src="tools.js?v=20261209t1"></script>
+<script src="tools.js?v=20261209v6"></script>
 <script>
 // حزمة الأدوات (17 ملف، ~90 كيلو مضغوطة) مبقاش بيتحمّلوا مع أول رسم:
 // بيتحمّلوا أول ما حد يفتح أداة، وبنستنى تحميلهم قبل ما الأداة تفتح.
-window.TOOL_SRCS = ["tools60.js?v=20261209h","tools61.js?v=20261209h","tools62.js?v=20261209h","tools63.js?v=20261209h","tools64.js?v=20261209v5","tools65.js?v=20261209p","tools66.js?v=20261209p","tools67.js?v=20261209p","tools68.js?v=20261209h","tools69.js?v=20261209h","tools70.js?v=20261209p","tools71.js?v=20261209a","tools72.js?v=20261209p","tools73.js?v=20261209p","tools74.js?v=20261209p","tools75.js?v=20261209p","tools76.js?v=20261209a"];
+window.TOOL_SRCS = ["tools60.js?v=20261209h","tools61.js?v=20261209h","tools62.js?v=20261209h","tools63.js?v=20261209h","tools64.js?v=20261209v5","tools65.js?v=20261209v6","tools66.js?v=20261209v6","tools67.js?v=20261209p","tools68.js?v=20261209h","tools69.js?v=20261209h","tools70.js?v=20261209p","tools71.js?v=20261209a","tools72.js?v=20261209p","tools73.js?v=20261209v6","tools74.js?v=20261209v6","tools75.js?v=20261209v6","tools76.js?v=20261209a"];
 window.loadTools = function () {
   if (window.__toolsScript) return window.__toolsScript;
   window.__toolsScript = Promise.all(window.TOOL_SRCS.map(function (src) {

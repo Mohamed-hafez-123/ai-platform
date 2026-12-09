@@ -631,7 +631,7 @@
       '<div id="edHost" style="flex:1;min-height:0"></div>' +
       '</div>' +
       '<div class="ed-resize" id="edResize"></div>' +
-      '<div class="ed-preview"><div class="ed-prev-h"><span class="pic">▣</span><span>Result</span><span class="sp"></span><button type="button" class="ed-ic" data-a="maxres" aria-label="تكبير"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4H4v5M15 4h5v5M15 20h5v-5M9 20H4v-5"/></svg></button></div><div class="ed-res-body" id="edResBody"><div id="edPrev" style="flex:1;display:flex"><div style="margin:auto;color:#8b96a1;font:13px system-ui;padding:20px;text-align:center">شغّل ملف \u2066HTML\u2069 أو كود عشان تشوف النتيجة هنا</div></div></div></div>' +
+      '<div class="ed-preview"><div class="ed-prev-h"><span class="pic">▣</span><span>Result</span><span class="sp"></span><button type="button" class="ed-ic" data-a="maxres" aria-label="تكبير"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4H4v5M15 4h5v5M15 20h5v-5M9 20H4v-5"/></svg></button></div><div class="ed-res-body" id="edResBody"><div id="edPrev" style="flex:1;display:flex"><div style="margin:auto;color:#8b96a1;font:13px system-ui;padding:20px;text-align:center">شغّل ملف HTML أو كود عشان تشوف النتيجة هنا</div></div></div></div>' +
       '</div>' +
       '<div class="ed-console" id="edConsole" data-v="terminal">' +
       '<div class="ed-con-h">' +

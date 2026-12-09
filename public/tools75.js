@@ -65,7 +65,7 @@
   // ── محرر الفيديو ─────────────────────────────────────────────────────────
   reg('videoeditor', 'محرر الفيديو', '🎬', {
     body: function () {
-      return '<div class="hint">افتح فيديو، حدّد بدايته ونهايته، اكتب نص يظهر فوقه، اختار مقاس \u2066(9:16)\u2069 للريلز أو \u2066(1:1)\u2069، وبعدين صدّر المقطع. التصدير بيتم بالمتصفح بصيغة \u2066WebM\u2069.</div>' +
+      return '<div class="hint">افتح فيديو، حدّد بدايته ونهايته، اكتب نص يظهر فوقه، اختار مقاس (9:16) للريلز أو (1:1)، وبعدين صدّر المقطع. التصدير بيتم بالمتصفح بصيغة WebM.</div>' +
         '<div class="filerow"><input type="file" id="veFile" accept="video/*" /></div>' +
         '<div class="pbox"><video id="veVid" controls playsinline style="width:100%;border-radius:12px;background:#000"></video>' +
         '<div id="veInfo" class="hint">لسه مفيش فيديو.</div></div>' +
