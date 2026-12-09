@@ -794,3 +794,10 @@ input[type=datetime-local]::-webkit-calendar-picker-indicator{opacity:.75;cursor
 #list .item .snip{flex:0 0 100%;font-size:11.5px;color:#A9A2C6;margin-top:2px;line-height:1.5;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #list .item .snipmark{background:rgba(167,139,250,.38);color:#fff;border-radius:3px;padding:0 2px}
 #list .item{flex-wrap:wrap}
+
+/* تنبيه التحديث */
+#updBar{display:flex;align-items:center;gap:10px;padding:8px 12px;background:#221a3a;border-bottom:1px solid rgba(167,139,250,.35);color:#EDE9FE;font-size:13px;flex:0 0 auto}
+#updBar[hidden]{display:none}
+#updBar span{flex:1;min-width:0}
+#updBar button{background:rgba(167,139,250,.22);border:1px solid rgba(167,139,250,.45);color:#EDE9FE;border-radius:9px;padding:6px 10px;font:inherit;font-size:12.5px;cursor:pointer;flex:0 0 auto}
+#updBar #updX{background:transparent;border:0;padding:4px 6px;font-size:12px;color:#B9B2D8}

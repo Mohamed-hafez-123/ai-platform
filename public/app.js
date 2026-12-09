@@ -960,3 +960,93 @@ renderHomeTabs('study');
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', build);
   else build();
 })();
+
+// ── بصمة النسخة + تنبيه «فيه تحديث» ────────────────────────────────────────
+// المشكلة اللي بيحلها: لو المتصفح أو الـservice worker قدّمله نسخة قديمة، الشاشة بتبان
+// سليمة تمامًا وهو مش عارف إن فيه بناء أحدث. التنبيه بيقارن بصمة البناء اللي شغالة
+// بالبصمة اللي على السيرفر، وبيظهر بس لما يكون فيه فرق حقيقي.
+(function () {
+  function tokenFromSrc(src) {
+    const m = String(src || '').match(/app\.js\?v=([0-9a-z]+)/i);
+    return m ? m[1] : '';
+  }
+  function runningToken() {
+    const s = document.querySelector('script[src*="app.js?v="]');
+    return tokenFromSrc(s && s.getAttribute('src'));
+  }
+  function dismissedFor(tok) {
+    try { return sessionStorage.getItem('updSkip') === tok; } catch (e) { return false; }
+  }
+  function bar() {
+    let b = document.getElementById('updBar');
+    if (b) return b;
+    b = document.createElement('div');
+    b.id = 'updBar';
+    b.setAttribute('role', 'status');
+    b.innerHTML = '<span>فيه تحديث جديد للتطبيق</span><button type="button" id="updGo">حدّث الصفحة</button><button type="button" id="updX" aria-label="إغلاق التنبيه">&#10005;</button>';
+    const header = document.querySelector('header');
+    const host = header && header.parentNode;
+    if (host) host.insertBefore(b, header.nextSibling); else document.body.appendChild(b);
+    b.querySelector('#updX').onclick = function () {
+      try { sessionStorage.setItem('updSkip', b.dataset.tok || '1'); } catch (e) {}
+      b.remove();
+    };
+    b.querySelector('#updGo').onclick = function () {
+      // بنطلب من الـservice worker يحدّث نفسه الأول، وبعدين بنعمل reload،
+      // عشان الضغط ما يرجّعوش لنفس النسخة المخزّنة.
+      try {
+        if (navigator.serviceWorker && navigator.serviceWorker.getRegistration) {
+          navigator.serviceWorker.getRegistration().then(function (r) { return r && r.update && r.update(); }).catch(function () {}).then(function () { location.reload(); });
+          return;
+        }
+      } catch (e) {}
+      location.reload();
+    };
+    return b;
+  }
+  function show(tok) {
+    if (!tok || dismissedFor(tok)) return;
+    const b = bar();
+    b.dataset.tok = tok;
+    b.hidden = false;
+  }
+  function check() {
+    const mine = runningToken();
+    if (!mine) return;
+    fetch(location.pathname + '?_upd=' + Date.now(), { cache: 'no-store' })
+      .then(function (r) { return r.ok ? r.text() : ''; })
+      .then(function (html) {
+        const theirs = tokenFromSrc(html);
+        if (theirs && theirs !== mine) show(theirs);
+      })
+      .catch(function () {});
+  }
+  function stamp() {
+    const box = document.getElementById('setModal');
+    if (!box || document.getElementById('buildRow')) return;
+    const tok = runningToken() || '—';
+    const row = document.createElement('button');
+    row.id = 'buildRow'; row.type = 'button'; row.className = 'ghost';
+    row.title = 'اضغط لنسخ رقم النسخة';
+    row.textContent = 'النسخة: ' + tok;
+    row.onclick = function () {
+      try {
+        navigator.clipboard.writeText(tok);
+        row.textContent = 'تم نسخ رقم النسخة';
+        setTimeout(function () { row.textContent = 'النسخة: ' + tok; }, 1500);
+      } catch (e) {}
+    };
+    const clear = document.getElementById('clrChats');
+    if (clear && clear.parentNode === box) box.insertBefore(row, clear); else box.appendChild(row);
+  }
+  function init() {
+    try { window.__updCheck = check; } catch (e) {}
+    try { stamp(); } catch (e) {}
+    setTimeout(check, 3500);
+    document.addEventListener('visibilitychange', function () { if (!document.hidden) check(); });
+    window.addEventListener('focus', check);
+    try { if (window.MutationObserver) new MutationObserver(stamp).observe(document.body, { childList: true, subtree: true }); } catch (e) {}
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
+  else init();
+})();
