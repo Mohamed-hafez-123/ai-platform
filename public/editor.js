@@ -826,7 +826,7 @@
     // الكتابة في قاعدة البيانات مقفولة دلوقتي (محتاجة موافقة على الـmigration)،
     // فالمؤشر بيقول الحقيقة: «مستنية الموافقة» مش «اتفهرس».
     const IDX_KEY = 'ed.idx.' + (pid || 'draft');
-    let idxT = 0, idxBusy = false, idxFails = 0, idxLast = 0;
+    let idxT = 0, idxBusy = false, idxFails = 0, idxLast = 0, idxStatus = 0;
     function fnv(s) {
       let h = 0x811c9dc5;
       const t = String(s || '');
@@ -879,8 +879,17 @@
       idxChip('بيفحص ' + f.name + '…', '', 'فهرسة: بيفحص');
       try {
         const r = await fetch('/api/kb', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: 'index', path: f.name, content: content }) });
-        const j = await r.json().catch(function () { return null; });
-        if (!r.ok || !j || !j.ok) throw new Error((j && j.error) || ('HTTP ' + r.status));
+        // بنقرا الرد كنص الأول: لو السيرفر رجّع صفحة HTML بدل JSON، r.json() كان بيرمي استثناء
+        // من غير ما نعرف السبب. دلوقتي الحالة والنص بيتسجلوا في الصفحة عشان QA يشوفهم.
+        const raw = await r.text();
+        let j = null;
+        try { j = JSON.parse(raw); } catch (e3) {}
+        idxStatus = r.status;
+        try { document.documentElement.dataset.idxstat = String(r.status); } catch (e0) {}
+        if (!r.ok || !j || !j.ok) {
+          try { document.documentElement.dataset.idxerr = r.status + ' ' + String((j && j.error) || raw || '').slice(0, 120); } catch (e0) {}
+          throw new Error((j && j.error) || ('HTTP ' + r.status));
+        }
         if (j.write) {
           idxFails = 0;
           try { localStorage.setItem(IDX_KEY + '.' + f.name, sig); } catch (e) {}
@@ -893,8 +902,13 @@
         // دلوقتي بنعيد المحاولة بتباعد، وبعد تلات مرات بنقول إنها مش متاحة بدل «فشلت».
         idxFails++;
         try { document.documentElement.dataset.idxretry = String(Date.now()); } catch (e0) {}
-        if (idxFails >= 3) { idxChip('الفهرسة مش متاحة دلوقتي', 'wait', 'فهرسة: مش متاحة'); idxRetry(120000); }
-        else { idxChip('الفهرسة هتتعاد…', 'wait', 'فهرسة: إعادة'); idxRetry(15000 * idxFails); }
+        // الفشل اللي مش هيتحل بإعادة المحاولة بيتقال بسببه، ومفيش ريتري عليه.
+        if (idxStatus === 413) { idxChip('الملف كبير على الفهرسة', 'wait', 'فهرسة: ملف كبير'); return; }
+        if (idxStatus === 401 || idxStatus === 403) { idxChip('الفهرسة محتاجة تسجيل دخول', 'wait', 'فهرسة: محتاجة دخول'); return; }
+        // مسار تباعد واحد: دقيقتين بين كل محاولة، والكلام بيتغيّر بعد تالت فشل بس.
+        if (idxFails >= 3) idxChip('الفهرسة مش متاحة دلوقتي', 'wait', 'فهرسة: مش متاحة');
+        else idxChip('الفهرسة هتتعاد بعد دقيقتين…', 'wait', 'فهرسة: إعادة');
+        idxRetry(120000);
       }
       idxBusy = false;
     }
