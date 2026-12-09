@@ -298,74 +298,52 @@
     if (n === 'all') allRender();
     if (window.side) try { side(false); } catch {}
   }
-  // كل ميزة موجودة في مكان واحد: المجموعات زي ما هي، وكل كارت بينفّذ نفس اللي كان الصف القديم
-  // بينفّذه (نفس الأزرار المخفية أو نفس الأداة)، فمفيش وظيفة اتشالت.
-  // الأقسام زي الصفحة المرجعية: كل أداة في مكانها، ومفيش أداة من الـ22 الشغالة اتشالت.
+  // كل ميزة موجودة في مكان واحد: ٧ أقسام، ومفيش قسم فيه كارت أو كارتين.
+  // كل كارت بينفّذ نفس اللي كان الصف القديم بينفّذه (نفس الزر المخفي أو نفس الأداة)، فمفيش وظيفة اتشالت.
+  // محمد طلب ٩ ديسمبر: قلّل الأقسام، وحط اللي زي بعضه مع بعض.
   const ALL_FEATURES = [
     { g: 'ملفاتك والمساعد', ic: 'shield', tone: 'blue', items: [
-      { t: 'تحليل ملف', ic: 'note', tone: 'violet', row: 'drFile' },
-      { t: 'الملخص الذكي', ic: 'sparkle', tone: 'teal', tool: 'sum' },
-      { t: 'المكتبة', ic: 'folder', tone: 'amber', row: 'drLib' },
+      { t: "تحليل ملف", ic: "note", tone: "violet", row: "drFile" },
+      { t: "المكتبة", ic: "folder", tone: "amber", row: "drLib" },
+      { t: "الملخص الذكي", ic: "sparkle", tone: "teal", tool: "sum" },
     ] },
     { g: 'المشاريع', ic: 'briefcase', tone: 'violet', art: 1, items: [
-      { t: 'مشاريعي', ic: 'grid', tone: 'blue', row: 'drProj' },
-      { t: 'لوحة المهام', ic: 'clipboard', tone: 'amber', psec: 'tasks' },
-      // الكارت ده بيفتح المحرر بمشاريعه هو (Python Project …)، مش المشروع المفتوح، فاسمه مبقاش
-      // يوعد بحاجة مش صحيحة. اللي جوه صفحة المشروع بيفتح ملفات المشروع فعلًا واسمه زي ما هو.
-      { t: 'محرر الأكواد — ملفات مستقلة', ic: 'code', tone: 'indigo', editor: 1, note: 'ملفات مستقلة' },
-    ] },
-    { g: 'التصميم', ic: 'image', tone: 'pink', items: [
-      { t: 'إنشاء صورة', ic: 'image', tone: 'violet', row: 'drImg' },
+      { t: "مشاريعي", ic: "grid", tone: "blue", row: "drProj" },
+      { t: "لوحة المهام", ic: "clipboard", tone: "amber", psec: "tasks" },
+      { t: "محرر الأكواد — ملفات مستقلة", ic: "code", tone: "indigo", editor: 1, note: "ملفات مستقلة" },
+      { t: "تشغيل الأكواد", ic: "code", tone: "indigo", tool: "playground" },
+      { t: "مستعرض Git", ic: "folder", tone: "indigo", tool: "gitviz" },
     ] },
     { g: 'البحث والذكاء الاصطناعي', ic: 'web', tone: 'teal', items: [
-      { t: 'الوكيل الذكي', ic: 'agent', tone: 'teal', row: 'drAgent' },
-      { t: 'الوكلاء', ic: 'agent', tone: 'violet', tool: 'agents' },
-      // اسم الأداة بيقول مكانها قبل الضغط، زي «محرر الأكواد داخل المشروع» و«مختبر API داخل مشروع»:
-      // الفاحص مش أداة مستقلة، هو قسم جوه المشروع.
-      ] },
+      { t: "الوكيل الذكي", ic: "agent", tone: "teal", row: "drAgent" },
+      { t: "الوكلاء", ic: "agent", tone: "violet", tool: "agents" },
+      { t: "بحث ويب", ic: "web", tone: "cyan", tool: "webresearch" },
+      { t: "تحليل البيانات", ic: "chart", tone: "cyan", tool: "dataanalyzer" },
+      { t: "بناء برومبت", ic: "sparkle", tone: "cyan", tool: "promptstudio" },
+    ] },
+    { g: 'الكتابة والدراسة', ic: 'note', tone: 'violet', items: [
+      { t: "مساعد الكتابة", ic: "note", tone: "amber", tool: "writingassistant" },
+      { t: "ترجمة نصوص", ic: "web", tone: "amber", tool: "translate" },
+      { t: "حل المسائل", ic: "chart", tone: "violet", tool: "mathsolve" },
+      { t: "المعادلات", ic: "code", tone: "violet", tool: "eqedit" },
+    ] },
+    { g: 'الصور والصوت', ic: 'image', tone: 'pink', items: [
+      { t: "إنشاء صورة", ic: "image", tone: "violet", row: "drImg" },
+      { t: "محرر الفيديو", ic: "film", tone: "pink", tool: "videoeditor" },
+      { t: "النص لصوت", ic: "speaker", tone: "pink", tool: "tts" },
+    ] },
     { g: 'يومية', ic: 'clock', tone: 'amber', items: [
-      { t: 'مولّد QR', ic: 'grid', tone: 'blue', tool: 'qr' },
-      { t: 'محوّل العملات', ic: 'chart', tone: 'amber', tool: 'currency' },
-      { t: 'تقويم', ic: 'clock', tone: 'amber', tool: 'calendar' },
+      { t: "مولّد QR", ic: "grid", tone: "blue", tool: "qr" },
+      { t: "تقويم", ic: "clock", tone: "amber", tool: "calendar" },
+      { t: "محوّل العملات", ic: "chart", tone: "amber", tool: "currency" },
+      { t: "مؤقّت التركيز", ic: "clock", tone: "amber", tool: "timer" },
+    ] },
+    { g: 'حساب وأرقام', ic: 'chart', tone: 'blue', items: [
+      { t: "حاسبة علمية", ic: "chart", tone: "blue", tool: "calc" },
+      { t: "حاسبة النسبة", ic: "chart", tone: "blue", tool: "pct" },
+      { t: "حاسبة العمر", ic: "clock", tone: "blue", tool: "age" },
     ] },
   ];
-  // الأدوات الجديدة (61 أداة): كل واحدة ليها كارت هنا، والكارت بيفتح الأداة نفسها.
-  // مفيش أداة من غير كارت، ومفيش كارت من غير أداة.
-  const MORE_TOOLS = [
-    ['حساب وأرقام', 'chart', 'blue', [
-      ['حاسبة علمية', 'calc', 'chart'], ['حاسبة النسبة', 'pct', 'chart'],
-      ['حاسبة العمر', 'age', 'clock'],
-      ]],
-    ['يومية', 'clock', 'amber', [
-      ['مؤقّت التركيز', 'timer', 'clock'],
-      ]],
-    ['البرمجة', 'code', 'indigo', [
-      ['تشغيل الأكواد', 'playground', 'code'], ['مستعرض Git', 'gitviz', 'folder'],
-      ]],
-    ['الدراسة والتعليم', 'note', 'violet', [
-      ['حل المسائل', 'mathsolve', 'chart'], ['المعادلات', 'eqedit', 'code'],
-      ]],
-    ['الكتابة', 'file', 'amber', [
-      ['مساعد الكتابة', 'writingassistant', 'note'], ['ترجمة نصوص', 'translate', 'web'],
-      ]],
-    ['الصوت والفيديو', 'speaker', 'pink', [
-      ['محرر الفيديو', 'videoeditor', 'film'], ['النص لصوت', 'tts', 'speaker'],
-      ]],
-    ['البحث والذكاء الاصطناعي', 'sparkle', 'cyan', [
-      ['بحث ويب', 'webresearch', 'web'],
-      ['تحليل البيانات', 'dataanalyzer', 'chart'], ['بناء برومبت', 'promptstudio', 'sparkle'],
-      ]],
-  ];
-  // القسم اللي اسمه متكرر بيتضم لقسمه بدل ما يبقى قسم تاني بنفس الاسم: كان في «التصميم»
-  // و«التصميم والإبداع»، و«الكتابة» و«الكتابة والمحتوى»، و«البرمجة» و«البرمجة والتقنية»،
-  // و«البحث والذكاء الاصطناعي» و«البحث والذكاء» — نفس الكلمة مرتين في نفس الصفحة، والمستخدم
-  // مش عارف مين فيه إيه. الأقسام الصغيرة (صور، وقت وتنظيم) اتضمت لأقرب قسم كبير.
-  MORE_TOOLS.forEach(function (sec) {
-    const items = sec[3].map(function (it) { return { t: it[0], ic: it[2], tone: sec[2], tool: it[1] }; });
-    const same = ALL_FEATURES.filter(function (g) { return g.g === sec[0]; })[0];
-    if (same) { same.items = (same.items || []).concat(items); return; }
-    ALL_FEATURES.push({ g: sec[0], ic: sec[1], tone: sec[2], items: items });
-  });
   const FAV_KEY = 'allFavs';
   let allMode = 'all';
   function useGet() { try { return JSON.parse(localStorage.getItem(FAV_KEY) || '{}'); } catch (e) { return {}; } }
