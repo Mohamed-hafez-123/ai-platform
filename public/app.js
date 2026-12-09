@@ -792,4 +792,21 @@ function renderHomeTabs(active) {
     };
   });
 }
+// أدوات سريعة على شاشة البداية: أهم الأدوات بضغطة واحدة بدل ما يدور عليها في «كل المزايا».
+// الأيقونات من مجموعة الأيقونات بتاعة التطبيق نفسها (SVG) عشان تبان زي الكروت ومايبقاش فيه إيموجي ناقص على أي جهاز.
+const HOME_QUICK = [
+  { tool: 'calc', ic: 'chart', t: 'حاسبة علمية' },
+  { tool: 'filesummary', ic: 'note', t: 'ملخّص ملف' },
+  { tool: 'translate', ic: 'web', t: 'ترجمة' },
+  { tool: 'rewriter', ic: 'sparkle', t: 'إعادة صياغة' },
+  { tool: 'quizmaker', ic: 'clipboard', t: 'صانع اختبارات' },
+  { tool: 'currency', ic: 'pulse', t: 'محوّل عملات' }
+];
+(function renderHomeQuick() {
+  const box = $('#homeQuick'); if (!box) return;
+  box.innerHTML = HOME_QUICK.map(q => '<button type="button" class="qtile" data-tool="' + q.tool + '"><i data-ic="' + q.ic + '"></i><span>' + q.t + '</span></button>').join('');
+  if (window.fillIcons) window.fillIcons(box);
+  [...box.querySelectorAll('.qtile')].forEach(b => { b.onclick = () => { if (window.openTool) window.openTool(b.dataset.tool); }; });
+  const all = $('#homeAll'); if (all) all.onclick = () => { if (window.openAllFeatures) window.openAllFeatures(); };
+})();
 renderHomeTabs('study');

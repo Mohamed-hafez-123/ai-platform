@@ -683,3 +683,12 @@ body.is-home #msgs{display:none}body.is-home #welcome{margin-top:4px}
 #palList{max-height:52vh;overflow:auto;margin-top:8px;display:grid;gap:2px}
 
 #pal{z-index:70}
+
+/* أدوات سريعة على شاشة البداية: أهم 6 أدوات بضغطة واحدة، بدل ما يدور عليها في القائمة. */
+.qgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;width:min(400px,100%);margin:24px auto 0}
+.qtile{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:7px;padding:14px 6px;border-radius:16px;border:1px solid var(--line);background:var(--glass2);color:var(--text);font:600 13px/1.25 system-ui,Tahoma,sans-serif;cursor:pointer;transition:transform .12s}
+.qtile:active{transform:scale(.97)}
+.qtile i{display:flex;align-items:center;justify-content:center;width:26px;height:26px;color:#a78bfa}
+.qtile i svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.qmore{display:block;margin:12px auto 0;padding:10px 18px;border-radius:14px;border:1px solid var(--line);background:transparent;color:var(--mute);font:600 13px system-ui,Tahoma,sans-serif;cursor:pointer}
+@media(min-width:760px){.qgrid{grid-template-columns:repeat(6,1fr);width:min(680px,100%)}.qtile{padding:16px 8px}}
