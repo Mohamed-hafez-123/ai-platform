@@ -578,7 +578,7 @@
     const save = typeof opts.onSave === 'function' ? opts.onSave : null;
     let tabs = [];
     let active = 0;
-    var EMPTY_TXT = { ready: 'لسه ماتشغلش — دوس Run عشان تشوف حالة التشغيل هنا.', errors: 'مفيش أخطاء.', terminal: 'مفيش ناتج لسه.', debug: 'معلومات التشغيل بتظهر هنا بعد أول Run.' };
+    var EMPTY_TXT = { ready: 'لسه ماتشغلش — دوس شغّل عشان تشوف حالة التشغيل هنا.', errors: 'مفيش أخطاء.', terminal: 'مفيش ناتج لسه.', debug: 'معلومات التشغيل بتظهر هنا بعد أول Run.' };
     var ENGINE = { py: 'Pyodide (بايثون في المتصفح)', js: 'محرك JavaScript في المتصفح', ts: 'Babel ثم المتصفح', sql: 'SQLite في المتصفح (sql.js)', html: 'معاينة المتصفح', css: 'معاينة المتصفح', php: 'تجميع عن بعد', c: 'تجميع عن بعد', cpp: 'تجميع عن بعد', java: 'تجميع عن بعد', cs: 'تجميع عن بعد' };
     const escH = function (t) { return String(t == null ? '' : t).replace(/[&<>"']/g, function (c) { return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]; }); };
 
@@ -917,7 +917,7 @@
       out.innerHTML = '';
       setView('terminal');
       if (!p) {
-        say('مفيش ملف HTML في المشروع — «تشغيل المشروع كله» للمشاريع اللي فيها صفحة. للملف الحالي دوس Run.', true);
+        say('مفيش ملف HTML في المشروع — «تشغيل المشروع كله» للمشاريع اللي فيها صفحة. للملف الحالي دوس شغّل.', true);
         return;
       }
       const box = document.createElement('div');
