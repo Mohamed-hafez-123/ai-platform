@@ -618,10 +618,10 @@
       '</div>' +
       '<div class="ed-work">' +
       '<div class="ed-rail">' +
-      '<button type="button" data-a="files" class="on" aria-label="الملفات"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7.5A2.5 2.5 0 0 1 5.5 5h3.2c.6 0 1.2.2 1.6.6L12 7h6.5A2.5 2.5 0 0 1 21 9.5v7A2.5 2.5 0 0 1 18.5 19h-13A2.5 2.5 0 0 1 3 16.5z"/></svg><span>Files</span></button>' +
+      '<button type="button" data-a="files" class="on" aria-label="الملفات"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7.5A2.5 2.5 0 0 1 5.5 5h3.2c.6 0 1.2.2 1.6.6L12 7h6.5A2.5 2.5 0 0 1 21 9.5v7A2.5 2.5 0 0 1 18.5 19h-13A2.5 2.5 0 0 1 3 16.5z"/></svg><span>الملفات</span></button>' +
       '<button type="button" data-a="find" aria-label="بحث"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.6-3.6"/></svg><span>Search</span></button>' +
       '<button type="button" data-a="hint" aria-label="مساعد AI"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/></svg><span>AI</span></button>' +
-      '<button type="button" data-a="prefs" aria-label="الإعدادات"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.6v2.3M12 19.1v2.3M4.3 7.6l2 1.2M17.7 15.2l2 1.2M4.3 16.4l2-1.2M17.7 8.8l2-1.2"/></svg><span>Settings</span></button>' +
+      '<button type="button" data-a="prefs" aria-label="الإعدادات"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.6v2.3M12 19.1v2.3M4.3 7.6l2 1.2M17.7 15.2l2 1.2M4.3 16.4l2-1.2M17.7 8.8l2-1.2"/></svg><span>الإعدادات</span></button>' +
       '</div>' +
       '<div class="ed-side" id="edSide"></div>' +
       '<div class="ed-right">' +
@@ -666,11 +666,11 @@
       '<button data-f="next">التالي</button><button data-f="rep">استبدال</button><button data-f="all">الكل</button><button data-f="x">✕</button>' +
       '</div>' +
       '<div class="ed-mbot" id="edMBot">' +
-      '<button type="button" data-a="files"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7.5A2.5 2.5 0 0 1 5.5 5h3.2c.6 0 1.2.2 1.6.6L12 7h6.5A2.5 2.5 0 0 1 21 9.5v7A2.5 2.5 0 0 1 18.5 19h-13A2.5 2.5 0 0 1 3 16.5z"/></svg><span>Files</span></button>' +
-      '<button type="button" data-a="mkeys"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="6" width="19" height="12" rx="2.5"/><path d="M6 10h.01M9.5 10h.01M13 10h.01M16.5 10h.01M6 14h.01M18 14h.01M9 14h6"/></svg><span>Keyboard</span></button>' +
+      '<button type="button" data-a="files"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7.5A2.5 2.5 0 0 1 5.5 5h3.2c.6 0 1.2.2 1.6.6L12 7h6.5A2.5 2.5 0 0 1 21 9.5v7A2.5 2.5 0 0 1 18.5 19h-13A2.5 2.5 0 0 1 3 16.5z"/></svg><span>الملفات</span></button>' +
+      '<button type="button" data-a="mkeys"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="6" width="19" height="12" rx="2.5"/><path d="M6 10h.01M9.5 10h.01M13 10h.01M16.5 10h.01M6 14h.01M18 14h.01M9 14h6"/></svg><span>الكيبورد</span></button>' +
       '<button type="button" class="ed-mrun" data-a="run" aria-label="تشغيل"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5l11 7-11 7z"/></svg></button>' +
-      '<button type="button" data-a="debug"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 8.5a3.5 3.5 0 0 1 7 0v4a3.5 3.5 0 0 1-7 0z"/><path d="M12 5.2V3.4M9.2 6.4 7.8 5M14.8 6.4 16.2 5M8.5 10H5.5M15.5 10h3M8.7 13.5 6 15M15.3 13.5 18 15M9.5 16.2 7.8 18.2M14.5 16.2l1.7 2"/></svg><span>Debug</span></button>' +
-      '<button type="button" data-a="prefs"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.6v2.3M12 19.1v2.3M4.3 7.6l2 1.2M17.7 15.2l2 1.2M4.3 16.4l2-1.2M17.7 8.8l2-1.2"/></svg><span>Settings</span></button>' +
+      '<button type="button" data-a="debug"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 8.5a3.5 3.5 0 0 1 7 0v4a3.5 3.5 0 0 1-7 0z"/><path d="M12 5.2V3.4M9.2 6.4 7.8 5M14.8 6.4 16.2 5M8.5 10H5.5M15.5 10h3M8.7 13.5 6 15M15.3 13.5 18 15M9.5 16.2 7.8 18.2M14.5 16.2l1.7 2"/></svg><span>التشخيص</span></button>' +
+      '<button type="button" data-a="prefs"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.6v2.3M12 19.1v2.3M4.3 7.6l2 1.2M17.7 15.2l2 1.2M4.3 16.4l2-1.2M17.7 8.8l2-1.2"/></svg><span>الإعدادات</span></button>' +
       '</div>' +
       '<div class="ed-keys" id="edKeys"></div>' +
       '<div class="ed-menu" id="edMenu">' +

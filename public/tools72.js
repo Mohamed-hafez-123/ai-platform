@@ -25,7 +25,7 @@
         '<div class="filerow" style="gap:8px;margin-top:8px;align-items:center">' +
         '<select id="tsLang" style="' + INP + ';max-width:140px"><option value="ar">عربي</option><option value="en">إنجليزي</option><option value="fr">فرنسي</option><option value="es">إسباني</option><option value="de">ألماني</option></select>' +
         '<button type="button" id="tsPlay" class="genbtn" style="flex:1;min-width:0">اسمَع</button>' +
-        '<button type="button" id="tsStop" class="ghost" style="flex:0 0 auto;width:auto"><svg width="11" height="11" viewBox="0 0 12 12" aria-hidden="true" style="vertical-align:-1px;opacity:.85"><rect x="2" y="2" width="8" height="8" rx="1.5" fill="currentColor"/></svg> وقف</button></div>' +
+        '<button type="button" id="tsStop" class="ghost" style="flex:0 0 auto;width:auto"><svg width="11" height="11" viewBox="0 0 12 12" aria-hidden="true" style="vertical-align:-1px"><rect x="2" y="2" width="8" height="8" rx="1.5" fill="#ff6b6b"/></svg> وقف</button></div>' +
         '<audio id="tsAudio" controls preload="none" style="width:100%;margin-top:8px;display:none;color-scheme:dark;border-radius:12px"></audio>' +
         '<div class="pbox"><b>أجزاء الصوت</b><div id="tsParts" class="hint">لسه مفيش صوت.</div></div>' +
         '<div class="filerow"><button type="button" id="tsDl" class="ghost">نزّل الصوت</button></div>' +
