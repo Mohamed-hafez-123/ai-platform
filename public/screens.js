@@ -369,7 +369,7 @@
       ['محرر الفيديو', 'videoeditor', 'film'], ['الكلام لنص', 'speechtext', 'voice'], ['النص لصوت', 'tts', 'speaker'], ]],
     ['البحث والذكاء الاصطناعي', 'sparkle', 'cyan', [
       ['مساعد البحث', 'research', 'sparkle'], ['بحث ويب', 'webresearch', 'web'],
-      ['تحليل البيانات', 'dataanalyzer', 'chart'], ['بناء برومبت', 'promptstudio', 'sparkle'], ['تحليل ملف', 'filesummary', 'note'],
+      ['تحليل البيانات', 'dataanalyzer', 'chart'], ['بناء برومبت', 'promptstudio', 'sparkle'],
       ]],
   ];
   // القسم اللي اسمه متكرر بيتضم لقسمه بدل ما يبقى قسم تاني بنفس الاسم: كان في «التصميم»
@@ -533,9 +533,8 @@
       // عدّاد ظاهر: العدد الحقيقي اللي على الشاشة، عشان محدش يحتاج يستنتجه من نفسه.
       const cnt = $('#allCount');
       if (cnt) {
-        const ar = function (n) {
-          return String(n).replace(/[0-9]/g, function (d) { return '\u0660\u0661\u0662\u0663\u0664\u0665\u0666\u0667\u0668\u0669'[+d]; });
-        };
+        // العدّاد بأرقام لاتينية: «١٦» كانت بتتقري «١١» على ١٢٨٠ بكسل لأن ٦ و١ متشابهين في الحجم ده.
+        const ar = function (n) { return String(n); };
         const pills = wrap.querySelectorAll('.allpill').length;
         const grps = wrap.querySelectorAll('.domh').length;
         let total = 0;
@@ -772,7 +771,8 @@
       }
       return;
     }
-    if (msg) msg.textContent = r.body.count ? ('عندك ' + arNum(r.body.count) + ' مشروع.') : '';
+    // عدد المشاريع بأرقام لاتينية: «١٦» كانت بتتقري «١١» على شاشة عادية.
+    if (msg) msg.textContent = r.body.count ? ('عندك ' + r.body.count + ' مشروع.') : '';
     projRenderList(r.body.projects);
     try { await projRenderArch(); } catch (e) {}
   }

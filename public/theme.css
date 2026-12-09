@@ -320,7 +320,7 @@ aside{width:308px}
 
 /* rows */
 .dr-item .dr-chev{flex:0 0 auto;color:var(--mute);font-size:15px;line-height:1}
-.dr-item .dr-badge{flex:0 0 auto;font-size:10.5px;font-weight:500;color:#b9a6ff;background:rgba(139,92,246,.16);border-radius:7px;padding:1px 6px}
+.dr-item .dr-badge{flex:0 0 auto;font-size:13px;font-weight:800;line-height:1.35;color:#d6c9ff;background:rgba(139,92,246,.22);border-radius:8px;padding:2px 8px;font-variant-numeric:tabular-nums;letter-spacing:.3px}
 .dr-item .dr-badge[hidden]{display:none}
 .dr-menu .dr-item span{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 
