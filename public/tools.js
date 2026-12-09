@@ -321,7 +321,14 @@
         if (text.length < 40) { say('#smMsg', 'النص قصير أوي على تلخيص — الصق فقرة على الأقل.'); box.hidden = true; return; }
         go.disabled = true;
         say('#smMsg', 'بلخّص...');
-        const wd = setTimeout(function () { say('#smMsg', 'السيرفر لسه بيجهّز الرد…'); }, 12000);
+        const wd = 0;
+        // عدّاد ثواني بدل «بلخّص...» الساكنة، ورسالة خلاص بعد ما يخلص بدل سطر فاضي.
+        const t0 = Date.now();
+        let streaming = false;
+        const tick = setInterval(function () {
+          if (streaming) return;
+          say('#smMsg', 'بجهّز الملخص… ' + Math.round((Date.now() - t0) / 1000) + 'ث');
+        }, 1000);
         box.hidden = true;
         const prompt = 'لخّص النص ده في ' + n + ' نقاط قصيرة وواضحة بالعربي.\n' +
           'قواعد: كل نقطة سطر واحد يبدأ بـ«- »، من غير مقدمة ولا خاتمة ولا كلام عن نفسك، وممنوع تخترع أي معلومة مش موجودة في النص. لو النص فيه أرقام أو أسماء مهمة اذكرها في النقطة بتاعتها.\n\nالنص:\n' + text.slice(0, 6000);
@@ -331,20 +338,21 @@
             if (!t) return;
             box.hidden = false;
             $('#smOut').value = t;
+            if (!streaming) { streaming = true; clearInterval(tick); }
             say('#smMsg', 'بيكتب…');
           });
           const text2 = String(res.reply || '').trim();
           if (!text2) { box.hidden = true; say('#smMsg', 'الرد رجع فاضي، جرّب تاني.'); return; }
           $('#smOut').value = text2;
           box.hidden = false;
-          say('#smMsg', '');
+          say('#smMsg', 'الملخص جاهز — ' + Math.round((Date.now() - t0) / 1000) + 'ث.');
           logEvent('summary', 'اتولّد ملخص من ' + n + ' نقاط (' + text2.length + ' حرف)');
         } catch (e) {
           box.hidden = true;
           // سبب واضح من السيرفر (زي الحد اليومي) أهم من «جرب تاني».
           // أي رسالة إنجليزي خام (Failed to fetch) بتتحول لعربي مفهوم عن طريق arErr.
           say('#smMsg', window.arErr(e, 'مش قادر ألخّص دلوقتي — جرّب تاني.'));
-        } finally { clearTimeout(wd); go.disabled = false; }
+        } finally { clearTimeout(wd); clearInterval(tick); go.disabled = false; }
       };
       const cp = $('#smCopy');
       if (cp) cp.onclick = async function () { say('#smMsg', (await copy($('#smOut').value)) ? 'اتنسخ.' : 'مش قادر أنسخ.'); };
