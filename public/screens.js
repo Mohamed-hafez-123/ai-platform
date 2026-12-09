@@ -427,6 +427,35 @@
     const wrap = document.createElement('div');
     box.appendChild(wrap);
     const q = $('#allQ');
+    // بحث الأدوات: بيتقبل عربي وإنجليزي، وبيتجاهل الهمزات والتشكيل و«ة/ه» و«ى/ي» و«ال» في أول الكلمة،
+    // وبيدوّر في اسم الأداة وكودها الإنجليزي مع بعض (قبل كده كان بيقارن الاسم العربي بس).
+    function nrm(x) {
+      return String(x == null ? '' : x).toLowerCase()
+        .replace(/[\u064B-\u0652\u0640]/g, '')
+        .replace(/[\u0623\u0625\u0622\u0671]/g, '\u0627')
+        .replace(/\u0649/g, '\u064A').replace(/\u0629/g, '\u0647')
+        .replace(/\u0624/g, '\u0648').replace(/\u0626/g, '\u064A')
+        .replace(/\s+/g, ' ').trim();
+    }
+    function bare(x) { return nrm(x).split(' ').map(function (w) { return w.replace(/^\u0627\u0644/, ''); }).join(' '); }
+    // جذر مبسّط: بيشيل «ال» من الأول ولواحق الجمع/التأنيث من الآخر، عشان «عملة» تلاقي «العملات».
+    function stemWord(w) {
+      return w.replace(/^\u0627\u0644/, '').replace(/(\u0627\u062A|\u0648\u0646|\u064A\u0646|\u0647\u0627|\u0647|\u0629|\u064A)$/, '');
+    }
+    function hit(it, f) {
+      if (!f) return true;
+      const qn = nrm(f), qb = bare(f);
+      const keys = [it.t, it.tool, it.sec, it.row, it.psec, it.note, it.k];
+      const hay = keys.filter(Boolean).map(nrm).join(' | ');
+      if (hay.indexOf(qn) >= 0) return true;
+      if (bare(keys.filter(Boolean).join(' ')).indexOf(qb) >= 0) return true;
+      const qw = bare(f).split(' ').map(stemWord).filter(function (w) { return w.length >= 3; });
+      if (!qw.length) return false;
+      const words = bare(keys.filter(Boolean).join(' ')).split(' ').map(stemWord);
+      return qw.every(function (t) {
+        return words.some(function (w) { return w === t || (w.length >= 3 && (w.indexOf(t) === 0 || t.indexOf(w) === 0)); });
+      });
+    }
     function draw(filter) {
       wrap.innerHTML = '';
       const f = String(filter || '').trim().toLowerCase();
@@ -435,7 +464,7 @@
         const u = useGet();
         const all = [];
         ALL_FEATURES.forEach(function (grp) { (grp.items || []).forEach(function (it) { all.push(it); }); });
-        const used = all.filter(function (it) { return (u[it.t] || 0) > 0 && (!f || it.t.toLowerCase().indexOf(f) >= 0); })
+        const used = all.filter(function (it) { return (u[it.t] || 0) > 0 && hit(it, f); })
           .sort(function (a, b) { return (u[b.t] || 0) - (u[a.t] || 0); });
         const h0 = document.createElement('div');
         h0.className = 'domh';
@@ -461,7 +490,7 @@
         return;
       }
       ALL_FEATURES.forEach(function (grp) {
-        let items = (grp.items || []).filter(function (it) { return !f || it.t.toLowerCase().indexOf(f) >= 0; });
+        let items = (grp.items || []).filter(function (it) { return hit(it, f); });
   
         if (!items.length) return;
         const h = document.createElement('div');
