@@ -354,7 +354,8 @@
     .ed-console:not(.gfx) .ed-con-out .note{color:#67F042}
     .ed-console:not(.gfx) .ed-con-out .in{color:#3F558E}
     .ed-console:not(.gfx) .ed-mfin{color:#67F042}
-    .ed-mcard{display:flex;align-items:center;gap:10px;margin:10px 12px 0;padding:12px;border:1px solid rgba(139,92,246,.55);border-bottom-color:#373C53;border-radius:12px;background:#02050E;white-space:nowrap}
+    .ed-mcard{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:10px 12px 0;padding:12px;border:1px solid rgba(139,92,246,.55);border-bottom-color:#373C53;border-radius:12px;background:#02050E;white-space:nowrap}
+    .ed-mcard .ed-mwhy{flex:0 0 100%;white-space:normal;direction:rtl;text-align:right;color:#ffc9c9;font:400 12px/1.7 system-ui,-apple-system,sans-serif}
     .ed-mcard .ed-mct{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
     .ed-mcard .ed-ms{flex:0 0 auto}
     .ed-mcard .ed-mok{width:24px;height:24px;border-radius:50%;background:#67F042;color:#04210F;display:grid;place-items:center;font:800 14px system-ui;flex:0 0 24px}
@@ -1674,6 +1675,13 @@ function stepInstrument(src, targetLine) {
       c.classList.toggle('bad', !ok);
       c.querySelector('.ed-mok').textContent = ok ? '\u2713' : '!';
       c.querySelector('.ed-mct').textContent = ok ? 'الكود اشتغل تمام' : 'الكود وقف بخطأ';
+      // سبب مفهوم تحت العنوان مباشرة: اللي بيشوف الخطأ مش بيقرأ الكونسول.
+      try {
+        let why = c.querySelector('.ed-mwhy');
+        if (!why) { why = document.createElement('div'); why.className = 'ed-mwhy'; c.appendChild(why); }
+        why.textContent = (!ok && window.__edWhy) ? window.__edWhy : '';
+        why.hidden = !why.textContent;
+      } catch (e0) {}
       const sec = $('#edMSec');
       if (sec) sec.textContent = ok ? ((Date.now() - (RUN_T0 || Date.now())) / 1000).toFixed(2) : '—';
     }
@@ -2387,6 +2395,7 @@ function stepInstrument(src, targetLine) {
             await bootPy();
           }
         }
+        window.__edWhy = '';
         clearTurtle();
         // لازم تتندى في كل تشغيل: لو Pyodide كان سخن من تشغيل سابق، البلوك اللي فوق بيتخطّى والشيم
         // ما كانش بيتحمّل خالص، فـ«import turtle» بيفشل رغم إنه موجود.
@@ -2403,6 +2412,9 @@ function stepInstrument(src, targetLine) {
         else { const okd = document.createElement('div'); okd.className = 'out ok'; okd.textContent = '✓ الكود اشتغل تمام'; out.appendChild(okd); updateEmpty(); }
       } catch (e) {
         const msg = String((e && e.message) || e);
+        // سبب مفهوم للموديول الناقص، بيتحسب قبل عرض الخطأ عشان يظهر في كارت النتيجة نفسه.
+        const _miss = msg.match(/No module named '?([\w.]+)'?/);
+        window.__edWhy = _miss ? ('الموديول «' + _miss[1] + '» مش موجود في بيئة المتصفح. الرسم بـturtle شغال، والموديولات الجاهزة (math, random, json, re) شغالة.') : '';
         // لو الفشل في تحميل بيئة بايثون نفسها (شبكة/CDN) بنقول السبب بلغة مفهومة فوق الخطأ.
         if (!window.__pyodide && /fetch|network|loadpyodide|import|wasm|timeout/i.test(msg)) {
           say('✖ مش قادر أحمّل بيئة بايثون من الإنترنت. اتأكد من الاتصال وجرّب تحديث الصفحة.', true);
@@ -2422,10 +2434,9 @@ function stepInstrument(src, targetLine) {
           }
         } catch (e2) {}
         // الرسالة بتقول اسم الموديول الناقص بالحرف، مش كلام عام ممكن يكون مضلّل.
-        const miss = msg.match(/No module named '?([\w.]+)'?/);
+        const miss = _miss;
         if (miss) {
-          const friendly = 'الموديول «' + miss[1] + '» مش موجود في بيئة المتصفح. الرسم بـturtle شغال، والموديولات الجاهزة (math, random, json, re) شغالة.';
-          // نفس الرسالة في الكونسول وفي لوحة النتيجة: اللي بيشوف الخطأ مش بيقرأ الكونسول.
+          const friendly = window.__edWhy;
           try { note(friendly); } catch (e3) {}
           try { say(friendly, false); } catch (e3) {}
         } else if (/turtle|tkinter/i.test(msg)) {
