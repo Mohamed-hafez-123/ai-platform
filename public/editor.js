@@ -1659,9 +1659,13 @@ function stepInstrument(src, targetLine) {
       const notes = Array.prototype.slice.call(out.querySelectorAll('.note'));
       const okNote = notes.some(function (d) { return d.textContent.indexOf('\u2713') === 0; }) || !!out.querySelector('.out.ok');
       const anyRun = out.children.length > 0;
-      el.hidden = !anyRun || okNote; // سطر النجاح في المرجع واحد بس: نوت أخضر من غير شريط حالة فوقه
-      el.className = 'ed-status' + (errs ? ' bad' : okNote ? ' ok' : '');
-      el.textContent = errs ? '\u2716 الكود وقف بخطأ — التفاصيل في تبويب الأخطاء' : okNote ? '\u2713 الكود اشتغل تمام' : '\u25B6 بيشتغل…';
+      // سطر «▶ بيشتغل…» كان بيفضل موجود بعد ما الناتج يوصل، لأن الشرط كان بيعتمد على نوت
+      // نجاح بس. أي سطر ناتج معناها التشغيل خلص، حتى لو مفيهاش ✓.
+      const anyOut = !!out.querySelector('.out');
+      const done = okNote || anyOut;
+      el.hidden = !anyRun || done; // سطر النجاح في المرجع واحد بس: نوت أخضر من غير شريط حالة فوقه
+      el.className = 'ed-status' + (errs ? ' bad' : done ? ' ok' : '');
+      el.textContent = errs ? '\u2716 الكود وقف بخطأ — التفاصيل في تبويب الأخطاء' : done ? '\u2713 الكود اشتغل تمام' : '\u25B6 بيشتغل…';
     }
     function updateEmpty() {
       const emp = $('#edEmpty');
@@ -1829,11 +1833,15 @@ function stepInstrument(src, targetLine) {
       try { await loadMode(l); } catch (e) {}
       renderKeys(l);
       if (cm) {
-        // لو الشغلة لسه ستارتر اللغة القديمة (أو فاضية) بنبدّلها بستارتر اللغة الجديدة،
-        // عشان ملف prog.c ميفضلش فيه كود بايثون.
+        // الستارتر بيتحط في مخزن مؤقت جديد بس (اسمه لسه newN.ext ومش موجود في ملفات المشروع).
+        // ملف مفتوح من المشروع عمره ما بيتكتب فوقه ستارتر — ده اللي كان بيضيّع محتوى app.js،
+        // والأوتوسيف كان بيرفعه للسيرفر بعد ١.٥ ثانية، يعني ضياع حقيقي مش مجرد شاشة.
         const cur = cm.getValue();
+        const _tabName = String(tabs[active].name || '');
+        const _isProjectFile = (files || []).some(function (f) { return String(f.path || f.name || '') === _tabName; });
+        const _scratch = !_isProjectFile && /^new\d+\.[A-Za-z0-9]+$/.test(_tabName);
         const untouched = !cur.trim() || cur === (TEMPLATE[prev] || '');
-        if (untouched && TEMPLATE[l]) cm.setValue(TEMPLATE[l]);
+        if (_scratch && untouched && TEMPLATE[l]) cm.setValue(TEMPLATE[l]);
         cm.setOption('mode', MODES[l][1]); cm.refresh();
       }
       renderTabs();
@@ -2054,7 +2062,7 @@ function stepInstrument(src, targetLine) {
           }
           const se = jsSyntaxError(code);
           if (se) { say('✖ خطأ في الصياغة (SyntaxError): ' + se, true); return; }
-          say('▶ تشغيل ' + tabs[active].name + ' ...');
+          say('▶ تشغيل ' + tabs[active].name + ' · ' + (NAMES[lang] || lang) + ' ...');
           runJs(code, out);
           return;
         }
