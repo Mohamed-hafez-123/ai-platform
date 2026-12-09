@@ -314,7 +314,7 @@
       { t: 'استوديو العروض', ic: 'file', tone: 'violet', sec: 'slides' },
     ] },
     { g: 'البرمجة', ic: 'code', tone: 'indigo', items: [
-      { t: 'مختبر API', ic: 'web', tone: 'blue', sec: 'api', note: 'داخل المشروع' },
+      { t: 'مختبر API داخل مشروع', ic: 'web', tone: 'blue', sec: 'api', note: 'بيشتغل على مشروع' },
     ] },
     { g: 'البحث والذكاء الاصطناعي', ic: 'web', tone: 'teal', items: [
       { t: 'الوكيل الذكي', ic: 'agent', tone: 'teal', row: 'drAgent' },

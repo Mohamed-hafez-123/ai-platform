@@ -239,9 +239,10 @@
   reg('dataanalyzer', 'تحليل البيانات', '📊', {
     body: function () {
       return '<div class="hint">الصق CSV (أو ارفع ملف) وهو يطلعلك إحصاء كل عمود — المتوسط والأقل والأكتر والقيم المختلفة — ورسم بياني لأول عمود رقمي. كل الحساب جوه المتصفح.</div>' +
-        '<textarea id="daText" rows="5" style="' + INP + '" placeholder="الاسم,المبيعات,الشهر\nأحمد,1200,يناير\nسارة,1800,يناير\nعلي,900,فبراير"></textarea>' +
+        '<textarea id="daText" rows="5" style="' + INP + '" placeholder="الصق البيانات هنا"></textarea>' +
+        '<div class="hint" style="margin-top:4px">الصق جدول CSV — أول سطر ممكن يكون أسماء الأعمدة — أو ارفع ملف، وبعدها اضغط «حلّل البيانات».</div>' +
         '<div class="filerow" style="margin-top:8px"><input type="file" id="daFile" accept=".csv,.txt" style="' + INP + ';padding:8px" /></div>' +
-        '<label style="display:flex;gap:8px;align-items:center;margin-top:8px;font-size:12.5px;cursor:pointer"><input type="checkbox" id="daHead" /> السطر الأول عنوان (مش بيانات)</label>' +
+        '<label style="display:flex;gap:10px;align-items:center;margin-top:10px;font-size:13px;cursor:pointer;min-height:44px;padding:4px 0"><input type="checkbox" id="daHead" style="width:22px;height:22px;flex:0 0 auto;margin:0" /> <span>السطر الأول عنوان (مش بيانات)</span></label>' +
         '<button type="button" id="daGo" class="genbtn" style="margin-top:8px">↻ حلّل البيانات</button>' +
         '<div class="pbox"><b>ملخص</b><div id="daSum" class="hint">لسه مفيش تحليل.</div></div>' +
         '<div class="pbox"><b>الرسم</b><canvas id="daChart" width="640" height="220" style="width:100%;height:auto;border-radius:12px;background:rgba(255,255,255,.03)"></canvas></div>' +
