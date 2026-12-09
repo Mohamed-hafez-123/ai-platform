@@ -15,7 +15,9 @@
     setTimeout(() => URL.revokeObjectURL(a.href), 4000);
   };
   const reg = (id, title, icon, def) => { if (window.registerTool) window.registerTool(id, title, icon, def); };
-  const num = (v) => { const n = Number(String(v).trim()); return isFinite(n) ? n : null; };
+  // أرقام عربية-هندية (٠١٢…) كانت بتترفض كإن الخانة فاضية: الطالب بيكتب ٧٠ وياخد «اكتب الرقمين».
+  const ar2en = (s) => String(s).replace(/[\u0660-\u0669]/g, (d) => String(d.charCodeAt(0) - 0x0660)).replace(/[\u06F0-\u06F9]/g, (d) => String(d.charCodeAt(0) - 0x06F0));
+  const num = (v) => { const t = ar2en(v).replace(/[٫٬,]/g, (c) => (c === '٬' || c === ',' ? '' : '.')).trim(); if (t === '') return null; const n = Number(t); return isFinite(n) ? n : null; };
 
   // ---- Regex tester --------------------------------------------------------------------------
 

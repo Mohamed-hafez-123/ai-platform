@@ -15,7 +15,9 @@
     setTimeout(() => URL.revokeObjectURL(a.href), 4000);
   };
   const reg = (id, title, icon, def) => { if (window.registerTool) window.registerTool(id, title, icon, def); };
-  const num = (v) => { const n = Number(String(v).trim()); return isFinite(n) ? n : null; };
+  // أرقام عربية-هندية (٠١٢…) كانت بتترفض كإن الخانة فاضية: الطالب بيكتب ٧٠ وياخد «اكتب الرقمين».
+  const ar2en = (s) => String(s).replace(/[\u0660-\u0669]/g, (d) => String(d.charCodeAt(0) - 0x0660)).replace(/[\u06F0-\u06F9]/g, (d) => String(d.charCodeAt(0) - 0x06F0));
+  const num = (v) => { const t = ar2en(v).replace(/[٫٬,]/g, (c) => c === '٬' || c === ',' ? '' : '.').trim(); if (t === '') return null; const n = Number(t); return isFinite(n) ? n : null; };
 
   // ---- ألوان ---------------------------------------------------------------------------------
   function hex2rgb(h) {
@@ -148,9 +150,10 @@
         const d1 = new Date(a + 'T00:00:00'), d2 = new Date(bb + 'T00:00:00');
         if (isNaN(d1) || isNaN(d2)) { say('#dtMsg', 'تاريخ غلط.'); return; }
         const days = Math.round((d2 - d1) / 86400000);
+        // «من 1 ديسمبر لـ1 ديسمبر» كان بيقول 0 يوم ويعدّ يوم عمل واحد. مفيش مدى = مفيش أيام عمل.
         let work = 0;
         const step = days >= 0 ? 1 : -1;
-        for (let i = 0; i !== days + step; i += step) {
+        for (let i = 0; days !== 0 && i !== days + step; i += step) {
           const d = new Date(d1.getTime() + i * 86400000);
           const w = d.getDay();
           if (w !== 5 && w !== 6) work++;

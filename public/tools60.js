@@ -23,7 +23,10 @@
     document.body.appendChild(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(a.href), 4000);
   };
-  const num = (v) => { const n = Number(String(v).replace(/[٫,]/g, '.').trim()); return isFinite(n) ? n : null; };
+  // أرقام عربية-هندية (٠١٢…) كانت بتترفض كإن الخانة فاضية: الطالب بيكتب ٧٠ وياخد «اكتب الرقمين».
+  const ar2en = (s) => String(s).replace(/[\u0660-\u0669]/g, (d) => String(d.charCodeAt(0) - 0x0660)).replace(/[\u06F0-\u06F9]/g, (d) => String(d.charCodeAt(0) - 0x06F0));
+  // خانة فاضية كانت بترجع صفر (Number('') = 0)، فالحاسبة كانت تطبع «0% من 0 = 0» كأنها نتيجة.
+  const num = (v) => { const t = ar2en(v).replace(/[٫٬]/g, (c) => c === '٬' ? '' : '.').replace(/,/g, '').trim(); if (t === '') return null; const n = Number(t); return isFinite(n) ? n : null; };
   const fmt = (n, d) => {
     if (!isFinite(n)) return '—';
     const r = Math.round(n * Math.pow(10, d == null ? 4 : d)) / Math.pow(10, d == null ? 4 : d);
@@ -384,11 +387,16 @@
         const b = new Date(v + 'T00:00:00');
         const now = new Date();
         if (isNaN(b.getTime()) || b > now) { say('#agMsg', 'التاريخ لازم يكون في الماضي.'); return; }
-        let y = now.getFullYear() - b.getFullYear();
-        let m = now.getMonth() - b.getMonth();
-        let d = now.getDate() - b.getDate();
-        if (d < 0) { m--; d += new Date(now.getFullYear(), now.getMonth(), 0).getDate(); }
-        if (m < 0) { y--; m += 12; }
+        // الطريقة القديمة كانت بتطلع «يوم سالب» لما المولد يوم ٣١ والنهارده أول يوم في شهر أقصر:
+        // 31 يناير ← 1 مارس كان بيطلع «26 سنة و1 شهر و-2 يوم». بقى بيثبّت عدد الشهور الكاملة
+        // الأول (مع تثبيت اليوم لآخر الشهر لو الشهر أقصر) وبعدها يعدّ الأيام الباقية.
+        const bd = b.getDate();
+        const anchor = (k) => new Date(b.getFullYear(), b.getMonth() + k, Math.min(bd, new Date(b.getFullYear(), b.getMonth() + k + 1, 0).getDate()));
+        let months = (now.getFullYear() - b.getFullYear()) * 12 + (now.getMonth() - b.getMonth());
+        if (now < anchor(months)) months--;
+        const a0 = anchor(months);
+        const d = Math.floor((new Date(now.getFullYear(), now.getMonth(), now.getDate()) - a0) / 86400000);
+        const y = Math.floor(months / 12), m = months % 12;
         const days = Math.floor((now - b) / 86400000);
         const next = new Date(now.getFullYear(), b.getMonth(), b.getDate());
         if (next < new Date(now.getFullYear(), now.getMonth(), now.getDate())) next.setFullYear(now.getFullYear() + 1);

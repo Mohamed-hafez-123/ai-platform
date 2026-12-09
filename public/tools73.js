@@ -391,9 +391,17 @@
       let cur = '';
       const build = function () {
         const role = val('#psRole').trim(), task = val('#psTask').trim(), ctx = val('#psCtx').trim(), cons = val('#psCons').trim(), fmt = val('#psFmt').trim();
+        // المهمة هي الخانة الوحيدة المطلوبة. قبل كده لو الطالب سابها فاضية كان البرومبت يتطبع
+        // وفيه «[اكتب المهمة]» كأنه جاهز — الأداة كانت بتقول إنها عملت الشغل وهي ما عملتهوش.
+        if (!task) {
+          say('#psMsg', 'المهمة فاضية — اكتب المهمة الأول. الباقي اختياري بس بيقوّي البرومبت.');
+          try { const t = $('#psTask'); t.style.borderColor = '#f87171'; t.focus(); } catch (e) {}
+          return;
+        }
+        try { $('#psTask').style.borderColor = ''; } catch (e) {}
         const parts = [];
         if (role) parts.push('الدور: ' + role + '.');
-        parts.push('المهمة: ' + (task || '[اكتب المهمة]') + '.');
+        parts.push('المهمة: ' + task + '.');
         if (ctx) parts.push('السياق: ' + ctx + '.');
         if (cons) parts.push('القيود: ' + cons + '.');
         if (fmt) parts.push('شكل المخرَج: ' + fmt + '.');
