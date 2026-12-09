@@ -69,8 +69,8 @@
   window.dIso = dIso;
   const dateBox = (label, id, ph) => '<div class="pbox"><b>' + label + '</b>' +
     '<div style="display:flex;gap:8px;align-items:center">' +
-    '<input id="' + id + '" inputmode="numeric" autocomplete="off" placeholder="' + (ph || 'يوم/شهر/سنة — مثال 14/05/2003') + '">' +
-    '<button type="button" class="ghost" data-pick="' + id + '" title="منتقي التاريخ" style="flex:0 0 auto">📅</button>' +
+    '<input id="' + id + '" inputmode="numeric" autocomplete="off" style="flex:1 1 auto;min-width:0" placeholder="' + (ph || 'يوم/شهر/سنة — مثال 14/05/2003') + '">' +
+    '<button type="button" class="ghost" data-pick="' + id + '" title="منتقي التاريخ" style="flex:0 0 52px;width:52px;min-width:52px;padding:0">📅</button>' +
     '</div></div>';
   window.dateBox = dateBox;
   document.addEventListener('click', function (ev) {

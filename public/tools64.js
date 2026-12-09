@@ -153,19 +153,21 @@
     const c = $('#gvCanvas');
     if (!c) return;
     const ctx = c.getContext('2d');
+    // الكانفس كان بعرض 680 ثابت جوه صندوق أضيق، وفي واجهة RTL الجزء الشمال بيتقص، فاسم الكوميت
+    // كان بيظهر مقصوص من أول حرف والعقدة على حدود الصندوق. بقى بياخد عرض الصندوق نفسه.
+    const box = c.parentElement;
+    const cssW = Math.max(240, Math.min(680, (box ? box.clientWidth : 680) - 4 || 680));
+    // ترتيب مهم: تغيير c.width أو c.height بيرجّع كل إعدادات الكانفس للافتراضي (textAlign='start'
+    // وdirection='inherit')، فلو اتظبطوا قبله بيضيعوا. الأول المقاس، وبعده الاتجاه والمحاذاة.
+    c.width = cssW;
+    c.height = Math.max(150, 34 + gitState.commits.length * 46);
+    c.style.width = cssW + 'px';
+    c.style.height = c.height + 'px';
     // الصفحة RTL، والكانفس بيورث اتجاه النص، فـfillText كان بيرسم النص على شمال النقطة فيتقص عند
     // حد الصندوق (ده اللي كان بيقطع اسم الكوميت). الرسم نفسه لازم يبقى من الشمال لليمين.
     ctx.direction = 'ltr';
     ctx.textAlign = 'left';
     ctx.clearRect(0, 0, c.width, c.height);
-    // الكانفس كان بعرض 680 ثابت جوه صندوق أضيق، وفي واجهة RTL الجزء الشمال بيتقص، فاسم الكوميت
-    // كان بيظهر مقصوص من أول حرف والعقدة على حدود الصندوق. بقى بياخد عرض الصندوق نفسه.
-    const box = c.parentElement;
-    const cssW = Math.max(240, Math.min(680, (box ? box.clientWidth : 680) - 4 || 680));
-    c.width = cssW;
-    c.height = Math.max(150, 34 + gitState.commits.length * 46);
-    c.style.width = cssW + 'px';
-    c.style.height = c.height + 'px';
     const lanes = Object.keys(gitState.branches);
     const laneGap = lanes.length > 1 ? Math.min(90, Math.max(60, Math.floor((cssW - 60) / lanes.length))) : 90;
     const laneX = (b) => 34 + lanes.indexOf(b) * laneGap;
