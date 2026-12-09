@@ -2560,12 +2560,20 @@ function stepInstrument(src, targetLine) {
   };
 })();
 
-// تحميل مسبق لمكتبة المحرر (CodeMirror) في وقت فراغ المتصفح: أول فتح للمحرر كان بيستنى
-// تحميلها من الـCDN، وده كان بيبان بطيء على شبكة الموبايل. التحميل المسبق بيخلي الفتح فوري.
+// تحميل مسبق لمكتبة المحرر (CodeMirror) — بس بعد ما الصفحة تخلص تحميل بالكامل، وعلى شبكة كويسة.
+// قبل كده كان بيبدأ ولسه الصفحة بتحمّل، فبياخد 50 كيلو + 8 ملفات من الـCDN في نفس وقت أول رسم،
+// وده اللي كان بيبطّأ فتح التطبيق على الموبايل. على شبكة بطيئة أو وضع توفير البيانات مفيش تحميل مسبق خالص.
 (function () {
   try {
+    var c = navigator.connection || {};
+    var et = String(c.effectiveType || '');
+    if (c.saveData || et === 'slow-2g' || et === '2g' || et === '3g') return;
     var go = function () { try { if (window.__edLoad) window.__edLoad(); } catch (e) {} };
-    if ('requestIdleCallback' in window) requestIdleCallback(go, { timeout: 4000 });
-    else setTimeout(go, 2500);
+    var start = function () {
+      if ('requestIdleCallback' in window) requestIdleCallback(go, { timeout: 8000 });
+      else setTimeout(go, 5000);
+    };
+    if (document.readyState === 'complete') start();
+    else window.addEventListener('load', start);
   } catch (e) {}
 })();
