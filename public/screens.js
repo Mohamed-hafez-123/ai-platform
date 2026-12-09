@@ -319,13 +319,13 @@
       ['مقارنة نصين', 'diff', 'clipboard'], ['ترتيب الأسطر', 'sortlines', 'grid'], ['مولّد الروابط', 'slug', 'web'],
       ['نص تجريبي', 'lorem', 'file'], ['Markdown', 'markdown', 'note'], ['رموز HTML', 'entities', 'code'],
       ]],
-    ['وقت وتنظيم', 'clock', 'amber', [
+    ['يومية', 'clock', 'amber', [
       ['مؤقّت التركيز', 'timer', 'clock'], ['حساب التواريخ', 'dates', 'clock'], ['التاريخ الهجري', 'hijri', 'clock'],
       ['ملاحظات سريعة', 'notes', 'note'], ]],
-    ['صور', 'image', 'cyan', [
+    ['التصميم', 'image', 'cyan', [
       ['تصغير الصور', 'imgresize', 'image'], ['سحب لون', 'colorpick', 'image']
     ]],
-    ['البرمجة والتقنية', 'code', 'indigo', [
+    ['البرمجة', 'code', 'indigo', [
       ['تشغيل الأكواد', 'playground', 'code'], ['محرر JSON', 'jsonedit', 'code'], ['مختبر SQL', 'sqlplay', 'grid'],
       ['مختبر API', 'apitest', 'web'], ['مستعرض Git', 'gitviz', 'folder'], ['مصمم الجداول', 'dbdesign', 'grid'],
       ['معاينة المواقع', 'webpreview', 'web'],
@@ -334,12 +334,12 @@
       ['حل المسائل', 'mathsolve', 'chart'], ['المعادلات', 'eqedit', 'code'], ['صانع اختبارات', 'quizmaker', 'clipboard'],
       ['مخطط الدراسة', 'studyplan', 'clock'], ['خرائط ذهنية', 'mindmap', 'grid'],
       ]],
-    ['التصميم والإبداع', 'image', 'pink', [
+    ['التصميم', 'image', 'pink', [
       ['الشعارات', 'logostudio', 'sparkle'], ['محرر الصور', 'imageeditor', 'image'], ['استوديو ألوان', 'colorstudio', 'image'],
       ['مصمم SVG', 'svgdesign', 'code'], ['الملصقات', 'poster', 'file'], ['صور مصغرة', 'thumbnail', 'image'],
       ['تنسيق الخطوط', 'typography', 'note'], ['إزالة خلفية', 'bgremove', 'sparkle'],
       ]],
-    ['الكتابة والمحتوى', 'file', 'amber', [
+    ['الكتابة', 'file', 'amber', [
       ['مساعد الكتابة', 'writingassistant', 'note'], ['إعادة الصياغة', 'rewriter', 'note'], ['ترجمة نصوص', 'translate', 'web'],
       ['كتابة القصص', 'storywriter', 'note'],
       ]],
@@ -347,17 +347,21 @@
       ['محرر الصوت', 'audioeditor', 'pulse'], ['محرر الفيديو', 'videoeditor', 'film'], ['مسجل الصوت', 'voicerec', 'voice'],
       ['الكلام لنص', 'speechtext', 'voice'], ['النص لصوت', 'tts', 'speaker'], ['مولّد SRT', 'subtitles', 'subs']
     ]],
-    ['البحث والذكاء', 'sparkle', 'cyan', [
+    ['البحث والذكاء الاصطناعي', 'sparkle', 'cyan', [
       ['مساعد البحث', 'research', 'sparkle'], ['استوديو PDF', 'pdfstudio', 'file'], ['بحث ويب', 'webresearch', 'web'],
       ['تحليل البيانات', 'dataanalyzer', 'chart'], ['بناء برومبت', 'promptstudio', 'sparkle'], ['ملخّص الملفات', 'filesummary', 'note'],
       ['تنظيم المعرفة', 'knowledgeorg', 'folder']
     ]],
   ];
+  // القسم اللي اسمه متكرر بيتضم لقسمه بدل ما يبقى قسم تاني بنفس الاسم: كان في «التصميم»
+  // و«التصميم والإبداع»، و«الكتابة» و«الكتابة والمحتوى»، و«البرمجة» و«البرمجة والتقنية»،
+  // و«البحث والذكاء الاصطناعي» و«البحث والذكاء» — نفس الكلمة مرتين في نفس الصفحة، والمستخدم
+  // مش عارف مين فيه إيه. الأقسام الصغيرة (صور، وقت وتنظيم) اتضمت لأقرب قسم كبير.
   MORE_TOOLS.forEach(function (sec) {
-    ALL_FEATURES.push({
-      g: sec[0], ic: sec[1], tone: sec[2],
-      items: sec[3].map(function (it) { return { t: it[0], ic: it[2], tone: sec[2], tool: it[1] }; })
-    });
+    const items = sec[3].map(function (it) { return { t: it[0], ic: it[2], tone: sec[2], tool: it[1] }; });
+    const same = ALL_FEATURES.filter(function (g) { return g.g === sec[0]; })[0];
+    if (same) { same.items = (same.items || []).concat(items); return; }
+    ALL_FEATURES.push({ g: sec[0], ic: sec[1], tone: sec[2], items: items });
   });
   const FAV_KEY = 'allFavs';
   let allMode = 'all';
