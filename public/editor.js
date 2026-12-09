@@ -1700,6 +1700,28 @@ function stepInstrument(src, targetLine) {
       updateEmpty();
     }
     let RUN_BUSY = false;
+    // مسار خروج واحد لكل تشغيلة. قبل كده كل فرع كان مسؤول يقفل بنفسه، والفرع اللي بينسى (معاينة
+    // HTML وCSS، وطلب الإدخال) كان بيسيب الزرار مقفول والشاشة ساكتة لكل تشغيلة بعده لحد الريفريش.
+    // دلوقتي: أي سطر نهائي بيقفل، وfinally بيقفل أي رجوع بدري، ومؤقّت أمان بيقفل لو حد نسي.
+    let RUN_TOKEN = null;
+    let IN_END = false;
+    function endRun() {
+      if (IN_END) return;
+      IN_END = true;
+      try {
+        if (RUN_TOKEN && RUN_TOKEN.timer) clearTimeout(RUN_TOKEN.timer);
+        RUN_TOKEN = null;
+        setRunning(false);
+        updateStatus();
+      } finally { IN_END = false; }
+    }
+    function beginRun() {
+      const tok = {};
+      RUN_TOKEN = tok;
+      tok.timer = setTimeout(function () { if (RUN_TOKEN === tok) endRun(); }, 300000);
+      setRunning(true);
+      return tok;
+    }
     function setRunning(on) {
       RUN_BUSY = !!on;
       try { if (on) document.documentElement.dataset.runbusy = '1'; else delete document.documentElement.dataset.runbusy; } catch (e0) {}
@@ -1741,7 +1763,7 @@ function stepInstrument(src, targetLine) {
       el.textContent = errs ? '\u2716 الكود وقف بخطأ — التفاصيل في تبويب الأخطاء' : done ? '\u2713 الكود اشتغل تمام' : (window.__edPrep ? '\u2699 ' + window.__edPrep : '\u25B6 بيشتغل…') + (secs > 2 && !done ? ' · ' + secs + ' ثانية' : '');
       // الزرار بيتفك بس لما نتيجة أو خطأ يوصل. ماينفعش يتفك على «مفيش مخرجات لسه»،
       // لأن updateStatus بتتنادى عند الضغط نفسه وكانت بترجّعه فورًا (عطل اتشاف مرتين).
-      if (anyRun && (done || errs)) setRunning(false);
+      if (anyRun && (done || errs)) endRun();
     }
     function updateEmpty() {
       const emp = $('#edEmpty');
@@ -2208,7 +2230,11 @@ function stepInstrument(src, targetLine) {
         try { document.documentElement.dataset.runbusy = '1'; } catch (e0) {}
         try { console.log('RUNCLICK', (tabs[active] && tabs[active].name) || '?'); } catch (e0) {}
         RUN_T0 = Date.now();
-        setRunning(true);
+        beginRun();
+        // handedOff معناها إن الفرع ده سلّم التشغيل لمحرك غير متزامن، وهو اللي هيقفل. أي فرع تاني
+        // (معاينة، رجوع بدري، استثناء) بيتقفل في finally.
+        let handedOff = false;
+        try {
         // كل تشغيلة بتبدأ من غير سطح رسم قديم، عشان النتيجة النصية تطلع نص مش كانفس فاضي.
         try {
           const oldT = document.getElementById('edTurtle');
@@ -2234,7 +2260,7 @@ function stepInstrument(src, targetLine) {
         out.innerHTML = '';
         setView('terminal');
         dbg('اللغة: ' + (NAMES[lang] || lang) + ' · المحرك: ' + (ENGINE[lang] || '—') + ' · الملف: ' + tabs[active].name + ' · ' + code.split('\n').length + ' سطر');
-        if (lang === 'ts') { runTs(code); return; }
+        if (lang === 'ts') { handedOff = true; runTs(code); return; }
         if (lang === 'js') {
           const nm2 = String((tabs[active] && tabs[active].name) || '');
           const ext2 = (nm2.split('.').pop() || '').toLowerCase();
@@ -2244,6 +2270,7 @@ function stepInstrument(src, targetLine) {
           const se = jsSyntaxError(code);
           if (se) { say('✖ خطأ في الصياغة (SyntaxError): ' + se, true); return; }
           say('▶ تشغيل ' + tabs[active].name + ' · ' + (NAMES[lang] || lang) + ' ...');
+          handedOff = true;
           runJs(code, out);
           return;
         }
@@ -2289,12 +2316,17 @@ function stepInstrument(src, targetLine) {
           }
           return;
         }
-        if (lang === 'py') { runPy(code); return; }
-        if (lang === 'sql') { runSql(code); return; }
-        if (lang === 'c' || lang === 'cpp' || lang === 'java' || lang === 'cs' || lang === 'php') { runRemote(lang, code); return; }
+        if (lang === 'py') { handedOff = true; runPy(code); return; }
+        if (lang === 'sql') { handedOff = true; runSql(code); return; }
+        if (lang === 'c' || lang === 'cpp' || lang === 'java' || lang === 'cs' || lang === 'php') { handedOff = true; runRemote(lang, code); return; }
         const bh = bracketHint(code);
         // ممنوع أي كلام عن الفلوس: تشغيل اللغات التانية في المتصفح مجاني (Pyodide) ولسه مش موصّل.
         note('▶ ' + NAMES[lang] + ': الكود اتقرا' + (bh ? (' — ملاحظة: ' + bh) : '') + '. التشغيل الفعلي دلوقتي لـ JavaScript بس، و' + NAMES[lang] + ' لسه مش متوصّل.');
+        } finally {
+          // أي فرع رجع من غير ما يسلّم لمحرك غير متزامن (معاينة HTML/CSS، طلب إدخال، رسالة
+          // «مش متوصّل»، أو استثناء) بيقفل هنا. من غير السطر ده المحرر كان بيفضل مقفول.
+          if (!handedOff) endRun();
+        }
       }
     });
 
@@ -2466,7 +2498,7 @@ function stepInstrument(src, targetLine) {
         clearTimeout(capTimer);
         clearInterval(tick);
         window.__edT0 = 0;
-        try { setRunning(false); } catch (e5) {}
+        try { endRun(); } catch (e5) {}
       }
     }
 
