@@ -333,25 +333,26 @@
   // مفيش أداة من غير كارت، ومفيش كارت من غير أداة.
   const MORE_TOOLS = [
     ['حساب وأرقام', 'chart', 'blue', [
-      ['حاسبة علمية', 'calc', 'chart'], ['حاسبة النسبة', 'pct', 'chart']
-      ['حاسبة العمر', 'age', 'clock']
-      ]]
+      ['حاسبة علمية', 'calc', 'chart'], ['حاسبة النسبة', 'pct', 'chart'],
+      ['حاسبة العمر', 'age', 'clock'],
+      ]],
     ['يومية', 'clock', 'amber', [
-      ['مؤقّت التركيز', 'timer', 'clock']
+      ['مؤقّت التركيز', 'timer', 'clock'],
       ]],
     ['البرمجة', 'code', 'indigo', [
-      ['تشغيل الأكواد', 'playground', 'code'], ['مستعرض Git', 'gitviz', 'folder']
+      ['تشغيل الأكواد', 'playground', 'code'], ['مستعرض Git', 'gitviz', 'folder'],
       ]],
     ['الدراسة والتعليم', 'note', 'violet', [
-      ['حل المسائل', 'mathsolve', 'chart'], ['المعادلات', 'eqedit', 'code']
+      ['حل المسائل', 'mathsolve', 'chart'], ['المعادلات', 'eqedit', 'code'],
       ]],
     ['الكتابة', 'file', 'amber', [
-      ['مساعد الكتابة', 'writingassistant', 'note'], ['ترجمة نصوص', 'translate', 'web']
+      ['مساعد الكتابة', 'writingassistant', 'note'], ['ترجمة نصوص', 'translate', 'web'],
       ]],
     ['الصوت والفيديو', 'speaker', 'pink', [
-      ['محرر الفيديو', 'videoeditor', 'film'], ['النص لصوت', 'tts', 'speaker'], ]]
+      ['محرر الفيديو', 'videoeditor', 'film'], ['النص لصوت', 'tts', 'speaker'],
+      ]],
     ['البحث والذكاء الاصطناعي', 'sparkle', 'cyan', [
-      ['بحث ويب', 'webresearch', 'web']
+      ['بحث ويب', 'webresearch', 'web'],
       ['تحليل البيانات', 'dataanalyzer', 'chart'], ['بناء برومبت', 'promptstudio', 'sparkle'],
       ]],
   ];
