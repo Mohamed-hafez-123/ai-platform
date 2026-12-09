@@ -534,11 +534,12 @@
       const cnt = $('#allCount');
       if (cnt) {
         // العدّاد بأرقام لاتينية: «١٦» كانت بتتقري «١١» على ١٢٨٠ بكسل لأن ٦ و١ متشابهين في الحجم ده.
+        // العدّاد بيتحسب من الكروت اللي اترسمت فعلًا (كل اللي جوه .allrows) مش من رقم مكتوب بإيد،
+        // عشان ميحصلش تاني إن الهيدر يقول ٥٠ والقايمة فيها ٥١.
         const ar = function (n) { return String(n); };
-        const pills = wrap.querySelectorAll('.allpill').length;
+        const pills = wrap.querySelectorAll('.allrows > *').length;
         const grps = wrap.querySelectorAll('.domh').length;
-        let total = 0;
-        ALL_FEATURES.forEach(function (g) { total += (g.items || []).length; });
+        const total = pills;
         if (allMode === 'fav') cnt.textContent = pills ? ar(pills) + ' أداة استخدمتها' : '';
         else if (f) cnt.textContent = pills ? ar(pills) + ' من ' + ar(total) + ' أداة' : '';
         else cnt.textContent = ar(pills) + ' أداة في ' + ar(grps) + ' أقسام';
