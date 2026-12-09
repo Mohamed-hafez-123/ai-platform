@@ -647,13 +647,39 @@ async function shrink(file) {
   c.width = Math.round(img.width * k); c.height = Math.round(img.height * k); c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
   return c.toDataURL('image/jpeg', 0.82);
 }
+// رسالة قصيرة تحت الشاشة من غير ما نعتمد على screens.js (اللي بيتحمّل متأخر).
+function toastLite(msg) {
+  try {
+    var old = document.getElementById('tlite'); if (old) old.remove();
+    var d = document.createElement('div');
+    d.id = 'tlite';
+    d.setAttribute('role', 'status');
+    d.style.cssText = 'position:fixed;left:12px;right:12px;bottom:calc(86px + env(safe-area-inset-bottom));z-index:2147483000;background:#221a3a;color:#EDE9FE;border:1px solid rgba(167,139,250,.45);border-radius:12px;padding:11px 14px;font:14px/1.6 system-ui,sans-serif;direction:rtl;box-shadow:0 10px 28px rgba(0,0,0,.45)';
+    d.textContent = msg;
+    document.body.appendChild(d);
+    setTimeout(function () { if (d.parentNode) d.remove(); }, 4500);
+  } catch (e) {}
+}
+window.toastLite = toastLite;
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 const micBtn = $('#micBtn'); if (micBtn && SR) { micBtn.hidden = false; micBtn.onclick = () => $('#mic').click(); }   // visible only where dictation really exists
 $('#mic').onclick = () => {
   if (!SR) return alert('المتصفح لا يدعم الإدخال الصوتي، جرب Chrome');
   const r = new SR(); r.lang = 'ar-EG'; $('#mic').classList.add('on'); if (micBtn) micBtn.classList.add('on');
   r.onresult = e => { $('#q').value = e.results[0][0].transcript; autosize(); send(); };
-  r.onend = () => { $('#mic').classList.remove('on'); if (micBtn) micBtn.classList.remove('on'); }; r.start();
+  r.onend = () => { $('#mic').classList.remove('on'); if (micBtn) micBtn.classList.remove('on'); };
+  // قبل كده لو الإذن مرفوض أو مفيش مايك، الزرار كان بيرجع يطفي من غير أي كلمة.
+  r.onerror = (ev) => {
+    const code = (ev && ev.error) || '';
+    const msg = (code === 'not-allowed' || code === 'service-not-allowed')
+      ? 'المتصفح مش مسموح له بالمايك. اسمح بالوصول من إعدادات الموقع وجرب تاني.'
+      : code === 'no-speech' ? 'مسمعتش صوت. اضغط المايك واتكلم تاني.'
+      : code === 'audio-capture' ? 'مفيش مايك متاح على الجهاز ده.'
+      : code === 'network' ? 'الإدخال الصوتي محتاج إنترنت، والاتصال مش راضي يشتغل.'
+      : 'الإدخال الصوتي وقف' + (code ? ' (' + code + ')' : '') + '. جرب تاني.';
+    toastLite(msg);
+  };
+  try { r.start(); } catch (e) { $('#mic').classList.remove('on'); if (micBtn) micBtn.classList.remove('on'); toastLite('مش قادر أبدأ الإدخال الصوتي على المتصفح ده.'); }
 };
 const chipBox = $('#chips'); if (chipBox) SUGGEST.forEach(s => { const b = document.createElement('button'); b.className = 'chip'; b.type = 'button'; b.textContent = s; b.onclick = () => { if (window.showView) showView('chat'); $('#q').value = s; if (/مع بحث/.test(s)) { webOn = true; $('#web').classList.add('on'); } send(); }; chipBox.append(b); });
 chats.length ? (cur = chats.find(c => String(c.id) === String(localStorage.curId || '')) || chats[0]) : newChat(); render();
