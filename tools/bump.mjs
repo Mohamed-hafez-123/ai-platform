@@ -17,6 +17,15 @@ html = html.replace(/content="\d{8}v\d+"/g, `content="${build}"`);
 html = html.replace(/(\?v=)[0-9A-Za-z]+/g, `$1${build}`);
 writeFileSync('public/index.html', html);
 
+
+// كاش الـservice worker بيتسمى برقم البناء، والنسخة القديمة بتتمسح في activate (public/sw.js).
+// من غير كده الكاش كان بيجمع نسخة editor.js لكل بناء ويقدر يقدم نسخة قديمة تحت تاج جديد.
+let sw = readFileSync('public/sw.js', 'utf8');
+sw = sw.replace(/const CACHE = '[^']*';/, `const CACHE = 'mansati-${build}';`);
+writeFileSync('public/sw.js', sw);
+const cacheName = (sw.match(/const CACHE = '[^']*';/) || [''])[0];
+console.log('cache', cacheName);
+
 const tokens = [...new Set((html.match(/\?v=[0-9A-Za-z]+/g) || []))];
 console.log('build', build);
 console.log('tokens', tokens.join(' '));
