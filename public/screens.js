@@ -204,7 +204,7 @@
     '<div id="pdcompMsg" class="hint"></div>' +
     '<div class="sty-h">تصميم الواجهة</div>' +
     '<div class="filerow" id="pdstyleRow"><button type="button" class="ghost" data-style="modern">حديث</button><button type="button" class="ghost" data-style="minimal">بسيط</button><button type="button" class="ghost" data-style="classic">كلاسيكي</button><button type="button" class="ghost" data-style="bold">جرافيك</button></div>' +
-    '<div class="filerow"><input id="pdaccent" value="#7c5cff" autocapitalize="off" spellcheck="false" style="max-width:120px" aria-label="اللون الأساسي"><button type="button" id="pddesign" class="genbtn"> ولّد التصميم</button></div>' +
+    '<div class="filerow"><span id="pdaccSw" aria-hidden="true" style="width:34px;height:34px;border-radius:9px;border:1px solid #3a3a4a;flex:0 0 auto;background:#7c5cff"></span><input id="pdaccent" value="#7c5cff" autocapitalize="off" spellcheck="false" style="max-width:120px;background:#20202b;color:#e9e9f2;border:1px solid #3a3a4a;border-radius:9px;padding:8px 10px;font-family:inherit;direction:ltr;text-align:center" aria-label="اللون الأساسي"><button type="button" id="pddesign" class="genbtn"> ولّد التصميم</button></div>' +
     '<div id="pddesignBox" class="facts" hidden></div>' +
     '<div id="pddesignMsg" class="hint"></div>' +
     '<div class="sty-h">معمارية المشروع</div>' +
@@ -2208,6 +2208,19 @@
     const b = $('#pdrenBox'); if (b) b.hidden = true;
     try { await projRender(); } catch (e) {}
   };
+
+  // خانة اللون كانت بتطلع مربع أبيض فيه كود اللون، فمحدش عارف اللون إيه. بقى جنبها عيّنة
+  // بتعرض اللون الحقيقي وبتتغيّر مع الكتابة (ولو الكود غلط بتفضل على آخر لون صح).
+  const pdacc = $('#pdaccent'), pdaccSw = $('#pdaccSw');
+  if (pdacc && pdaccSw) {
+    const paint = function () {
+      const v = String(pdacc.value || '').trim();
+      if (/^#[0-9a-f]{3}$/i.test(v) || /^#[0-9a-f]{6}$/i.test(v)) pdaccSw.style.background = v;
+    };
+    pdacc.addEventListener('input', paint);
+    pdacc.addEventListener('change', paint);
+    paint();
+  }
 
   // مراجعة التصميم: أرقام تباين حقيقية، ولو فيه لون مش مقروء بيتصلّح بضغطة.
   async function revRun(apply) {
