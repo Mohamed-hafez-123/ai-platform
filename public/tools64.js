@@ -134,10 +134,19 @@
     if (!c) return;
     const ctx = c.getContext('2d');
     ctx.clearRect(0, 0, c.width, c.height);
+    // الكانفس كان بعرض 680 ثابت جوه صندوق أضيق، وفي واجهة RTL الجزء الشمال بيتقص، فاسم الكوميت
+    // كان بيظهر مقصوص من أول حرف والعقدة على حدود الصندوق. بقى بياخد عرض الصندوق نفسه.
+    const box = c.parentElement;
+    const cssW = Math.max(240, Math.min(680, (box ? box.clientWidth : 680) - 4 || 680));
+    c.width = cssW;
+    c.height = Math.max(150, 34 + gitState.commits.length * 46);
+    c.style.width = cssW + 'px';
+    c.style.height = c.height + 'px';
     const lanes = Object.keys(gitState.branches);
-    const laneX = (b) => 40 + lanes.indexOf(b) * 90;
+    const laneGap = lanes.length > 1 ? Math.min(90, Math.max(60, Math.floor((cssW - 60) / lanes.length))) : 90;
+    const laneX = (b) => 34 + lanes.indexOf(b) * laneGap;
     gitState.commits.forEach(function (cm, i) {
-      const y = 30 + i * 46;
+      const y = 34 + i * 46;
       ctx.strokeStyle = '#7c5cff';
       ctx.lineWidth = 2;
       if (i > 0) { ctx.beginPath(); ctx.moveTo(laneX(cm.branch), y - 46); ctx.lineTo(laneX(cm.branch), y); ctx.stroke(); }
@@ -145,11 +154,15 @@
       ctx.beginPath(); ctx.arc(laneX(cm.branch), y, 8, 0, Math.PI * 2); ctx.fill();
       ctx.fillStyle = '#ddd';
       ctx.font = '12px system-ui';
-      ctx.fillText(cm.msg.slice(0, 18), laneX(cm.branch) + 14, y + 4);
+      const room = cssW - (laneX(cm.branch) + 14) - 6;
+      const chars = Math.max(6, Math.floor(room / 7));
+      ctx.fillText(String(cm.msg).slice(0, chars), laneX(cm.branch) + 14, y + 4);
     });
-    lanes.forEach(function (b, i) {
+    lanes.forEach(function (b) {
       ctx.fillStyle = '#8b8b9e';
-      ctx.fillText(b, laneX(b) - 12, 14);
+      ctx.font = '11px system-ui';
+      const w = ctx.measureText(b).width;
+      ctx.fillText(b, Math.max(2, Math.min(cssW - w - 2, laneX(b) - w / 2)), 16);
     });
     const info = $('#gvInfo');
     if (info) info.textContent = gitState.commits.length + ' كوميت على ' + lanes.length + ' فرع: ' + lanes.join(' · ') + '';
@@ -177,7 +190,17 @@
         gitDraw();
       };
       const nb = $('#gvNew');
-      if (nb) nb.onclick = function () { const b = prompt('اسم الفرع الجديد:', 'feature'); if (!b) return; gitState.branches[b] = gitState.commits.length; const f = $('#gvBranch'); if (f) f.value = b; gitDraw(); };
+      // prompt المتصفح كان بيطلع بره شكل المنتج، وفي متصفحات بيتمنع أو بيتقفل لوحده فمفيش حاجة
+      // بتحصل. بقى بياخد اسم الفرع من خانة «الفرع» اللي على الشاشة أصلًا.
+      if (nb) nb.onclick = function () {
+        const f = $('#gvBranch');
+        const name = String((f && f.value) || '').trim().replace(/\s+/g, '-');
+        if (!name) { say('#gvMsgOut', 'اكتب اسم الفرع في خانة «الفرع» الأول.'); if (f) f.focus(); return; }
+        if (Object.prototype.hasOwnProperty.call(gitState.branches, name)) { say('#gvMsgOut', 'الفرع «' + name + '» موجود بالفعل.'); return; }
+        gitState.branches[name] = gitState.commits.length;
+        say('#gvMsgOut', 'اتعمل فرع «' + name + '» من ' + gitState.commits.length + ' كوميت.');
+        gitDraw();
+      };
       const rs = $('#gvReset');
       if (rs) rs.onclick = function () { gitState.commits = []; gitState.branches = { main: 0 }; gitDraw(); say('#gvMsgOut', 'اتصفّر.'); };
     },
