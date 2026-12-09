@@ -116,7 +116,13 @@
     }
 
     const lines = t => String(t || '').split('\n').map(x => x.replace(/^\s*[-*•\d.)]+\s*/, '').trim()).filter(x => x && !/^(لا يوجد|لا توجد)$/.test(x));
-    function parseSuggestions(m) { const l = lines(m.content).filter(x => x.length < 90).slice(0, 3); if (l.length) { m.follow = l; m.content = ''; } else { m.content = m.content || 'مفيش اقتراحات دلوقتي.'; } }
+    // الشريحة بتترسم كنص عادي، فأي **نجوم** أو `باكتيك` جوه الاقتراح كان بيظهر بالعلامات نفسها.
+    // بنشيل علامات الماركداون من نص الشريحة (والبحث اللي بيتبعت بعدها يبقى نضيف كمان).
+    const cleanMd = (x) => String(x || '')
+      .replace(/\*\*(.+?)\*\*/g, '$1').replace(/__(.+?)__/g, '$1')
+      .replace(/(^|[\s(«"])\*([^*\n]+)\*/g, '$1$2')
+      .replace(/`([^`]+)`/g, '$1').replace(/^#+\s*/, '').trim();
+    function parseSuggestions(m) { const l = lines(m.content).map(cleanMd).filter(x => x.length && x.length < 90).slice(0, 3); if (l.length) { m.follow = l; m.content = ''; } else { m.content = m.content || 'مفيش اقتراحات دلوقتي.'; } }
     function parseTasks(m) { const l = lines(m.content).slice(0, 12); if (l.length && l[0] !== 'لا يوجد') { m.tasks = l.map(t => ({ t, done: false })); m.content = ''; } }
     function parseMemory(m) { const l = lines(m.content).slice(0, 8); if (l.length && l[0] !== 'لا يوجد') { m.mem = l; m.content = ''; } else { m.content = 'مفيش حاجة جديدة تستحق الحفظ من الكلام ده.'; } }
 

@@ -1732,7 +1732,11 @@ function stepInstrument(src, targetLine) {
       const done = okNote || realOut;
       el.hidden = !anyRun || done; // سطر النجاح في المرجع واحد بس: نوت أخضر من غير شريط حالة فوقه
       el.className = 'ed-status' + (errs ? ' bad' : done ? ' ok' : '');
-      el.textContent = errs ? '\u2716 الكود وقف بخطأ — التفاصيل في تبويب الأخطاء' : done ? '\u2713 الكود اشتغل تمام' : '\u25B6 بيشتغل…';
+      // «بجهّز بيئة PHP…» كانت بتتكتب في الكونسول بس، واللي مش فاتح تبويب الكونسول بيشوف
+      // «▶ بيشتغل…» العامة. سطر التجهيز بقى بيظهر في شريط الحالة نفسه، وبيتمسح لوحده أول ما نتيجة
+      // أو خطأ يوصل.
+      if (done || errs) window.__edPrep = '';
+      el.textContent = errs ? '\u2716 الكود وقف بخطأ — التفاصيل في تبويب الأخطاء' : done ? '\u2713 الكود اشتغل تمام' : (window.__edPrep ? '\u2699 ' + window.__edPrep : '\u25B6 بيشتغل…');
       // الزرار بيتفك بس لما نتيجة أو خطأ يوصل. ماينفعش يتفك على «مفيش مخرجات لسه»،
       // لأن updateStatus بتتنادى عند الضغط نفسه وكانت بترجّعه فورًا (عطل اتشاف مرتين).
       if (anyRun && (done || errs)) setRunning(false);
@@ -1967,8 +1971,11 @@ function stepInstrument(src, targetLine) {
       // حاجة بتحصل. اللي بيختار لغة بيعني إنه عايز يشتغل بيها، فبنفتح ملف جديد بنفس اللغة
       // والامتداد الصح ونقول له إن ده اللي حصل.
       if (_fileLang && _fileLang !== l) {
-        toast('الملف «' + _n + '» لغته ' + (NAMES[_fileLang] || _fileLang) + ' — فتحتلك ملف جديد بـ' + (NAMES[l] || l) + '.');
+        const _msg = 'الملف «' + _n + '» لغته ' + (NAMES[_fileLang] || _fileLang) + ' — فتحتلك ملف جديد بـ' + (NAMES[l] || l) + '.';
+        // التوست المحلي كان بيترمي جوه شاشة المحرر، وaddTab بتعيد رسمها فبيمسح قبل ما يبان خالص.
+        // توست المنصة ثابت فوق الشاشة وبيفضل ٢.٨ ثانية، فبيبان بعد ما التبويب الجديد يفتح.
         addTab(l);
+        if (window.toast) { try { window.toast(_msg); } catch (e) { toast(_msg); } } else toast(_msg);
         return;
       }
       const prev = tabs[active].lang;
@@ -2315,6 +2322,8 @@ function stepInstrument(src, targetLine) {
       // أول تشغيل للمحرك البعيد بياخد وقت وهو بيسخّن، وكان ساعات يرجع من غير ناتج ولا خطأ،
       // فالشاشة تفضل على سطر العنوان لوحدها واللي قدامها يفتكر الأداة باظت. بقى في سطر بيقول
       // إننا بنجهّز، ومحاولة تانية تلقائية لو الرد رجع فاضي.
+      window.__edPrep = 'بجهّز بيئة ' + NAMES[lang] + '… أول تشغيل ممكن ياخد لحد ٣٠ ثانية.';
+      try { updateStatus(); } catch (e0) {}
       note('بجهّز بيئة ' + NAMES[lang] + '… أول تشغيل ممكن ياخد لحد ٣٠ ثانية.');
       try {
         const h = { 'content-type': 'application/json' };

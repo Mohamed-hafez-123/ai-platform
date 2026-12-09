@@ -490,6 +490,9 @@ export default async function handler(req, res) {
   // "عامية مصرية" line, so an empty style falls back to it instead of leaving the model to choose.
   const effStyle = style || (egy ? 'egyptian' : '');
   const styleLine = stylePrompt({ persona, style: effStyle, mode, focus, feedback, userText: lastQ });
+  // المصادر وظيفة الواجهة مش وظيفة الموديل: كل مرة الموديل كتب قسم مصادر من معرفته، طلعت أسماء
+  // مواقع من غير لينكات — استشهاد شكله مقنع ومش بيفتح. فالقاعدة بقت على مستوى البرومبت نفسه.
+  msgs = [{ role: 'system', content: 'المصادر مش شغلك: ممنوع تكتب قسم «المصادر» أو «Sources» أو «المراجع» في الرد، وممنوع تسمّي أي موقع أو جهة أو موسوعة كمصدر، وممنوع تكتب لينكات أو أسماء نطاقات. الواجهة هي اللي بتعرض المصادر كشرائح لما البحث يرجعها. لو معندكش مصدر من الأدلة اللي وصلتك، جاوب عادي من غير أي ذكر للمصادر، ولو المعلومة مش مؤكدة قول إنها مش مؤكدة. الاسم من غير لينك بيبان كأنه استشهاد ومش بيفتح، وده أسوأ من مفيش مصدر خالص.' }, ...msgs];
   if (styleLine) msgs = [{ role: 'system', content: styleLine }, ...msgs];
   msgs = [{ role: 'system', content: SYSTEM_PROMPT }, { role: 'system', content: 'أجب بنفس لغة رسالة المستخدم الأخيرة: لو كتب بالعربية أجب بالعربية (وبالعامية المصرية لو كتب عامية)، ولو كتب بالإنجليزية أجب بالإنجليزية، ولو بلغة أخرى أجب بنفسها. لا تخلط لغتين في الرد الواحد، وممنوع تحط كلمة إنجليزية جوّه جملة عربية (زي «according to» أو «intended»): استخدم المقابل العربي، إلا لأسماء الأعلام والمصطلحات التقنية اللي ملهاش مقابل شائع.' }, ...msgs];
   // A guest writing Egyptian gets Egyptian back: the models drift to fusha on congratulations and
@@ -538,10 +541,15 @@ export default async function handler(req, res) {
         const t = bare(ln);
         return /^(ال)?(مصادر|مراجع)/.test(t) && t.length <= 40;
       };
+      // «المصادر: • موقع الحكومة الأسترالية الرسمي. • الموسوعة البريطانية (Britannica).» — العنوان
+      // واللستة في سطر واحد، وده اللي عدّى من الفلتر الأول لأنه أطول من 40 حرف. أي سطر يبدأ بكلمة
+      // مصادر/مراجع/Sources وبعدها نقطتين بيتشال هو وكل سطر شبه مصدر بعده.
+      const inlineHead = (ln) => /^\s*[*_#>\s]*((ال)?مصادر|(ال)?مراجع|sources?)(\s+(الرسمية|الرسمي|المعتمدة|المعتمد|الرئيسية|الأساسية|الموثوقة|المستخدمة))?\s*[*_]*\s*[:：]/i.test(ln);
       // بنشيل بلوك المصادر بس لو العنوان فعلًا متبوع بسطور شبه مصادر. جملة عادية بتبدأ بكلمة
       // «المصادر» (زي «المصادر اللي عندي مش كفاية») لازم تفضل زي ما هي.
       const dropFrom = new Array(lines.length).fill(false);
       for (let i = 0; i < lines.length; i++) {
+        if (inlineHead(lines[i])) { dropFrom[i] = true; continue; }
         if (!isHead(lines[i])) continue;
         let k = i + 1;
         while (k < lines.length && !lines[k].trim()) k++;
@@ -579,13 +587,31 @@ export default async function handler(req, res) {
     // برّه المصادر الحقيقية قبل ما يوصل للشاشة.
     const maxCite = sources.length;
     let pend = '';
+    // حارس بلوك المصادر في البث: الموديل بيكتب في آخر الرد «المصادر:» وبعده أسماء مواقع مش لينكات.
+    // أول ما العنوان ده يظهر بنوقف الإرسال من عنده لآخر الرد. بنمسك آخر 48 حرف لحد ما نتأكد إن
+    // العنوان مش مقسوم بين جزئين.
+    const SRC_HEAD = /(^|\n)[ \t*_#>•-]*((ال)?مصادر|(ال)?مراجع|sources?)[ \t*_]*[:：]/i;
+    let srcCut = false, hold = '';
+    const emitGuarded = (txt, last) => {
+      if (srcCut) return;
+      hold += txt || '';
+      const mS = SRC_HEAD.exec(hold);
+      if (mS) {
+        const keep = hold.slice(0, mS.index).replace(/\s+$/, '');
+        srcCut = true; hold = '';
+        if (keep) emit(keep);
+        return;
+      }
+      if (last) { if (hold) { emit(hold); hold = ''; } return; }
+      if (hold.length > 48) { const c2 = hold.length - 48; emit(hold.slice(0, c2)); hold = hold.slice(c2); }
+    };
     const flushCites = (chunk, last) => {
       pend += chunk || '';
       let cut = pend.length;
       if (!last) { const m = pend.match(/\[[\d\s,،]*$/); if (m) cut = m.index; }
       const out = stripCites(pend.slice(0, cut), maxCite);
       pend = pend.slice(cut);
-      if (out) emit(out);
+      emitGuarded(out, !!last);
     };
     let full = await askStream(msgs, hasImage, trace, v => flushCites(v, false), ac.signal, { route: doSearch ? 'research' : '' });
     if (full) flushCites('', true);
@@ -595,7 +621,7 @@ export default async function handler(req, res) {
       const alt = await ask(msgs, hasImage, trace, { route: doSearch ? 'research' : '' });
       // If part of the first answer already reached the bubble, tell the client to clear it: pushing
       // the retry on top of the half-written text showed the reply twice and cut mid-word.
-      if (alt) { if (shown) { w({ t: 'r' }); shown = ''; } full = stripCites(alt, maxCite); push(sentHead ? full : cleanAnswer(full)); }
+      if (alt) { if (shown) { w({ t: 'r' }); shown = ''; } full = dropSourceBlock(stripCites(alt, maxCite)); push(sentHead ? full : cleanAnswer(full)); }
     }
     if (!full) w({ t: 'err', v: hasImage ? 'تحليل الصور مش متاح دلوقتي. جرب بعد دقيقة.' : BUSY_MSG });
     else if (!shown.trim()) w({ t: 'd', v: EMPTY_ANSWER });   // the whole answer was a search-status line
@@ -615,7 +641,7 @@ export default async function handler(req, res) {
   const maxCite = sources.length;
   // Handles grouped citations like [1, 3, 4] too: a single-number regex let those through unchecked.
   // let مش const: safe بيتعاد إسناده تحت في فرعي «مفيش إنترنت» والرد الاعتذاري — const كان بيرمي TypeError
-  let safe = markTruncated(pruneWeakCites(cleanAnswer(stripCites(String(reply), maxCite)), sources));
+  let safe = markTruncated(pruneWeakCites(dropSourceBlock(cleanAnswer(stripCites(String(reply), maxCite))), sources));
   // رقم قديم متزيّن باستشهاد = المصدر اللي جنبه بيقول عكسه. بيتشال قبل أي حاجة تانية.
   safe = guardLatest(safe, hits);
   // تعليمة مكتوبة للموديل مالهاش لازمة في وشّ الشخص.
@@ -650,7 +676,7 @@ export default async function handler(req, res) {
   if (!hasSubstance(safe)) {
     try {
       const fix = await ask([...msgs, { role: 'system', content: 'الرد اللي فات طلع فاضي أو مجرد عناوين. اكتب دلوقتي إجابة كاملة من سطرين على الأقل من الأدلة اللي عندك، أو قول بصراحة إن البحث مجابش إجابة قابلة للاستخدام.' }], hasImage, trace, { route: 'research' });
-      const fixed = stripMeta(guardLatest(pruneWeakCites(cleanAnswer(stripCites(String(fix || ''), maxCite)), sources), hits));
+      const fixed = stripMeta(guardLatest(pruneWeakCites(dropSourceBlock(cleanAnswer(stripCites(String(fix || ''), maxCite))), sources), hits));
       if (hasSubstance(fixed)) { safe = fixed; try { trace.push('repaired'); } catch (e) {} }
     } catch (e) { try { trace.push('repair-fail'); } catch (e2) {} }
   }
