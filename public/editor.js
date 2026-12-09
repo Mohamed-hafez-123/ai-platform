@@ -1813,6 +1813,41 @@ function stepInstrument(src, targetLine) {
       if (hits && hits.length) { const mm = hits[hits.length - 1].match(/line (\d+)/); codeLine = mm ? parseInt(mm[1], 10) : 0; }
       return last.trim().replace(/^\w+\./, '') + (codeLine ? ' — سطر ' + codeLine : '');
     }
+    // التفاصيل الخام مش في وش المستخدم، لكن مش مخفية: سطر قابل للفتح جوه تبويب الأخطاء.
+    function appendRawErr(raw) {
+      try {
+        const det = document.createElement('details');
+        det.className = 'err';
+        const sm = document.createElement('summary');
+        sm.textContent = 'التفاصيل الكاملة';
+        const pre = document.createElement('pre');
+        pre.style.cssText = 'white-space:pre-wrap;direction:ltr;text-align:left;margin:6px 0 0;font-size:11px;opacity:.85';
+        pre.textContent = String(raw || '');
+        det.appendChild(sm); det.appendChild(pre);
+        out.appendChild(det); updateEmpty();
+      } catch (e4) {}
+    }
+    // خطأ من مشغّل بعيد (PHP/C++/Java/C#…) بيرجع سطر إنجليزي فيه مسار السيرفر الداخلي.
+    // بنعرض نوع الخطأ ورقم السطر بس، والمسار والنص الخام بيتخزنوا في تبويب الأخطاء.
+    function runErrBrief(text) {
+      const raw = String(text || '');
+      if (/Traceback \(most recent call last\)/.test(raw)) return pyErrBrief(raw);
+      const lines = raw.split('\n').map(function (x) { return x.replace(/\s+$/, ''); }).filter(function (x) { return x; });
+      let pick = '';
+      for (let i = 0; i < lines.length; i++) {
+        if (/(Parse error|Fatal error|Syntax error|Notice|Warning|Error|error):/.test(lines[i])) { pick = lines[i]; break; }
+      }
+      if (!pick) pick = lines.length ? lines[0] : raw;
+      pick = pick.replace(/\s+in\s+\/[^\s]+/g, '').replace(/\s+on line (\d+)/, ' — سطر $1').trim();
+      return pick.slice(0, 160);
+    }
+    function sayRunErr(text) {
+      const raw = String(text || '');
+      if (typeof INFRA_ERR !== 'undefined' && INFRA_ERR.test(raw)) { say('\u2716 ' + AR_DOWN, true); return; }
+      const brief = runErrBrief(raw);
+      say('\u2716 ' + brief, true);
+      if (brief !== raw.trim()) appendRawErr(raw);
+    }
     function say(text, isErr) {
       const d = document.createElement('div');
       d.className = isErr ? 'err' : 'out';
@@ -2306,7 +2341,7 @@ function stepInstrument(src, targetLine) {
               const j2 = await r2.json().catch(function () { return null; });
               if (j2 && j2.ok) {
                 if (j2.out) say(j2.out);
-                if (j2.err) say(INFRA_ERR.test(String(j2.err)) ? '✖ ' + AR_DOWN : j2.err, true);
+                if (j2.err) sayRunErr(j2.err);
                 if (!j2.out && !j2.err) note('✓ خلص من غير ناتج.');
                 return;
               }
@@ -2316,7 +2351,7 @@ function stepInstrument(src, targetLine) {
           return;
         }
         if (j.out) say(j.out);
-        if (j.err) say(INFRA_ERR.test(String(j.err)) ? '✖ ' + AR_DOWN : j.err, true);
+        if (j.err) sayRunErr(j.err);
         if (!j.out && !j.err) {
           // رد فاضي من غير خطأ: بنحاول مرة تانية واحدة بدل ما نقول «خلص من غير ناتج» على شغل
           // لسه بيسخّن.
@@ -2330,7 +2365,7 @@ function stepInstrument(src, targetLine) {
             const j3 = await r3.json().catch(function () { return null; });
             if (j3 && j3.ok) {
               if (j3.out) say(j3.out);
-              if (j3.err) say(INFRA_ERR.test(String(j3.err)) ? '✖ ' + AR_DOWN : j3.err, true);
+              if (j3.err) sayRunErr(j3.err);
               if (!j3.out && !j3.err) note('المحرك رد مرتين من غير ناتج. الكود نفسه ممكن ميطبعش حاجة — جرّب تاني بعد شوية.');
               return;
             }
@@ -2638,20 +2673,7 @@ function stepInstrument(src, targetLine) {
           say('✖ مش قادر أحمّل بيئة بايثون من الإنترنت. اتأكد من الاتصال وجرّب تحديث الصفحة.', true);
         }
         say('✖ ' + brief, true);
-        if (brief !== msg) {
-          // التفاصيل الخام مش في وش المستخدم، لكن مش مخفية: سطر قابل للفتح جوه تبويب الأخطاء.
-          try {
-            const det = document.createElement('details');
-            det.className = 'err';
-            const sm = document.createElement('summary');
-            sm.textContent = 'التفاصيل الكاملة';
-            const pre = document.createElement('pre');
-            pre.style.cssText = 'white-space:pre-wrap;direction:ltr;text-align:left;margin:6px 0 0;font-size:11px;opacity:.85';
-            pre.textContent = msg;
-            det.appendChild(sm); det.appendChild(pre);
-            out.appendChild(det); updateEmpty();
-          } catch (e4) {}
-        }
+        if (brief !== msg) appendRawErr(msg);
         // الرسمة الفاضية فوق الخطأ بتخلي الواحد يفتكر إن الرسم نفسه بايظ، فنكتب سبب التوقف جوه اللوحة.
         try {
           const wrap = document.getElementById('edTurtle');
