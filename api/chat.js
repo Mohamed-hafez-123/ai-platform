@@ -157,7 +157,22 @@ export default async function handler(req, res) {
       // (بلاغ محمد عن «أحدث إصدار من Node.js»). الخبر لازم يشارك السؤال أو عنوانه الإنجليزي.
       let rssFloor = floor;
       if (/[\u0600-\u06ff]/.test(q)) { const enq2 = await enOnce(); if (enq2) rssFloor = floor.concat([enq2]); }
-      hits = hits.filter(h => h.src === 'rss' ? rssFloor.some(f => relevantOnly(f, [h]).length) : floor.some(f => relevantOnly(f, [h]).length));
+      // خبر RSS لازم يشارك كلمة مميزة من السؤال (اسم أو إصدار أو رقم)، مش أي كلمة عابرة.
+      // لو السؤال مفيهوش كلمة مميزة أصلًا، مفيش خبر يتحسب مصدر.
+      const STOP_AR = /^(معلومات|احدث|أحدث|افضل|أفضل|اصدار|إصدار|اخبار|أخبار|عن|على|في|من|ايه|إيه|هو|هي|اللي|التي|الذي)$/;
+      const distinct = (() => {
+        const latin = (q.match(/[A-Za-z][A-Za-z0-9.+#-]{1,}/g) || []).map(t => t.toLowerCase())
+          .flatMap(t => [t, ...t.split(/[.+#-]+/)]).filter(t => t.length >= 2);
+        const ar = (q.match(/[\u0600-\u06ff]{4,}/g) || []).filter(w => !STOP_AR.test(w));
+        const en = (rssFloor.slice(1).join(' ').match(/[A-Za-z][A-Za-z0-9.+#-]{2,}/g) || []).map(t => t.toLowerCase());
+        return [...new Set([...latin, ...ar, ...en])];
+      })();
+      hits = hits.filter(h => {
+        if (h.src !== 'rss') return floor.some(f => relevantOnly(f, [h]).length);
+        if (!distinct.length) return false;
+        const hay = ((h.title || '') + ' ' + (h.text || h.body || '')).toLowerCase();
+        return distinct.some(t => hay.includes(t));
+      });
     }
     // Only documents ingested for this question, or genuinely similar hits, may be used as evidence.
     if (hits.length) hits = hits.filter(h => ownIds.has(h.doc_id) || (Number(h.score) || 0) >= 0.38 || h.src === 'rss');
