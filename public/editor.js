@@ -1912,8 +1912,12 @@ function stepInstrument(src, targetLine) {
       const _n = String(tabs[active].name || '');
       const _e = (_n.split('.').pop() || '').toLowerCase();
       const _fileLang = { js: 'js', mjs: 'js', cjs: 'js', jsx: 'js', ts: 'ts', tsx: 'ts', py: 'py', c: 'c', cpp: 'cpp', cc: 'cpp', cxx: 'cpp', h: 'cpp', hpp: 'cpp', java: 'java', cs: 'cs', php: 'php', html: 'html', htm: 'html', css: 'css', sql: 'sql' }[_e];
+      // قبل كده الاختيار كان بيترفض بسطر توست صغير: الشخص يختار PHP والزرار يفضل «Python» ومفيش
+      // حاجة بتحصل. اللي بيختار لغة بيعني إنه عايز يشتغل بيها، فبنفتح ملف جديد بنفس اللغة
+      // والامتداد الصح ونقول له إن ده اللي حصل.
       if (_fileLang && _fileLang !== l) {
-        toast('الملف المفتوح ' + _n + ' لغته ' + (NAMES[_fileLang] || _fileLang) + ' من امتداده. عايز ' + (NAMES[l] || l) + '؟ اضغط «+» وافتح ملف جديد — أو غيّر امتداد الملف.');
+        toast('الملف «' + _n + '» لغته ' + (NAMES[_fileLang] || _fileLang) + ' — فتحتلك ملف جديد بـ' + (NAMES[l] || l) + '.');
+        addTab(l);
         return;
       }
       const prev = tabs[active].lang;
