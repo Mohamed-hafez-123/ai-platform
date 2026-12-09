@@ -262,7 +262,7 @@
         '<option>GET</option><option>POST</option><option>PUT</option><option>PATCH</option><option>DELETE</option></select>' +
         '<input id="atU" type="url" placeholder="https://api.github.com/repos/Mohamed-hafez-123/ai-platform" style="' + INP + ';flex:1;min-width:180px;' + MONO + '" />' +
         '</div>' +
-        '<div class="pbox"><b>الهيدرز (JSON)</b><textarea id="atH" rows="2" spellcheck="false" style="' + INP + ';' + MONO + '">{"Accept":"application/json"}</textarea></div>' +
+        '<div class="pbox"><b>الهيدرز (JSON)</b><textarea id="atH" rows="2" spellcheck="false" style="' + INP + ';' + MONO + '" placeholder=\'{"Accept":"application/json"}\'></textarea></div>' +
         '<div class="pbox"><b>جسم الطلب (لـ POST/PUT/PATCH)</b><textarea id="atB" rows="3" spellcheck="false" style="' + INP + ';' + MONO + '" placeholder=\'{"title":"تجربة"}\'></textarea></div>' +
         '<div class="filerow"><button type="button" id="atGo" class="genbtn">ابعت الطلب</button><button type="button" id="atClr" class="ghost">امسح</button></div>' +
         '<div class="filerow" style="flex-wrap:wrap;gap:6px">' +
