@@ -233,23 +233,37 @@ window.loadEditor = function () {
 <script src="zip.js?v=20261208a"></script>
 <script src="vendor/qrcode.js"></script>
 <script src="tools.js?v=20261209t1"></script>
-<script src="tools60.js?v=20261209h"></script>
-<script src="tools61.js?v=20261209h"></script>
-<script src="tools62.js?v=20261209h"></script>
-<script src="tools63.js?v=20261209h"></script>
-<script src="tools64.js?v=20261209p"></script>
-<script src="tools65.js?v=20261209p"></script>
-<script src="tools66.js?v=20261209p"></script>
-<script src="tools67.js?v=20261209p"></script>
-<script src="tools68.js?v=20261209h"></script>
-<script src="tools69.js?v=20261209h"></script>
-<script src="tools70.js?v=20261209p"></script>
-<script src="tools71.js?v=20261209a"></script>
-<script src="tools72.js?v=20261209p"></script>
-<script src="tools73.js?v=20261209p"></script>
-<script src="tools74.js?v=20261209p"></script>
-<script src="tools75.js?v=20261209p"></script>
-<script src="tools76.js?v=20261209a"></script>
+<script>
+// حزمة الأدوات (17 ملف، ~90 كيلو مضغوطة) مبقاش بيتحمّلوا مع أول رسم:
+// بيتحمّلوا أول ما حد يفتح أداة، وبنستنى تحميلهم قبل ما الأداة تفتح.
+window.TOOL_SRCS = ["tools60.js?v=20261209h","tools61.js?v=20261209h","tools62.js?v=20261209h","tools63.js?v=20261209h","tools64.js?v=20261209p","tools65.js?v=20261209p","tools66.js?v=20261209p","tools67.js?v=20261209p","tools68.js?v=20261209h","tools69.js?v=20261209h","tools70.js?v=20261209p","tools71.js?v=20261209a","tools72.js?v=20261209p","tools73.js?v=20261209p","tools74.js?v=20261209p","tools75.js?v=20261209p","tools76.js?v=20261209a"];
+window.loadTools = function () {
+  if (window.__toolsScript) return window.__toolsScript;
+  window.__toolsScript = Promise.all(window.TOOL_SRCS.map(function (src) {
+    return new Promise(function (res) {
+      var s = document.createElement("script");
+      s.src = src;
+      s.onload = function () { res(true); };
+      s.onerror = function () { res(false); };
+      document.head.appendChild(s);
+    });
+  })).then(function (all) {
+    window.__toolsLoaded = all.every(Boolean);
+    return window.__toolsLoaded;
+  });
+  return window.__toolsScript;
+};
+// كل اللي بيفتح أداة بيمر من window.openTool، فبنلفّه هنا: أول فتحة بتحمّل الحزمة الأول.
+(function () {
+  var real = window.openTool;
+  if (typeof real !== "function") return;
+  window.openTool = function () {
+    var args = arguments, self = this;
+    if (window.__toolsLoaded) return real.apply(self, args);
+    return window.loadTools().then(function () { return real.apply(self, args); });
+  };
+})();
+</script>
 <script src="auth.js?v=20261209j"></script>
 <script src="prefs.js?v=20261207b"></script>
 <script src="reply-actions.js?v=20261209s"></script>
