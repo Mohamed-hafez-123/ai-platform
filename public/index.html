@@ -46,6 +46,20 @@ window.loadScreens = function () {
     window[n] = stub;
   });
   window.registerView = function (k, el) { (window.__pendingViews = window.__pendingViews || []).push([k, el]); };
+  // أزرار الدُرج اللي screens.js بيربطها عند التحميل: قبل التحميل مكانتش بتعمل حاجة،
+  // فبنربطها هنا بدري: أول ضغطة بتحمّل الملف وبعدها بتفتح الشاشة.
+  function earlyWire(id, run) {
+    document.addEventListener("click", function (e) {
+      var t = e.target && e.target.closest && e.target.closest("#" + id);
+      if (!t || window.__screensLoaded) return;
+      try { e.preventDefault(); } catch (e2) {}
+      window.loadScreens().then(function () { try { run(); } catch (e3) {} });
+    }, true);
+  }
+  earlyWire("drAll", function () { window.openAllFeatures(); });
+  earlyWire("drProj", function () { window.showView("proj"); });
+  earlyWire("drLib", function () { window.showView("lib"); });
+  earlyWire("homeAll", function () { window.openAllFeatures(); });
 })();
 </script>
 <link rel="stylesheet" href="feat.css?v=20261208z">
