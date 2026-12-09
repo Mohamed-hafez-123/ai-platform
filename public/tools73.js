@@ -446,7 +446,7 @@
   reg('filesummary', 'ملخّص الملفات', '🗒', {
     body: function () {
       return '<div class="hint">الصق نص أو افتح ملف (\u2066TXT · MD · PDF · DOCX\u2069) وهو يطلعلك أهم الجمل بترتيبها في النص، وبنسبة اختصار. التلخيص ده بيشتغل من غير إنترنت.</div>' +
-        '<textarea id="fsText" rows="7" style="' + INP + ';height:176px;line-height:22px;resize:vertical;overflow-y:auto" placeholder="الصق النص هنا…"></textarea>' +
+        '<textarea id="fsText" rows="7" style="' + INP + ';height:auto;min-height:110px;line-height:22px;resize:none;overflow-y:auto" placeholder="الصق النص هنا…"></textarea>' +
         '<div class="filerow" style="gap:6px;align-items:center;margin-top:8px"><input type="file" id="fsFile" accept=".txt,.md,.csv,.pdf,.docx" style="' + INP + ';padding:8px;flex:1;min-width:0" />' +
         '<input id="fsN" type="number" min="2" max="12" value="5" style="' + INP + ';max-width:70px" /><button type="button" id="fsGo" class="genbtn" style="flex:0 0 auto;width:auto">لخّص</button></div>' +
         '<div class="pbox"><b>الملخّص</b><div id="fsOut" class="hint">—</div></div>' +
@@ -458,6 +458,14 @@
       const go = $('#fsGo');
       if (!go) return;
       let out = '';
+      // ارتفاع الصندوق دايمًا على قد سطور كاملة: مفيش سطر بيتقطع نصّه عند الحد، والزيادة بتعمل سكرول.
+      const fitBox = function () {
+        const t = $('#fsText'); if (!t) return;
+        const lh = 22, pad = 22;
+        t.style.height = 'auto';
+        const lines = Math.max(5, Math.min(14, Math.ceil((t.scrollHeight - 20) / lh)));
+        t.style.height = (lines * lh + pad) + 'px';
+      };
       const STOP = ('في من على عن إلى الى مع هذا هذه ذلك التي الذي اللي كان كانت يكون هو هي هم أنا أنت نحن كل بعض غير بين حتى أو او ثم لكن كما قد لقد ما لا لم لن إن ان أن قد و لكن أيضا أيضاً حيث عند منذ خلال بعد قبل فوق تحت أي اي هو وهي the of and to in a is are was were be for on with as by at it this that from or an not').split(/\s+/);
       const norm = function (w) { return String(w).replace(/[\u064b-\u0652]/g, '').replace(/[^\p{L}\p{N}]/gu, '').toLowerCase(); };
       const summarize = function () {
@@ -486,6 +494,8 @@
         say('#fsMsg', 'خلص.');
       };
       go.onclick = summarize;
+      const ta = $('#fsText');
+      if (ta) { ta.addEventListener('input', fitBox); fitBox(); }
       $('#fsFile').onchange = async function () {
         const file = this.files && this.files[0];
         if (!file) return;
@@ -499,6 +509,7 @@
               fr.readAsText(file);
             });
             $('#fsText').value = t;
+            fitBox();
             summarize();
           } else {
             const b64 = await new Promise(function (res, rej) {
@@ -509,6 +520,7 @@
             });
             const j = await post('/api/extract', { name: file.name, data: b64 });
             $('#fsText').value = String(j.text || '');
+            fitBox();
             summarize();
           }
         } catch (e) {
