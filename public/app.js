@@ -19,6 +19,9 @@ function mdLite(t) {
   s = s.replace(/^[ \t]*---+[ \t]*$/gm, '');
   return s;
 }
+// الاقتراحات بتترسم كنص عادي، فأي نجوم أو باكتيك كان بيظهر بالعلامات نفسها.
+const mdPlain = s => String(s || '').replace(/\*\*(.+?)\*\*/g, '$1').replace(/__(.+?)__/g, '$1')
+  .replace(/(^|[\s(«"])\*([^*\n]+)\*/g, '$1$2').replace(/`([^`]+)`/g, '$1').trim();
 const SUGGEST = ['اشرحلي الذكاء الاصطناعي ببساطة', 'اكتب كود بايثون لحساب المتوسط', 'لخّص لي ملف PDF بعد ما أرفعه', 'ما هي عاصمة اليابان؟ (مع بحث)'];
 // Stable per-device id: a guest's daily limit should follow the device, not a carrier IP that
 // many people share (CGNAT). Sent as X-Device on every /api/ call.
@@ -708,7 +711,7 @@ $('#mic').onclick = () => {
   };
   try { r.start(); } catch (e) { $('#mic').classList.remove('on'); if (micBtn) micBtn.classList.remove('on'); toastLite('مش قادر أبدأ الإدخال الصوتي على المتصفح ده.'); }
 };
-const chipBox = $('#chips'); if (chipBox) SUGGEST.forEach(s => { const b = document.createElement('button'); b.className = 'chip'; b.type = 'button'; b.textContent = s; b.onclick = () => { if (window.showView) showView('chat'); $('#q').value = s; if (/مع بحث/.test(s)) { webOn = true; $('#web').classList.add('on'); } send(); }; chipBox.append(b); });
+const chipBox = $('#chips'); if (chipBox) SUGGEST.forEach(s => { const b = document.createElement('button'); b.className = 'chip'; b.type = 'button'; b.textContent = mdPlain(s); b.onclick = () => { if (window.showView) showView('chat'); $('#q').value = s; if (/مع بحث/.test(s)) { webOn = true; $('#web').classList.add('on'); } send(); }; chipBox.append(b); });
 chats.length ? (cur = chats.find(c => String(c.id) === String(localStorage.curId || '')) || chats[0]) : newChat(); render();
 // التطبيق بيفتح على الصفحة الرئيسية دايمًا (طلب محمد): مفيش استرجاع تلقائي لآخر محادثة.
 // المحادثة اللي كان فيها لسه محفوظة، وبتتفتح بضغطة من «محادثاتك» أو من كارت المحادثة في الرئيسية.
@@ -842,7 +845,7 @@ function renderHomeTabs(active) {
   const cur = HOME_TABS.find(x => x.k === active) || HOME_TABS[0];
   tabs.innerHTML = HOME_TABS.map(x => `<button type="button" role="tab" class="htab${x.k === cur.k ? ' on' : ''}" aria-selected="${x.k === cur.k}" data-k="${x.k}">${x.t}</button>`).join('');
   [...tabs.querySelectorAll('.htab')].forEach(b => { b.onclick = () => renderHomeTabs(b.dataset.k); });
-  box.innerHTML = cur.s.map(s => `<button class="chip" type="button" data-q="${esc(s)}"><span>${esc(s)}</span><i aria-hidden="true">↖</i></button>`).join('');
+  box.innerHTML = cur.s.map(s => `<button class="chip" type="button" data-q="${esc(mdPlain(s))}"><span>${esc(mdPlain(s))}</span><i aria-hidden="true">↖</i></button>`).join('');
   [...box.querySelectorAll('.chip')].forEach(b => {
     b.onclick = () => {
       const s = b.dataset.q || ''; if (!s) return;

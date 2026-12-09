@@ -393,7 +393,10 @@
         // the other small hints, nothing new in the design.
         frag.append(el('div', 'hint follow-lab', 'اقتراحات'));
         const box = el('div', 'follow');
-        m.follow.forEach(s => {
+        m.follow.forEach(raw => {
+          // المحادثات المحفوظة قبل التصليح لسه فيها نجوم جوه m.follow، فالتنضيف وقت الرسم كمان
+          // مش بس وقت القراءة. النص اللي بيتبعت هو نفسه النضيف.
+          const s = cleanMd(raw);
           const b = el('button', '', s); b.type = 'button';
           b.onclick = () => { if (window.showView) window.showView('chat'); const q = document.getElementById('q'); q.value = s; const f = document.getElementById('f'); if (f && f.requestSubmit) f.requestSubmit(); else if (f) f.dispatchEvent(new Event('submit', { cancelable: true })); };
           box.append(b);
