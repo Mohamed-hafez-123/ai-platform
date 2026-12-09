@@ -208,8 +208,8 @@
   reg('speechtext', 'الكلام لنص', '🗣', {
     body: function () {
       return '<div class="hint">بيسمع من الميكروفون ويكتب اللي بتقوله. شغال على Chrome وEdge (كمبيوتر أو أندرويد) — مش شغال على فايرفوكس. الصوت بيتحوّل عند المتصفح نفسه، مش بيتخزن عندنا.</div>' +
-        '<div class="filerow" style="gap:6px;align-items:center"><select id="stLang" style="' + INP + ';max-width:160px"><option value="ar-EG">عربي (مصر)</option><option value="ar-SA">عربي (السعودية)</option><option value="en-US">إنجليزي</option><option value="fr-FR">فرنسي</option></select>' +
-        '<button type="button" id="stGo" class="genbtn" style="flex:1;min-width:0">ابدأ الاستماع</button>' +
+        '<div class="filerow" style="gap:6px;align-items:center;flex-wrap:wrap"><select id="stLang" style="' + INP + ';max-width:160px"><option value="ar-EG">عربي (مصر)</option><option value="ar-SA">عربي (السعودية)</option><option value="en-US">إنجليزي</option><option value="fr-FR">فرنسي</option></select>' +
+        '<button type="button" id="stGo" class="genbtn" style="flex:1 1 auto;min-width:max-content;white-space:nowrap">ابدأ الاستماع</button>' +
         '<button type="button" id="stStop" class="ghost" style="flex:0 0 auto;width:auto">■ وقف</button></div>' +
         '<div class="pbox"><b>النص</b><textarea id="stText" rows="7" style="' + INP + '" placeholder="الكلام هيظهر هنا…"></textarea>' +
         '<div id="stInfo" class="hint">لسه مفيش تسجيل.</div></div>' +
