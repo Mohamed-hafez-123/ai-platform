@@ -122,7 +122,19 @@ export default async function handler(req, res) {
         // كمصدر رقم ١ (بلاغ محمد: «أحدث إصدار من Node.js» طلع معاه ورقة arxiv عن حاجة تانية).
         // الفلتر هنا قبل الضم، على السؤال أو عنوانه الإنجليزي.
         const newsFloor = en ? [q, en] : [q];
-        newsHits = newsHits.filter(n => newsFloor.some(f => relevantOnly(f, [n]).length));
+        // خبر إخباري لازم يشارك كلمة مميزة من السؤال نفسه (اسم أو إصدار أو رقم)، مش أي كلمة عابرة.
+        // لو مفيش كلمة مميزة، مفيش خبر يتحسب مصدر. (كان بيكفي أي كلمة مشتركة، فخبر عن سوق العمل
+        // عدّى كمصدر لسؤال عن إصدار Node.js.)
+        const STOP_AR = /^(معلومات|احدث|أحدث|افضل|أفضل|اصدار|إصدار|اخبار|أخبار|عن|على|في|من|ايه|إيه|هو|هي|اللي|التي|الذي)$/;
+        const distinct = [...new Set([
+          ...(q.match(/[A-Za-z][A-Za-z0-9.+#-]{1,}/g) || []).map(t => t.toLowerCase()).flatMap(t => [t, ...t.split(/[.+#-]+/)]).filter(t => t.length >= 2),
+          ...(q.match(/[\u0600-\u06ff]{4,}/g) || []).filter(w => !STOP_AR.test(w)),
+          ...(String(en || '').match(/[A-Za-z][A-Za-z0-9.+#-]{2,}/g) || []).map(t => t.toLowerCase())
+        ])];
+        newsHits = distinct.length ? newsHits.filter(n => {
+          const hay = ((n.title || '') + ' ' + (n.summary || n.text || n.body || '')).toLowerCase();
+          return distinct.some(t => hay.includes(t));
+        }) : [];
       try { if (debug) trace.push('news:' + newsHits.length + ':' + String(globalThis.__feedDiag || 'no-feed-log').slice(0, 160)); } catch (e0) {}
       } catch {}
       try { trackIngest(await capped(kbIngest(q, 'news'), 2000)); } catch {}
