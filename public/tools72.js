@@ -21,7 +21,7 @@
   reg('tts', 'النص لصوت', '🔊', {
     body: function () {
       return '<div class="hint">اكتب النص واسمعه بالعربي أو الإنجليزي. الصوت بيتولّد على سيرفر المنصة (مجاني، بدون مفتاح)، ولو السيرفر مش متاح بيشتغل بصوت المتصفح.</div>' +
-        '<textarea id="tsText" rows="4" style="' + INP + '" placeholder="اكتب النص هنا…">أهلاً بيك في منصتي الذكية.</textarea>' +
+        '<textarea id="tsText" rows="4" style="' + INP + '" placeholder="اكتب النص هنا…"></textarea>' +
         '<div class="filerow" style="gap:8px;margin-top:8px;align-items:center">' +
         '<select id="tsLang" style="' + INP + ';max-width:140px"><option value="ar">عربي</option><option value="en">إنجليزي</option><option value="fr">فرنسي</option><option value="es">إسباني</option><option value="de">ألماني</option></select>' +
         '<button type="button" id="tsPlay" class="genbtn" style="flex:1;min-width:0">اسمَع</button>' +
@@ -61,11 +61,13 @@
           return '<div class="hint" style="margin:4px 0">' + (i + 1) + '. ' + esc(t.slice(0, 60)) + (t.length > 60 ? '…' : '') + '</div>';
         }).join('');
       };
-      const stopAll = function () {
+      const stopAll = function (userHit) {
+        const was = !!((player && !player.paused && !player.ended) || (window.speechSynthesis && speechSynthesis.speaking));
         stopped = true;
         if (player) { try { player.pause(); } catch (e) {} }
         try { if (window.speechSynthesis) speechSynthesis.cancel(); } catch (e) {}
-        say('#tsMsg', '');
+        // الزرار اللي مبيقولش حاجة لما مفيش صوت شغال بيبان كأنه مش شغال.
+        say('#tsMsg', userHit ? (was ? 'وقفت الصوت.' : 'مفيش صوت شغال دلوقتي.') : '');
       };
       const speakBrowser = function (text, lang) {
         if (player) player.style.display = 'none';
