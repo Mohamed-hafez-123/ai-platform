@@ -49,7 +49,7 @@
     // ضرب ضمني: 2pi و 2(3+4) و (1+1)(2+2) من غير ما يكتب ×
     const tokens = [];
     const endsVal = function (x) { return /^\d/.test(x) || x === ')' || x === '%' || x === 'pi' || x === 'e'; };
-    const startsVal = function (x) { return /^\d/.test(x) || x === '(' || !!fn1[x] || x === 'pi' || x === 'e'; };
+    const startsVal = function (x) { return /^\d/.test(x) || x === '(' || /^[a-zA-Z]+$/.test(x); };
     for (const x of raw) {
       if (tokens.length && endsVal(tokens[tokens.length - 1]) && startsVal(x)) tokens.push('*');
       tokens.push(x);
