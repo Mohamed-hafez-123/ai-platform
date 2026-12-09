@@ -327,7 +327,9 @@
     { g: 'البحث والذكاء الاصطناعي', ic: 'web', tone: 'teal', items: [
       { t: 'الوكيل الذكي', ic: 'agent', tone: 'teal', row: 'drAgent' },
       { t: 'الوكلاء', ic: 'agent', tone: 'violet', tool: 'agents' },
-      { t: 'فاحص المواقع', ic: 'web', tone: 'blue', sec: 'inspect' },
+      // اسم الأداة بيقول مكانها قبل الضغط، زي «محرر الأكواد داخل المشروع» و«مختبر API داخل مشروع»:
+      // الفاحص مش أداة مستقلة، هو قسم جوه المشروع.
+      { t: 'فاحص المواقع داخل المشروع', ic: 'web', tone: 'blue', sec: 'inspect' },
       ] },
     { g: 'يومية', ic: 'clock', tone: 'amber', items: [
       { t: 'مولّد QR', ic: 'grid', tone: 'blue', tool: 'qr' },
