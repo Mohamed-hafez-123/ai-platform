@@ -230,7 +230,7 @@
     '<span class="allplanet" aria-hidden="true"><svg viewBox="0 0 48 48"><defs><linearGradient id="plg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#a78bfa"/><stop offset="1" stop-color="#3b82f6"/></linearGradient></defs><circle cx="24" cy="21" r="11.5" fill="url(#plg)"/><ellipse cx="24" cy="26" rx="19" ry="6.5" fill="none" stroke="url(#plg)" stroke-width="2.4" transform="rotate(-16 24 26)"/><circle cx="18.5" cy="16" r="2" fill="#fff" opacity=".85"/></svg></span>' +
     '</div>' +
     '<div class="allscroll">' +
-    '<label class="allsearch2"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input id="allQ" placeholder="ابحث عن أي أداة..." autocomplete="off"></label>' +
+    '<label class="allsearch2"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input id="allQ" type="search" aria-label="ابحث عن أي أداة" placeholder="ابحث عن أي أداة..." autocomplete="off"></label>' +
     '<div id="allCount" class="allcount"></div>' +
     '<div id="allBody"></div>' +
     '</div>' +
