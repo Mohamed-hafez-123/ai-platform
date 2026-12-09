@@ -129,6 +129,26 @@
 
   // ---- 3) Git Visualizer ---------------------------------------------------------------------
   const gitState = { commits: [], branches: { main: 0 } };
+  // الحالة كانت في الذاكرة بس، فأي تحديث للصفحة كان بيمسح الكوميتات والفروع ويرجّع «0 كوميت على
+  // فرع main» — اللي بيقراها كإن شغله ضاع. بقت بتتحفظ في المتصفح زي ملفات المحرر.
+  const GKEY = 'mansati_gitviz_v1';
+  const gitSave = function () {
+    try { localStorage.setItem(GKEY, JSON.stringify(gitState)); } catch (e) {}
+  };
+  const gitLoad = function () {
+    try {
+      const j = JSON.parse(localStorage.getItem(GKEY) || 'null');
+      if (!j || !Array.isArray(j.commits) || !j.branches || typeof j.branches !== 'object') return;
+      const lanes = Object.keys(j.branches);
+      if (!lanes.length) return;
+      gitState.commits = j.commits.filter(function (c) { return c && c.msg; }).map(function (c) {
+        return { msg: String(c.msg), branch: lanes.indexOf(c.branch) >= 0 ? c.branch : lanes[0] };
+      });
+      gitState.branches = {};
+      lanes.forEach(function (b) { gitState.branches[b] = Number(j.branches[b]) || 0; });
+    } catch (e) {}
+  };
+  gitLoad();
   function gitDraw() {
     const c = $('#gvCanvas');
     if (!c) return;
@@ -158,9 +178,15 @@
       ctx.beginPath(); ctx.arc(laneX(cm.branch), y, 8, 0, Math.PI * 2); ctx.fill();
       ctx.fillStyle = '#ddd';
       ctx.font = '12px system-ui';
-      const room = cssW - (laneX(cm.branch) + 14) - 6;
-      const chars = Math.max(6, Math.floor(room / 7));
-      ctx.fillText(String(cm.msg).slice(0, chars), laneX(cm.branch) + 14, y + 4);
+      const room = Math.max(24, cssW - (laneX(cm.branch) + 14) - 6);
+      // القصّ بقى بالقياس الحقيقي لنص الرسالة بدل تقدير «7 بكسل لكل حرف»، عشان الاسم ميتقصّش
+      // بدري ولا يعدّي حدود الصندوق.
+      let label = String(cm.msg);
+      if (ctx.measureText(label).width > room) {
+        while (label.length > 1 && ctx.measureText(label + '…').width > room) label = label.slice(0, -1);
+        label += '…';
+      }
+      ctx.fillText(label, laneX(cm.branch) + 14, y + 4);
     });
     lanes.forEach(function (b) {
       ctx.fillStyle = '#8b8b9e';
@@ -190,6 +216,7 @@
         const br = val('#gvBranch') || 'main';
         gitState.branches[br] = gitState.commits.length;
         gitState.commits.push({ msg: msg, branch: br });
+        gitSave();
         say('#gvMsgOut', 'اتضاف: ' + msg + ' على ' + br);
         gitDraw();
       };
@@ -202,11 +229,12 @@
         if (!name) { say('#gvMsgOut', 'اكتب اسم الفرع في خانة «الفرع» الأول.'); if (f) f.focus(); return; }
         if (Object.prototype.hasOwnProperty.call(gitState.branches, name)) { say('#gvMsgOut', 'الفرع «' + name + '» موجود بالفعل.'); return; }
         gitState.branches[name] = gitState.commits.length;
+        gitSave();
         say('#gvMsgOut', 'اتعمل فرع «' + name + '» من ' + gitState.commits.length + ' كوميت.');
         gitDraw();
       };
       const rs = $('#gvReset');
-      if (rs) rs.onclick = function () { gitState.commits = []; gitState.branches = { main: 0 }; gitDraw(); say('#gvMsgOut', 'اتصفّر.'); };
+      if (rs) rs.onclick = function () { gitState.commits = []; gitState.branches = { main: 0 }; gitSave(); gitDraw(); say('#gvMsgOut', 'اتصفّر.'); };
     },
   });
 

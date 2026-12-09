@@ -134,19 +134,19 @@
 
   reg('dates', 'حساب التواريخ', '📅', {
     body: function () {
-      return '<div class="pbox"><b>من تاريخ</b><input id="dtA" type="date" lang="ar-EG"></div>' +
-        '<div class="pbox"><b>إلى تاريخ</b><input id="dtB" type="date" lang="ar-EG"></div>' +
+      return dateBox('من تاريخ', 'dtA') +
+        dateBox('إلى تاريخ', 'dtB') +
         '<div class="filerow"><button type="button" id="dtGo" class="genbtn">احسب الفرق</button></div>' +
         '<div class="facts" id="dtOut" hidden></div><div id="dtMsg" class="hint"></div>';
     },
     bind: function () {
       const b = $('#dtB');
-      if (b && !b.value) b.value = new Date().toISOString().slice(0, 10);
+      if (b && !b.value) b.value = dmy(new Date());
       const go = $('#dtGo');
       if (!go) return;
       go.onclick = function () {
-        const a = val('#dtA'), bb = val('#dtB');
-        if (!a || !bb) { say('#dtMsg', 'اختار التاريخين.'); return; }
+        const a = dIso(val('#dtA')), bb = dIso(val('#dtB'));
+        if (!a || !bb) { say('#dtMsg', 'اكتب التاريخين بصيغة يوم/شهر/سنة، مثال 14/05/2003.'); return; }
         const d1 = new Date(a + 'T00:00:00'), d2 = new Date(bb + 'T00:00:00');
         if (isNaN(d1) || isNaN(d2)) { say('#dtMsg', 'تاريخ غلط.'); return; }
         const days = Math.round((d2 - d1) / 86400000);
@@ -173,7 +173,7 @@
 
   reg('hijri', 'التاريخ الهجري', '🌙', {
     body: function () {
-      return '<div class="pbox"><b>تاريخ ميلادي</b><input id="hjIn" type="date" lang="ar-EG"></div>' +
+      return dateBox('تاريخ ميلادي', 'hjIn') +
         '<div class="filerow"><button type="button" id="hjGo" class="genbtn">حوّل للهجري</button></div>' +
         '<div class="facts" id="hjOut" hidden></div><div id="hjMsg" class="hint"></div>' +
         '<div class="hint">التحويل بيستخدم تقويم أم القرى اللي في المتصفح، وممكن يفرق يوم عن التقويم المحلي.</div>';
@@ -182,8 +182,8 @@
       const go = $('#hjGo');
       if (!go) return;
       go.onclick = function () {
-        const v = val('#hjIn');
-        if (!v) { say('#hjMsg', 'اختار تاريخ.'); return; }
+        const v = dIso(val('#hjIn'));
+        if (!v) { say('#hjMsg', 'اكتب تاريخ بصيغة يوم/شهر/سنة، مثال 14/05/2003.'); return; }
         const d = new Date(v + 'T12:00:00');
         try {
           const h = new Intl.DateTimeFormat('ar-SA-u-ca-islamic-umalqura', { dateStyle: 'full' }).format(d);

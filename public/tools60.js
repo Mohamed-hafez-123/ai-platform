@@ -42,6 +42,55 @@
     return p2(d.getDate()) + '/' + p2(d.getMonth() + 1) + '/' + d.getFullYear();
   };
   window.dmy = dmy;
+  // خانة التاريخ: كروم بيرسم <input type="date"> بصيغة شهر/يوم/سنة مهما كانت لغة الصفحة —
+  // الـlang على الخانة نفسها مش بيغيّر الرسم — فالمستخدم كان بيشوف 05/14/2003 جوه واجهة عربية.
+  // بقى الحقل نص بنفس المنسّق (يوم/شهر/سنة)، وجنبه زرار بيفتح منتقي التاريخ الأصلي ويرجع
+  // يكتب النتيجة بنفس الصيغة.
+  const dParse = (s) => {
+    const raw = ar2en(String(s || '')).trim();
+    const m = raw.split(/[^0-9]+/).filter(function (x) { return x !== ''; });
+    if (m.length !== 3) return '';
+    let y, mo, d;
+    if (Number(m[0]) > 31) { y = Number(m[0]); mo = Number(m[1]); d = Number(m[2]); }
+    else { d = Number(m[0]); mo = Number(m[1]); y = Number(m[2]); }
+    if (y < 100) y += y > 30 ? 1900 : 2000;
+    const dt = new Date(y, mo - 1, d);
+    if (isNaN(dt.getTime()) || dt.getFullYear() !== y || dt.getMonth() !== mo - 1 || dt.getDate() !== d) return '';
+    return dmy(dt);
+  };
+  // بيرجّع التاريخ بصيغة ISO (سنة-شهر-يوم) عشان الحسابات، أو '' لو المدخل مش تاريخ حقيقي.
+  const dIso = (s) => {
+    const v = dParse(s);
+    if (!v) return '';
+    const p = v.split('/');
+    return p[2] + '-' + p[1] + '-' + p[0];
+  };
+  window.dParse = dParse;
+  window.dIso = dIso;
+  const dateBox = (label, id, ph) => '<div class="pbox"><b>' + label + '</b>' +
+    '<div style="display:flex;gap:8px;align-items:center">' +
+    '<input id="' + id + '" inputmode="numeric" autocomplete="off" placeholder="' + (ph || 'يوم/شهر/سنة — مثال 14/05/2003') + '">' +
+    '<button type="button" class="ghost" data-pick="' + id + '" title="منتقي التاريخ" style="flex:0 0 auto">📅</button>' +
+    '</div></div>';
+  window.dateBox = dateBox;
+  document.addEventListener('click', function (ev) {
+    const b = ev.target && ev.target.closest ? ev.target.closest('[data-pick]') : null;
+    if (!b) return;
+    const inp = document.getElementById(b.getAttribute('data-pick'));
+    if (!inp) return;
+    const hid = document.createElement('input');
+    hid.type = 'date';
+    hid.style.position = 'fixed';
+    hid.style.left = '-9999px';
+    hid.style.width = '1px';
+    document.body.appendChild(hid);
+    if (inp.value) { const cur = dIso(inp.value); if (cur) hid.value = cur; }
+    hid.onchange = function () {
+      if (hid.value) { inp.value = dmy(hid.value); inp.dispatchEvent(new Event('change', { bubbles: true })); }
+      hid.remove();
+    };
+    try { if (hid.showPicker) hid.showPicker(); else hid.click(); } catch (e) { hid.click(); }
+  });
   // عرض الرقم على الشاشة: 12 رقم معنوي على الأكثر وشيل الأصفار الزيادة،
   // عشان sin 30 تطلع 0.5 مش 0.49999999999999994. الحساب جوه بيفضل بدقته الكاملة.
   const disp = (n) => {
@@ -384,7 +433,7 @@
   // ---- 6) حاسبة العمر ------------------------------------------------------------------------
   reg('age', 'حاسبة العمر', '🎂', {
     body: function () {
-      return '<div class="pbox"><b>تاريخ الميلاد</b><input id="agD" type="date" lang="ar-EG"></div>' +
+      return dateBox('تاريخ الميلاد', 'agD') +
         '<div class="filerow"><button type="button" id="agGo" class="genbtn">احسب</button></div>' +
         '<div id="agMsg" class="hint"></div><div class="facts" id="agOut" hidden></div>';
     },
@@ -392,8 +441,8 @@
       const go = $('#agGo');
       if (!go) return;
       go.onclick = function () {
-        const v = val('#agD');
-        if (!v) { say('#agMsg', 'اختار التاريخ الأول.'); return; }
+        const v = dIso(val('#agD'));
+        if (!v) { say('#agMsg', 'اكتب تاريخ الميلاد بصيغة يوم/شهر/سنة، مثال 14/05/2003.'); return; }
         const b = new Date(v + 'T00:00:00');
         const now = new Date();
         if (isNaN(b.getTime()) || b > now) { say('#agMsg', 'التاريخ لازم يكون في الماضي.'); return; }
