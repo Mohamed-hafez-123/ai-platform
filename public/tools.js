@@ -626,6 +626,7 @@
       const b = $('#edOpenBtn');
       if (!b) return;
       b.onclick = async function () {
+        if (!window.editorOpen && window.loadEditor) { say('#edOpenMsg', 'بفتح المحرر...'); try { await window.loadEditor(); } catch (e) {} }
         if (!window.editorOpen) { say('#edOpenMsg', 'المحرر مش متحمّل. حدّث الصفحة وجرب.'); return; }
         let pid = null;
         try { pid = localStorage.projLast || null; } catch (e) {}

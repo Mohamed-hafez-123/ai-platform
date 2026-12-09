@@ -863,6 +863,8 @@
   let projFileList = [];
   // المحرر بيفتح ملفات المشروع الحقيقية اللي محفوظة على السيرفر، ولو مفيش مشروع بيفتح ملف فاضي.
   window.openCodeEditor = async function () {
+    // المحرر بيتحمّل هنا أول مرة (مش مع تحميل الصفحة)، فبنستناه قبل ما نفتح.
+    if (!window.editorOpen && window.loadEditor) { try { await window.loadEditor(); } catch (e) {} }
     if (!window.editorOpen) return false;
     // المحرر القديم بيتقفل الأول: نسخة مفتوحة فوق المشروع الجديد هي اللي كانت بتخلي تبويبات
     // مشروع تظهر جوه مشروع تاني.
@@ -1839,6 +1841,12 @@
     const host = $('#pded');
     if (!host) return null;
     if (edInst) return edInst;
+    // لو المحرر الكامل لسه بيتحمّل: بنعرض textarea عادي دلوقتي، وأول ما يوصل بنستبدله.
+    if (!window.mkCodeEditor && window.loadEditor) {
+      window.loadEditor().then(function () {
+        if (window.mkCodeEditor) { edInst = null; try { edMount(); edTabsRender(); } catch (e) {} }
+      });
+    }
     if (window.mkCodeEditor) {
       edInst = window.mkCodeEditor(host, { onSave: function (v, p) { saveOpenFile(p, v); } });
       return edInst;

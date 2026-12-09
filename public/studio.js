@@ -315,6 +315,7 @@
       files.push({ path: paths[i], value: c });
     }
     if (!files.length) files.push({ path: (byId[langOf(g.project)] || byId.python).file, value: '' });
+    if (!window.editorOpen && window.loadEditor) { try { await window.loadEditor(); } catch (e) {} }
     if (!window.editorOpen) { alert('المحرر مش متحمّل. حدّث الصفحة وجرب.'); return; }
     // محرر قديم مفتوح لازم يتقفل الأول: نسختين في نفس الصفحة بيخلوا #edOut يشاور على واحدة
     // مخفية والنتيجة تروح لها، والمستخدم يشوف «Execution stopped» أو نتيجة فاضية.
