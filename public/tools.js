@@ -479,14 +479,30 @@
         if (topic.length < 3) { say('#agm-research', 'اكتب موضوع البحث الأول.'); return; }
         rsBtn.disabled = true;
         say('#agm-research', 'بيدوّر…');
-        const q = 'اعمل موجز بحث منظّم عن: ' + topic + '\nاكتب بالعربي بعناوين قصيرة، واذكر [1] [2] جوه الكلام لكل مصدر تستخدمه. ممنوع تمامًا تذكر أي جهة أو نسبة أو رقم منسوب لمصدر لو مفيش لينك حقيقي في المصادر.';
+        const q = 'اعمل موجز بحث منظّم عن: ' + topic + '\nابدأ بالموجز مباشرة من غير ترحيب ولا مقدمة، بعناوين قصيرة. اذكر [1] [2] جوه الكلام لكل مصدر تستخدمه. ممنوع تمامًا تذكر أي جهة أو نسبة أو رقم منسوب لمصدر لو مفيش لينك حقيقي، ولو مفيش مصادر حقيقية متكتبش قسم مصادر خالص.';
         try {
           const r = await streamChat({ messages: [{ role: 'user', content: q }], useSearch: true, allSources: true }, function (t) {
             if (out && t) out.innerHTML = '<div style="white-space:pre-wrap;font-size:13px;line-height:1.85">' + esc(t) + '</div>';
             say('#agm-research', 'بيكتب الموجز…');
           });
           const srcs = (r.sources || []).filter(function (s) { return s && /^https?:\/\//i.test(String(s.url || '')); });
-          if (out) out.innerHTML = '<div style="white-space:pre-wrap;font-size:13px;line-height:1.85">' + esc(r.reply) + '</div>' +
+          // علامات الماركداون بتتشال هنا (مفيش رندر ماركداون في كارت الوكيل)، وقسم «المصادر» بيتقطع
+          // لو مفيش لينك حقيقي — نفس قاعدة «مساعد البحث»: مفيش قسم مصادر فاضي ولا مصادر متخيّلة.
+          const plain = function (t) {
+            return String(t || '')
+              .replace(/^\s{0,3}#{1,6}\s*/gm, '')
+              .replace(/\*\*(.+?)\*\*/g, '$1')
+              .replace(/`([^`]+)`/g, '$1')
+              .replace(/^\s*[-*]\s+/gm, '• ')
+              .replace(/\n{3,}/g, '\n\n')
+              .trim();
+          };
+          let body = plain(r.reply);
+          if (!srcs.length) {
+            const cut = body.search(/\n\s*\**\s*المصادر\s*\**\s*:?\s*\n/);
+            if (cut > 40) body = body.slice(0, cut).trim();
+          }
+          if (out) out.innerHTML = '<div style="white-space:pre-wrap;font-size:13px;line-height:1.85">' + esc(body) + '</div>' +
             (srcs.length ? '<div style="margin-top:8px">' + srcs.map(function (s, i) {
               return '<div style="margin:4px 0;font-size:12px">[' + (i + 1) + '] <a href="' + esc(s.url) + '" target="_blank" rel="noopener" style="color:#a78bfa;word-break:break-all">' + esc(s.title || s.url) + '</a></div>';
             }).join('') + '</div>' : '');
