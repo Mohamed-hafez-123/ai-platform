@@ -66,8 +66,8 @@ export function scorePages(usable, queries, words, places) {
 }
 
 export function pickTop(scored) {
-  const strong = scored.filter(r => r.s >= 2);
-  return (strong.length >= 2 ? strong.slice(0, 4) : [...strong, ...scored.filter(r => r.s === 1)].slice(0, 4));
+  // صفحات مرتبطة فعلًا بس: الدرجة 2 أو أكتر. أي حاجة أضعف من كده مبتتحولش لمصدر ولا بيتحطلها رقم.
+  return scored.filter(r => r.s >= 2).slice(0, 4);
 }
 
 // The top pages for a goal, with their extracts: shared by the agent step and the chat fallback.
@@ -87,7 +87,9 @@ export async function searchPages({ goal, raw, gen = [], searchRich }) {
   // الفلتر الصارم كان بيرجع صفر صفحات لأسئلة عادية، فالمنصة تظهر من غير أي لينكات. لو الفلتر
   // رفض كل حاجة بنرجع أفضل نتيجتين من ويكيبيديا (الموديل بيتقاله يتجاهلها لو مش متعلقة).
   const top = pickTop(scored);
-  return { pages: top.length ? top : usable.slice(0, 2), queries, places, pool: pool.length, matched: scored.filter(r => r.s >= 2).length };
+  // مفيش بديل: لو مفيش صفحة مرتبطة، بنرجع فاضي واللي بيستخدم النتيجة لازم يقول «مفيش مصادر».
+  // (القديم كان بيرجع أفضل صفحتين حتى لو مش مرتبطين، فكانت بتتحول لمصادر ومراجع كاذبة.)
+  return { pages: top, queries, places, pool: pool.length, matched: scored.filter(r => r.s >= 2).length };
 }
 
 export async function runSearch({ goal, raw, gen = [], searchRich, clip, log }) {
