@@ -593,7 +593,7 @@
       '<div class="ed-acts">' +
       '<span class="ed-savestate" id="edSaveState"></span>' +
       '<span class="ed-idx" id="edIdx" hidden></span>' +
-      '<button type="button" class="ed-save" data-a="save"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4.8h11.2L20 8.6V19.2H5z"/><path d="M9 4.8v4.6h6V4.8"/><path d="M9 19.2v-5.6h6v5.6"/></svg>Save</button>' +
+      '<button type="button" class="ed-save" data-a="save"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4.8h11.2L20 8.6V19.2H5z"/><path d="M9 4.8v4.6h6V4.8"/><path d="M9 19.2v-5.6h6v5.6"/></svg>حفظ</button>' +
       '<button type="button" class="ed-runbtn" data-a="run"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5l11 7-11 7z" fill="currentColor" stroke="none"/></svg>Run</button>' +
       '<button type="button" class="ed-ic" data-a="more" aria-label="المزيد">⋯</button>' +
       '<button type="button" class="ed-ic ed-mob" data-a="console" aria-label="النتيجة"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4.5" width="18" height="15" rx="2.5"/><path d="M7 10l2.5 2.5L7 15"/><path d="M12.5 15h4"/></svg></button>' +
@@ -631,16 +631,16 @@
       '<div id="edHost" style="flex:1;min-height:0"></div>' +
       '</div>' +
       '<div class="ed-resize" id="edResize"></div>' +
-      '<div class="ed-preview"><div class="ed-prev-h"><span class="pic">▣</span><span>Result</span><span class="sp"></span><button type="button" class="ed-ic" data-a="maxres" aria-label="تكبير"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4H4v5M15 4h5v5M15 20h5v-5M9 20H4v-5"/></svg></button></div><div class="ed-res-body" id="edResBody"><div id="edPrev" style="flex:1;display:flex"><div style="margin:auto;color:#8b96a1;font:13px system-ui;padding:20px;text-align:center">شغّل ملف HTML أو كود عشان تشوف النتيجة هنا</div></div></div></div>' +
+      '<div class="ed-preview"><div class="ed-prev-h"><span class="pic">▣</span><span>النتيجة</span><span class="sp"></span><button type="button" class="ed-ic" data-a="maxres" aria-label="تكبير"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4H4v5M15 4h5v5M15 20h5v-5M9 20H4v-5"/></svg></button></div><div class="ed-res-body" id="edResBody"><div id="edPrev" style="flex:1;display:flex"><div style="margin:auto;color:#8b96a1;font:13px system-ui;padding:20px;text-align:center">شغّل ملف HTML أو كود عشان تشوف النتيجة هنا</div></div></div></div>' +
       '</div>' +
       '<div class="ed-console" id="edConsole" data-v="terminal">' +
       '<div class="ed-con-h">' +
       '<button type="button" class="ed-ic ed-mob" data-a="conback" aria-label="رجوع للكود">←</button>' +
-      '<button type="button" class="ed-con-tab" data-v="ready"><span class="dot"></span>Ready</button>' +
-      '<button type="button" class="ed-con-tab" data-v="errors"><span class="dot"></span>Errors</button>' +
-      '<button type="button" class="ed-con-tab on" data-v="terminal"><span class="dot"></span>Terminal</button>' +
+      '<button type="button" class="ed-con-tab" data-v="ready"><span class="dot"></span>جاهز</button>' +
+      '<button type="button" class="ed-con-tab" data-v="errors"><span class="dot"></span>أخطاء</button>' +
+      '<button type="button" class="ed-con-tab on" data-v="terminal"><span class="dot"></span>الطرفية</button>' +
       '<button type="button" class="ed-con-tab" data-v="debug"><span class="dot"></span>التشخيص</button>' +
-      '<span class="ed-mtitle">Result</span>' +
+      '<span class="ed-mtitle">النتيجة</span>' +
       '<span class="sp"></span>' +
       '<span class="ed-mgfx"><button type="button" class="ed-ic" data-a="maxres" aria-label="تكبير"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4H4v5M15 4h5v5M15 20h5v-5M9 20H4v-5"/></svg></button><button type="button" class="ed-ic" data-a="dlgfx" aria-label="تنزيل الصورة"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v10m0 0 4-4m-4 4-4-4"/><path d="M5 19h14"/></svg></button><button type="button" class="ed-ic" data-a="more" aria-label="المزيد">⋮</button></span>' +
       '<button type="button" class="ed-mreslang" data-a="lang"><span id="edMResLang">Python</span><svg viewBox="0 0 24 24" aria-hidden="true" style="width:13px;height:13px;fill:none;stroke:currentColor;stroke-width:2"><path d="M6 9l6 6 6-6"/></svg></button>' +
@@ -655,9 +655,9 @@
       '<div class="ed-inrow" id="edInRow"><span class="ed-inlbl" id="edInLbl">إدخال</span><input id="edInField" type="text" dir="auto" autocomplete="off" placeholder="اكتب الإجابة…"><button type="button" id="edInGo">↵</button></div>' +
       '<div class="ed-con-out" id="edOut"></div>' +
       '<div class="ed-mresbar" id="edMResBar">' +
-      '<button type="button" data-a="run"><span>↻</span>Run Again</button>' +
-      '<button type="button" data-a="save"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h11l3 3v13H5z"/><path d="M8 4v5h8V4"/><rect x="8" y="13" width="8" height="6" rx="1"/></svg>Save</button>' +
-      '<button type="button" data-a="mshare"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="17.5" cy="6" r="2.5"/><circle cx="6.5" cy="12" r="2.5"/><circle cx="17.5" cy="18" r="2.5"/><path d="M8.7 10.8 15.3 7.2M8.7 13.2l6.6 3.6"/></svg>Share</button>' +
+      '<button type="button" data-a="run"><span>↻</span>شغّل تاني</button>' +
+      '<button type="button" data-a="save"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h11l3 3v13H5z"/><path d="M8 4v5h8V4"/><rect x="8" y="13" width="8" height="6" rx="1"/></svg>حفظ</button>' +
+      '<button type="button" data-a="mshare"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="17.5" cy="6" r="2.5"/><circle cx="6.5" cy="12" r="2.5"/><circle cx="17.5" cy="18" r="2.5"/><path d="M8.7 10.8 15.3 7.2M8.7 13.2l6.6 3.6"/></svg>مشاركة</button>' +
       '</div>' +
       '</div>' +
       '</div>' +
@@ -678,8 +678,8 @@
       '<button data-m="open">فتح ملف</button>' +
       '<button data-m="langs">اللغات (11)</button>' +
       '<button data-m="ai">مساعد AI</button>' +
-      '<button data-m="v:terminal">النتيجة · Terminal</button>' +
-      '<button data-m="v:errors">النتيجة · Errors</button>' +
+      '<button data-m="v:terminal">النتيجة · الطرفية</button>' +
+      '<button data-m="v:errors">النتيجة · أخطاء</button>' +
       '<button data-m="v:debug">النتيجة · التشخيص</button>' +
       '<button data-m="save">حفظ في المشروع</button>' +
       '<button data-m="hist">سجل الإصدارات</button>' +
