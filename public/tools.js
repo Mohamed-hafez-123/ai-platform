@@ -1019,6 +1019,8 @@
   window.openTool = function (id) {
     const t = TOOLS[id];
     if (!t) return false;
+    // الحاسبة بتاخد الشاشة كلها (شكل طلبه محمد)، فلازم الوضع ده يتشال أول ما أداة تانية تفتح.
+    try { scr.classList.remove('clfull'); } catch (e) {}
     try {
       const pb = document.getElementById('pbScr'), pd = document.getElementById('projDetScr'), pr = document.getElementById('projScr');
       cameFrom = (pb && !pb.hidden) ? 'pb' : (pd && !pd.hidden) ? 'projDet' : (pr && !pr.hidden) ? 'proj' : 'chat';

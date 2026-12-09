@@ -82,50 +82,162 @@
   }
 
   // ---- 1) حاسبة علمية ------------------------------------------------------------------------
-  reg('calc', 'حاسبة علمية', '🧮', {
+  reg('calc', 'حاسبة علمية', '√', {
     body: function () {
-      return '<div class="pbox"><b>التعبير</b>' +
-        '<input id="clIn" inputmode="text" placeholder="مثال: 2+3*4 أو sqrt(16)+sin(pi/2)" style="width:100%">' +
-        '<div class="hint">مسموح: + - * / % ^ ( ) و ! للمضروب، والدوال sin cos tan asin acos atan sqrt cbrt exp log ln abs round floor ceil fact، والثوابت pi و e.</div></div>' +
-        '<div class="filerow"><button type="button" id="clRad" class="ghost on">راديان</button><button type="button" id="clDeg" class="ghost">درجات</button></div>' +
-        '<div class="hint" id="clMode">الزوايا بالراديان: sin(pi/2) = 1. لو عايز sin(30) = 0.5 اختار «درجات».</div>' +
-        '<div class="filerow"><button type="button" id="clGo" class="genbtn">احسب</button>' +
-        '<button type="button" id="clCopy" class="ghost">انسخ الناتج</button></div>' +
-        '<div id="clMsg" class="hint"></div>' +
-        '<div class="facts" id="clOut" hidden></div>';
+      // الشكل اللي محمد بعته في الصورتين (3:13 ص): شاشة سودا كاملة، فوقها أيقونات، والرقم
+      // كبير على اليمين، وكيبورد دايرة 4×5. مفيش هيدر ولا كارت ولا شرح — ده هو الطلب.
+      const css = '<style>' +
+        '#toolScr.clfull{background:#000}' +
+        '#toolScr.clfull .vhead{display:none}' +
+        '#toolScr.clfull .vbody{padding:0;background:#000;height:100%;display:flex;flex-direction:column}' +
+        '.clapp{flex:1;display:flex;flex-direction:column;background:#000;color:#fff;padding:6px 12px 8px;min-height:0;direction:ltr}' +
+        '.cltop{display:flex;align-items:center;gap:6px;height:46px;flex:none}' +
+        '.cltop .sp{flex:1}' +
+        '.clic{width:42px;height:42px;border:0;background:none;color:#d4d4d4;display:grid;place-items:center;border-radius:50%;padding:0}' +
+        '.clic:active{background:#191919}' +
+        '.cldisp{flex:1;display:flex;align-items:flex-end;justify-content:flex-end;font-size:60px;font-weight:300;overflow:hidden;padding:0 6px 10px;white-space:nowrap;direction:ltr;unicode-bidi:isolate;min-height:0}' +
+        '.cldisp.small{font-size:34px}' +
+        '.clrow{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:10px;flex:none}' +
+        '.clk{border:0;background:#1f1f1f;color:#fff;border-radius:50%;aspect-ratio:1;font-size:25px;font-weight:500;display:grid;place-items:center;padding:0;direction:ltr;unicode-bidi:isolate;line-height:1}' +
+        '.clk:active{filter:brightness(1.45)}' +
+        '.clk.red{color:#f87171}' +
+        '.clk.eq{background:#0f766e;color:#fff;font-size:30px}' +
+        '.clsci{display:none}' +
+        '.clapp.sci .clsci{display:grid}' +
+        '.clapp.sci .clk{border-radius:22px;aspect-ratio:auto;height:50px;font-size:19px}' +
+        '.clapp.sci .clsci .clk{background:#1b2233;font-size:17px}' +
+        '.clapp.sci .clk.eq{background:#2563eb}' +
+        '.clhist{position:absolute;inset:0;background:rgba(0,0,0,.94);z-index:5;display:none;flex-direction:column;padding:14px;direction:rtl}' +
+        '.clhist.on{display:flex}' +
+        '.clhist h4{margin:0 0 10px;font-size:15px;color:#d4d4d4;font-weight:600}' +
+        '.clhist .row{display:flex;justify-content:space-between;gap:10px;padding:9px 6px;border-bottom:1px solid #222;color:#eee;font-size:15px}' +
+        '.clhist .row b{color:#93c5fd;font-weight:600;direction:ltr;unicode-bidi:isolate}' +
+        '.clhist .row span{color:#9ca3af;direction:ltr;unicode-bidi:isolate;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}' +
+        '</style>';
+      const ic = {
+        back: '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M14 6l6 6-6 6"/></svg>',
+        hist: '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3.2 12a8.8 8.8 0 1 0 2.6-6.2"/><path d="M3 4.5V9h4.5"/><path d="M12 8.2V12l2.8 1.7"/></svg>',
+        ruler: '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="2.4" y="7.6" width="19.2" height="8.8" rx="2.2" transform="rotate(-12 12 12)"/><path d="M7.4 9.4l.9 2.6M11 8.6l.9 2.6M14.6 7.8l.9 2.6M18.2 7l.9 2.6"/></svg>',
+        padOff: '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3.2" y="3.2" width="17.6" height="17.6" rx="3.4"/><path d="M8 12.2l2.7 2.7L16.4 9"/></svg>',
+        padOn: '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3.2" y="3.2" width="17.6" height="17.6" rx="3.4"/><path d="M12 8v8M8 12h8"/></svg>'
+      };
+      const K = function (k, label, cls) {
+        return '<button type="button" class="clk' + (cls ? ' ' + cls : '') + '" data-k="' + k + '">' + label + '</button>';
+      };
+      const row = function (cells, sci) { return '<div class="clrow' + (sci ? ' clsci' : '') + '">' + cells + '</div>'; };
+      return css +
+        '<div class="clapp" id="clApp">' +
+          '<div class="cltop">' +
+            '<button type="button" class="clic" id="clBack" aria-label="رجوع">' + ic.back + '</button>' +
+            '<button type="button" class="clic" id="clHistBtn" aria-label="السجل">' + ic.hist + '</button>' +
+            '<span class="sp"></span>' +
+            '<button type="button" class="clic" id="clUnits" aria-label="محوّل الوحدات">' + ic.ruler + '</button>' +
+            '<button type="button" class="clic" id="clPadBtn" aria-label="الدوال العلمية">' + ic.padOff + '</button>' +
+          '</div>' +
+          '<div class="cldisp" id="clOut">0</div>' +
+          row(K('mode', '⟳') + K('mode', 'Rad') + K('sqrt(', '√') + K('abs(', '|x|'), true) +
+          row(K('sin(', 'sin') + K('cos(', 'cos') + K('tan(', 'tan') + K('pi', 'π'), true) +
+          row(K('ln(', 'ln') + K('log(', 'log') + K('inv', '1/x') + K('e', 'e'), true) +
+          row(K('exp(', 'eˣ') + K('x2', 'x²') + K('^', 'xʸ') + K('sign', '+/-'), true) +
+          row(K('C', 'C', 'red') + K('del', '⌫', 'red') + K('%', '%') + K('/', '÷')) +
+          row(K('7', '7') + K('8', '8') + K('9', '9') + K('*', '×')) +
+          row(K('4', '4') + K('5', '5') + K('6', '6') + K('-', '−')) +
+          row(K('1', '1') + K('2', '2') + K('3', '3') + K('+', '+')) +
+          row(K('paren', '()') + K('0', '0') + K('.', '.') + K('=', '=', 'eq')) +
+          '<div class="clhist" id="clHist"><h4>آخر العمليات</h4><div id="clHistList"></div></div>' +
+        '</div>';
     },
     bind: function () {
+      const app = $('#clApp'), scr = document.getElementById('toolScr'), out = $('#clOut');
+      if (!app || !out) return;
+      if (scr) scr.classList.add('clfull');
+      const back = $('#clBack'); if (back) back.onclick = function () { const b = document.getElementById('tBack'); if (b) b.click(); };
+      const units = $('#clUnits'); if (units) units.onclick = function () { if (window.openTool) window.openTool('units'); };
+      let expr = '';
+      let deg = false;
+      const paint = function (v) {
+        const t = String(v == null ? '' : v);
+        out.textContent = t || '0';
+        out.classList.toggle('small', t.length > 11);
+      };
+      const hist = function () { try { return JSON.parse(localStorage.getItem('calcHist') || '[]'); } catch (e) { return []; } };
+      const push = function (e, r) {
+        const h = hist(); h.unshift({ e: e, r: r, at: Date.now() });
+        try { localStorage.setItem('calcHist', JSON.stringify(h.slice(0, 20))); } catch (err) {}
+      };
+      const showHist = function () {
+        const box = $('#clHist'), list = $('#clHistList');
+        if (!box || !list) return;
+        const h = hist();
+        list.innerHTML = h.length
+          ? h.map(function (x) { return '<div class="row" data-e="' + esc(x.e) + '"><span>' + esc(x.e) + '</span><b>' + esc(x.r) + '</b></div>'; }).join('')
+          : '<div class="row"><span>لسه مفيش عمليات.</span><b></b></div>';
+        list.querySelectorAll('.row[data-e]').forEach(function (r) {
+          r.onclick = function () { expr = r.dataset.e || ''; paint(expr); box.classList.remove('on'); };
+        });
+        box.classList.add('on');
+      };
+      const hb = $('#clHistBtn'); if (hb) hb.onclick = showHist;
+      const hbox = $('#clHist'); if (hbox) hbox.onclick = function (e) { if (e.target === hbox) hbox.classList.remove('on'); };
       const run = function () {
-        const src = val('#clIn').trim();
-        const out = $('#clOut');
-        if (!src) { say('#clMsg', 'اكتب التعبير الأول.'); if (out) out.hidden = true; return; }
+        const src = expr.trim();
+        if (!src) { paint('0'); return; }
         try {
           const r = evalExpr(src);
-          if (out) { out.hidden = false; out.innerHTML = '<div><b>' + esc(fmt(r, 6)) + '</b></div><div class="hint">' + esc(src) + '</div>'; }
-          say('#clMsg', '');
-          out.dataset.v = String(r);
-        } catch (e) { say('#clMsg', window.arErr(e)); if (out) out.hidden = true; }
+          const shown = fmt(r, 6);
+          push(src, shown);
+          expr = String(r);
+          paint(shown);
+        } catch (e) {
+          paint('خطأ');
+        }
       };
-      const setMode = function (deg) {
-        degMode = !!deg;
-        const rad = $('#clRad'), dg = $('#clDeg');
-        if (rad) rad.classList.toggle('on', !degMode);
-        if (dg) dg.classList.toggle('on', degMode);
-        const m = $('#clMode');
-        if (m) m.textContent = degMode ? 'الزوايا بالدرجات: sin(30) = 0.5، و asin(0.5) = 30.' : 'الزوايا بالراديان: sin(pi/2) = 1. لو عايز sin(30) = 0.5 اختار «درجات».';
-        if ($('#clIn') && val('#clIn').trim()) run();
+      const modeKey = function () {
+        const bs = document.querySelectorAll('#clApp .clk[data-k="mode"]');
+        if (bs.length > 1) bs[1].textContent = deg ? 'Deg' : 'Rad';
       };
-      const radBtn = $('#clRad'); if (radBtn) radBtn.onclick = function () { setMode(false); };
-      const degBtn = $('#clDeg'); if (degBtn) degBtn.onclick = function () { setMode(true); };
-      const go = $('#clGo'); if (go) go.onclick = run;
-      const inp = $('#clIn');
-      if (inp) inp.onkeydown = function (e) { if (e.key === 'Enter') { e.preventDefault(); run(); } };
-      const cp = $('#clCopy');
-      if (cp) cp.onclick = async function () {
-        const v = $('#clOut') && $('#clOut').dataset.v;
-        if (!v) { say('#clMsg', 'احسب الأول.'); return; }
-        say('#clMsg', (await copy(v)) ? 'اتنسخ.' : 'النسخ مش متاح في المتصفح ده.');
+      const press = function (k) {
+        if (k === 'C') { expr = ''; paint('0'); return; }
+        if (k === 'del') { expr = expr.slice(0, -1); paint(expr); return; }
+        if (k === '=') { run(); return; }
+        if (k === 'mode') { deg = !deg; degMode = deg; modeKey(); if (expr.trim()) { try { paint(fmt(evalExpr(expr), 6)); } catch (e) {} } return; }
+        if (k === 'x2') { expr += '^2'; paint(expr); return; }
+        if (k === 'sign') { expr = /^-/.test(expr) ? expr.slice(1) : '-' + expr; paint(expr); return; }
+        if (k === 'fact') { expr += '!'; paint(expr); return; }
+        if (k === 'inv') { expr += '1/('; paint(expr); return; }
+        if (k === 'paren') {
+          const o = (expr.match(/\(/g) || []).length, c = (expr.match(/\)/g) || []).length;
+          expr += o > c ? ')' : '(';
+          paint(expr); return;
+        }
+        expr += k;
+        paint(expr);
       };
+      document.querySelectorAll('#clApp .clk').forEach(function (b) { b.onclick = function () { press(b.dataset.k); }; });
+      const pb = $('#clPadBtn');
+      if (pb) pb.onclick = function () {
+        const on = app.classList.toggle('sci');
+        pb.innerHTML = on ? '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3.2" y="3.2" width="17.6" height="17.6" rx="3.4"/><path d="M12 8v8M8 12h8"/></svg>'
+          : '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3.2" y="3.2" width="17.6" height="17.6" rx="3.4"/><path d="M8 12.2l2.7 2.7L16.4 9"/></svg>';
+      };
+      // الكيبورد بتاع الموبايل مش مطلوب هنا: كل حاجة على الشاشة، والكتابة من الكيبورد بتشتغل برضه.
+      const keyHandler = function (e) {
+        // مهم: الكيبورد ده بيشتغل بس والحاسبة ظاهرة. من غير الشرط ده، أي رقم تكتبه في الشات
+        // بعد ما تفتح الحاسبة كان هيتحسب هنا ويتاكل.
+        if (!app.offsetParent) return;
+        const t = e.target;
+        if (t && /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)) return;
+        const k = e.key;
+        if (/^[0-9.+\-*/%()^!]$/.test(k)) { expr += k; paint(expr); e.preventDefault(); return; }
+        if (k === 'Enter' || k === '=') { run(); e.preventDefault(); return; }
+        if (k === 'Backspace') { expr = expr.slice(0, -1); paint(expr); e.preventDefault(); return; }
+        if (k === 'Escape') { expr = ''; paint('0'); }
+      };
+      if (window.__calcKeys) { try { document.removeEventListener('keydown', window.__calcKeys); } catch (e) {} }
+      window.__calcKeys = keyHandler;
+      document.addEventListener('keydown', keyHandler);
+      modeKey();
+      paint('0');
     }
   });
 
