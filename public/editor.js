@@ -1861,6 +1861,9 @@ function stepInstrument(src, targetLine) {
       if (isErr) mCard(false);
       if (isErr) setView('errors');
       updateEmpty();
+      // شريط الحالة كان بيتحدث عند الضغط بس، فسطر «⚙ بجهّز البيئة» كان بيفضل معلّق للأبد
+      // لو التشغيل خلص بخطأ. أي سطر جديد (ناتج أو خطأ) بيعيد حساب الشريط.
+      try { updateStatus(); } catch (e5) {}
     }
     function note(text) {
       const d = document.createElement('div');
@@ -2316,6 +2319,22 @@ function stepInstrument(src, targetLine) {
     // لأن CSP بيمنع المتصفح يكلمه مباشرة. لو الخدمة وقعت بنقول الحقيقة مش «محتاج فلوس».
     // أخطاء السيرفر المجاني بتيجي إنجليزي خام («OCI runtime error…»)، ومينفعش تتعرض كأنها ناتج الكود.
     const INFRA_ERR = /(OCI runtime|crun|Resource temporarily unavailable|internal (server )?error|ECONN|ETIMEDOUT|upstream|\b50[234]\b)/i;
+    // مشغّل PHP بيرجّع خطأ الـparse في `out` (مش في `err`) مع status غير صفر — اتقاس بالفعل:
+    // {"ok":true,"status":"255","out":"\nParse error: … in /home/wandbox/prog.php on line 1\n","err":""}
+    // فالكود كان بيعرضه كناتج عادي، والأخطاء تفضل فاضية. السطور دي بتتعامل كخطأ.
+    const LOOKS_ERR = /(^|\n)\s*(PHP )?(Parse error|Fatal error|Uncaught|syntax error|Traceback|[A-Za-z_.]*(Error|Exception):)/i;
+    const showRemote = function (o) {
+      const so = String(o && o.out || ''), se = String(o && o.err || '');
+      const st = String(o && o.status == null ? '' : o.status);
+      if (se.trim()) { if (so.trim()) say(so); sayRunErr(se); return; }
+      if (st && st !== '0' && LOOKS_ERR.test(so)) {
+        const rest = so.split('\n').filter(function (l) { return l.trim() && !LOOKS_ERR.test(l); }).join('\n');
+        if (rest) say(rest);
+        sayRunErr(so);
+        return;
+      }
+      if (so) say(so);
+    };
     const AR_DOWN = 'السيرفر المجاني مش راضي ينفّذ الكود دلوقتي. جرّب تاني بعد شوية.';
     async function runRemote(lang, code) {
       say('▶ ' + ((tabs[active] && tabs[active].name) || 'ملف') + ' · ' + NAMES[lang] + ' ...');
@@ -2349,8 +2368,7 @@ function stepInstrument(src, targetLine) {
               clearTimeout(t2);
               const j2 = await r2.json().catch(function () { return null; });
               if (j2 && j2.ok) {
-                if (j2.out) say(j2.out);
-                if (j2.err) sayRunErr(j2.err);
+                showRemote(j2);
                 if (!j2.out && !j2.err) note('✓ خلص من غير ناتج.');
                 return;
               }
@@ -2359,8 +2377,7 @@ function stepInstrument(src, targetLine) {
           say('✖ ' + (INFRA_ERR.test(e1) ? AR_DOWN : (e1 || 'السيرفر المجاني مش راضي دلوقتي، جرّب تاني بعد شوية.')), true);
           return;
         }
-        if (j.out) say(j.out);
-        if (j.err) sayRunErr(j.err);
+        showRemote(j);
         if (!j.out && !j.err) {
           // رد فاضي من غير خطأ: بنحاول مرة تانية واحدة بدل ما نقول «خلص من غير ناتج» على شغل
           // لسه بيسخّن.
@@ -2373,8 +2390,7 @@ function stepInstrument(src, targetLine) {
             clearTimeout(t3);
             const j3 = await r3.json().catch(function () { return null; });
             if (j3 && j3.ok) {
-              if (j3.out) say(j3.out);
-              if (j3.err) sayRunErr(j3.err);
+              showRemote(j3);
               if (!j3.out && !j3.err) note('المحرك رد مرتين من غير ناتج. الكود نفسه ممكن ميطبعش حاجة — جرّب تاني بعد شوية.');
               return;
             }
