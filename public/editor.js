@@ -602,7 +602,7 @@
       '<div class="ed-mtop">' +
       '<button type="button" class="ed-mic" data-a="more" aria-label="القايمة"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>' +
       '<span class="ed-mlogo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 7 4 12l4.5 5"/><path d="M15.5 7 20 12l-4.5 5"/><path d="M13.6 5.5 10.4 18.5"/></svg></span>' +
-      '<span class="ed-mbrand"><b>Mansati</b><i>Smart AI Platform</i></span>' +
+      '<span class="ed-mbrand"><b>منصتي</b><i>الذكية</i></span>' +
       '<span class="sp"></span>' +
       '<span class="ed-idx m" id="edIdxM" hidden></span>' +
       '<span class="ed-save-m" id="edSaveM" hidden></span>' +
@@ -639,7 +639,7 @@
       '<button type="button" class="ed-con-tab" data-v="ready"><span class="dot"></span>Ready</button>' +
       '<button type="button" class="ed-con-tab" data-v="errors"><span class="dot"></span>Errors</button>' +
       '<button type="button" class="ed-con-tab on" data-v="terminal"><span class="dot"></span>Terminal</button>' +
-      '<button type="button" class="ed-con-tab" data-v="debug"><span class="dot"></span>Debug</button>' +
+      '<button type="button" class="ed-con-tab" data-v="debug"><span class="dot"></span>التشخيص</button>' +
       '<span class="ed-mtitle">Result</span>' +
       '<span class="sp"></span>' +
       '<span class="ed-mgfx"><button type="button" class="ed-ic" data-a="maxres" aria-label="تكبير"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4H4v5M15 4h5v5M15 20h5v-5M9 20H4v-5"/></svg></button><button type="button" class="ed-ic" data-a="dlgfx" aria-label="تنزيل الصورة"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v10m0 0 4-4m-4 4-4-4"/><path d="M5 19h14"/></svg></button><button type="button" class="ed-ic" data-a="more" aria-label="المزيد">⋮</button></span>' +
@@ -680,7 +680,7 @@
       '<button data-m="ai">مساعد AI</button>' +
       '<button data-m="v:terminal">النتيجة · Terminal</button>' +
       '<button data-m="v:errors">النتيجة · Errors</button>' +
-      '<button data-m="v:debug">النتيجة · Debug</button>' +
+      '<button data-m="v:debug">النتيجة · التشخيص</button>' +
       '<button data-m="save">حفظ في المشروع</button>' +
       '<button data-m="hist">سجل الإصدارات</button>' +
       '<button data-m="aiproj">مساعد المشروع (AI)</button>' +
