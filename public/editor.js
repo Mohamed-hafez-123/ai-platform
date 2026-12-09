@@ -805,7 +805,7 @@
           // لحد ما الصفحة تتعمل لها reload.
           try { paintTree(); } catch (e2) {}
           try { window.dispatchEvent(new Event('ed:files')); } catch (e2) {}
-          try { if (window.__edFilesChanged) window.__edFilesChanged(); } catch (e2) {}
+          try { if (window.__edFilesChanged) { window.__edFilesChanged(); document.documentElement.dataset.edfiles = String((window.__edFileCount || 0)); console.log('EDFILES', window.__edFileCount); } } catch (e2) {}
         }
         else { const st = $('#edSaveState'); if (st) { st.className = 'ed-savestate bad'; st.textContent = 'الحفظ فشل'; } }
       } catch (e) {
@@ -854,6 +854,7 @@
       idxT = setTimeout(idxCheck, 6000);
     }
     async function idxCheck() {
+      try { document.documentElement.dataset.idxcheck = String(Date.now()); } catch (e0) {}
       if (idxBusy) return;
       const f = tabs[active];
       if (!f) return;
@@ -880,6 +881,7 @@
         // شريحة حمرا دايمة في الهيدر كانت بتقعد للأبد: المحاولة تفشل ومفيش حاجة بتعيدها.
         // دلوقتي بنعيد المحاولة بتباعد، وبعد تلات مرات بنقول إنها مش متاحة بدل «فشلت».
         idxFails++;
+        try { document.documentElement.dataset.idxretry = String(Date.now()); console.log('IDXRETRY in 120s'); } catch (e0) {}
         if (idxFails >= 3) { idxChip('الفهرسة مش متاحة دلوقتي', 'wait', 'فهرسة: مش متاحة'); setTimeout(idxCheck, 120000); }
         else { idxChip('الفهرسة هتتعاد…', 'wait', 'فهرسة: إعادة'); setTimeout(idxCheck, 15000 * idxFails); }
       }
@@ -1667,7 +1669,8 @@ function stepInstrument(src, targetLine) {
     let RUN_BUSY = false;
     function setRunning(on) {
       RUN_BUSY = !!on;
-      root.querySelectorAll('[data-a="run"]').forEach(function (b) {
+      try { if (on) document.documentElement.dataset.runbusy = '1'; else delete document.documentElement.dataset.runbusy; } catch (e0) {}
+      document.querySelectorAll('[data-a="run"]').forEach(function (b) {
         b.disabled = !!on;
         b.style.opacity = on ? '0.45' : '';
         b.style.cursor = on ? 'progress' : '';
@@ -2063,6 +2066,9 @@ function stepInstrument(src, targetLine) {
       if (a === 'run') {
         if (!cm) return;
         if (RUN_BUSY) return; // ضغطتين ورا بعض كانوا بيشغلوا نفس الملف مرتين
+        // مسبار مؤقت: لو الخاصية دي مش ظهرت يبقى الهاندلر ده مش اللي شغال على الزرار اللي بيتضغط.
+        try { document.documentElement.dataset.runbusy = '1'; } catch (e0) {}
+        try { console.log('RUNCLICK', (tabs[active] && tabs[active].name) || '?'); } catch (e0) {}
         RUN_T0 = Date.now();
         setRunning(true);
         // كل تشغيلة بتبدأ من غير سطح رسم قديم، عشان النتيجة النصية تطلع نص مش كانفس فاضي.

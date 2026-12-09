@@ -970,7 +970,16 @@
     return null;
   }
   // المحرر بينادي الدالة دي بعد كل حفظ ناجح، فتتبني شجرة الملفات من السيرفر تاني.
-  window.__edFilesChanged = function () { try { refreshFiles(); } catch (e) {} };
+  window.__edFilesChanged = function () {
+    try {
+      window.__edFileCount = (projFileList || []).length;
+      console.log('EDFILES->screens', window.__edFileCount);
+      refreshFiles().then(function (files) {
+        window.__edFileCount = files ? files.length : -1;
+        console.log('EDFILES<-server', window.__edFileCount);
+      });
+    } catch (e) {}
+  };
   async function projOpen(id) {
     projCur = id;
     try { localStorage.projLast = id; } catch (e) {}
