@@ -138,7 +138,7 @@
 
   reg('eqedit', 'محرر المعادلات', '∑', {
     body: function () {
-      return '<div class="hint">اكتب المعادلة بصيغة LaTeX مبسّطة وشوفها بتترسم على طول، وانسخ صيغة LaTeX جاهزة لأي محرر تاني. المدعوم: الكسور وsqrt والأسس والرموز اليونانية.</div>' +
+      return '<div class="hint">اكتب المعادلة بصيغة \u2066LaTeX\u2069 مبسّطة وشوفها بتترسم على طول، وانسخ صيغة \u2066LaTeX\u2069 جاهزة لأي محرر تاني. المدعوم: الكسور وsqrt والأسس والرموز اليونانية.</div>' +
         '<div class="pbox"><b>الصيغة</b><textarea id="eqIn" rows="3" spellcheck="false" style="' + INP + ';' + MONO + '">\\frac{-b \\pm \\sqrt{b^2-4ac}}{2a}</textarea></div>' +
         '<div class="filerow" style="flex-wrap:wrap;gap:6px">' +
         '<button type="button" class="ghost" data-t="\\frac{a}{b}">كسر</button>' +
@@ -149,7 +149,7 @@
         '<button type="button" class="ghost" data-t="\\sum_{i=1}^{n}">مجموع</button>' +
         '</div>' +
         '<div class="pbox"><b>المعاينة</b><div id="eqOut" style="min-height:60px;display:flex;align-items:center;justify-content:center;font-size:22px;direction:ltr"></div></div>' +
-        '<div class="filerow"><button type="button" id="eqCopy" class="ghost">📋 انسخ LaTeX</button><button type="button" id="eqPng" class="ghost">⬇ نزّل صورة SVG</button></div>' +
+        '<div class="filerow"><button type="button" id="eqCopy" class="ghost">📋 انسخ \u2066LaTeX\u2069</button><button type="button" id="eqPng" class="ghost">⬇ نزّل صورة \u2066SVG\u2069</button></div>' +
         '<div id="eqMsg" class="hint"></div>';
     },
     bind: function () {

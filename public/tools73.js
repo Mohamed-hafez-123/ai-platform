@@ -238,7 +238,7 @@
   // ── تحليل البيانات ───────────────────────────────────────────────────────
   reg('dataanalyzer', 'تحليل البيانات', '📊', {
     body: function () {
-      return '<div class="hint">الصق CSV (أو ارفع ملف) وهو يطلعلك إحصاء كل عمود — المتوسط والأقل والأكتر والقيم المختلفة — ورسم بياني لأول عمود رقمي. كل الحساب جوه المتصفح.</div>' +
+      return '<div class="hint">الصق \u2066CSV\u2069 (أو ارفع ملف) وهو يطلعلك إحصاء كل عمود — المتوسط والأقل والأكتر والقيم المختلفة — ورسم بياني لأول عمود رقمي. كل الحساب جوه المتصفح.</div>' +
         '<textarea id="daText" rows="5" style="' + INP + '" placeholder="الاسم,المبيعات,الشهر\nأحمد,1200,يناير\nسارة,1800,يناير\nعلي,900,فبراير"></textarea>' +
         '<div class="filerow" style="margin-top:8px"><input type="file" id="daFile" accept=".csv,.txt" style="' + INP + ';padding:8px" /></div>' +
         '<label style="display:flex;gap:8px;align-items:center;margin-top:8px;font-size:12.5px;cursor:pointer"><input type="checkbox" id="daHead" /> السطر الأول عنوان (مش بيانات)</label>' +
@@ -445,7 +445,7 @@
   // ── ملخّص الملفات ────────────────────────────────────────────────────────
   reg('filesummary', 'ملخّص الملفات', '🗒', {
     body: function () {
-      return '<div class="hint">الصق نص أو افتح ملف (TXT · MD · PDF · DOCX) وهو يطلعلك أهم الجمل بترتيبها في النص، وبنسبة اختصار. التلخيص ده بيشتغل من غير إنترنت.</div>' +
+      return '<div class="hint">الصق نص أو افتح ملف (\u2066TXT · MD · PDF · DOCX\u2069) وهو يطلعلك أهم الجمل بترتيبها في النص، وبنسبة اختصار. التلخيص ده بيشتغل من غير إنترنت.</div>' +
         '<textarea id="fsText" rows="6" style="' + INP + '" placeholder="الصق النص هنا…"></textarea>' +
         '<div class="filerow" style="gap:6px;align-items:center;margin-top:8px"><input type="file" id="fsFile" accept=".txt,.md,.csv,.pdf,.docx" style="' + INP + ';padding:8px;flex:1;min-width:0" />' +
         '<input id="fsN" type="number" min="2" max="12" value="5" style="' + INP + ';max-width:70px" /><button type="button" id="fsGo" class="genbtn" style="flex:0 0 auto;width:auto">↻ لخّص</button></div>' +
