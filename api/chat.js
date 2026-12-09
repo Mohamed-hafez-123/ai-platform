@@ -105,6 +105,15 @@ export default async function handler(req, res) {
     try { hits = (await capped(kbSearch(q, 6), 2500)) || []; } catch {}
     // Nothing useful in the index yet: ingest from the free sources first, then search again.
     // «أخبار» و«النهاردة» كانوا مش داخلين، فسؤال الأخبار ما كانش بيلمس الـRSS أصلاً ويرجع بدون لينكات.
+    // كلمات السؤال اللي ليها دلالة (من غير كلمات عامة زي «the/what/latest/أحدث»). أي خبر — جديد
+    // أو متخزّن في الـKB — لازم يشارك واحدة منها، وإلا مش مصدر.
+    const keyTerms = (() => {
+      const STOP = /^(معلومات|احدث|أحدث|افضل|أفضل|اصدار|إصدار|اخبار|أخبار|عن|على|في|من|ايه|إيه|هو|هي|اللي|التي|الذي|the|a|an|of|to|in|on|for|and|or|with|is|are|was|were|be|been|what|which|who|how|when|where|why|does|do|did|from|at|by|as|it|its|this|that|these|those|about|into|than|then|there|their|you|your|can|could|should|would|will|may|might|must|not|no|also|most|more|best|top|good|great|any|all|some|just|only|very|much|many|one|two|get|got|use|using|used|make|made|new|need|want|know|tell|me|my|we|our|us|latest|newest|recent|today|news|headlines|version)$/i;
+      const latin = (q.match(/[A-Za-z][A-Za-z0-9.+#-]{1,}/g) || []).map(t => t.toLowerCase())
+        .flatMap(t => [t, ...t.split(/[.+#-]+/)]).filter(t => t.length >= 2 && !STOP.test(t));
+      const ar = (q.match(/[\u0600-\u06ff]{4,}/g) || []).filter(w => !STOP.test(w));
+      return [...new Set([...latin, ...ar])];
+    })();
     const recency = /أحدث|احدث|آخر|اخر|جديد|حديث|أخبار|اخبار|خبر|عاجل|النهاردة|النهارده|اليوم|latest|recent|newest|news|headlines/i.test(q);
     if (hits.length < 3 && left() > 1500) {
       try { trackIngest(await capped(kbIngest(q, sciQ ? 'arxiv' : 'wikipedia'), 3500)); } catch {}
@@ -196,7 +205,16 @@ export default async function handler(req, res) {
       });
     }
     // Only documents ingested for this question, or genuinely similar hits, may be used as evidence.
-    if (hits.length) hits = hits.filter(h => ownIds.has(h.doc_id) || (Number(h.score) || 0) >= 0.38 || h.src === 'rss');
+    // `|| h.src === 'rss'` كان بيخلي أي خبر متخزّن في الـKB يعدّي بلا أي صلة، وأي دمج تاني لـkbSearch
+    // بعد فلتر الصلة كان بيرجّعه. دلوقتي الخبر لازم يشارك كلمة مميزة من السؤال نفسه، متخزّن أو جديد.
+    if (hits.length) hits = hits.filter(h => {
+      if (h.src === 'rss' || h.src === 'news') {
+        if (!keyTerms.length) return false;
+        const hay = ((h.title || '') + ' ' + (h.text || h.body || '')).toLowerCase();
+        return keyTerms.some(t => hay.includes(t));
+      }
+      return ownIds.has(h.doc_id) || (Number(h.score) || 0) >= 0.38;
+    });
     // Measured: the KB can return hits that every filter then drops, leaving zero sources for a
     // question Wikipedia answers well. Retry with the entity-query retrieval AFTER the filters.
     if (!hits.length && left() > 1500) {
