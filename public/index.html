@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#08070c">
-<meta name="app-build" content="20261209v87">
+<meta name="app-build" content="20261209v88">
 <script>
 /* تنبيه النسخة القديمة: الفحص جوه الصفحة نفسها، وبيقرا رقم البناء من الشبكة
    بـno-store عشان ما يتقدّمش من الكاش ولا من الـservice worker. لو الرقم مختلف،
@@ -51,12 +51,12 @@
 <title>منصتي الذكية</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=20261209v87">
-<link rel="stylesheet" href="theme.css?v=20261209v87">
+<link rel="stylesheet" href="style.css?v=20261209v88">
+<link rel="stylesheet" href="theme.css?v=20261209v88">
 <script>
 // screens.js (43 كيلو) مبقاش بيتحمّل مع أول رسم: بيتحمّل أول ما حد يفتح شاشة.
 // الدوال اللي بيفتح بيها الشاشات موجودة هنا كبدائل مؤقتة: بتستنى الملف وبعدين بتنادي الأصلية.
-window.SCREENS_SRC = "screens.js?v=20261209v87";
+window.SCREENS_SRC = "screens.js?v=20261209v88";
 window.__pendingViews = [];
 window.loadScreens = function () {
   if (window.__screensScript) return window.__screensScript;
@@ -105,7 +105,7 @@ window.loadScreens = function () {
   earlyWire("drLib", function () { window.showView("lib"); });
 })();
 </script>
-<link rel="stylesheet" href="feat.css?v=20261209v87">
+<link rel="stylesheet" href="feat.css?v=20261209v88">
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin>
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -248,14 +248,14 @@ window.loadScreens = function () {
 window.API_BASE = window.API_BASE || "";
 window.apiUrl = function (p) { var b = String(window.API_BASE || "").replace(/\/$/, ""); return b ? b + p : p; };
 </script>
-<script src="app.js?v=20261209v87"></script>
-<script src="agent.js?v=20261209v87"></script>
-<script src="chat-task.js?v=20261209v87"></script>
-<script src="nav.js?v=20261209v87"></script>
+<script src="app.js?v=20261209v88"></script>
+<script src="agent.js?v=20261209v88"></script>
+<script src="chat-task.js?v=20261209v88"></script>
+<script src="nav.js?v=20261209v88"></script>
 <script>
 // محرر الأكواد (49 كيلو) مبقاش بيتحمّل مع كل زيارة: بيتحمّل أول ما حد يفتح المحرر.
 // نفس الشكل اللي كان، بس بعد الحاجة بدل قبلها.
-window.ED_SRC = "editor.js?v=20261209v87";
+window.ED_SRC = "editor.js?v=20261209v88";
 window.loadEditor = function () {
   if (window.__edScript) return window.__edScript;
   window.__edScript = new Promise(function (res) {
@@ -268,16 +268,16 @@ window.loadEditor = function () {
   return window.__edScript;
 };
 </script>
-<script src="studio.js?v=20261209v87"></script>
-<script src="fileui.js?v=20261209v87"></script>
-<script src="rangeui.js?v=20261209v87"></script>
-<script src="zip.js?v=20261209v87"></script>
+<script src="studio.js?v=20261209v88"></script>
+<script src="fileui.js?v=20261209v88"></script>
+<script src="rangeui.js?v=20261209v88"></script>
+<script src="zip.js?v=20261209v88"></script>
 <script src="vendor/qrcode.js"></script>
-<script src="tools.js?v=20261209v87"></script>
+<script src="tools.js?v=20261209v88"></script>
 <script>
 // حزمة الأدوات (17 ملف، ~90 كيلو مضغوطة) مبقاش بيتحمّلوا مع أول رسم:
 // بيتحمّلوا أول ما حد يفتح أداة، وبنستنى تحميلهم قبل ما الأداة تفتح.
-window.TOOL_SRCS = ["tools60.js?v=20261209v87","tools61.js?v=20261209v87","tools62.js?v=20261209v87","tools63.js?v=20261209v87","tools64.js?v=20261209v87","tools65.js?v=20261209v87","tools66.js?v=20261209v87","tools67.js?v=20261209v87","tools68.js?v=20261209v87","tools69.js?v=20261209v87","tools70.js?v=20261209v87","tools71.js?v=20261209v87","tools72.js?v=20261209v87","tools73.js?v=20261209v87","tools74.js?v=20261209v87","tools75.js?v=20261209v87","tools76.js?v=20261209v87"];
+window.TOOL_SRCS = ["tools60.js?v=20261209v88","tools61.js?v=20261209v88","tools62.js?v=20261209v88","tools63.js?v=20261209v88","tools64.js?v=20261209v88","tools65.js?v=20261209v88","tools66.js?v=20261209v88","tools67.js?v=20261209v88","tools68.js?v=20261209v88","tools69.js?v=20261209v88","tools70.js?v=20261209v88","tools71.js?v=20261209v88","tools72.js?v=20261209v88","tools73.js?v=20261209v88","tools74.js?v=20261209v88","tools75.js?v=20261209v88","tools76.js?v=20261209v88"];
 window.loadTools = function () {
   if (window.__toolsScript) return window.__toolsScript;
   window.__toolsScript = Promise.all(window.TOOL_SRCS.map(function (src) {
@@ -305,11 +305,11 @@ window.loadTools = function () {
   };
 })();
 </script>
-<script src="auth.js?v=20261209v87"></script>
-<script src="prefs.js?v=20261209v87"></script>
-<script src="reply-actions.js?v=20261209v87"></script>
-<script src="voice.js?v=20261209v87"></script>
-<script src="chats2.js?v=20261209v87"></script>
+<script src="auth.js?v=20261209v88"></script>
+<script src="prefs.js?v=20261209v88"></script>
+<script src="reply-actions.js?v=20261209v88"></script>
+<script src="voice.js?v=20261209v88"></script>
+<script src="chats2.js?v=20261209v88"></script>
 <script>if('serviceWorker' in navigator){addEventListener('load',()=>navigator.serviceWorker.register('/sw.js').catch(()=>{}))}</script>
 </body>
 </html>

@@ -70,26 +70,18 @@
   const dateBox = (label, id, ph) => '<div class="pbox"><b>' + label + '</b>' +
     '<div style="display:flex;gap:8px;align-items:center">' +
     '<input id="' + id + '" inputmode="numeric" autocomplete="off" style="flex:1 1 auto;min-width:0" placeholder="' + (ph || 'يوم/شهر/سنة — مثال 14/05/2003') + '">' +
-    '<button type="button" class="ghost" data-pick="' + id + '" title="منتقي التاريخ" style="flex:0 0 52px;width:52px;min-width:52px;padding:0">📅</button>' +
-    '</div></div>';
+    '<div style="position:relative;flex:0 0 52px;width:52px;align-self:stretch;min-height:44px">' +
+    '<button type="button" class="ghost" style="width:52px;height:100%;padding:0;pointer-events:none">📅</button>' +
+    '<input type="date" data-pick="' + id + '" aria-label="منتقي التاريخ" style="position:absolute;inset:0;width:100%;height:100%;opacity:0;border:0;padding:0;margin:0;cursor:pointer">' +
+    '</div></div></div>';
   window.dateBox = dateBox;
-  document.addEventListener('click', function (ev) {
-    const b = ev.target && ev.target.closest ? ev.target.closest('[data-pick]') : null;
-    if (!b) return;
-    const inp = document.getElementById(b.getAttribute('data-pick'));
-    if (!inp) return;
-    const hid = document.createElement('input');
-    hid.type = 'date';
-    hid.style.position = 'fixed';
-    hid.style.left = '-9999px';
-    hid.style.width = '1px';
-    document.body.appendChild(hid);
-    if (inp.value) { const cur = dIso(inp.value); if (cur) hid.value = cur; }
-    hid.onchange = function () {
-      if (hid.value) { inp.value = dmy(hid.value); inp.dispatchEvent(new Event('change', { bubbles: true })); }
-      hid.remove();
-    };
-    try { if (hid.showPicker) hid.showPicker(); else hid.click(); } catch (e) { hid.click(); }
+  // منتقي التاريخ لازم يفتح فوق الزرار نفسه: كروم بيرسم التقويم جنب الخانة اللي عليها الضغط، فلو
+  // الخانة متخبية في مكان بعيد التقويم يفتح بره الشاشة ومفيش أي حاجة بتحصل. الخانة بقت فوق الزرار.
+  document.addEventListener('change', function (ev) {
+    const el = ev.target;
+    if (!el || el.type !== 'date' || !el.getAttribute || !el.getAttribute('data-pick')) return;
+    const inp = document.getElementById(el.getAttribute('data-pick'));
+    if (inp && el.value) { inp.value = dmy(el.value); inp.dispatchEvent(new Event('change', { bubbles: true })); }
   });
   // عرض الرقم على الشاشة: 12 رقم معنوي على الأكثر وشيل الأصفار الزيادة،
   // عشان sin 30 تطلع 0.5 مش 0.49999999999999994. الحساب جوه بيفضل بدقته الكاملة.

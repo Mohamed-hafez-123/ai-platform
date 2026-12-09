@@ -2257,6 +2257,10 @@ function stepInstrument(src, targetLine) {
     const AR_DOWN = 'السيرفر المجاني مش راضي ينفّذ الكود دلوقتي. جرّب تاني بعد شوية.';
     async function runRemote(lang, code) {
       say('▶ ' + ((tabs[active] && tabs[active].name) || 'ملف') + ' · ' + NAMES[lang] + ' ...');
+      // أول تشغيل للمحرك البعيد بياخد وقت وهو بيسخّن، وكان ساعات يرجع من غير ناتج ولا خطأ،
+      // فالشاشة تفضل على سطر العنوان لوحدها واللي قدامها يفتكر الأداة باظت. بقى في سطر بيقول
+      // إننا بنجهّز، ومحاولة تانية تلقائية لو الرد رجع فاضي.
+      note('بجهّز بيئة ' + NAMES[lang] + '… أول تشغيل ممكن ياخد لحد ٣٠ ثانية.');
       try {
         const h = { 'content-type': 'application/json' };
         try { if (window.authHdr) Object.assign(h, await window.authHdr()); } catch (e) {}
@@ -2293,7 +2297,26 @@ function stepInstrument(src, targetLine) {
         }
         if (j.out) say(j.out);
         if (j.err) say(INFRA_ERR.test(String(j.err)) ? '✖ ' + AR_DOWN : j.err, true);
-        if (!j.out && !j.err) note('✓ خلص من غير ناتج.');
+        if (!j.out && !j.err) {
+          // رد فاضي من غير خطأ: بنحاول مرة تانية واحدة بدل ما نقول «خلص من غير ناتج» على شغل
+          // لسه بيسخّن.
+          note('لسه مفيش ناتج — بحاول تاني…');
+          try {
+            const a3 = new AbortController(); const t3 = setTimeout(function () { a3.abort(); }, 35000);
+            let r3;
+            try { r3 = await fetch('/api/reply', { method: 'POST', headers: h, body: JSON.stringify({ action: 'run', lang: lang, code: code }), signal: a3.signal }); }
+            catch (e3) { clearTimeout(t3); say('الخدمة اللي بتنفذ الكود مش بترد (أكتر من 35 ثانية). جرّب تاني بعد شوية.', true); return; }
+            clearTimeout(t3);
+            const j3 = await r3.json().catch(function () { return null; });
+            if (j3 && j3.ok) {
+              if (j3.out) say(j3.out);
+              if (j3.err) say(INFRA_ERR.test(String(j3.err)) ? '✖ ' + AR_DOWN : j3.err, true);
+              if (!j3.out && !j3.err) note('المحرك رد مرتين من غير ناتج. الكود نفسه ممكن ميطبعش حاجة — جرّب تاني بعد شوية.');
+              return;
+            }
+          } catch (e3) {}
+          note('✓ خلص من غير ناتج.');
+        }
       } catch (e) {
         say('✖ السيرفر المجاني مش راضي دلوقتي، جرّب تاني بعد شوية.', true);
       }
