@@ -1736,7 +1736,9 @@ function stepInstrument(src, targetLine) {
       // «▶ بيشتغل…» العامة. سطر التجهيز بقى بيظهر في شريط الحالة نفسه، وبيتمسح لوحده أول ما نتيجة
       // أو خطأ يوصل.
       if (done || errs) window.__edPrep = '';
-      el.textContent = errs ? '\u2716 الكود وقف بخطأ — التفاصيل في تبويب الأخطاء' : done ? '\u2713 الكود اشتغل تمام' : (window.__edPrep ? '\u2699 ' + window.__edPrep : '\u25B6 بيشتغل…');
+      // عدّاد ثواني في الشريط: من غيره الشاشة ساكتة تمامًا والتشغيل الطويل مش بيفرّق عن التعليق.
+      const secs = window.__edT0 ? Math.floor((Date.now() - window.__edT0) / 1000) : 0;
+      el.textContent = errs ? '\u2716 الكود وقف بخطأ — التفاصيل في تبويب الأخطاء' : done ? '\u2713 الكود اشتغل تمام' : (window.__edPrep ? '\u2699 ' + window.__edPrep : '\u25B6 بيشتغل…') + (secs > 2 && !done ? ' · ' + secs + ' ثانية' : '');
       // الزرار بيتفك بس لما نتيجة أو خطأ يوصل. ماينفعش يتفك على «مفيش مخرجات لسه»،
       // لأن updateStatus بتتنادى عند الضغط نفسه وكانت بترجّعه فورًا (عطل اتشاف مرتين).
       if (anyRun && (done || errs)) setRunning(false);
@@ -2365,89 +2367,106 @@ function stepInstrument(src, targetLine) {
       const st = String(o && o.status == null ? '' : o.status);
       const bad = !!(st && st !== '0');
       if (se.trim()) {
-        if (bad) { if (so.trim()) say(cleanOut(so)); sayRunErr(se); return; }
+        if (bad) { if (so.trim()) say(cleanOut(so)); sayRunErr(se); return true; }
         // البرنامج خرج على stderr وبس والمخرج عادي (status صفر): دي تحذيرات من البرنامج، مش فشل.
         // من غير التفريق ده أي warning كان بيتعرض كأن الكود وقع.
         if (so.trim()) say(cleanOut(so));
         say(cleanOut(se));
-        return;
+        return false;
       }
       if (bad && LOOKS_ERR.test(so)) {
         const rest = so.split('\n').filter(function (l) { return l.trim() && !LOOKS_ERR.test(l); }).join('\n');
         if (rest) say(rest);
         sayRunErr(so);
-        return;
+        return true;
       }
       if (so) say(cleanOut(so));
-      if (bad) say(exitErr(st), true);
+      if (bad) { say(exitErr(st), true); return true; }
+      return false;
     };
     const AR_DOWN = 'السيرفر المجاني مش راضي ينفّذ الكود دلوقتي. جرّب تاني بعد شوية.';
+    // سقف واحد للتشغيل كله. قبل كده كان كل محاولة لوحدها عندها ٣٥ ثانية، وفيه ٣ محاولات،
+    // فلو السيرفر علّق الشاشة تقعد ساكتة أكتر من ١٠٠ ثانية ومفيش أي سطر بيقول إن فيه حاجة بتحصل.
+    // دلوقتي المحاولات كلها بتشترك في سقف واحد، والعداد في شريط الحالة بيعدّ، وفي الآخر سطر
+    // واحد مفهوم بيقفل التشغيل.
+    const RUN_CAP_MS = 45000;
+    const RUN_CAP_TXT = 'محرك التشغيل ماردّش خلال ٤٥ ثانية. ده مش حكم على الكود — السيرفر المجاني بيبطأ أحيانًا. جرّب تاني، أو شغّل JavaScript اللي بيشتغل جوه المتصفح.';
     async function runRemote(lang, code) {
-      say('▶ ' + ((tabs[active] && tabs[active].name) || 'ملف') + ' · ' + NAMES[lang] + ' ...');
-      // أول تشغيل للمحرك البعيد بياخد وقت وهو بيسخّن، وكان ساعات يرجع من غير ناتج ولا خطأ،
-      // فالشاشة تفضل على سطر العنوان لوحدها واللي قدامها يفتكر الأداة باظت. بقى في سطر بيقول
-      // إننا بنجهّز، ومحاولة تانية تلقائية لو الرد رجع فاضي.
+      const t0 = Date.now();
+      RUN_T0 = t0;
+      window.__edT0 = t0;
+      // كارت النتيجة من تشغيل قديم (غالبًا كارت خطأ) كان بيفضل معروض فوق تشغيل ناجح جديد.
+      try { const c0 = $('#edMCard'); if (c0) c0.hidden = true; } catch (e0) {}
+      window.__edWhy = '';
+      say('\u25B6 ' + ((tabs[active] && tabs[active].name) || 'ملف') + ' \u00B7 ' + NAMES[lang] + ' ...');
       window.__edPrep = 'بجهّز بيئة ' + NAMES[lang] + '… أول تشغيل ممكن ياخد لحد ٣٠ ثانية.';
       try { updateStatus(); } catch (e0) {}
       prepNote = note('بجهّز بيئة ' + NAMES[lang] + '… أول تشغيل ممكن ياخد لحد ٣٠ ثانية.');
-      try {
+      const cap = new AbortController();
+      let capped = false;
+      const capTimer = setTimeout(function () { capped = true; try { cap.abort(); } catch (e0) {} }, RUN_CAP_MS);
+      const tick = setInterval(function () { try { updateStatus(); } catch (e0) {} }, 1000);
+      const ask = async function () {
+        // بعد ما السقف يقفل مفيش أي طلب جديد: محاولة تانية بعد الوقت بتخلي الشاشة تستنى من غير داعي.
+        if (capped) throw new Error('run-cap');
         const h = { 'content-type': 'application/json' };
-        try { if (window.authHdr) Object.assign(h, await window.authHdr()); } catch (e) {}
-        // سقف زمني: من غير كده الشاشة بتفضل «بيشتغل…» للأبد لو الخدمة مش بترد.
-        const a1 = new AbortController(); const t1 = setTimeout(function () { a1.abort(); }, 35000);
-        let r;
-        try { r = await fetch('/api/reply', { method: 'POST', headers: h, body: JSON.stringify({ action: 'run', lang: lang, code: code }), signal: a1.signal }); }
-        catch (e1) { clearTimeout(t1); say('الخدمة اللي بتنفذ الكود مش بترد (أكتر من 35 ثانية). جرب تاني، أو شغل JavaScript اللي بيشتغل جوه المتصفح.', true); return; }
-        clearTimeout(t1);
-        const j = await r.json().catch(function () { return null; });
+        try {
+          if (window.authHdr) {
+            // التوكن ممكن يعلّق (تحديث جلسة مش بيرد) قبل ما أي طلب يتبعت، وكان بيعلّق التشغيل
+            // كله من غير أي سقف. ٤ ثواني وبعدها بنكمل من غير توكن.
+            const hh = await Promise.race([window.authHdr(), new Promise(function (r) { setTimeout(function () { r({}); }, 4000); })]);
+            if (hh && typeof hh === 'object') Object.assign(h, hh);
+          }
+        } catch (e) {}
+        const r = await fetch('/api/reply', { method: 'POST', headers: h, body: JSON.stringify({ action: 'run', lang: lang, code: code }), signal: cap.signal });
+        return r.json().catch(function () { return null; });
+      };
+      // 'error' لو اتعرض خطأ، 'empty' لو الرد جه من غير ناتج ومن غير خطأ، 'done' لو فيه ناتج.
+      const finish = function (j) {
+        const failed = showRemote(j);
+        if (failed) return 'error';
+        const st = String(j && j.status == null ? '' : j.status);
+        if (!j.out && !j.err && !(st && st !== '0')) return 'empty';
+        try { mCard(true); } catch (e0) {}
+        return 'done';
+      };
+      const slow = function () { return capped ? RUN_CAP_TXT : 'الخدمة اللي بتنفذ الكود مش بترد. جرّب تاني بعد شوية.'; };
+      try {
+        let j = null;
+        try { j = await ask(); }
+        catch (e1) { say('\u2716 ' + slow(), true); return; }
         if (!j || !j.ok) {
           const e1 = String((j && j.error) || '');
           // رفض مؤقت من السيرفر المجاني (قدرة مش متاحة لحظة) بيعدي لوحده، فبنعيد محاولة واحدة
           // قبل ما نعرض رسالة الفشل.
           if (INFRA_ERR.test(e1) || !e1) {
+            if (capped) { say('\u2716 ' + RUN_CAP_TXT, true); return; }
             await new Promise(function (ok) { setTimeout(ok, 900); });
-            try {
-              const a2c = new AbortController(); const t2 = setTimeout(function () { a2c.abort(); }, 35000);
-              let r2;
-              try { r2 = await fetch('/api/reply', { method: 'POST', headers: h, body: JSON.stringify({ action: 'run', lang: lang, code: code }), signal: a2c.signal }); }
-              catch (e2) { clearTimeout(t2); say('الخدمة اللي بتنفذ الكود مش بترد (أكتر من 35 ثانية). جرب تاني بعد شوية.', true); return; }
-              clearTimeout(t2);
-              const j2 = await r2.json().catch(function () { return null; });
-              if (j2 && j2.ok) {
-                showRemote(j2);
-                const s2 = String(j2.status == null ? '' : j2.status);
-                if (!j2.out && !j2.err && !(s2 && s2 !== '0')) note('✓ خلص من غير ناتج.');
-                return;
-              }
-            } catch (e2) {}
+            try { j = await ask(); } catch (e2) { say('\u2716 ' + slow(), true); return; }
+            if (j && j.ok) {
+              if (finish(j) === 'empty') note('\u2713 خلص من غير ناتج.');
+              return;
+            }
           }
-          say('✖ ' + (INFRA_ERR.test(e1) ? AR_DOWN : (e1 || 'السيرفر المجاني مش راضي دلوقتي، جرّب تاني بعد شوية.')), true);
+          say('\u2716 ' + (INFRA_ERR.test(e1) ? AR_DOWN : (e1 || 'السيرفر المجاني مش راضي دلوقتي، جرّب تاني بعد شوية.')), true);
           return;
         }
-        showRemote(j);
-        const st0 = String(j.status == null ? '' : j.status);
-        if (!j.out && !j.err && !(st0 && st0 !== '0')) {
+        if (finish(j) === 'empty') {
           // رد فاضي من غير خطأ: بنحاول مرة تانية واحدة بدل ما نقول «خلص من غير ناتج» على شغل
           // لسه بيسخّن.
           note('لسه مفيش ناتج — بحاول تاني…');
-          try {
-            const a3 = new AbortController(); const t3 = setTimeout(function () { a3.abort(); }, 35000);
-            let r3;
-            try { r3 = await fetch('/api/reply', { method: 'POST', headers: h, body: JSON.stringify({ action: 'run', lang: lang, code: code }), signal: a3.signal }); }
-            catch (e3) { clearTimeout(t3); say('الخدمة اللي بتنفذ الكود مش بترد (أكتر من 35 ثانية). جرّب تاني بعد شوية.', true); return; }
-            clearTimeout(t3);
-            const j3 = await r3.json().catch(function () { return null; });
-            if (j3 && j3.ok) {
-              showRemote(j3);
-              const s3 = String(j3.status == null ? '' : j3.status);
-              if (!j3.out && !j3.err && !(s3 && s3 !== '0')) note('المحرك رد مرتين من غير ناتج. الكود نفسه ممكن ميطبعش حاجة — جرّب تاني بعد شوية.');
-              return;
-            }
-          } catch (e3) {}
-          note('✓ خلص من غير ناتج.');
+          let j3 = null;
+          try { j3 = await ask(); } catch (e3) { say('\u2716 ' + slow(), true); return; }
+          if (j3 && j3.ok && finish(j3) !== 'empty') return;
+          note('المحرك رد مرتين من غير ناتج. الكود نفسه ممكن ميطبعش حاجة — جرّب تاني بعد شوية.');
         }
       } catch (e) {
-        say('✖ السيرفر المجاني مش راضي دلوقتي، جرّب تاني بعد شوية.', true);
+        say('\u2716 ' + slow(), true);
+      } finally {
+        clearTimeout(capTimer);
+        clearInterval(tick);
+        window.__edT0 = 0;
+        try { setRunning(false); } catch (e5) {}
       }
     }
 
