@@ -130,7 +130,15 @@ export default async function handler(req, res) {
   const doSearch = !!(msgs.length && !smallTalk(lastQ) && !tool && searchAllowed && needsSearch(lastQ));
   if (doSearch) {
     searched = true;
-    const q = lastQ;
+    // الأدوات بتحط تعليمة تنسيق في آخر السؤال («جاوب باختصار… واذكر رقم المصدر [1] [2]»)، وكانت
+    // بتتحسب كلمات بحث مع السؤال نفسه، فسؤال «آخر إصدار من Node.js» بيتحوّل لخليط. بنشيل الأقواس
+    // وطلب التنسيق قبل بناء استعلام البحث.
+    const cleanAsk = t2 => String(t2 || '')
+      .replace(/[\uff08(][^()\uff08\uff09]{0,240}[)\uff09]/g, ' ')
+      .replace(/(جاوب|اذكر|اكتب|اختصر|لخّص|باختصار|رقم المصدر)[^\n]{0,140}$/i, ' ')
+      .replace(/[ \t]{2,}/g, ' ')
+      .trim();
+    const q = cleanAsk(lastQ) || lastQ;
     let hits = [], newsHits = [];
     // سقف زمني لخطوة البحث كلها: كل نداء شبكة جوه البحث بياخد وقت، والرد ماينفعش يفضل معلّق
     // على مصدر بطيء. ٧ ثواني للبحث كله، وكل خطوة بتاخد من الفاضي بس.
