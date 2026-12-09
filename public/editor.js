@@ -1809,11 +1809,19 @@ function stepInstrument(src, targetLine) {
     }
     async function setLang(l) {
       if (!tabs[active] || !MODES[l] || tabs[active].lang === l) return;
+      const prev = tabs[active].lang;
       tabs[active].lang = l;
       // تحميل المود لو فشل ميمنعش تبديل اللغة: الاختيار لازم يثبت والواجهة تتحدث.
       try { await loadMode(l); } catch (e) {}
       renderKeys(l);
-      if (cm) { cm.setOption('mode', MODES[l][1]); cm.refresh(); }
+      if (cm) {
+        // لو الشغلة لسه ستارتر اللغة القديمة (أو فاضية) بنبدّلها بستارتر اللغة الجديدة،
+        // عشان ملف prog.c ميفضلش فيه كود بايثون.
+        const cur = cm.getValue();
+        const untouched = !cur.trim() || cur === (TEMPLATE[prev] || '');
+        if (untouched && TEMPLATE[l]) cm.setValue(TEMPLATE[l]);
+        cm.setOption('mode', MODES[l][1]); cm.refresh();
+      }
       renderTabs();
     }
     function langSheet(kind) {
@@ -2118,6 +2126,9 @@ function stepInstrument(src, targetLine) {
 
     // C/C++/Java/C#/PHP: بتتنفّذ على Wandbox (مجاني، من غير مفتاح) عن طريق سيرفر المنصة،
     // لأن CSP بيمنع المتصفح يكلمه مباشرة. لو الخدمة وقعت بنقول الحقيقة مش «محتاج فلوس».
+    // أخطاء السيرفر المجاني بتيجي إنجليزي خام («OCI runtime error…»)، ومينفعش تتعرض كأنها ناتج الكود.
+    const INFRA_ERR = /(OCI runtime|crun|Resource temporarily unavailable|internal (server )?error|ECONN|ETIMEDOUT|upstream|\b50[234]\b)/i;
+    const AR_DOWN = 'السيرفر المجاني مش راضي ينفّذ الكود دلوقتي. جرّب تاني بعد شوية.';
     async function runRemote(lang, code) {
       say('▶ ' + NAMES[lang] + ' ...');
       try {
@@ -2126,11 +2137,12 @@ function stepInstrument(src, targetLine) {
         const r = await fetch('/api/reply', { method: 'POST', headers: h, body: JSON.stringify({ action: 'run', lang: lang, code: code }) });
         const j = await r.json().catch(function () { return null; });
         if (!j || !j.ok) {
-          say('✖ ' + String((j && j.error) || 'السيرفر المجاني مش راضي دلوقتي، جرّب تاني بعد شوية.'), true);
+          const e1 = String((j && j.error) || '');
+          say('✖ ' + (INFRA_ERR.test(e1) ? AR_DOWN : (e1 || 'السيرفر المجاني مش راضي دلوقتي، جرّب تاني بعد شوية.')), true);
           return;
         }
         if (j.out) say(j.out);
-        if (j.err) say(j.err, true);
+        if (j.err) say(INFRA_ERR.test(String(j.err)) ? '✖ ' + AR_DOWN : j.err, true);
         if (!j.out && !j.err) note('✓ خلص من غير ناتج.');
       } catch (e) {
         say('✖ السيرفر المجاني مش راضي دلوقتي، جرّب تاني بعد شوية.', true);
