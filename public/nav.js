@@ -82,7 +82,10 @@
   act('#drAgent', () => { close(); if (window.__agentOpen) window.__agentOpen(); });
   act('#drImg', () => { if (window.showView) { close(); showView('img'); return; } close(); if (!$('#img').classList.contains('on')) $('#img').click(); $('#q').placeholder = 'صف الصورة التي تريد إنشاءها...'; $('#q').focus(); });
   act('#drWeb', () => { close(); if (!$('#web').classList.contains('on')) $('#web').click(); $('#q').focus(); });
-  act('#drFile', () => { close(); $('#file').click(); });
+  // «تحليل ملف» كان بيدوس على input ملف مخفي: لو المتصفح منع الدوسة البرمجية، أو المستخدم مش عارف
+  // إن اللي فتح ده ويندو اختيار ملف، الشاشة مش بتتغيّر خالص. دلوقتي بيفتح لوحة «ملخص الملفات» نفسها
+  // اللي فيها مربع لصق + رفع ملف، فالطريق شغال حتى لو الرفع نفسه مش متاح.
+  act('#drFile', () => { close(); if (window.openTool) { try { window.openTool('filesummary'); return; } catch (e) {} } const f = $('#file'); if (f) f.click(); });
   act('#drCode', () => { close(); try { if (window.showView) window.showView('chat'); } catch (e) {} const q = $('#q'); if (q) { q.value = 'اكتب لي كود بايثون يطبع الأرقام من 1 إلى 10 ثم شغّله'; q.focus(); } });
   act('#drVoice', () => { close(); $('#mic').click(); });
   const open = id => { close(); $(id).hidden = false; };
