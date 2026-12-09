@@ -695,7 +695,7 @@
       '<button data-m="save">حفظ في المشروع</button>' +
       '<button data-m="hist">سجل الإصدارات</button>' +
       '<button data-m="aiproj">مساعد المشروع (AI)</button>' +
-      '<button data-m="runproj">تشغيل المشروع كله</button>' +
+      '<button data-m="runproj">تشغيل المشروع كله (من ملف البداية)</button>' +
       '<button data-m="step">تشغيل خطوة بخطوة (JavaScript فقط)</button>' +
       '<button data-m="vision">افهم صورة → كود</button>' +
       '<button data-m="deps">خريطة التبعيات</button>' +
@@ -941,7 +941,7 @@
       box.appendChild(fr);
       out.appendChild(box);
       const linked = tabs.length - 1;
-      say('▶ تشغيل المشروع من ' + p.entry + ' — ' + tabs.length + ' ملف في المشروع' + (linked > 0 ? ' (الـCSS/JS المربوطة بالصفحة اتحقنت من ملفات المشروع)' : '') + '.');
+      say('▶ تشغيل المشروع كله من ' + p.entry + ' (مش الملف المفتوح)' + ' — ' + tabs.length + ' ملف في المشروع' + (linked > 0 ? ' (الـCSS/JS المربوطة بالصفحة اتحقنت من ملفات المشروع)' : '') + '.');
     }
 
     // ---- مساعد المشروع: بيقترح إنشاء/تعديل ملفات، ومفيش أي كتابة قبل موافقة صريحة ----
