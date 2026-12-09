@@ -140,12 +140,14 @@ export default async function handler(req, res) {
   const push = v => { if (!v) return; shown += v; w({ t: 'd', v }); };
   const emit = v => { if (sentHead) return push(v); head += v; if (head.length >= 60) { sentHead = true; push(cleanAnswer(head)); } };
   let full = await askStream(msgs, false, trace, emit, ac.signal, { route: 'general' });
-  if (!sentHead && head) { sentHead = true; push(cleanAnswer(head)); }
   if (!full) {
     const alt = await ask(msgs, false, trace);
-    if (alt) { full = alt; push(sentHead ? alt : cleanAnswer(alt)); }
+    if (alt) { full = alt; push(sentHead ? alt : cleanAnswer(alt)); sentHead = true; }
   }
+  // البادئة المحتجزة (أقل من ٦٠ حرف) ما تندفعش غير لما نعرف إن الرد كمّل: قبل كده لو الستريم
+  // اتقطع بعد كلمتين، المستخدم كان بيشوف «The user» في خانة النتيجة كأنها ترجمة كاملة.
   if (!full) { w({ t: 'err', v: BUSY_MSG }); return res.end(); }
+  if (!sentHead && head) { sentHead = true; push(cleanAnswer(head)); }
   if (!shown.trim()) w({ t: 'd', v: EMPTY_ANSWER });
   w({ t: 'end', mode });
   if (b.debug) w({ t: 'trace', v: trace });

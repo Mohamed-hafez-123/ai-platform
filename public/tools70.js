@@ -43,7 +43,7 @@
           try {
             const o = JSON.parse(t);
             if (o.t === 'd' && o.v) { acc += o.v; if (out) out.textContent = acc; }
-            if (o.t === 'error' && o.v && msg) msg.textContent = o.v;
+            if ((o.t === 'error' || o.t === 'err') && o.v && msg) msg.textContent = o.v;
           } catch (e) {}
         }
       }
