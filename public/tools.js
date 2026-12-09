@@ -97,7 +97,7 @@
     '\u2328\uFE0F': 'code', '\u{1F5D3}\uFE0F': 'clock', '\u{1F5D3}': 'clock', '\u{1F9EE}': 'chart', '\u{1F5E3}\uFE0F': 'speaker',
     '\u{1F5D2}\uFE0F': 'note', '\u{1F5D2}': 'note', '\u{1F578}\uFE0F': 'web', '\u{1F50C}': 'pulse', '\u{1F50A}': 'speaker',
     '\u{1F501}': 'sparkle', '\u{1F4D6}': 'note', '\u{1F4CA}': 'chart', '\u{1F4C5}': 'clock', '\u{1F3E6}': 'briefcase',
-    '\u{1F3AC}': 'film', '\u{1F382}': 'heart', '\u{1F319}': 'clock', '\u{1F310}': 'web', '\u{1F30D}': 'web',
+    '\u{1F3AC}': 'film', '\u{1F3A4}': 'speaker', '\u{1F5E3}': 'speaker', '\u{1F382}': 'heart', '\u{1F319}': 'clock', '\u{1F310}': 'web', '\u{1F30D}': 'web',
     '\uFF05': 'chart', '\u2726': 'sparkle', '\u270E': 'note', '\u270D': 'note', '\u2696\uFE0F': 'shield',
     '\u25B6': 'film', '\u2442': 'code', '\u23F3': 'clock', '\u221A': 'chart', '\u2211': 'chart', '\u21C4': 'pulse'
   };
