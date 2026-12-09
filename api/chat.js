@@ -33,6 +33,10 @@ const hasTerm = (hay, t) => /^[a-z0-9][a-z0-9.+#_-]*$/.test(t)
 // استشهاد على جملة المصدر مش بيقولها = استشهاد ملفّق. بنشيل أي [n] جملته مالهاش ولا كلمة محتوى
 // مشتركة مع عنوان المصدر أو مقتطفه، بدل ما نسيب رقم بيوهم القارئ إن الجملة موثّقة.
 const cw = s => String(s || '').toLowerCase().match(/[\u0600-\u06ff]{3,}|[a-z][a-z0-9.+#-]{2,}/g) || [];
+const COMMON_WORDS = new Set(['هي', 'هو', 'في', 'من', 'على', 'عن', 'إلى', 'الى', 'مع', 'بين', 'التي', 'الذي',
+  'مدينة', 'مدينه', 'دولة', 'دوله', 'عاصمة', 'عاصمه', 'رسمية', 'رسميه', 'واحدة', 'واحده', 'كبيرة', 'كبيره',
+  'the', 'and', 'for', 'with', 'from', 'that', 'this', 'was', 'are', 'its', 'his', 'her', 'their', 'city',
+  'capital', 'official', 'country', 'according', 'also', 'have', 'has', 'been', 'which', 'about']);
 function pruneWeakCites(text, srcs) {
   if (!srcs || !srcs.length) return String(text || '');
   // التقسيم على «نقطة + مسافة»: النقطة اللي جوّه Node.js مش نهاية جملة.
@@ -40,11 +44,16 @@ function pruneWeakCites(text, srcs) {
     if (sent.indexOf('[') < 0) return sent;
     return sent.replace(/\[(\d+(?:\s*[,\u060c]\s*\d+)*)\]/g, function (all, nums) {
       const sw = cw(sent);
+      // كلمة واحدة مشتركة مش دليل: «عاصمة أستراليا هي مدينة كانبيرا» ومقال عن «سفارة أستراليا في
+      // واشنطن» بيتشاركوا كلمة «أستراليا» بس، والاستشهاد كان بيعدّي فيبان مصدرًا للإجابة وهو مش
+      // عنها. الجملة الطويلة بقت محتاجة كلمتين مميزتين على الأقل، والكلمات العامة مش محسوبة.
+      const NEED = sw.length >= 4 ? 2 : 1;
       const keep = String(nums).split(/[,\u060c]/).map(function (n) { return parseInt(n.trim(), 10); }).filter(function (n) {
         const src = srcs[n - 1];
         if (!src) return false;
         const set = new Set(cw((src.title || '') + ' ' + (src.snippet || '')));
-        return sw.some(function (w) { return set.has(w); });
+        const shared = sw.filter(function (w) { return set.has(w) && w.length >= 3 && !COMMON_WORDS.has(w); });
+        return shared.length >= NEED;
       });
       return keep.length ? '[' + keep.join(', ') + ']' : '';
     });
@@ -158,7 +167,21 @@ export default async function handler(req, res) {
   // شافها في الأدلة. كده أي [n] في الرد بيقابل لينك موجود في القايمة، وعدد «المصادر (N)» بيساوي
   // عدد اللينكات بالظبط. قبل كده كانت القايمة بتتفلتر بالاستشهادات، فـ[n] كان بيشاور على لينك
   // تاني أو على ولا حاجة، والعدد ما كانش بيطابق.
-  const panelSources = () => sources.slice(0, 8);
+  // الشريحة بتظهر بس لمصدر استشهاده فضل في النص. المصدر اللي اتشال استشهاده لأنه مش بيدعم الجملة
+  // ماينفعش يفضل معروضًا تحتها كأنه بيدعمها.
+  let citedNow = null;
+  const citedIdx = (t) => {
+    const set = new Set();
+    String(t || '').replace(/\[(\d+(?:\s*[,،]\s*\d+)*)\]/g, (m, g) => {
+      String(g).split(/[,،]/).forEach(n => { const v = parseInt(n.trim(), 10); if (v > 0) set.add(v); });
+      return m;
+    });
+    return set;
+  };
+  const panelSources = () => {
+    if (citedNow && citedNow.size) return sources.slice(0, 8).filter((s, i) => citedNow.has(i + 1));
+    return sources.slice(0, 8);
+  };
   // تنظيف الاستشهادات: أي رقم برّه نطاق المصادر الحقيقية بيتشال. صفر مصادر = مفيش أي [n] خالص.
   // تنضيف خفيف جدًا: ممنوع نلمس المسافات المتكررة، لأنها هي مسافات تنسيق الكود (بايثون)
   // في ردود الشات. بنشيل بس المسافة اللي فضلت مكان الاستشهاد والمسافة اللي قبل علامة الترقيم.
@@ -191,7 +214,20 @@ export default async function handler(req, res) {
   const searchAllowed = req.body && req.body.useSearch === false ? false : true;
   // أدوات الكتابة (بوست، إعادة صياغة، خطة، ترجمة) مش بتحتاج بحث، وكانت بتقع في رسالة «مش لاقي حاجة
   // حديثة» بدل ما تكتب. فلما الطلب أداة، مفيش بحث خالص.
-  const doSearch = !!(msgs.length && !smallTalk(lastQ) && !tool && searchAllowed && needsSearch(lastQ));
+  // «وفولي المصادر» لوحدها مش سؤال: البحث لازم يمشي على موضوع الرسالة اللي قبلها. قبل كده
+  // needsSearch مكانش بيعرفها فماكانش في بحث خالص، والعميل كان بيحط «مفيش مصادر موثوقة» تحت
+  // إجابة واثقة عن كانبيرا — ادّعاء عن الدنيا إنه مفيش مصادر وهي موجودة.
+  const prevUserQ = (() => {
+    for (let i = msgs.length - 2; i >= 0; i--) {
+      const m0 = msgs[i];
+      if (m0 && m0.role === 'user' && String(m0.content || '').trim()) return String(m0.content);
+    }
+    return '';
+  })();
+  const SRC_ONLY = /^\s*(?:و|ثم)?\s*(?:هات|قولي|قولى|فولي|فولى|عايز|عاوز|اديني|إديني|عطيني|وريني|ورينى|فين|ايه|إيه|اعرض|اظهر)?\s*(?:لي|لى)?\s*(?:المصادر|مصادر|الروابط|روابط|المراجع|مراجع|اللينكات|لينكات)\s*[؟?.!]*\s*$/;
+  const srcOnly = !!prevUserQ && SRC_ONLY.test(lastQ);
+  const searchAsk = srcOnly ? prevUserQ : lastQ;
+  const doSearch = !!(msgs.length && !smallTalk(searchAsk) && !tool && searchAllowed && (srcOnly || needsSearch(lastQ)));
   if (doSearch) {
     searched = true;
     // الأدوات بتحط تعليمة تنسيق في آخر السؤال («جاوب باختصار… واذكر رقم المصدر [1] [2]»)، وكانت
@@ -202,7 +238,7 @@ export default async function handler(req, res) {
       .replace(/(جاوب|اذكر|اكتب|اختصر|لخّص|باختصار|رقم المصدر)[^\n]{0,140}$/i, ' ')
       .replace(/[ \t]{2,}/g, ' ')
       .trim();
-    const q = cleanAsk(lastQ) || lastQ;
+    const q = cleanAsk(searchAsk) || searchAsk;
     let hits = [], newsHits = [];
     // سقف زمني لخطوة البحث كلها: كل نداء شبكة جوه البحث بياخد وقت، والرد ماينفعش يفضل معلّق
     // على مصدر بطيء. ٧ ثواني للبحث كله، وكل خطوة بتاخد من الفاضي بس.
@@ -630,6 +666,7 @@ export default async function handler(req, res) {
     if (full) {
       const fixed = markTruncated(pruneWeakCites(shown, sources));
       if (fixed && fixed !== shown) { w({ t: 'r' }); w({ t: 'd', v: fixed }); shown = fixed; }
+      citedNow = citedIdx(shown);
       w({ t: 'end', sources: panelSources().map(({ extract, ...r }) => r), sourcesAll: sources.map(({ extract, ...r }) => r) });
     }
     if (debug) w({ t: 'trace', v: trace });
@@ -685,6 +722,7 @@ export default async function handler(req, res) {
       ? 'البحث اشتغل بس مجابش إجابة أقدر أأكدها. المصادر اللي وصلتني تحت، ولو تحب جرّب تسأل بطريقة تانية أو حدد اللي محتاجه بالظبط.'
       : EMPTY_ANSWER;
   }
-  if (debug) trace.push('src:' + sources.length + ':shown:' + shown.length);
+  citedNow = citedIdx(safe);
+  if (debug) trace.push('src:' + sources.length + ':shown:' + shown.length + ':cited:' + citedNow.size);
   res.json({ reply: safe.trim() ? safe : EMPTY_ANSWER, sources: shownOut.map(({ extract, ...r }) => r), sourcesAll: sources.map(({ extract, ...r }) => r), ...(debug ? { trace } : {}) });
 }
