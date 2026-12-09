@@ -207,6 +207,10 @@
       go.onclick = function () {
         const w = num(val('#bmW')), h = num(val('#bmH'));
         if (!w || !h || w <= 0 || h <= 0) { say('#bmMsg', 'اكتب وزن وطول صحيحين.'); return; }
+        // مدخلات مستحيلة (10 سم طول) كانت بتطلع نتيجة واثقة من غير تحذير.
+        const o0 = $('#bmOut');
+        if (w < 2 || w > 500) { if (o0) o0.hidden = true; say('#bmMsg', 'الوزن لازم يكون بين 2 و500 كجم.'); return; }
+        if (h < 50 || h > 250) { if (o0) o0.hidden = true; say('#bmMsg', 'الطول لازم يكون بين 50 و250 سم.'); return; }
         const m = h / 100;
         const bmi = w / (m * m);
         const cat = bmi < 18.5 ? 'نقص وزن' : bmi < 25 ? 'وزن طبيعي' : bmi < 30 ? 'زيادة وزن' : 'سمنة';
