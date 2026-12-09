@@ -303,6 +303,45 @@ export function adapt(handler) {
   };
 }
 
+// ---- Zero-config fallback: forward to the deployment that has the secrets -----------------
+// The Workers deployment carries no secrets: no Supabase service key, no model keys. Without them
+// quota() cannot count a request, so every AI route answers 503 «الخدمة مشغولة» before a model is
+// ever tried. When this environment has none of that configuration, /api/* is forwarded to the
+// Vercel deployment, which does have it. Nothing changes on Vercel: this file is not used there.
+// If the secrets are ever added to the Worker, the check below turns itself off and the local
+// handlers run again exactly as before.
+const UPSTREAM = process.env.UPSTREAM_API || 'https://ai-platform-ivory-psi.vercel.app';
+const CONFIG_KEYS = ['OPENROUTER_API_KEY', 'GOOGLE_API_KEY', 'GEMINI_API_KEY', 'GROQ_API_KEY', 'CF_API_TOKEN', 'SUPABASE_SERVICE_KEY', 'SUPABASE_SERVICE_ROLE_KEY'];
+
+function hasOwnConfig(env) {
+  const e = env || {};
+  for (const k of CONFIG_KEYS) {
+    if (e[k]) return true;
+    try { if (typeof process !== 'undefined' && process.env && process.env[k]) return true; } catch {}
+  }
+  return false;
+}
+
+async function forward(request, key, url) {
+  const target = UPSTREAM.replace(/\/+$/, '') + '/api/' + key + (url.search || '');
+  const headers = new Headers(request.headers);
+  // Hop-by-hop and edge headers must not travel: they describe this request, not the upstream one.
+  for (const h of ['host', 'content-length', 'cf-connecting-ip', 'cf-ray', 'cf-visitor', 'cf-ipcountry', 'x-real-ip', 'x-forwarded-proto', 'x-forwarded-for']) headers.delete(h);
+  // duplex is required by undici when a stream body is sent; Workers ignores the extra key.
+  const init = { method: request.method, headers, redirect: 'manual', duplex: 'half' };
+  if (request.method !== 'GET' && request.method !== 'HEAD') init.body = request.body;
+  let r;
+  try {
+    r = await fetch(target, init);
+  } catch (e) {
+    return jsonResponse(502, { ok: false, error: 'upstream', detail: String((e && e.message) || e) });
+  }
+  const out = new Headers(r.headers);
+  out.set('x-api-proxy', 'vercel');
+  // The upstream response is passed through as a stream, so NDJSON chat keeps streaming.
+  return new Response(r.body, { status: r.status, headers: out });
+}
+
 export async function onRequest(context) {
   const { request, params } = context;
   const raw = params && params.path;
@@ -311,6 +350,7 @@ export async function onRequest(context) {
     .replace(/\/+$/, '');
   const handler = ROUTES[key];
   if (!handler) return jsonResponse(404, { error: 'not found', path: key });
+  if (!hasOwnConfig(context && context.env)) return forward(request, key, new URL(request.url));
   return adapt(handler)(request);
 }
 
