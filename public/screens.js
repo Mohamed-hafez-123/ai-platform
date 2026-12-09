@@ -231,6 +231,7 @@
     '</div>' +
     '<div class="allscroll">' +
     '<label class="allsearch2"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input id="allQ" placeholder="ابحث عن أي أداة..." autocomplete="off"></label>' +
+    '<div id="allCount" class="allcount"></div>' +
     '<div id="allBody"></div>' +
     '</div>' +
     '<nav class="allnav">' +
@@ -515,6 +516,20 @@
         n.className = 'hint';
         n.textContent = allMode === 'fav' ? 'مفيش أدوات في المفضلة لسه. المفضلة بتعرض الأكثر استخدامًا، فافتح أي أداة مرة وهتلاقيها هنا.' : 'مفيش أداة بالاسم ده.';
         wrap.appendChild(n);
+      }
+      // عدّاد ظاهر: العدد الحقيقي اللي على الشاشة، عشان محدش يحتاج يستنتجه من نفسه.
+      const cnt = $('#allCount');
+      if (cnt) {
+        const ar = function (n) {
+          return String(n).replace(/[0-9]/g, function (d) { return '\u0660\u0661\u0662\u0663\u0664\u0665\u0666\u0667\u0668\u0669'[+d]; });
+        };
+        const pills = wrap.querySelectorAll('.allpill').length;
+        const grps = wrap.querySelectorAll('.domh').length;
+        let total = 0;
+        ALL_FEATURES.forEach(function (g) { total += (g.items || []).length; });
+        if (allMode === 'fav') cnt.textContent = pills ? ar(pills) + ' أداة استخدمتها' : '';
+        else if (f) cnt.textContent = pills ? ar(pills) + ' من ' + ar(total) + ' ميزة' : '';
+        else cnt.textContent = ar(pills) + ' ميزة في ' + ar(grps) + ' أقسام';
       }
       if (window.fillIcons) fillIcons();
     }
