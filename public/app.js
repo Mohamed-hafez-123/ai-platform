@@ -989,6 +989,7 @@ renderHomeTabs('study');
   }
   function show(tok) {
     if (!tok || dismissedFor(tok)) return;
+    if (document.getElementById('updBar2')) return; // الشريط الداخلي بيغطي الحالة دي
     const b = bar();
     b.dataset.tok = tok;
     b.hidden = false;
