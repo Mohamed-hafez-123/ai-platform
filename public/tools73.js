@@ -446,7 +446,8 @@
   reg('filesummary', 'ملخّص الملفات', '🗒', {
     body: function () {
       return '<div class="hint">الصق نص أو افتح ملف (\u2066TXT · MD · PDF · DOCX\u2069) وهو يطلعلك أهم الجمل بترتيبها في النص، وبنسبة اختصار. التلخيص ده بيشتغل من غير إنترنت.</div>' +
-        '<textarea id="fsText" rows="7" style="' + INP + ';height:auto;min-height:110px;line-height:22px;resize:none;overflow-y:auto" placeholder="الصق النص هنا…"></textarea>' +
+        '<div style="position:relative"><textarea id="fsText" rows="7" style="' + INP + ';display:block;background:var(--panel2);height:auto;min-height:110px;line-height:22px;resize:none;overflow-y:auto" placeholder="الصق النص هنا…"></textarea>' +
+        '<div id="fsFade" aria-hidden="true" style="position:absolute;left:1px;right:1px;bottom:1px;height:28px;border-radius:0 0 12px 12px;background:linear-gradient(to top,var(--panel2) 35%,rgba(0,0,0,0));pointer-events:none;opacity:0;transition:opacity .12s"></div></div>' +
         '<div class="filerow" style="gap:6px;align-items:center;margin-top:8px"><input type="file" id="fsFile" accept=".txt,.md,.csv,.pdf,.docx" style="' + INP + ';padding:8px;flex:1;min-width:0" />' +
         '<input id="fsN" type="number" min="2" max="12" value="5" style="' + INP + ';max-width:70px" /><button type="button" id="fsGo" class="genbtn" style="flex:0 0 auto;width:auto">لخّص</button></div>' +
         '<div class="pbox"><b>الملخّص</b><div id="fsOut" class="hint">—</div></div>' +
@@ -465,6 +466,9 @@
         t.style.height = 'auto';
         const lines = Math.max(5, Math.min(14, Math.ceil((t.scrollHeight - 20) / lh)));
         t.style.height = (lines * lh + pad) + 'px';
+        // لو فيه كلام تحت السكرول، الحد السفلي بيتلاشى بدل ما سطر يتقطع نصّه.
+        const fd = $('#fsFade');
+        if (fd) fd.style.opacity = (t.scrollHeight - t.clientHeight > 4) ? '1' : '0';
       };
       const STOP = ('في من على عن إلى الى مع هذا هذه ذلك التي الذي اللي كان كانت يكون هو هي هم أنا أنت نحن كل بعض غير بين حتى أو او ثم لكن كما قد لقد ما لا لم لن إن ان أن قد و لكن أيضا أيضاً حيث عند منذ خلال بعد قبل فوق تحت أي اي هو وهي the of and to in a is are was were be for on with as by at it this that from or an not').split(/\s+/);
       const norm = function (w) { return String(w).replace(/[\u064b-\u0652]/g, '').replace(/[^\p{L}\p{N}]/gu, '').toLowerCase(); };
@@ -495,7 +499,7 @@
       };
       go.onclick = summarize;
       const ta = $('#fsText');
-      if (ta) { ta.addEventListener('input', fitBox); fitBox(); }
+      if (ta) { ta.addEventListener('input', fitBox); ta.addEventListener('scroll', fitBox); fitBox(); }
       $('#fsFile').onchange = async function () {
         const file = this.files && this.files[0];
         if (!file) return;
