@@ -459,7 +459,7 @@
               '<button type="button" class="genbtn" data-ms="' + r.k + '" data-msact="recheck" hidden>③ إعادة الفحص</button>' +
               '<div id="agMs-' + r.k + '-out"></div>'
             : (r.off
-              ? '<div class="hint">مش شغال من غير موديل</div>'
+              ? ''
               : '<button type="button" class="genbtn" data-r="' + r.k + '">شغّله على المشروع</button>')) +
           '<div class="hint" id="agm-' + r.k + '"></div><div id="ago-' + r.k + '"></div></div>').join('') + '</div>';
     },
