@@ -267,7 +267,7 @@
   // بينفّذه (نفس الأزرار المخفية أو نفس الأداة)، فمفيش وظيفة اتشالت.
   // الأقسام زي الصفحة المرجعية: كل أداة في مكانها، ومفيش أداة من الـ22 الشغالة اتشالت.
   const ALL_FEATURES = [
-    { g: 'المصادقة والتسجيل', ic: 'shield', tone: 'blue', items: [
+    { g: 'ملفاتك والمساعد', ic: 'shield', tone: 'blue', items: [
       { t: 'تحليل ملف', ic: 'note', tone: 'violet', row: 'drFile' },
       { t: 'الملخص الذكي', ic: 'sparkle', tone: 'teal', tool: 'sum' },
       { t: 'المكتبة', ic: 'folder', tone: 'amber', row: 'drLib' },
@@ -278,7 +278,7 @@
       { t: 'محرر الأكواد', ic: 'code', tone: 'indigo', editor: 1, note: 'داخل المشروع' },
     ] },
     { g: 'التصميم', ic: 'image', tone: 'pink', items: [
-      { t: 'استوديو الألوان', ic: 'image', tone: 'pink', tool: 'color' },
+      { t: 'لون المشروع', ic: 'image', tone: 'pink', tool: 'color' },
       { t: 'إنشاء صورة', ic: 'image', tone: 'violet', row: 'drImg' },
       { t: 'استوديو الهوية', ic: 'image', tone: 'amber', sec: 'brand' },
       { t: 'مصمم الواجهات', ic: 'grid', tone: 'blue', sec: 'ui' },
@@ -290,7 +290,7 @@
     { g: 'البرمجة', ic: 'code', tone: 'indigo', items: [
       { t: 'منسّق الأكواد', ic: 'code', tone: 'indigo', tool: 'fmt' },
       { t: 'مكتبة الأكواد', ic: 'code', tone: 'cyan', tool: 'snip' },
-      { t: 'مختبر API', ic: 'web', tone: 'blue', sec: 'api' },
+      { t: 'مختبر API', ic: 'web', tone: 'blue', sec: 'api', note: 'داخل المشروع' },
     ] },
     { g: 'البحث والذكاء الاصطناعي', ic: 'web', tone: 'teal', items: [
       { t: 'الوكيل الذكي', ic: 'agent', tone: 'teal', row: 'drAgent' },
@@ -335,7 +335,7 @@
       ['مخطط الدراسة', 'studyplan', 'clock'], ['خرائط ذهنية', 'mindmap', 'grid'],
       ]],
     ['التصميم', 'image', 'pink', [
-      ['الشعارات', 'logostudio', 'sparkle'], ['محرر الصور', 'imageeditor', 'image'], ['استوديو ألوان', 'colorstudio', 'image'],
+      ['الشعارات', 'logostudio', 'sparkle'], ['محرر الصور', 'imageeditor', 'image'], ['استوديو الألوان', 'colorstudio', 'image'],
       ['مصمم SVG', 'svgdesign', 'code'], ['الملصقات', 'poster', 'file'], ['صور مصغرة', 'thumbnail', 'image'],
       ['تنسيق الخطوط', 'typography', 'note'], ['إزالة خلفية', 'bgremove', 'sparkle'],
       ]],
