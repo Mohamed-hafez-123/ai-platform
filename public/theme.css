@@ -3,13 +3,13 @@
   --bg:#04050A;--panel:#0E0F16;--panel2:#16151F;--line:rgba(255,255,255,.12);
   --text:#F4F3F8;--mute:#8E8B9C;--accent:#7643FF;--accent2:#38b6ff;--user:#1E1B33;--code:#0A0A12;
   --glass:rgba(170,158,255,.12);--glass2:rgba(190,180,255,.09);--stroke:rgba(255,255,255,.13);
-  --inner:rgba(255,255,255,.02);
+  --inner:rgba(255,255,255,.02);--ctl-border:rgba(255,255,255,.34);
 }
 [data-theme=light]{
   --bg:#F7F6FC;--panel:#FFFFFF;--panel2:#F0EEF9;--line:rgba(20,12,60,.10);
   --text:#141322;--mute:#6D6B80;--accent:#6D4BFF;--accent2:#2F9BFF;--user:#E9E6FF;--code:#F4F3FA;
   --glass:rgba(90,70,190,.06);--glass2:rgba(90,70,190,.05);--stroke:rgba(20,12,60,.10);
-  --inner:rgba(20,12,60,.035);
+  --inner:rgba(20,12,60,.035);--ctl-border:rgba(20,12,60,.28);
 }
 body{background:var(--bg)}
 
@@ -748,7 +748,7 @@ button i[data-ic] svg,a i[data-ic] svg,label i[data-ic] svg{width:17px;height:17
 input[type=checkbox],input[type=radio]{
   -webkit-appearance:none!important;appearance:none!important;
   width:20px!important;height:20px!important;min-width:20px!important;max-width:20px!important;flex:0 0 20px!important;
-  box-sizing:border-box;border-radius:6px!important;border:1.5px solid var(--stroke)!important;background:var(--panel2);
+  box-sizing:border-box;border-radius:6px!important;border:1.5px solid var(--ctl-border)!important;background:var(--panel2);
   display:inline-grid;place-content:center;vertical-align:-4px;margin:0;cursor:pointer;
   transition:background .12s,border-color .12s;
 }
