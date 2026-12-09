@@ -2002,6 +2002,9 @@
     const m = $('#pdfmkm'); if (m) m.textContent = '';
   }
   function mkClose() { const box = $('#pdfmk'); if (box) box.hidden = true; mkMode = null; }
+  // المحرر بيبعت الحدث ده بعد كل حفظ ناجح، عشان شجرة الملفات تتبنى من السيرفر مش من نسخة محلية.
+  // ملف جديد كان بيظهر في التبويبات وبس لحد ما الصفحة تتعمل لها reload.
+  window.addEventListener('ed:files', function () { try { if (projCur) refreshFiles(); } catch (e) {} });
   const pdfnew = $('#pdfnew'); if (pdfnew) pdfnew.onclick = function () { mkOpen('file'); };
   const pdfmkd = $('#pdfmkd'); if (pdfmkd) pdfmkd.onclick = function () { mkOpen('folder'); };
   const pdfmkx = $('#pdfmkx'); if (pdfmkx) pdfmkx.onclick = mkClose;

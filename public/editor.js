@@ -799,7 +799,13 @@
       saving = true;
       try {
         const r = await save(rowsOf());
-        if (r && r.ok) markDirty(false);
+        if (r && r.ok) {
+          markDirty(false);
+          // الشجرة لازم تطابق السيرفر بعد أي حفظ: ملف جديد كان بيظهر في التبويبات وبس
+          // لحد ما الصفحة تتعمل لها reload.
+          try { paintTree(); } catch (e2) {}
+          try { window.dispatchEvent(new Event('ed:files')); } catch (e2) {}
+        }
         else { const st = $('#edSaveState'); if (st) { st.className = 'ed-savestate bad'; st.textContent = 'الحفظ فشل'; } }
       } catch (e) {
         const st = $('#edSaveState'); if (st) { st.className = 'ed-savestate bad'; st.textContent = 'الحفظ فشل'; }
@@ -1657,6 +1663,19 @@ function stepInstrument(src, targetLine) {
       root.querySelectorAll('.ed-con-tab').forEach(function (b) { b.classList.toggle('on', b.dataset.v === v); });
       updateEmpty();
     }
+    function setRunning(on) {
+      root.querySelectorAll('[data-a="run"]').forEach(function (b) {
+        b.disabled = !!on;
+        b.style.opacity = on ? '0.45' : '';
+        b.style.cursor = on ? 'progress' : '';
+        b.setAttribute('aria-busy', on ? 'true' : 'false');
+        const sp = b.querySelector('span');
+        if (sp) {
+          if (on) { if (!b.dataset.lbl) b.dataset.lbl = sp.textContent; sp.textContent = 'بيشتغل…'; }
+          else if (b.dataset.lbl) { sp.textContent = b.dataset.lbl; delete b.dataset.lbl; }
+        }
+      });
+    }
     function updateStatus() {
       const el = $('#edStatus');
       if (!el) return;
@@ -1671,6 +1690,8 @@ function stepInstrument(src, targetLine) {
       el.hidden = !anyRun || done; // سطر النجاح في المرجع واحد بس: نوت أخضر من غير شريط حالة فوقه
       el.className = 'ed-status' + (errs ? ' bad' : done ? ' ok' : '');
       el.textContent = errs ? '\u2716 الكود وقف بخطأ — التفاصيل في تبويب الأخطاء' : done ? '\u2713 الكود اشتغل تمام' : '\u25B6 بيشتغل…';
+      // زرار التشغيل بيفصل طول ما الشغل شغال: زرار شكله ميت والتشغيل بيعمل حاجة = نفس العطل.
+      setRunning(anyRun && !done);
     }
     function updateEmpty() {
       const emp = $('#edEmpty');
@@ -1857,7 +1878,12 @@ function stepInstrument(src, targetLine) {
       const box = document.createElement('div');
       box.id = 'edLangSheet';
       box.className = 'ed-sheet';
-      box.innerHTML = Object.keys(NAMES).map(function (l) {
+      // نفس القائمة كانت بتفتح من «+» (ملف جديد) ومن زرار اللغة في الهيدر (لغة الملف المفتوح)،
+      // ومن غير عنوان كانت بتبان كنفس الزرار: واحد بيعمل ملف والتاني بيرفض. العنوان بيقول الفرق.
+      const _sheetTitle = kind === 'new'
+        ? 'ملف جديد — اختار لغة الملف الجديد'
+        : ('لغة الملف المفتوح' + (tabs[active] ? (' — ' + tabs[active].name) : ''));
+      box.innerHTML = '<div class="ed-sheet-t" style="padding:10px 12px 6px;font-size:13px;color:#8E8B9C;border-bottom:1px solid #ffffff14">' + escH(_sheetTitle) + '</div>' + Object.keys(NAMES).map(function (l) {
         return '<button type="button" data-lang="' + l + '"><span>' + escH(NAMES[l]) + '</span><i>' + escH(EXT[l]) + '</i></button>';
       }).join('');
       box.querySelectorAll('[data-lang]').forEach(function (b) {
@@ -2033,6 +2059,7 @@ function stepInstrument(src, targetLine) {
       if (a === 'run') {
         if (!cm) return;
         RUN_T0 = Date.now();
+        setRunning(true);
         // كل تشغيلة بتبدأ من غير سطح رسم قديم، عشان النتيجة النصية تطلع نص مش كانفس فاضي.
         try {
           const oldT = document.getElementById('edTurtle');
@@ -2162,7 +2189,7 @@ function stepInstrument(src, targetLine) {
     const INFRA_ERR = /(OCI runtime|crun|Resource temporarily unavailable|internal (server )?error|ECONN|ETIMEDOUT|upstream|\b50[234]\b)/i;
     const AR_DOWN = 'السيرفر المجاني مش راضي ينفّذ الكود دلوقتي. جرّب تاني بعد شوية.';
     async function runRemote(lang, code) {
-      say('▶ ' + NAMES[lang] + ' ...');
+      say('▶ ' + ((tabs[active] && tabs[active].name) || 'ملف') + ' · ' + NAMES[lang] + ' ...');
       try {
         const h = { 'content-type': 'application/json' };
         try { if (window.authHdr) Object.assign(h, await window.authHdr()); } catch (e) {}
