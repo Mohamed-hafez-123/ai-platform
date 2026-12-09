@@ -683,7 +683,26 @@
     const msg = $('#pmsg'); if (msg) msg.textContent = 'بجيب مشاريعك...';
     const r = await projApi({ action: 'list' });
     if (r.status === 401) { if (msg) msg.textContent = 'سجّل الدخول الأول عشان تشوف مشاريعك.'; return; }
-    if (!r.body || !r.body.ok) { if (msg) msg.textContent = (r.body && r.body.error) || 'مش قادر أجيب المشاريع دلوقتي.'; return; }
+    if (!r.body || !r.body.ok) {
+      // الفشل مايتعرضش كإنه «مفيش مشاريع»: الرسالة بتتحط جوه القايمة نفسها ومعاها زرار «جرّب تاني»،
+      // عشان يعرف إن ده عطل مش حساب فاضي.
+      if (msg) msg.textContent = '';
+      const box = $('#plist');
+      if (box) {
+        box.innerHTML = '';
+        const t = document.createElement('div');
+        t.style.lineHeight = '1.8';
+        t.textContent = 'مش قادر أجيب مشاريعك دلوقتي.';
+        box.appendChild(t);
+        const why = String((r.body && r.body.error) || '').trim();
+        if (why) { const w = document.createElement('div'); w.className = 'hint'; w.textContent = 'السبب: ' + why; box.appendChild(w); }
+        const again = document.createElement('button');
+        again.type = 'button'; again.className = 'ghost'; again.textContent = 'جرّب تاني';
+        again.onclick = function () { again.disabled = true; projRender(); };
+        box.appendChild(again);
+      }
+      return;
+    }
     if (msg) msg.textContent = r.body.count ? ('عندك ' + arNum(r.body.count) + ' مشروع.') : '';
     projRenderList(r.body.projects);
     try { await projRenderArch(); } catch (e) {}
