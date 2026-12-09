@@ -2333,17 +2333,33 @@ function stepInstrument(src, targetLine) {
     // {"ok":true,"status":"255","out":"\nParse error: … in /home/wandbox/prog.php on line 1\n","err":""}
     // فالكود كان بيعرضه كناتج عادي، والأخطاء تفضل فاضية. السطور دي بتتعامل كخطأ.
     const LOOKS_ERR = /(^|\n)\s*(PHP )?(Parse error|Fatal error|Uncaught|syntax error|Traceback|[A-Za-z_.]*(Error|Exception):)/i;
+    // المشغّل بيرجّع status غير صفر من غير أي نص لما الكود يقع وقت التشغيل: segfault في C بيرجع
+    // {"ok":true,"status":"139","out":"","err":""}، وJava من غير catch بترجع status "1" بنفس
+    // الشكل (المشغّل بيرمي stderr بتاع البرنامج). قبل كده الشاشة كانت بتقول «الكود ممكن ميطبعش حاجة»
+    // والكود واقع فعلًا. الكود اللي بيخرج بكود خطأ لازم يبان كخطأ.
+    const EXIT_WHY = {
+      '124': 'الكود أخد وقت أكتر من الحد فاتوقف.',
+      '134': 'الكود وقف فجأة (abort).',
+      '136': 'الكود وقف فجأة (floating point).',
+      '137': 'الكود اتقتل — غالبًا استهلك ذاكرة أكتر من المسموح.',
+      '139': 'الكود وقف فجأة (segfault) — بيقرا أو بيكتب في ذاكرة مش بتاعته.'
+    };
+    const exitErr = function (st) {
+      return '\u2716 ' + (EXIT_WHY[st] || ('الكود خرج بكود خطأ ' + st + ' من غير نص خطأ من المشغّل.'));
+    };
     const showRemote = function (o) {
       const so = String(o && o.out || ''), se = String(o && o.err || '');
       const st = String(o && o.status == null ? '' : o.status);
+      const bad = !!(st && st !== '0');
       if (se.trim()) { if (so.trim()) say(so); sayRunErr(se); return; }
-      if (st && st !== '0' && LOOKS_ERR.test(so)) {
+      if (bad && LOOKS_ERR.test(so)) {
         const rest = so.split('\n').filter(function (l) { return l.trim() && !LOOKS_ERR.test(l); }).join('\n');
         if (rest) say(rest);
         sayRunErr(so);
         return;
       }
       if (so) say(so);
+      if (bad) say(exitErr(st), true);
     };
     const AR_DOWN = 'السيرفر المجاني مش راضي ينفّذ الكود دلوقتي. جرّب تاني بعد شوية.';
     async function runRemote(lang, code) {
@@ -2379,7 +2395,8 @@ function stepInstrument(src, targetLine) {
               const j2 = await r2.json().catch(function () { return null; });
               if (j2 && j2.ok) {
                 showRemote(j2);
-                if (!j2.out && !j2.err) note('✓ خلص من غير ناتج.');
+                const s2 = String(j2.status == null ? '' : j2.status);
+                if (!j2.out && !j2.err && !(s2 && s2 !== '0')) note('✓ خلص من غير ناتج.');
                 return;
               }
             } catch (e2) {}
@@ -2388,7 +2405,8 @@ function stepInstrument(src, targetLine) {
           return;
         }
         showRemote(j);
-        if (!j.out && !j.err) {
+        const st0 = String(j.status == null ? '' : j.status);
+        if (!j.out && !j.err && !(st0 && st0 !== '0')) {
           // رد فاضي من غير خطأ: بنحاول مرة تانية واحدة بدل ما نقول «خلص من غير ناتج» على شغل
           // لسه بيسخّن.
           note('لسه مفيش ناتج — بحاول تاني…');
@@ -2401,7 +2419,8 @@ function stepInstrument(src, targetLine) {
             const j3 = await r3.json().catch(function () { return null; });
             if (j3 && j3.ok) {
               showRemote(j3);
-              if (!j3.out && !j3.err) note('المحرك رد مرتين من غير ناتج. الكود نفسه ممكن ميطبعش حاجة — جرّب تاني بعد شوية.');
+              const s3 = String(j3.status == null ? '' : j3.status);
+              if (!j3.out && !j3.err && !(s3 && s3 !== '0')) note('المحرك رد مرتين من غير ناتج. الكود نفسه ممكن ميطبعش حاجة — جرّب تاني بعد شوية.');
               return;
             }
           } catch (e3) {}
