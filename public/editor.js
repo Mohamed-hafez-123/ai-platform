@@ -2424,7 +2424,10 @@ function stepInstrument(src, targetLine) {
         // الرسالة بتقول اسم الموديول الناقص بالحرف، مش كلام عام ممكن يكون مضلّل.
         const miss = msg.match(/No module named '?([\w.]+)'?/);
         if (miss) {
-          note('الموديول «' + miss[1] + '» مش موجود في بيئة المتصفح. الرسم بـturtle شغال، والموديولات الجاهزة (math, random, json, re) شغالة.');
+          const friendly = 'الموديول «' + miss[1] + '» مش موجود في بيئة المتصفح. الرسم بـturtle شغال، والموديولات الجاهزة (math, random, json, re) شغالة.';
+          // نفس الرسالة في الكونسول وفي لوحة النتيجة: اللي بيشوف الخطأ مش بيقرأ الكونسول.
+          try { note(friendly); } catch (e3) {}
+          try { say(friendly, false); } catch (e3) {}
         } else if (/turtle|tkinter/i.test(msg)) {
           note('الرسم بـturtle بيشتغل من غير أي تحميل زيادة؛ لو ظهر الخطأ ده تاني، جرّب تعيد تحميل الصفحة.');
         }
