@@ -111,7 +111,11 @@
         arch.forEach(c => { const n = itemEl(c, cur); n.hidden = true; list.append(n); });
       }
       if (!all.length) list.innerHTML = '<p class="hint" style="padding:8px 12px">' + (needle ? 'مفيش نتائج للبحث ده.' : 'لسه مفيش محادثات.') + '</p>';
-      const cnt = document.getElementById('drCount'); if (cnt) { cnt.hidden = !all.length; cnt.textContent = String(all.length); }
+      // القسم اللي فيه العدد بقى هو نفسه اللي بيترسم هنا: كان في عنوان ثابت في الصفحة
+      // وعنوان تاني بيترسم من الكود، فكان «محادثاتك» بيظهر مرتين فوق بعض.
+      let cnt = document.getElementById('drCount');
+      if (!cnt) { const first = list.querySelector('.dr-sec'); if (first) { cnt = document.createElement('b'); cnt.id = 'drCount'; cnt.hidden = true; first.append(cnt); } }
+      if (cnt) { cnt.hidden = !all.length; cnt.textContent = String(all.length); }
     }
 
     // ---------- per-chat menu ----------

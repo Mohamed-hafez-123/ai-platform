@@ -692,3 +692,6 @@ body.is-home #msgs{display:none}body.is-home #welcome{margin-top:4px}
 .qtile i svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
 .qmore{display:block;margin:12px auto 0;padding:10px 18px;border-radius:14px;border:1px solid var(--line);background:transparent;color:var(--mute);font:600 13px system-ui,Tahoma,sans-serif;cursor:pointer}
 @media(min-width:760px){.qgrid{grid-template-columns:repeat(6,1fr);width:min(680px,100%)}.qtile{padding:16px 8px}}
+
+/* أيقونة زر «محادثة جديدة» في الدُرج: كانت بتترسم مربع أسود لأن الـSVG كان بياخد التعبئة الافتراضية. */
+#new i svg,.dr-primary i svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}

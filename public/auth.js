@@ -19,7 +19,7 @@
     '<p id="auMsg" class="hint"></p><p class="hint">تقدر تكمل كضيف بدون حساب. بعد الدخول تتحفظ محادثاتك وذاكرتك على حسابك وتظهر على أي جهاز.</p></div>';
   document.body.append(modal);
   const btn = document.createElement('button');
-  btn.id = 'authBtn'; btn.type = 'button'; btn.className = 'ghost'; btn.textContent = '👤 تسجيل الدخول';
+  btn.id = 'authBtn'; btn.type = 'button'; btn.className = 'ghost'; btn.textContent = 'تسجيل الدخول';
   const sbot = document.querySelector('.side-bottom'); if (sbot) sbot.prepend(btn);
   // Second entry point: a row inside the settings modal, so the account is reachable without
   // opening the drawer first (measured: the footer button is only visible inside the drawer).
@@ -30,7 +30,7 @@
     if (!box) return;
     accRow = document.createElement('button');
     accRow.id = 'accRow'; accRow.type = 'button'; accRow.className = 'ghost';
-    accRow.textContent = '👤 تسجيل الدخول';
+    accRow.textContent = 'تسجيل الدخول';
     accRow.onclick = () => { const m = document.querySelector('#setModal'); if (m) m.hidden = true; btn.click(); };
     const first = box.querySelector('#memBtn');
     if (first && first.parentNode) first.parentNode.insertBefore(accRow, first); else box.appendChild(accRow);
@@ -88,10 +88,10 @@
   function ui() {
     if (user) {
       const nm = (user.user_metadata && (user.user_metadata.user_name || user.user_metadata.full_name)) || (user.email || '').split('@')[0];
-      btn.textContent = '👤 ' + nm + ' · تسجيل الخروج';
+      btn.textContent = '' + nm + ' · تسجيل الخروج';
       if (nm) localStorage.userName = nm;
-    } else btn.textContent = '👤 تسجيل الدخول';
-    if (accRow && accRow.isConnected) accRow.textContent = user ? '👤 حسابي: ' + ((user.email || '').split('@')[0]) : '👤 تسجيل الدخول';
+    } else btn.textContent = 'تسجيل الدخول';
+    if (accRow && accRow.isConnected) accRow.textContent = user ? '👤 حسابي: ' + ((user.email || '').split('@')[0]) : 'تسجيل الدخول';
     if (user && !probed) { probed = true; probeDelete(); }
     if (delBox && delBox.isConnected) delBox.hidden = !((user && canDelete) || deleted);
     if (window.renderGreeting) try { window.renderGreeting(); } catch {}
