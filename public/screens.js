@@ -310,7 +310,9 @@
     { g: 'المشاريع', ic: 'briefcase', tone: 'violet', art: 1, items: [
       { t: 'مشاريعي', ic: 'grid', tone: 'blue', row: 'drProj' },
       { t: 'لوحة المهام', ic: 'clipboard', tone: 'amber', psec: 'tasks' },
-      { t: 'محرر الأكواد', ic: 'code', tone: 'indigo', editor: 1, note: 'داخل المشروع' },
+      // الكارت ده بيفتح المحرر بمشاريعه هو (Python Project …)، مش المشروع المفتوح، فاسمه مبقاش
+      // يوعد بحاجة مش صحيحة. اللي جوه صفحة المشروع بيفتح ملفات المشروع فعلًا واسمه زي ما هو.
+      { t: 'محرر الأكواد — ملفات مستقلة', ic: 'code', tone: 'indigo', editor: 1, note: 'ملفات مستقلة' },
     ] },
     { g: 'التصميم', ic: 'image', tone: 'pink', items: [
       { t: 'إنشاء صورة', ic: 'image', tone: 'violet', row: 'drImg' },

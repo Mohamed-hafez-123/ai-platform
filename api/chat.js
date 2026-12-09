@@ -56,6 +56,33 @@ function markTruncated(text) {
   if (t.length < 60) return t;
   return /[.!?\u061f\u2026»)\]\u06d4]$/.test(t) ? t : t + '\n\n…(الرد اتقطع قبل الآخر — اسأل تاني لو محتاج الباقي)';
 }
+// سؤال «أحدث إصدار» لازم ياخد الرقم من المصدر الرسمي للمنتج، مش من مقال فيه جدول إصدارات:
+// المقال بيرجّع صف قديم والرد يقول «22» وهو بقى 26. فهرس nodejs.org/dist/index.json صفحة رسمية
+// مجانية بلا مفتاح، وأول عنصر فيها هو أحدث إصدار مستقر فعلًا.
+const RELEASE_FEEDS = [
+  { re: /node(?:\.js|js)?\b/i, url: 'https://nodejs.org/dist/index.json', name: 'Node.js' },
+];
+async function releaseFact(q, capped) {
+  const t = String(q || '');
+  if (!/(?:أحدث|آخر|احدث)\s+(?:إصدار|نسخة|اصدار)|latest\s+(?:version|release)|\bLTS\b/i.test(t)) return null;
+  const feed = RELEASE_FEEDS.filter(f => f.re.test(t))[0];
+  if (!feed) return null;
+  try {
+    const r = await capped(fetch(feed.url, { headers: { 'user-agent': 'mansati-platform/1.0' } }), 4000);
+    if (!r || !r.ok) return null;
+    const list = await r.json();
+    if (!Array.isArray(list) || !list.length) return null;
+    const clean = (v) => String(v || '').replace(/^v/, '');
+    const stable = list.filter(x => x && x.version && !/-/.test(x.version))[0];
+    const lts = list.filter(x => x && x.version && x.lts && !/-/.test(x.version))[0];
+    if (!stable) return null;
+    return {
+      name: feed.name, url: feed.url,
+      latest: clean(stable.version), date: stable.date || null,
+      lts: lts ? { v: clean(lts.version), name: String(lts.lts), date: lts.date || null } : null,
+    };
+  } catch (e) { return null; }
+}
 // سؤال «أحدث إصدار»: الموديل كان بياخد أول رقم في جدول المصدر ويسمّيه الأحدث، والجدول فيه صفوف
 // أحدث منه — رقم قديم متزيّن باستشهاد، وده أسوأ من إنه يقول مش عارف. لو الرقم اللي في الجملة أقل من
 // أعلى رقم ظاهر في نفس المصادر، الجملة بتتبدّل بسطر صادق بيقول الحقيقة عن الجدول بدل التخمين.
@@ -370,6 +397,17 @@ export default async function handler(req, res) {
     sources = hits.filter(h => { const k = h.url || h.title; if (seen.has(k)) return false; seen.add(k); return true; })
       .map(h => ({ title: h.title, url: h.url, published: h.published || null, reliability: h.reliability || 3, snippet: String(h.body || '').slice(0, 240), score: h.score }));
     const REL = { 1: 'جهة رسمية', 2: 'بحث محكّم', 3: 'مرجع/جامعي', 4: 'صحافة', 5: 'غير موثّق' };
+    // الرقم الرسمي بياخد الأولوية على أي مقال: مصدر واحد موثوق بدل جدول قديم.
+    let releaseMsg = null;
+    const rel = await releaseFact(lastQ, capped);
+    if (rel) {
+      const line = 'أحدث إصدار مستقر من ' + rel.name + ' هو v' + rel.latest + (rel.date ? ' (تاريخ الإصدار ' + rel.date + ')' : '')
+        + (rel.lts ? '، وأحدث إصدار LTS هو v' + rel.lts.v + ' (اسمه ' + rel.lts.name + (rel.lts.date ? '، ' + rel.lts.date : '') + ')' : '');
+      sources = [{ title: rel.name + ' — فهرس الإصدارات الرسمي', url: rel.url, published: rel.date || null, reliability: 1, snippet: line, score: 1 }];
+      hits = [{ title: rel.name + ' release index', src: 'nodejs.org', published: rel.date || null, reliability: 1, body: line, url: rel.url }];
+      releaseMsg = { role: 'system', content: 'الرقم اللي فوق من المصدر الرسمي للمنتج نفسه، وهو الأدق: ' + line + '. استخدمه بالحرف مع تاريخه، ومتكتبش أي رقم إصدار تاني، ومتستخدمش رقم من مقال.' };
+      try { trace.push('release:' + rel.name + ':' + rel.latest); } catch (e) {}
+    }
     // A question that asks for a live figure (price, rate, "today") cannot be answered from an
     // encyclopaedia article. If the evidence carries no number at all, say so instead of dressing
     // the sources up as an answer.
@@ -418,6 +456,7 @@ export default async function handler(req, res) {
     // سعر الصرف الحقيقي لازم يكون آخر حاجة الموديل يقراها: قواعد الأدلة العامة فوق بتقول له
     // «تجاهل الدليل لو مش بيجاوب»، وده اللي خلّاه يرمي سعر الدولار الحقيقي ويقول مفيش معلومات.
     if (rateMsg) msgs = [...msgs, rateMsg];
+    if (releaseMsg) msgs = [...msgs, releaseMsg];
   }
   // Curriculum questions are answered from the official structure index, with the book-text caveat.
   // A tool screen sends its own full instruction: the school-book context is for a student's question
@@ -567,8 +606,24 @@ export default async function handler(req, res) {
   const shownOut = panelSources();
   // الموديل بيعصى التعليمات أحيانًا، فلو فيه مصادر والرد اعتذار بنبني الرد من عناوين المصادر نفسها.
   const APOLOGY = /(عذرا|عذرًا|لا توجد لدي|لا أملك معلومات|لا أملك أي معلومات|لا يمكنني|لا أستطيع الوصول|مفيش معلومات|مش قادر|لا أستطيع تقديم)/;
-  if (shownOut.length && APOLOGY.test(safe)) {
-    safe = 'دي أهم اللي وصلني دلوقتي:\n' + shownOut.slice(0, 6).map((s, i) => (i + 1) + '. ' + String(s.title || 'مصدر')).join('\n');
+  // القايمة لوحدها مش رد: الشخص كان بيشوف «دي أهم اللي وصلني دلوقتي:» وبعدها لينكات، بلا رقم وبلا
+  // جملة. القايمة بقت معاها جملة بتقول الحقيقة، وبتتنفّذ بس لو الرد أصلًا مفيهوش معلومة.
+  const hasSubstance = (t) => String(t || '').replace(/\[[^\]]*\]/g, '').replace(/[\s\d\W_]/g, '').length >= 20;
+  if (shownOut.length && APOLOGY.test(safe) && !hasSubstance(String(safe).replace(APOLOGY, ''))) {
+    safe = 'مش لاقي إجابة مؤكدة في المصادر اللي وصلتني عن السؤال ده. دي أهم اللي وصلتني:\n' + shownOut.slice(0, 6).map((s, i) => (i + 1) + '. ' + String(s.title || 'مصدر')).join('\n');
+  }
+  // أرضية: إطار فاضي مش رد. محاولة إصلاح واحدة، وبعدها الحقيقة في سطرين مع المصادر.
+  if (!hasSubstance(safe)) {
+    try {
+      const fix = await ask([...msgs, { role: 'system', content: 'الرد اللي فات طلع فاضي أو مجرد عناوين. اكتب دلوقتي إجابة كاملة من سطرين على الأقل من الأدلة اللي عندك، أو قول بصراحة إن البحث مجابش إجابة قابلة للاستخدام.' }], hasImage, trace, { route: 'research' });
+      const fixed = stripMeta(guardLatest(pruneWeakCites(cleanAnswer(stripCites(String(fix || ''), maxCite)), sources), hits));
+      if (hasSubstance(fixed)) { safe = fixed; try { trace.push('repaired'); } catch (e) {} }
+    } catch (e) { try { trace.push('repair-fail'); } catch (e2) {} }
+  }
+  if (!hasSubstance(safe)) {
+    safe = sources.length
+      ? 'البحث اشتغل بس مجابش إجابة أقدر أأكدها. المصادر اللي وصلتني تحت، ولو تحب جرّب تسأل بطريقة تانية أو حدد اللي محتاجه بالظبط.'
+      : EMPTY_ANSWER;
   }
   if (debug) trace.push('src:' + sources.length + ':shown:' + shown.length);
   res.json({ reply: safe.trim() ? safe : EMPTY_ANSWER, sources: shownOut.map(({ extract, ...r }) => r), sourcesAll: sources.map(({ extract, ...r }) => r), ...(debug ? { trace } : {}) });
