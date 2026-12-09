@@ -819,7 +819,7 @@
     // الكتابة في قاعدة البيانات مقفولة دلوقتي (محتاجة موافقة على الـmigration)،
     // فالمؤشر بيقول الحقيقة: «مستنية الموافقة» مش «اتفهرس».
     const IDX_KEY = 'ed.idx.' + (pid || 'draft');
-    let idxT = 0, idxBusy = false;
+    let idxT = 0, idxBusy = false, idxFails = 0;
     function fnv(s) {
       let h = 0x811c9dc5;
       const t = String(s || '');
@@ -855,7 +855,7 @@
       const sig = fnv(f.name + ':' + content);
       let done = '';
       try { done = localStorage.getItem(IDX_KEY + '.' + f.name) || ''; } catch (e) {}
-      if (done === sig) { idxChip('اتفهرس · ' + f.name, 'ok', 'فهرسة: تم'); return; }
+      if (done === sig) { idxFails = 0; idxChip('اتفهرس · ' + f.name, 'ok', 'فهرسة: تم'); return; }
       idxBusy = true;
       idxChip('بيفحص ' + f.name + '…', '', 'فهرسة: بيفحص');
       try {
@@ -863,13 +863,18 @@
         const j = await r.json().catch(function () { return null; });
         if (!r.ok || !j || !j.ok) throw new Error((j && j.error) || ('HTTP ' + r.status));
         if (j.write) {
+          idxFails = 0;
           try { localStorage.setItem(IDX_KEY + '.' + f.name, sig); } catch (e) {}
           idxChip('اتفهرس · ' + j.chunks + ' شريحة', 'ok', 'فهرسة: تم');
         } else {
           idxChip('الفهرسة مستنية الموافقة · ' + j.chunks + ' شريحة', 'wait', 'فهرسة: مستنية');
         }
       } catch (e) {
-        idxChip('الفهرسة فشلت', 'bad', 'فهرسة: فشلت');
+        // شريحة حمرا دايمة في الهيدر كانت بتقعد للأبد: المحاولة تفشل ومفيش حاجة بتعيدها.
+        // دلوقتي بنعيد المحاولة بتباعد، وبعد تلات مرات بنقول إنها مش متاحة بدل «فشلت».
+        idxFails++;
+        if (idxFails >= 3) idxChip('الفهرسة مش متاحة دلوقتي', 'wait', 'فهرسة: مش متاحة');
+        else { idxChip('الفهرسة هتتعاد…', 'wait', 'فهرسة: إعادة'); setTimeout(idxCheck, 15000 * idxFails); }
       }
       idxBusy = false;
     }
@@ -1809,6 +1814,15 @@ function stepInstrument(src, targetLine) {
     }
     async function setLang(l) {
       if (!tabs[active] || !MODES[l] || tabs[active].lang === l) return;
+      // الملف المفتوح لغته من امتداده. تغيير القائمة مش بيعيد تسمية ملف موجود، عشان مايتنفذش
+      // ملف .js على محرك PHP. القائمة هنا معناها: الملف الجديد هيكون إيه.
+      const _n = String(tabs[active].name || '');
+      const _e = (_n.split('.').pop() || '').toLowerCase();
+      const _fileLang = { js: 'js', mjs: 'js', cjs: 'js', jsx: 'js', ts: 'ts', tsx: 'ts', py: 'py', c: 'c', cpp: 'cpp', cc: 'cpp', cxx: 'cpp', h: 'cpp', hpp: 'cpp', java: 'java', cs: 'cs', php: 'php', html: 'html', htm: 'html', css: 'css', sql: 'sql' }[_e];
+      if (_fileLang && _fileLang !== l) {
+        toast('الملف المفتوح ' + _n + ' لغته ' + (NAMES[_fileLang] || _fileLang) + ' من امتداده. عايز ' + (NAMES[l] || l) + '؟ اضغط «+» وافتح ملف جديد — أو غيّر امتداد الملف.');
+        return;
+      }
       const prev = tabs[active].lang;
       tabs[active].lang = l;
       // تحميل المود لو فشل ميمنعش تبديل اللغة: الاختيار لازم يثبت والواجهة تتحدث.
@@ -2021,7 +2035,12 @@ function stepInstrument(src, targetLine) {
         allowRunNow = false;
         // سطح الرسم بيتفتح لما الكود يستورد turtle بس؛ غير كده النتيجة صفحة نص عادية.
         try { root.dataset.wantgfx = /(^|[^\w.])import\s+turtle\b|from\s+turtle\b/.test(code) ? '1' : ''; cons.classList.toggle('gfx', root.dataset.wantgfx === '1'); } catch (e) {}
-        const lang = tabs[active].lang;
+        // اللغة بتيجي من امتداد الملف المفتوح، مش من آخر اختيار في قائمة اللغات: ده اللي كان
+        // بيخلي app.js يتنفذ على محرك PHP. القائمة بتحدد نوع الملف الجديد بس.
+        const EXT_LANG = { js: 'js', mjs: 'js', cjs: 'js', jsx: 'js', ts: 'ts', tsx: 'ts', py: 'py', c: 'c', cpp: 'cpp', cc: 'cpp', cxx: 'cpp', h: 'cpp', hpp: 'cpp', java: 'java', cs: 'cs', php: 'php', html: 'html', htm: 'html', css: 'css', sql: 'sql' };
+        const _nm = String((tabs[active] && tabs[active].name) || '');
+        const _ext = (_nm.split('.').pop() || '').toLowerCase();
+        const lang = EXT_LANG[_ext] || tabs[active].lang;
         openConsole();
         out.innerHTML = '';
         setView('terminal');
