@@ -366,7 +366,8 @@
   // formatter: pretending otherwise would be the shell of a tool.
   TOOLS.fmt = {
     body: function () {
-      return '<div class="sty-h">النوع</div><div class="filerow" id="fmKind">' +
+      return '<div class="hint">الصق كود JSON أو JS أو CSS، والأداة تنسّقه وتظبط المسافات.</div>' +
+      '<div class="sty-h">النوع</div><div class="filerow" id="fmKind">' +
         '<button type="button" class="ghost on" data-k="json">JSON</button>' +
         '<button type="button" class="ghost" data-k="js">JS</button>' +
         '<button type="button" class="ghost" data-k="css">CSS</button>' +
@@ -630,7 +631,8 @@
   // One model call, one screen: pick the format and the tone, write the topic, get text you can copy.
   TOOLS.content = {
     body: function () {
-      return '<div class="sty-h">الشكل</div><div class="filerow" id="cnKind">' +
+      return '<div class="hint">اكتب موضوعك، واختار الشكل (لينكدإن أو تغريدة أو كابشن)، والأداة تكتبهولك جاهز.</div>' +
+      '<div class="sty-h">الشكل</div><div class="filerow" id="cnKind">' +
         '<button type="button" class="ghost on" data-k="linkedin">لينكدإن</button>' +
         '<button type="button" class="ghost" data-k="tweet">تغريدة</button>' +
         '<button type="button" class="ghost" data-k="caption">كابشن</button>' +

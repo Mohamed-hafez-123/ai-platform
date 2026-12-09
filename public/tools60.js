@@ -313,7 +313,8 @@
   // ---- 7) عدّاد الكلمات ----------------------------------------------------------------------
   reg('wc', 'عدّاد الكلمات', '🔢', {
     body: function () {
-      return '<div class="pbox"><b>النص</b><textarea id="wcIn" rows="7" placeholder="الصق النص هنا..."></textarea></div>' +
+      return '<div class="hint">الصق النص، وشوف عدد الكلمات والحروف على طول.</div>' +
+      '<div class="pbox"><b>النص</b><textarea id="wcIn" rows="7" placeholder="الصق النص هنا..."></textarea></div>' +
         '<div class="facts" id="wcOut"><div>لسه مفيش نص.</div></div>' +
         '<div class="filerow"><button type="button" id="wcClear" class="ghost">فضّي</button></div>';
     },
@@ -342,7 +343,8 @@
   // ---- 8) تغيير حالة الأحرف ------------------------------------------------------------------
   reg('case', 'تغيير حالة الأحرف', 'Aa', {
     body: function () {
-      return '<div class="pbox"><b>النص</b><textarea id="csIn" rows="6" placeholder="اكتب أو الصق النص..."></textarea></div>' +
+      return '<div class="hint">الصق النص، واختار حروف كبيرة أو صغيرة أو أول كل كلمة.</div>' +
+      '<div class="pbox"><b>النص</b><textarea id="csIn" rows="6" placeholder="اكتب أو الصق النص..."></textarea></div>' +
         '<div class="filerow"><button type="button" class="ghost" data-cs="upper">ABC كبير</button>' +
         '<button type="button" class="ghost" data-cs="lower">abc صغير</button>' +
         '<button type="button" class="ghost" data-cs="title">كل كلمة كبيرة</button>' +
@@ -373,7 +375,8 @@
   // ---- 9) تنظيف النص -------------------------------------------------------------------------
   reg('clean', 'تنظيف النص', '🧽', {
     body: function () {
-      return '<div class="pbox"><b>النص</b><textarea id="cnIn" rows="6" placeholder="الصق النص..."></textarea></div>' +
+      return '<div class="hint">الصق نص فيه مسافات زيادة أو أسطر فاضية، والأداة تنظّفه.</div>' +
+      '<div class="pbox"><b>النص</b><textarea id="cnIn" rows="6" placeholder="الصق النص..."></textarea></div>' +
         '<div class="filerow"><button type="button" class="ghost" data-cn="spaces">مسافات زيادة</button>' +
         '<button type="button" class="ghost" data-cn="blank">أسطر فاضية</button>' +
         '<button type="button" class="ghost" data-cn="dups">أسطر مكررة</button>' +

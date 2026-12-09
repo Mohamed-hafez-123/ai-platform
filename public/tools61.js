@@ -100,7 +100,8 @@
   // ---- ترتيب الأسطر --------------------------------------------------------------------------
   reg('sortlines', 'ترتيب الأسطر', '↕', {
     body: function () {
-      return '<div class="pbox"><b>الأسطر</b><textarea id="slIn" rows="7"></textarea></div>' +
+      return '<div class="hint">الصق الأسطر، والأداة ترتّبها أبجديًا تصاعدي أو تنازلي.</div>' +
+      '<div class="pbox"><b>الأسطر</b><textarea id="slIn" rows="7"></textarea></div>' +
         '<div class="filerow"><button type="button" class="ghost" data-sl="az">أبجدي تصاعدي</button><button type="button" class="ghost" data-sl="za">تنازلي</button>' +
         '<button type="button" class="ghost" data-sl="num">رقمي</button><button type="button" class="ghost" data-sl="len">بالطول</button>' +
         '<button type="button" class="ghost" data-sl="rev">اعكس</button><button type="button" class="ghost" data-sl="uniq">شيل المكرر</button>' +
