@@ -714,3 +714,18 @@ body.is-home #msgs{display:none}body.is-home #welcome{margin-top:4px}
 /* حقول الملفات جوه قائمة + كانت بتترسم كزر «اختر ملف» رغم إنها مخفية، فالخاصية hidden كانت
    بتتغلب عليها قاعدة display:flex بتاعة .mi. */
 .plusmenu input[type=file],.plusmenu label>input{display:none!important}
+
+/* code-ltr-rule: كل بلوك كود بيتقري من الشمال لليمين. النص العربي اللي حواليه مش بيلخبط ترتيب
+   الأقواس والفاصلة المنقوطة (كان الكود بيطلع مقلوب في ورقة اقتراح المساعد وفي الشات). */
+pre, code, kbd, samp,
+.codeblock pre, .codeblock code, .md pre, .md code {
+  direction: ltr !important;
+  text-align: left !important;
+  unicode-bidi: isolate;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Courier New", monospace !important;
+}
+pre, .codeblock pre {
+  overflow-x: auto;
+  max-width: 100%;
+  white-space: pre;
+}

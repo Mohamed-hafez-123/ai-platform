@@ -230,7 +230,7 @@ function md(src) {
   }
   close();
   return out.join('').replace(/\u0001(\d+)\u0001/g, (_, i) => mathHtml(maths[i].tex, maths[i].display)).replace(/\u0000(\d+)\u0000/g, (_, i) => {
-    const b = blocks[i]; return `</p><div class="codeblock"><div class="bar"><span>${esc(b.lang || 'code')}</span><span>${/^(js|javascript)$/i.test(b.lang) ? '<button class="run" type="button">▶ تشغيل</button> ' : ''}<button class="copy" type="button">نسخ</button></span></div><pre><code>${hl(b.code, b.lang)}</code></pre>${/^(js|javascript)$/i.test(b.lang) ? '<div class="runout" hidden></div>' : ''}</div><p>`;
+    const b = blocks[i]; return `</p><div class="codeblock"><div class="bar"><span>${esc(b.lang || 'code')}</span><span>${/^(js|javascript)$/i.test(b.lang) ? '<button class="run" type="button">▶ تشغيل</button> ' : ''}<button class="copy" type="button">نسخ</button></span></div><pre dir="ltr"<code>${hl(b.code, b.lang)}</code></pre>${/^(js|javascript)$/i.test(b.lang) ? '<div class="runout" hidden></div>' : ''}</div><p>`;
   }).replace(/<p><\/p>/g, '').replace(/<p>(<div class="codeblock">)/g, '$1').replace(/(<\/div>)<\/p>/g, '$1');
 }
 

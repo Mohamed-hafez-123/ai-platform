@@ -159,6 +159,7 @@
   /* شجرة الملفات */
   .ed-tree-h{display:flex;align-items:center;gap:7px;padding:10px 10px 6px;color:#C9C6D6;font:600 12.5px system-ui,sans-serif}
   .ed-tree-h svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+  .ed-tree-name{display:block;min-width:0;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .ed-tree-x{margin-inline-start:auto;background:none;border:0;color:#9AA3BF;font:16px system-ui;line-height:1;cursor:pointer;padding:2px 6px;border-radius:6px}
   .ed-tree-x:hover{color:#fff;background:rgba(255,255,255,.07)}
   @media (max-width:999px){ .ed-side.on{flex:0 0 150px;width:150px} }
@@ -965,13 +966,13 @@
       if (old) old.remove();
       const box = document.createElement('div');
       box.id = 'edAiPlan';
-      box.style.cssText = 'position:absolute;inset:8px 8px 56px 8px;background:#1d2b36;border:1px solid #2b3d4d;border-radius:12px;padding:10px;z-index:14;max-height:80%;overflow:auto;font:13px system-ui;color:#E9EDF2;direction:rtl;text-align:right';
+      box.style.cssText = 'position:absolute;inset:8px 8px auto 8px;background:#1d2b36;border:1px solid #2b3d4d;border-radius:12px;padding:10px;z-index:14;max-height:80%;overflow:auto;font:13px system-ui;color:#E9EDF2;direction:rtl;text-align:right';
       const rows = plan.ops.map(function (o) {
         const lines = String(o.content || '').split('\n');
         return '<div style="border-top:1px solid #2b3d4d;padding:8px 0">' +
           '<div style="display:flex;justify-content:space-between;gap:8px"><b>' + (o.op === 'create' ? 'إنشاء' : 'تعديل') + ' · ' + escH(o.path) + '</b>' +
-          '<span style="color:#8E8B9C">' + lines.length + ' سطر</span></div>' +
-          '<pre style="margin:6px 0 0;white-space:pre-wrap;color:#9fb3c8;font-size:11.5px;max-height:72px;overflow:hidden">' + escH(lines.slice(0, 3).join('\n')) + '</pre></div>';
+          '<span style="color:#8E8B9C">' + lines.length + ' سطور</span></div>' +
+          '<pre dir="ltr" style="margin:6px 0 0;text-align:left;direction:ltr;white-space:pre-wrap;color:#9fb3c8;font-size:11.5px;max-height:150px;overflow:auto">' + escH(lines.slice(0, 8).join('\n')) + '</pre></div>';
       }).join('');
       box.innerHTML = '<div style="font-weight:700">اقتراح المساعد — ' + plan.ops.length + ' ملف</div>' +
         '<div style="color:#8E8B9C;margin:4px 0 6px">مفيش أي حاجة هتتغيّر غير لما تدوس «طبّق».</div>' +
@@ -1752,7 +1753,7 @@ function stepInstrument(src, targetLine) {
       const openNames = {};
       tabs.forEach(function (t) { openNames[t.name] = 1; });
       const curName = tabs[active] ? tabs[active].name : '';
-      let html = '<div class="ed-tree-h"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7.5A2.5 2.5 0 0 1 5.5 5h3.2c.6 0 1.2.2 1.6.6L12 7h6.5A2.5 2.5 0 0 1 21 9.5v7A2.5 2.5 0 0 1 18.5 19h-13A2.5 2.5 0 0 1 3 16.5z"/></svg><span>' + escH(projName || (files.length ? 'MyProject' : 'الملفات المفتوحة')) + '</span><button type="button" class="ed-tree-x" data-a="toggletree" aria-label="اطوِ الشجرة" title="اطوِ الشجرة">‹</button></div><div class="ed-tree">';
+      let html = '<div class="ed-tree-h"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7.5A2.5 2.5 0 0 1 5.5 5h3.2c.6 0 1.2.2 1.6.6L12 7h6.5A2.5 2.5 0 0 1 21 9.5v7A2.5 2.5 0 0 1 18.5 19h-13A2.5 2.5 0 0 1 3 16.5z"/></svg><span class="ed-tree-name" title="' + escH(projName || '') + '">' + escH(projName || (files.length ? 'MyProject' : 'الملفات المفتوحة')) + '</span><button type="button" class="ed-tree-x" data-a="toggletree" aria-label="اطوِ الشجرة" title="اطوِ الشجرة">‹</button></div><div class="ed-tree">';
       function walk(nodes, lv) {
         nodes.forEach(function (n) {
           if (n.dir) {
