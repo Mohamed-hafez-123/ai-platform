@@ -29,6 +29,20 @@
     const r = Math.round(n * Math.pow(10, d == null ? 4 : d)) / Math.pow(10, d == null ? 4 : d);
     return String(r).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
   };
+  // عرض الرقم على الشاشة: 12 رقم معنوي على الأكثر وشيل الأصفار الزيادة،
+  // عشان sin 30 تطلع 0.5 مش 0.49999999999999994. الحساب جوه بيفضل بدقته الكاملة.
+  const disp = (n) => {
+    if (!isFinite(n)) return '—';
+    if (n === 0) return '0';
+    const an = Math.abs(n);
+    if (an >= 1e12 || an < 1e-9) return String(Number(n.toExponential(8))).replace('e+', 'e');
+    let t = String(Number(n.toPrecision(12)));
+    if (t.indexOf('e') >= 0) return t.replace('e+', 'e');
+    const neg = t.charAt(0) === '-'; if (neg) t = t.slice(1);
+    const pr = t.split('.');
+    pr[0] = pr[0].replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+    return (neg ? '-' : '') + pr.join('.');
+  };
   const toast = (msg) => { try { if (window.toast) return window.toast(msg); } catch (e) {} };
   const reg = (id, title, icon, def) => { if (window.registerTool) window.registerTool(id, title, icon, def); };
 
@@ -212,7 +226,7 @@
         if (!src) { paint('0'); return; }
         try {
           const r = evalExpr(src);
-          const shown = fmt(r, 6);
+          const shown = disp(r);
           push(src, shown);
           expr = String(r);
           paint(shown);
@@ -228,7 +242,7 @@
         if (k === 'C') { expr = ''; paint('0'); return; }
         if (k === 'del') { expr = expr.slice(0, -1); paint(expr); return; }
         if (k === '=') { run(); return; }
-        if (k === 'mode') { deg = !deg; degMode = deg; modeKey(); if (expr.trim()) { try { paint(fmt(evalExpr(expr), 6)); } catch (e) {} } return; }
+        if (k === 'mode') { deg = !deg; degMode = deg; modeKey(); if (expr.trim()) { try { paint(disp(evalExpr(expr))); } catch (e) {} } return; }
         if (k === 'x2') { expr += '^2'; paint(expr); return; }
         if (k === 'sign') { expr = /^-/.test(expr) ? expr.slice(1) : '-' + expr; paint(expr); return; }
         if (k === 'fact') { expr += '!'; paint(expr); return; }
