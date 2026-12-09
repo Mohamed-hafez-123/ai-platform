@@ -1852,7 +1852,16 @@ function stepInstrument(src, targetLine) {
       say('\u2716 ' + brief, true);
       if (brief !== raw.trim()) appendRawErr(raw);
     }
+    // سطر «بجهّز بيئة …» كان بيفضل في الكونسول بعد ما التشغيل يخلص بخطأ. أي سطر ناتج أو خطأ
+    // معناه إن التجهيز خلص، فبنشيله قبل كتابة السطر الجديد.
+    let prepNote = null;
+    function clearPrep() {
+      try { if (prepNote && prepNote.parentNode) prepNote.remove(); } catch (e) {}
+      prepNote = null; window.__edPrep = '';
+      try { updateStatus(); } catch (e) {}
+    }
     function say(text, isErr) {
+      clearPrep();
       const d = document.createElement('div');
       d.className = isErr ? 'err' : 'out';
       d.textContent = text;
@@ -1870,8 +1879,9 @@ function stepInstrument(src, targetLine) {
       d.className = 'note';
       d.textContent = text;
       out.appendChild(d);
-      if (String(text || '').indexOf('\u2713') === 0) { mCard(true); mFinish(); }
+      if (String(text || '').indexOf('\u2713') === 0) { clearPrep(); mCard(true); mFinish(); }
       updateEmpty();
+      return d;
     }
     function dbg(text) {
       const d = document.createElement('div');
@@ -2343,7 +2353,7 @@ function stepInstrument(src, targetLine) {
       // إننا بنجهّز، ومحاولة تانية تلقائية لو الرد رجع فاضي.
       window.__edPrep = 'بجهّز بيئة ' + NAMES[lang] + '… أول تشغيل ممكن ياخد لحد ٣٠ ثانية.';
       try { updateStatus(); } catch (e0) {}
-      note('بجهّز بيئة ' + NAMES[lang] + '… أول تشغيل ممكن ياخد لحد ٣٠ ثانية.');
+      prepNote = note('بجهّز بيئة ' + NAMES[lang] + '… أول تشغيل ممكن ياخد لحد ٣٠ ثانية.');
       try {
         const h = { 'content-type': 'application/json' };
         try { if (window.authHdr) Object.assign(h, await window.authHdr()); } catch (e) {}
