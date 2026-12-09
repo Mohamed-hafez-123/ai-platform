@@ -194,7 +194,17 @@ export async function store(doc) {
 
 
 const norm = w => String(w).replace(/[\u064b-\u0652]/g, '').replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي').replace(/^(وال|بال|كال|فال|لل|ال|و)(?=.{3,})/, '').toLowerCase();
-const terms = q => String(q).replace(/[؟?!.,،:؛"'()]/g, ' ').split(/\s+/).filter(w => w.length >= 3).map(norm);
+// كلمات مالهاش دلالة على الموضوع. لازم تتشال هنا، مش في مكان واحد بس: keepRelevant وnewsSearch
+// وكل حاجة بتستخدم terms كانت بتعتبر «the» و«what» صلة، فأي خبر إنجليزي كان بيعدي على أي سؤال.
+const STOPW = new Set(['اخبار', 'انباء', 'اخر', 'جديد', 'حديث', 'معلومات', 'اصدار', 'افضل',
+  'news', 'latest', 'newest', 'recent', 'today', 'headlines', 'version', 'the', 'a', 'an', 'of', 'to', 'in', 'on',
+  'for', 'and', 'or', 'with', 'is', 'are', 'was', 'were', 'be', 'been', 'what', 'which', 'who', 'whom', 'whose',
+  'how', 'when', 'where', 'why', 'does', 'do', 'did', 'from', 'at', 'by', 'as', 'it', 'its', 'this', 'that',
+  'these', 'those', 'about', 'into', 'than', 'then', 'there', 'their', 'you', 'your', 'can', 'could', 'should',
+  'would', 'will', 'shall', 'may', 'might', 'must', 'not', 'no', 'yes', 'also', 'most', 'more', 'best', 'top',
+  'good', 'great', 'any', 'all', 'some', 'just', 'only', 'very', 'much', 'many', 'one', 'two', 'get', 'got',
+  'use', 'using', 'used', 'make', 'made', 'new', 'need', 'want', 'know', 'tell', 'me', 'my', 'we', 'our', 'us']);
+const terms = q => String(q).replace(/[؟?!.,،:؛"'()]/g, ' ').split(/\s+/).filter(w => w.length >= 3).map(norm).filter(t => !STOPW.has(t));
 // Drop results that share no word with the question: "المريخ" must not pull a football club
 // unless it is the only thing found.
 export function keepRelevant(q, docs, titleOnly = false) {
