@@ -45,7 +45,15 @@
   };
   function evalExpr(src) {
     const t = String(src).replace(/×/g, '*').replace(/÷/g, '/').replace(/−/g, '-').replace(/٫/g, '.').replace(/(\d+(?:\.\d+)?)\s*!/g, 'fact($1)');
-    const tokens = t.match(/\d+\.?\d*|[a-zA-Z]+|\*\*|\S/g) || [];
+    const raw = t.match(/\d+\.?\d*|[a-zA-Z]+|\*\*|\S/g) || [];
+    // ضرب ضمني: 2pi و 2(3+4) و (1+1)(2+2) من غير ما يكتب ×
+    const tokens = [];
+    const endsVal = function (x) { return /^\d/.test(x) || x === ')' || x === '%' || x === 'pi' || x === 'e'; };
+    const startsVal = function (x) { return /^\d/.test(x) || x === '(' || !!fn1[x] || x === 'pi' || x === 'e'; };
+    for (const x of raw) {
+      if (tokens.length && endsVal(tokens[tokens.length - 1]) && startsVal(x)) tokens.push('*');
+      tokens.push(x);
+    }
     const prec = { '+': 1, '-': 1, '*': 2, '/': 2, '^': 3, '**': 3, 'u-': 4 };
     const fn1 = { sin: degTrig(Math.sin), cos: degTrig(Math.cos), tan: degTrig(Math.tan), asin: invTrig(Math.asin), acos: invTrig(Math.acos), atan: invTrig(Math.atan), sqrt: Math.sqrt, cbrt: Math.cbrt, exp: Math.exp, log: Math.log10, ln: Math.log, abs: Math.abs, round: Math.round, floor: Math.floor, ceil: Math.ceil, fact: factFn };
     const out = [], ops = [];
