@@ -278,7 +278,8 @@
       if (!go) return;
       // أول تجربة لازم تطلع نتيجة من غير ما المستخدم يكتب أي حاجة: عنوان حقيقي على نفس الهوست بيرجّع JSON.
       const uEl = $('#atU');
-      if (uEl && !uEl.value) uEl.value = location.origin + '/api/version';
+      // العنوان يبان كتلميح رمادي مش كقيمة مكتوبة: القيمة المكتوبة في الخانة بتبان كأنها بيانات المستخدم.
+      if (uEl) { uEl.placeholder = location.origin + '/api/version'; uEl.value = ''; }
       go.onclick = async function () {
         const url = val('#atU').trim();
         if (!url) { say('#atMsg', 'اكتب عنوان الأول.'); return; }
