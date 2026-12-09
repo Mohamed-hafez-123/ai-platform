@@ -1837,11 +1837,16 @@ function stepInstrument(src, targetLine) {
       const raw = String(text || '');
       if (/Traceback \(most recent call last\)/.test(raw)) return pyErrBrief(raw);
       const lines = raw.split('\n').map(function (x) { return x.replace(/\s+$/, ''); }).filter(function (x) { return x; });
-      let pick = '';
+      // «Unhandled Exception:» لوحدها مابتقولش حاجة (C# بيبدأ كده)، فبنفضّل أول سطر فيه نص بعد
+      // النقطتين، وبعدين نرجع لأول سطر فيه كلمة خطأ، وبعدين لأول سطر في الرسالة.
+      let pick = '', first = '', label = '';
       for (let i = 0; i < lines.length; i++) {
-        if (/(Parse error|Fatal error|Syntax error|Notice|Warning|Error|error):/.test(lines[i])) { pick = lines[i]; break; }
+        const l = lines[i];
+        if (!/(Parse error|Fatal error|Syntax error|Notice|Warning|Error|error|Exception):/.test(l)) continue;
+        if (!first) first = l;
+        if (!pick && l.split(':').slice(1).join(':').trim()) pick = l;
       }
-      if (!pick) pick = lines.length ? lines[0] : raw;
+      if (!pick) pick = first || label || (lines.length ? lines[0] : raw);
       pick = pick.replace(/\s+in\s+\/[^\s]+/g, '').replace(/\s+on line (\d+)/, ' — سطر $1').trim();
       return pick.slice(0, 160);
     }
@@ -2344,6 +2349,14 @@ function stepInstrument(src, targetLine) {
       '137': 'الكود اتقتل — غالبًا استهلك ذاكرة أكتر من المسموح.',
       '139': 'الكود وقف فجأة (segfault) — بيقرا أو بيكتب في ذاكرة مش بتاعته.'
     };
+    // تحذيرات PHP بتوصل في الناتج مع مسار السيرفر الداخلي (/home/wandbox/prog.php). المسار مش
+    // معلومة للقارئ، فبنشيله ونسيب رقم السطر.
+    const PHP_DIAG = /^(\s*(?:PHP )?(?:Warning|Notice|Deprecated|Parse error|Fatal error|Strict Standards)\b[^\n]*)$/gm;
+    const cleanOut = function (s) {
+      return String(s || '').replace(PHP_DIAG, function (line) {
+        return line.replace(/\s+in\s+\/[^\s]+/, '').replace(/\s+on line (\d+)/, ' \u2014 \u0633\u0637\u0631 $1');
+      });
+    };
     const exitErr = function (st) {
       return '\u2716 ' + (EXIT_WHY[st] || ('الكود خرج بكود خطأ ' + st + ' من غير نص خطأ من المشغّل.'));
     };
@@ -2351,14 +2364,21 @@ function stepInstrument(src, targetLine) {
       const so = String(o && o.out || ''), se = String(o && o.err || '');
       const st = String(o && o.status == null ? '' : o.status);
       const bad = !!(st && st !== '0');
-      if (se.trim()) { if (so.trim()) say(so); sayRunErr(se); return; }
+      if (se.trim()) {
+        if (bad) { if (so.trim()) say(cleanOut(so)); sayRunErr(se); return; }
+        // البرنامج خرج على stderr وبس والمخرج عادي (status صفر): دي تحذيرات من البرنامج، مش فشل.
+        // من غير التفريق ده أي warning كان بيتعرض كأن الكود وقع.
+        if (so.trim()) say(cleanOut(so));
+        say(cleanOut(se));
+        return;
+      }
       if (bad && LOOKS_ERR.test(so)) {
         const rest = so.split('\n').filter(function (l) { return l.trim() && !LOOKS_ERR.test(l); }).join('\n');
         if (rest) say(rest);
         sayRunErr(so);
         return;
       }
-      if (so) say(so);
+      if (so) say(cleanOut(so));
       if (bad) say(exitErr(st), true);
     };
     const AR_DOWN = 'السيرفر المجاني مش راضي ينفّذ الكود دلوقتي. جرّب تاني بعد شوية.';
