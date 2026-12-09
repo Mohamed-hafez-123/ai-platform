@@ -316,22 +316,12 @@
     ] },
     { g: 'التصميم', ic: 'image', tone: 'pink', items: [
       { t: 'إنشاء صورة', ic: 'image', tone: 'violet', row: 'drImg' },
-      { t: 'استوديو الهوية', ic: 'image', tone: 'amber', sec: 'brand' },
-      { t: 'مصمم الواجهات', ic: 'grid', tone: 'blue', sec: 'ui' },
-    ] },
-    { g: 'الكتابة', ic: 'file', tone: 'amber', items: [
-      { t: 'استوديو المحتوى', ic: 'file', tone: 'amber', tool: 'content' },
-      { t: 'استوديو العروض', ic: 'file', tone: 'violet', sec: 'slides' },
-    ] },
-    { g: 'البرمجة', ic: 'code', tone: 'indigo', items: [
-      { t: 'مختبر API داخل مشروع', ic: 'web', tone: 'blue', sec: 'api', note: 'بيشتغل على مشروع' },
     ] },
     { g: 'البحث والذكاء الاصطناعي', ic: 'web', tone: 'teal', items: [
       { t: 'الوكيل الذكي', ic: 'agent', tone: 'teal', row: 'drAgent' },
       { t: 'الوكلاء', ic: 'agent', tone: 'violet', tool: 'agents' },
       // اسم الأداة بيقول مكانها قبل الضغط، زي «محرر الأكواد داخل المشروع» و«مختبر API داخل مشروع»:
       // الفاحص مش أداة مستقلة، هو قسم جوه المشروع.
-      { t: 'فاحص المواقع داخل المشروع', ic: 'web', tone: 'blue', sec: 'inspect' },
       ] },
     { g: 'يومية', ic: 'clock', tone: 'amber', items: [
       { t: 'مولّد QR', ic: 'grid', tone: 'blue', tool: 'qr' },
@@ -343,32 +333,25 @@
   // مفيش أداة من غير كارت، ومفيش كارت من غير أداة.
   const MORE_TOOLS = [
     ['حساب وأرقام', 'chart', 'blue', [
-      ['حاسبة علمية', 'calc', 'chart'], ['محوّل الوحدات', 'units', 'chart'], ['حاسبة النسبة', 'pct', 'chart'],
-      ['حاسبة القسط', 'loan', 'briefcase'], ['حاسبة العمر', 'age', 'clock'],
-      ['كتلة الجسم', 'bmi', 'pulse'], ]],
+      ['حاسبة علمية', 'calc', 'chart'], ['حاسبة النسبة', 'pct', 'chart']
+      ['حاسبة العمر', 'age', 'clock']
+      ]]
     ['يومية', 'clock', 'amber', [
-      ['مؤقّت التركيز', 'timer', 'clock'], ['حساب التواريخ', 'dates', 'clock'], ['التاريخ الهجري', 'hijri', 'clock'],
-      ]],
-    ['التصميم', 'image', 'cyan', [
+      ['مؤقّت التركيز', 'timer', 'clock']
       ]],
     ['البرمجة', 'code', 'indigo', [
-      ['تشغيل الأكواد', 'playground', 'code'], ['مختبر API', 'apitest', 'web'], ['مستعرض Git', 'gitviz', 'folder'], ['معاينة المواقع', 'webpreview', 'web'],
-      ['مختبر SQL', 'sqlplay', 'chart'],
+      ['تشغيل الأكواد', 'playground', 'code'], ['مستعرض Git', 'gitviz', 'folder']
       ]],
     ['الدراسة والتعليم', 'note', 'violet', [
-      ['حل المسائل', 'mathsolve', 'chart'], ['المعادلات', 'eqedit', 'code'], ['صانع اختبارات', 'quizmaker', 'clipboard'],
-      ['مخطط الدراسة', 'studyplan', 'clock'], ['خرائط ذهنية', 'mindmap', 'grid'],
-      ]],
-    ['التصميم', 'image', 'pink', [
+      ['حل المسائل', 'mathsolve', 'chart'], ['المعادلات', 'eqedit', 'code']
       ]],
     ['الكتابة', 'file', 'amber', [
-      ['مساعد الكتابة', 'writingassistant', 'note'], ['إعادة الصياغة', 'rewriter', 'note'], ['ترجمة نصوص', 'translate', 'web'],
-      ['كتابة القصص', 'storywriter', 'note'],
+      ['مساعد الكتابة', 'writingassistant', 'note'], ['ترجمة نصوص', 'translate', 'web']
       ]],
     ['الصوت والفيديو', 'speaker', 'pink', [
-      ['محرر الفيديو', 'videoeditor', 'film'], ['الكلام لنص', 'speechtext', 'voice'], ['النص لصوت', 'tts', 'speaker'], ]],
+      ['محرر الفيديو', 'videoeditor', 'film'], ['النص لصوت', 'tts', 'speaker'], ]]
     ['البحث والذكاء الاصطناعي', 'sparkle', 'cyan', [
-      ['مساعد البحث', 'research', 'sparkle'], ['بحث ويب', 'webresearch', 'web'],
+      ['بحث ويب', 'webresearch', 'web']
       ['تحليل البيانات', 'dataanalyzer', 'chart'], ['بناء برومبت', 'promptstudio', 'sparkle'],
       ]],
   ];
