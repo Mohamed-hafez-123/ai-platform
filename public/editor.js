@@ -826,7 +826,7 @@
     // الكتابة في قاعدة البيانات مقفولة دلوقتي (محتاجة موافقة على الـmigration)،
     // فالمؤشر بيقول الحقيقة: «مستنية الموافقة» مش «اتفهرس».
     const IDX_KEY = 'ed.idx.' + (pid || 'draft');
-    let idxT = 0, idxBusy = false, idxFails = 0, idxLast = 0, idxStatus = 0;
+    let idxT = 0, idxBusy = false, idxFails = 0, idxLast = 0, idxStatus = 0, idxPlanOnly = false;
     function fnv(s) {
       let h = 0x811c9dc5;
       const t = String(s || '');
@@ -875,6 +875,9 @@
       let done = '';
       try { done = localStorage.getItem(IDX_KEY + '.' + f.name) || ''; } catch (e) {}
       if (done === sig) { idxFails = 0; idxChip('اتفهرس · ' + f.name, 'ok', 'فهرسة: تم'); return; }
+      // السيرفر قال مرة إن مسار الكتابة مقفول (write:false). إعادة الطلب مع كل حفظ مش هتغيّر ده،
+      // وكل طلب بياخد من حد الفهرسة اليومي — عشان كده بنقول الحقيقة من غير طلب جديد.
+      if (idxPlanOnly) { idxChip('الفهرسة مستنية الموافقة', 'wait', 'فهرسة: مستنية'); return; }
       idxBusy = true;
       idxChip('بيفحص ' + f.name + '…', '', 'فهرسة: بيفحص');
       try {
@@ -895,6 +898,8 @@
           try { localStorage.setItem(IDX_KEY + '.' + f.name, sig); } catch (e) {}
           idxChip('اتفهرس · ' + j.chunks + ' شريحة', 'ok', 'فهرسة: تم');
         } else {
+          idxPlanOnly = true;
+          idxFails = 0;
           idxChip('الفهرسة مستنية الموافقة · ' + j.chunks + ' شريحة', 'wait', 'فهرسة: مستنية');
         }
       } catch (e) {
@@ -903,8 +908,11 @@
         idxFails++;
         try { document.documentElement.dataset.idxretry = String(Date.now()); } catch (e0) {}
         // الفشل اللي مش هيتحل بإعادة المحاولة بيتقال بسببه، ومفيش ريتري عليه.
+        if (idxStatus === 429) { idxChip('حد الفهرسة اليومي خلص — جرب تاني بكرة', 'wait', 'فهرسة: حد يومي'); return; }
         if (idxStatus === 413) { idxChip('الملف كبير على الفهرسة', 'wait', 'فهرسة: ملف كبير'); return; }
         if (idxStatus === 401 || idxStatus === 403) { idxChip('الفهرسة محتاجة تسجيل دخول', 'wait', 'فهرسة: محتاجة دخول'); return; }
+        // أي 4xx تانية مش هتتحل بإعادة المحاولة.
+        if (idxStatus >= 400 && idxStatus < 500) { idxChip('الفهرسة مش متاحة على النسخة دي', 'wait', 'فهرسة: مش متاحة'); return; }
         // مسار تباعد واحد: دقيقتين بين كل محاولة، والكلام بيتغيّر بعد تالت فشل بس.
         if (idxFails >= 3) idxChip('الفهرسة مش متاحة دلوقتي', 'wait', 'فهرسة: مش متاحة');
         else idxChip('الفهرسة هتتعاد بعد دقيقتين…', 'wait', 'فهرسة: إعادة');
