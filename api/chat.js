@@ -64,7 +64,9 @@ const RELEASE_FEEDS = [
 ];
 async function releaseFact(q, capped) {
   const t = String(q || '');
-  if (!/(?:أحدث|آخر|احدث)\s+(?:إصدار|نسخة|اصدار)|latest\s+(?:version|release)|\bLTS\b/i.test(t)) return null;
+  // «اخر اصدار» من غير همزات ماكانتش بتتطابق، فالسؤال نفسه كان بياخد طريق تاني تمامًا ويرجع
+  // إجابة مبهمة من غير رقم — نفس السؤال بصيغة تانية كان بيجيب الرقم الصح. الصيغ بقت كلها متغطية.
+  if (!/(?:أحدث|احدث|آخر|اخر|أخر|اخير|أخير)\s*(?:إصدار|اصدار|نسخة|نسخه)|latest\s+(?:version|release|stable)|\bLTS\b|(?:version|إصدار|اصدار|نسخة)\s+(?:of|من)?\s*(?:node|python|php|npm)/i.test(t)) return null;
   const feed = RELEASE_FEEDS.filter(f => f.re.test(t))[0];
   if (!feed) return null;
   try {
@@ -525,12 +527,44 @@ export default async function handler(req, res) {
       head += v;
       if (head.length >= 90) { sentHead = true; push(cleanAnswer(head)); }
     };
+    // لما البحث ميرجعش ولا مصدر، الموديل كان بيكتب أسماء مواقع كنص عادي («Australia.gov.au»،
+    // «Encyclopædia Britannica») من غير أي لينك، وتحتها سطرنا «مفيش مصادر موثوقة» — فالمستخدم
+    // يشوف مصدرين مكتوبين وسطر بيقول مفيش مصادر. اللي مش معاه لينك مش مصدر، فبيتشال.
+    function dropSourceBlock(text) {
+      const lines = String(text || '').split('\n');
+      const bare = (ln) => ln.replace(/[*_#\s:：]/g, '');
+      const looksSrc = (ln) => /^\s*([-*•\d]|\.)/.test(ln) || /\.(gov|com|org|net|edu|info)\b/i.test(ln) || /\|/.test(ln);
+      const isHead = (ln) => {
+        const t = bare(ln);
+        return /^(ال)?(مصادر|مراجع)/.test(t) && t.length <= 40;
+      };
+      // بنشيل بلوك المصادر بس لو العنوان فعلًا متبوع بسطور شبه مصادر. جملة عادية بتبدأ بكلمة
+      // «المصادر» (زي «المصادر اللي عندي مش كفاية») لازم تفضل زي ما هي.
+      const dropFrom = new Array(lines.length).fill(false);
+      for (let i = 0; i < lines.length; i++) {
+        if (!isHead(lines[i])) continue;
+        let k = i + 1;
+        while (k < lines.length && !lines[k].trim()) k++;
+        if (k < lines.length && looksSrc(lines[k])) dropFrom[i] = true;
+      }
+      const out = [];
+      let skipping = false;
+      for (let i = 0; i < lines.length; i++) {
+        if (dropFrom[i]) { skipping = true; continue; }
+        if (skipping) {
+          if (!lines[i].trim() || looksSrc(lines[i])) continue;
+          skipping = false;
+        }
+        out.push(lines[i]);
+      }
+      return out.join('\n').replace(/\n{3,}/g, '\n\n').trim();
+    }
     // البحث اشتغل ورجع صفر نتايج موثوقة: مفيش [n] خالص، والسطر اللي بيقول ده سطرنا إحنا مش
     // تخمين الموديل. بنستنى الرد كامل عشان نمسح أي استشهاد أو جملة «بحسب المصدر الرسمي» قبل
     // ما تترسم في الفقاعة، بدل ما نحاول نشيلها بعد ما المستخدم شافها.
     if (searched && !sources.length) {
       let alt = await ask(msgs, hasImage, trace, { route: 'research' });
-      let body = stripClaims(stripCites(alt || '', 0)).trim();
+      let body = dropSourceBlock(stripClaims(stripCites(alt || '', 0))).trim();
       // أي فقرة أولى بتتكلم عن البحث/المصادر بدل الإجابة بتتشال، لأن سطرنا فوق بيقولها صح.
       const paras = body.split(/\n{2,}/);
       while (paras.length > 1 && /(مصادر|المصادر|بحث|البحث|استشهاد)/.test(paras[0])) paras.shift();

@@ -288,7 +288,9 @@ function bubbleHTML(m) {
   if (m.sources?.length) h += `<p class="hint">المصادر (${m.sources.length})</p><div class="sources">` + m.sources.map((s, i) => `<a class="src" target="_blank" rel="noopener" href="${esc(s.url)}">[${i + 1}] ${esc(s.title)}</a>`).join('') + '</div>';
   // اللي بيسأل «وقولي المصادر» ومالقاش مصادر لازم يشوف بلوك فاضي بيقول كده: السكوت مشفر
   // بين «البحث اشتغل ومالقاش» و«البحث ماشتغلش خالص».
-  else if (m.wantsSources) h += '<p class="hint">مفيش مصادر موثوقة للسؤال ده.</p>';
+  // السطر ده كان بيتحط تحت إجابة الموديل بيسرد فيها أسماء مصادر كنص، فالبحث بيقول «مفيش» والرد
+  // فوقه بيقول «فيه». مش بيتضاف لو الرد نفسه بيتكلم عن مصادر أو فيه أي لينك.
+  else if (m.wantsSources && !/(مصادر|المصادر|https?:\/\/|\.(gov|com|org|net|edu|info)\b)/i.test(String(m.content || ''))) h += '<p class="hint">مفيش مصادر موثوقة للسؤال ده.</p>';
   // No "I searched and found nothing" line: a normal answer is just an answer. Sources, when a
   // search really ran and found something, still show under the reply.
   return h;
