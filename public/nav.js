@@ -3,6 +3,8 @@
   const $ = s => document.querySelector(s);
   // One consistent line-icon set for the drawer and the tools screen (replaces emoji).
   const ICONS = {
+    trash: '<path d="M4 7h16M9.5 7V4.8h5V7M6.6 7l.9 12.2h9l.9-12.2M10 11v5M14 11v5"/>',
+    pin: '<path d="M9 4h6M12 4v7M8.5 11h7l-1.2 4.5H9.7zM12 15.5V21"/>',
     chat: '<path d="M4 6.5A3.5 3.5 0 0 1 7.5 3h9A3.5 3.5 0 0 1 20 6.5v7A3.5 3.5 0 0 1 16.5 17H10l-4.6 3.6V17H7.5A3.5 3.5 0 0 1 4 13.5z"/>',
     clock: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 1.8"/>',
     memory: '<rect x="4" y="4" width="16" height="16" rx="4"/><path d="M9 9h6M9 13h4"/>',

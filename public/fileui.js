@@ -5,6 +5,9 @@
   const LABEL = 'اختار ملف';
   const convert = function (inp) {
     if (!inp || inp.getAttribute('data-fancy') === '1') return;
+    // جوه قائمة + الصف كله أصلاً زرار باسمه (كاميرا / صور وملفات)، فكان بيطلع جنبه زرار
+    // «اختار ملف» تاني ومربع «مفيش ملف مختار» — شكل مكرر ومش مفهوم. بنخلي الحقل مخفي وبس.
+    if (inp.closest && inp.closest('#plusmenu')) { inp.style.display = 'none'; return; }
     inp.setAttribute('data-fancy', '1');
     const wrap = document.createElement('div');
     wrap.className = 'filerow fi-wrap';

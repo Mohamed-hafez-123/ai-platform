@@ -50,8 +50,8 @@
       const first = (c.msgs || []).find(m => m.role === 'user' && m.content);
       const label = (!dflt && t0) || (first && String(first.content).replace(/\s+/g, ' ').trim().slice(0, 40)) || t0 || 'محادثة جديدة';
       d.innerHTML = '<span class="it-ico" aria-hidden="true"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.4 8.4 0 0 1-9 8.4 9 9 0 0 1-3.9-.9L3 21l1.9-4.6A8.4 8.4 0 0 1 12 3.1a8.4 8.4 0 0 1 9 8.4Z"/></svg></span>' +
-        '<button type="button" class="t" title="' + A().esc(label) + '">' + (c.pin ? '📌 ' : '') + A().esc(label) + '</button><span class="w">' + A().esc(A().whenLabel(A().chatAt(c))) + '</span>' +
-        '<button class="more" title="خيارات" aria-label="خيارات">⋯</button><button class="del" title="حذف">🗑</button>';
+        '<button type="button" class="t" title="' + A().esc(label) + '">' + (c.pin ? '<i data-ic="pin"></i> ' : '') + A().esc(label) + '</button><span class="w">' + A().esc(A().whenLabel(A().chatAt(c))) + '</span>' +
+        '<button class="more" title="خيارات" aria-label="خيارات">⋯</button><button class="del" title="حذف" aria-label="حذف"><i data-ic="trash"></i></button>';
       d.onclick = e => { if (e.target.closest('button')) return; A().openChat(c); };
       // The title itself is a button now: an archived chat used to be plain text, so the only way in
       // was to restore it first. The row also takes keyboard focus and opens with Enter or Space.
@@ -90,7 +90,7 @@
         fnames.forEach(f => {
           const inF = rest.filter(c => c.folder === f);
           if (!inF.length) return;
-          list.append(section('📁 ' + f)); addAll(inF);
+          list.append(section('مجلد · ' + f)); addAll(inF);
         });
         if (noFolder.length) { list.append(section(pinned.length ? 'باقي المحادثات' : 'محادثاتك')); addAll(noFolder); }
       } else {
@@ -113,6 +113,7 @@
       if (!all.length) list.innerHTML = '<p class="hint" style="padding:8px 12px">' + (needle ? 'مفيش نتائج للبحث ده.' : 'لسه مفيش محادثات.') + '</p>';
       // القسم اللي فيه العدد بقى هو نفسه اللي بيترسم هنا: كان في عنوان ثابت في الصفحة
       // وعنوان تاني بيترسم من الكود، فكان «محادثاتك» بيظهر مرتين فوق بعض.
+      if (window.fillIcons) window.fillIcons(list);
       let cnt = document.getElementById('drCount');
       if (!cnt) { const first = list.querySelector('.dr-sec'); if (first) { cnt = document.createElement('b'); cnt.id = 'drCount'; cnt.hidden = true; first.append(cnt); } }
       if (cnt) { cnt.hidden = !all.length; cnt.textContent = String(all.length); }
@@ -122,15 +123,15 @@
     function menu(c) {
       const { box } = modal('chatMenu', 'خيارات المحادثة');
       box.append(
-        row(c.pin ? '📌 إلغاء التثبيت' : '📌 تثبيت المحادثة', () => { c.pin = !c.pin; A().save(); A().render(); document.getElementById('chatMenu').remove(); }),
+        row(c.pin ? 'إلغاء التثبيت' : 'تثبيت المحادثة', () => { c.pin = !c.pin; A().save(); A().render(); document.getElementById('chatMenu').remove(); }),
         row('✏️ إعادة تسمية', () => rename(c)),
-        row('📁 نقل إلى مجلد', () => pickFolder(c)),
-        row(c.arch ? '↩️ رجّع من الأرشيف' : '🗄 أرشفة', () => { c.arch = !c.arch; A().save(); A().render(); document.getElementById('chatMenu').remove(); }),
+        row('نقل إلى مجلد', () => pickFolder(c)),
+        row(c.arch ? 'رجّع من الأرشيف' : 'أرشفة', () => { c.arch = !c.arch; A().save(); A().render(); document.getElementById('chatMenu').remove(); }),
         row('⬇️ تصدير المحادثة (ملف نصي)', () => exportChat(c)),
-        row('🔗 مشاركة المحادثة', () => shareChat(c)),
-        row('🧾 ملخص المحادثة', () => summarize(c)),
+        row('مشاركة المحادثة', () => shareChat(c)),
+        row('ملخص المحادثة', () => summarize(c)),
         row('▶️ كمّل من حيث وقفت', () => recap(c)),
-        row('🗑 حذف المحادثة', () => { if (!confirm('تحذف المحادثة؟ مش هينفع ترجعها.')) return; if (window.markChatDeleted) window.markChatDeleted(c.id); A().setChats(A().chats().filter(x => x !== c)); if (A().cur() === c) A().newChat(); else { A().save(); A().render(); } document.getElementById('chatMenu').remove(); }, true),
+        row('حذف المحادثة', () => { if (!confirm('تحذف المحادثة؟ مش هينفع ترجعها.')) return; if (window.markChatDeleted) window.markChatDeleted(c.id); A().setChats(A().chats().filter(x => x !== c)); if (A().cur() === c) A().newChat(); else { A().save(); A().render(); } document.getElementById('chatMenu').remove(); }, true),
       );
     }
     function rename(c) {
@@ -144,7 +145,7 @@
     }
     function pickFolder(c) {
       const { box } = modal('foldChat', 'نقل إلى مجلد');
-      folders().forEach(f => box.append(row('📁 ' + f, () => { c.folder = f; A().save(); A().render(); document.getElementById('foldChat').remove(); })));
+      folders().forEach(f => box.append(row('مجلد · ' + f, () => { c.folder = f; A().save(); A().render(); document.getElementById('foldChat').remove(); })));
       const inp = el('input'); inp.placeholder = 'اسم مجلد جديد'; inp.maxLength = 30;
       inp.style.cssText = 'width:100%;background:var(--panel2);border:1px solid var(--line);border-radius:var(--r-sm);color:var(--text);padding:10px;font:inherit;margin:8px 0';
       const add = el('button', 'btn-new', 'أنشئ وانقل'); add.type = 'button';
@@ -175,7 +176,7 @@
         b2.append(inp2, sv);
         document.getElementById('foldChat').remove();
       }));
-      const del = row('🗑 حذف مجلد (المحادثات تفضل)', () => {
+      const del = row('حذف مجلد (المحادثات تفضل)', () => {
         const f = folders(); const i = f.indexOf(c.folder); if (i >= 0) f.splice(i, 1); store('folders', f);
         A().chats().forEach(x => { if (x.folder === c.folder) x.folder = ''; });
         A().save(); A().render(); document.getElementById('foldChat').remove();

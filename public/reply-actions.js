@@ -126,9 +126,9 @@
     // looked like a dead button. Now the button shows playing/paused, a second tap stops, and a
     // missing voice says so in words instead of failing silently.
     let speakingBtn = null, speakingAt = -1;
-    function resetListen(btn) { if (btn) { btn.textContent = '🔊 استمع'; btn.dataset.on = ''; } if (!btn || speakingBtn === btn) { speakingBtn = null; speakingAt = -1; } }
+    function resetListen(btn) { if (btn) { btn.textContent = 'استمع'; btn.dataset.on = ''; } if (!btn || speakingBtn === btn) { speakingBtn = null; speakingAt = -1; } }
     function listenBtn(ans, i) {
-      const b = btn('🔊 استمع', 'اقرأ الإجابة بصوت');
+      const b = btn('استمع', 'اقرأ الإجابة بصوت');
       // The list re-renders when suggestions or a new reply arrive, which used to reset this button
       // to «استمع» while the answer was still being read. Keep the playing state on its own row.
       if (speakingAt === i && window.Speak && window.Speak.isPlaying && window.Speak.isPlaying()) { speakingBtn = b; b.dataset.on = '1'; b.textContent = '⏸ إيقاف'; }
@@ -173,7 +173,7 @@
       if (!isAssistant) {
         bar.append(
           btn('✏️ تعديل', 'عدّل سؤالك وأعد الإجابة', () => editQuestion(i, cur)),
-          btn('🧠 احفظ', 'احفظ ده في الذاكرة', () => saveMemory(String(m.content || ''))),
+          btn('احفظ', 'احفظ ده في الذاكرة', () => saveMemory(String(m.content || ''))),
         );
         return bar;
       }
@@ -399,7 +399,7 @@
         card.append(ul); frag.append(card);
       }
       if (m.mem && m.mem.length) {
-        const card = el('div', 'card'); card.append(el('h4', '', '🧠 معلومات ممكن أحفظها'));
+        const card = el('div', 'card'); card.append(el('h4', '', 'معلومات ممكن أحفظها'));
         const ul = el('ul'); const picks = [];
         m.mem.forEach(t => {
           const li = el('li'); const c = el('input'); c.type = 'checkbox'; c.checked = true;

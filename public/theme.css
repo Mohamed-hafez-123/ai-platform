@@ -699,3 +699,18 @@ body.is-home #msgs{display:none}body.is-home #welcome{margin-top:4px}
 /* أيقونة شريحة المرفق: SVG من مجموعة التطبيق بدل إيموجي */
 .filechip i{display:inline-flex;align-items:center;margin-inline-end:5px;vertical-align:-2px}
 .filechip i svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+
+/* أيقونات قائمة + ونوافذ الإعدادات: SVG من مجموعة التطبيق بدل إيموجي */
+.mi i{display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;color:#a78bfa}
+.mi i svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.modal-head b i{display:inline-flex;align-items:center;margin-inline-end:6px;color:#a78bfa}
+.modal-head b i svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+
+/* أيقونات الحذف والتثبيت في صفوف المحادثات */
+.del i,.t i{display:inline-flex;align-items:center;color:inherit}
+.del i svg,.t i svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.del i svg{width:16px;height:16px}
+
+/* حقول الملفات جوه قائمة + كانت بتترسم كزر «اختر ملف» رغم إنها مخفية، فالخاصية hidden كانت
+   بتتغلب عليها قاعدة display:flex بتاعة .mi. */
+.plusmenu input[type=file],.plusmenu label>input{display:none!important}
