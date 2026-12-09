@@ -737,3 +737,7 @@ pre, .codeblock pre {
 /* أيقونة SVG جوه عنوان pbox (كروت الوكلاء): حجم ثابت بدل ما الـSVG ياخد عرض الكارت كله */
 .pbox b i{display:inline-flex;vertical-align:-3px;margin-inline-end:6px}
 .pbox b i svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+
+/* أي أيقونة SVG جوه زرار أو لينك: حجم ثابت. من غير القاعدة دي الـSVG بياخد عرض الزرار كله ويطلع مربع أسود. */
+button i[data-ic],a i[data-ic],label i[data-ic]{display:inline-flex;align-items:center;vertical-align:-3px;margin-inline-end:6px}
+button i[data-ic] svg,a i[data-ic] svg,label i[data-ic] svg{width:17px;height:17px;flex:0 0 17px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
