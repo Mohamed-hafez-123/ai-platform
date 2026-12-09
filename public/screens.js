@@ -52,7 +52,9 @@
   // بعض الملفات (tools60.js) بتنادي window.toast، وكانت مش موجودة فكانت الرسائل بتضيع في صمت.
   window.toast = toast;
   const hub = mk('<section id="hub" class="view" hidden><div class="vhead">' + back + '<b>منصتي الذكية</b><span></span></div><div class="vbody">' +
-    '<div class="hintro"><b>كل المزايا</b><p>اختر أداة، أو اكتب في المحادثة مباشرة.</p></div>' +
+    // كان في شاشتين اسمهم «كل المزايا»: شبكة الست كروت دي، والقايمة الكبيرة اللي في القايمة الجانبية.
+    // الشخص مايعرفش هو في أنهي واحدة. دي بقت «مزايا سريعة» والتانية فضلت «كل المزايا».
+    '<div class="hintro"><b>مزايا سريعة</b><p>اختر أداة، أو اكتب في المحادثة مباشرة.</p></div>' +
     '<div class="fgrid" id="fgrid">' +
     '<button type="button" data-go="img"><i data-ic="image"></i><b>إنشاء الصور</b><small>بجودة عالية</small></button>' +
     '<button type="button" data-go="web"><i data-ic="web"></i><b>البحث على الإنترنت</b></button>' +
@@ -1996,6 +1998,12 @@
     // openProject() is what actually puts the project screen on top; view('proj') alone leaves the
     // projects list showing, which made the jump look like nothing happened.
     await window.openProject(pid);
+    // الأدوات اللي جوه مشروع (الفاحص، الهوية، العروض) بتفتح المشروع نفسه، وكان الشخص بيلاقي نفسه
+    // في شاشة عنوانها اسم مشروع قديم من غير أي تفسير. بقى بيقول له اسم المشروع اللي فتحه.
+    try {
+      const nm = (document.querySelector('#pdt') || {}).textContent || '';
+      if (nm && window.toast) window.toast('الأداة دي جوه مشروع «' + nm.trim() + '»');
+    } catch (e) {}
     // The screen keeps growing while the file list loads, so the first scroll can land short or
     // long. Jump, check where the section actually sits, and correct it a couple of times.
     for (let i = 0; i < 4; i++) {

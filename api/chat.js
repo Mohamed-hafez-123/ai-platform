@@ -56,6 +56,32 @@ function markTruncated(text) {
   if (t.length < 60) return t;
   return /[.!?\u061f\u2026»)\]\u06d4]$/.test(t) ? t : t + '\n\n…(الرد اتقطع قبل الآخر — اسأل تاني لو محتاج الباقي)';
 }
+// سؤال «أحدث إصدار»: الموديل كان بياخد أول رقم في جدول المصدر ويسمّيه الأحدث، والجدول فيه صفوف
+// أحدث منه — رقم قديم متزيّن باستشهاد، وده أسوأ من إنه يقول مش عارف. لو الرقم اللي في الجملة أقل من
+// أعلى رقم ظاهر في نفس المصادر، الجملة بتتبدّل بسطر صادق بيقول الحقيقة عن الجدول بدل التخمين.
+const LATEST_CLAIM = /(?:أحدث|آخر|احدث)\s+(?:إصدار|نسخة|اصدار|نسخه)/;
+// أرقام النسخ بس: رقم بعد اسم منتج أو كلمة «إصدار/نسخة/v». أي رقم في الصفحة (تاريخ، 64-bit، سعر)
+// مش نسخة، ولو اتعدّ كان هيولّد تحذير غلط.
+const verNums = (s) => (String(s || '').match(/(?:node\.js|nodejs|npm|python|php|\bv|الإصدار|إصدار|نسخة|version)\s*(\d{1,2})(?:\.\d{1,3})*/gi) || []).map(v => Number(String(v).match(/(\d{1,2})(?:\.\d{1,3})*/)[1]));
+function guardLatest(text, hits) {
+  const t = String(text || '');
+  if (!t || !LATEST_CLAIM.test(t)) return t;
+  const ev = (hits || []).map(h => String(h.body || h.text || '')).join('\n');
+  const evNums = verNums(ev);
+  if (!evNums.length) return t;
+  const evMax = Math.max.apply(null, evNums);
+  let changed = false;
+  const out = t.split('\n').map(function (line) {
+    if (!LATEST_CLAIM.test(line)) return line;
+    const nums = verNums(line);
+    if (!nums.length) return line;
+    if (Math.max.apply(null, nums) >= evMax) return line;
+    changed = true;
+    const cite = (line.match(/\[\d+(?:\s*[,،]\s*\d+)*\]/) || [])[0] || '';
+    return 'المصدر فيه أكتر من إصدار، وأعلى إصدار ظاهر فيه ' + evMax + '.x. مش هأكد إن رقم معيّن هو الأحدث إلا لو المصدر قالها بنفسه' + (cite ? ' ' + cite : '') + '.';
+  });
+  return changed ? out.join('\n') : t;
+}
 // صفحة توضيح، أو صفحة عنوانها مش حامل الاسم التقني نفسه، مش مصدر لسؤال عنه: «Node.js» لازم يسيب
 // صفحة Node.js ويسيب «Node (disambiguation)» و«Lymph node» برّه.
 function preferTech(q, docs) {
@@ -372,7 +398,7 @@ export default async function handler(req, res) {
     // The model used to answer a search request with «مش قادر أوصل بالإنترنت», which is false and
     // embarrassing: the platform does search, the query just came back empty. Say that instead.
     if (!sources.length && !(wantsNumber && !evidenceNumbers)) {
-      msgs = [{ role: 'system', content: 'البحث في المنصة اشتغل فعلًا على السؤال ده، بس مجابش نتايج موثوقة. ممنوع تمامًا تقول إنك مش بتوصل بالإنترنت أو إنك مش قادر تبحث أو إنك نموذج نصي مش متصل — الكلام ده غلط. قول بالحرف: «مش لاقي حاجة حديثة أوثِق فيها، جرّب تسأل بطريقة تانية». لو عندك إجابة من معرفتك العامة قولها وبيّن إنها مش من بحث لحظي وممكن تكون قديمة، وممنوع أي لينكات أو مصادر مخترعة.' }, ...msgs];
+      msgs = [{ role: 'system', content: 'البحث في المنصة اشتغل فعلًا على السؤال ده، بس مجابش نتايج موثوقة. ممنوع تمامًا تقول إنك مش بتوصل بالإنترنت أو إنك مش قادر تبحث أو إنك نموذج نصي مش متصل — الكلام ده غلط. اكتب للشخص سطر واحد صريح إنك مش لاقي مصدر حديث تثق فيه للسؤال ده، وبعدها لو عندك إجابة من معرفتك العامة اكتبها وبيّن إنها من غير بحث لحظي. لو عندك إجابة من معرفتك العامة قولها وبيّن إنها مش من بحث لحظي وممكن تكون قديمة، وممنوع أي لينكات أو مصادر مخترعة.' }, ...msgs];
     }
     if (sources.length) {
       const ctx = hits.map((h, i) => `[${i + 1}] ${h.title} — ${h.src || 'مصدر'}${h.published ? '، ' + h.published : ''}، موثوقية: ${REL[h.reliability] || 'مرجع'}\n${String(h.body || '').slice(0, 1200)}\n${h.url || ''}`).join('\n\n');
@@ -508,6 +534,8 @@ export default async function handler(req, res) {
   // Handles grouped citations like [1, 3, 4] too: a single-number regex let those through unchecked.
   // let مش const: safe بيتعاد إسناده تحت في فرعي «مفيش إنترنت» والرد الاعتذاري — const كان بيرمي TypeError
   let safe = markTruncated(pruneWeakCites(cleanAnswer(stripCites(String(reply), maxCite)), sources));
+  // رقم قديم متزيّن باستشهاد = المصدر اللي جنبه بيقول عكسه. بيتشال قبل أي حاجة تانية.
+  safe = guardLatest(safe, hits);
   // بحث اشتغل ورجع صفر: نفس السطر الثابت ومن غير أي كلام عن مصادر.
   if (searched && !sources.length) {
     const paras = stripClaims(safe).split(/\n{2,}/);
