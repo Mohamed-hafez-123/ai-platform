@@ -977,6 +977,13 @@
       refreshFiles().then(function (files) {
         window.__edFileCount = files ? files.length : -1;
         console.log('EDFILES<-server', window.__edFileCount);
+        // الشجرة جوه المحرر بتترسم من لقطة وقت الفتح، فبنبعتلها القايمة الحقيقية من السيرفر.
+        try {
+          if (files && window.__edSyncTree) {
+            const n = window.__edSyncTree(files.map(function (f) { return f.path; }));
+            console.log('EDTREE<-sync', n);
+          }
+        } catch (e) {}
       });
     } catch (e) {}
   };

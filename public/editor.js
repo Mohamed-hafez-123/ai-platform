@@ -826,7 +826,7 @@
     // الكتابة في قاعدة البيانات مقفولة دلوقتي (محتاجة موافقة على الـmigration)،
     // فالمؤشر بيقول الحقيقة: «مستنية الموافقة» مش «اتفهرس».
     const IDX_KEY = 'ed.idx.' + (pid || 'draft');
-    let idxT = 0, idxBusy = false, idxFails = 0;
+    let idxT = 0, idxBusy = false, idxFails = 0, idxLast = 0;
     function fnv(s) {
       let h = 0x811c9dc5;
       const t = String(s || '');
@@ -853,9 +853,20 @@
       clearTimeout(idxT);
       idxT = setTimeout(idxCheck, 6000);
     }
+    // كل إعادة محاولة لازم تمر من هنا: قبل كده كانت setTimeout مستقل، فـclearTimeout(idxT)
+    // مكانش بيلغيها، وكانوا اتنين بيتجدولوا مع بعض فيبقى فيه فحصين ورا بعض.
+    function idxRetry(ms) {
+      clearTimeout(idxT);
+      idxT = setTimeout(idxCheck, ms);
+      try { console.log('IDXRETRY in ' + Math.round(ms / 1000) + 's'); } catch (e0) {}
+    }
     async function idxCheck() {
       try { document.documentElement.dataset.idxcheck = String(Date.now()); } catch (e0) {}
       if (idxBusy) return;
+      // فحصين ورا بعض في نفس اللحظة (من مكانين) كانوا بيعملوا فشلين وريتريين مكررين.
+      const nowMs = Date.now();
+      if (nowMs - idxLast < 3000) return;
+      idxLast = nowMs;
       const f = tabs[active];
       if (!f) return;
       const content = String(f.content || '');
@@ -881,9 +892,9 @@
         // شريحة حمرا دايمة في الهيدر كانت بتقعد للأبد: المحاولة تفشل ومفيش حاجة بتعيدها.
         // دلوقتي بنعيد المحاولة بتباعد، وبعد تلات مرات بنقول إنها مش متاحة بدل «فشلت».
         idxFails++;
-        try { document.documentElement.dataset.idxretry = String(Date.now()); console.log('IDXRETRY in 120s'); } catch (e0) {}
-        if (idxFails >= 3) { idxChip('الفهرسة مش متاحة دلوقتي', 'wait', 'فهرسة: مش متاحة'); setTimeout(idxCheck, 120000); }
-        else { idxChip('الفهرسة هتتعاد…', 'wait', 'فهرسة: إعادة'); setTimeout(idxCheck, 15000 * idxFails); }
+        try { document.documentElement.dataset.idxretry = String(Date.now()); } catch (e0) {}
+        if (idxFails >= 3) { idxChip('الفهرسة مش متاحة دلوقتي', 'wait', 'فهرسة: مش متاحة'); idxRetry(120000); }
+        else { idxChip('الفهرسة هتتعاد…', 'wait', 'فهرسة: إعادة'); idxRetry(15000 * idxFails); }
       }
       idxBusy = false;
     }
@@ -1808,7 +1819,13 @@ function stepInstrument(src, targetLine) {
         }
         return parent;
       }
-      const list = files.length ? files.map(function (f) { return String(f.path || f.name || ''); }) : tabs.map(function (t) { return t.name; });
+      // اللقطة اللي المحرر اتفتح بيها بتقدم على التبويبات: ملف جديد بيتعمل بعد الفتح مكانش
+      // بيظهر في الشجرة غير بعد reload. الاتحاد بيخلي الملف الجديد يظهر فورًا.
+      const seen = {}, list = [];
+      (files.length ? files.map(function (f) { return String(f.path || f.name || ''); }) : []).forEach(function (pth) {
+        if (pth && !seen[pth]) { seen[pth] = 1; list.push(pth); }
+      });
+      tabs.forEach(function (t) { if (t.name && !seen[t.name]) { seen[t.name] = 1; list.push(t.name); } });
       list.forEach(function (pth) { if (pth) parentFor(pth).push({ dir: false, name: String(pth).split('/').pop(), path: pth }); });
       return roots;
     }
@@ -1833,6 +1850,19 @@ function stepInstrument(src, targetLine) {
       html += '</div>';
       side.innerHTML = html;
     }
+    // بعد الحفظ، screens بتقرا قايمة الملفات من السيرفر (١٦ ملف مثلاً) والشجرة كانت بتفضل على
+    // اللقطة القديمة (١٥). الدالة دي بتستبدل اللقطة بالقايمة اللي رجعت من السيرفر وترسم تاني.
+    window.__edSyncTree = function (paths) {
+      try {
+        if (!Array.isArray(paths)) return 0;
+        const keep = paths.map(function (p) { return String(p || ''); }).filter(function (p) { return p && p.slice(-1) !== '/'; });
+        if (!keep.length) return 0;
+        files.length = 0;
+        keep.forEach(function (p) { files.push({ path: p }); });
+        paintTree();
+        return keep.length;
+      } catch (e) { return -1; }
+    };
     async function openPath(pth) {
       let ex = -1;
       tabs.forEach(function (t, i) { if (t.name === pth) ex = i; });
@@ -2653,6 +2683,7 @@ function stepInstrument(src, targetLine) {
     try { document.querySelectorAll('.ed-root').forEach(function (n) { n.remove(); }); } catch (e) {}
     ED_DIRTY = false;
     ED_FLUSH = null;
+    try { window.__edSyncTree = null; } catch (e) {}
   };
   window.codeLangOf = function (path) {
     const p = String(path || '').toLowerCase();
