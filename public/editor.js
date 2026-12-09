@@ -2290,7 +2290,9 @@ function stepInstrument(src, targetLine) {
           fr.srcdoc = '<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><style>' + cssCode + '</style></head><body>' + body + '</body></html>';
           box.appendChild(fr);
           out.appendChild(box);
-          note('▶ معاينة CSS — ده شكل العناصر بعد التنسيق.');
+          // السطر ده كان note، وتبويب «الطرفية» بيخفي أي عنصر مش .out أو .err، فالتشغيل كان
+          // بيمر من غير أي كلمة. بقى say وبيقول بيتنسّق على أنهي صفحة.
+          say('\u25B6 معاينة CSS · ' + (htmlTab ? ('على ' + ((htmlTab.name) || 'ملف HTML')) : 'مفيش ملف HTML مفتوح — دي معاينة على صفحة تجريبية.'));
           return;
         }
         if (lang === 'html') {
@@ -2505,6 +2507,34 @@ function stepInstrument(src, targetLine) {
     // SQL حقيقي في المتصفح بـ sql.js (SQLite WebAssembly): مجاني، ~660 كيلو، مفيش سيرفر.
     const SQLJS_BASE = 'https://cdn.jsdelivr.net/npm/sql.js@1.13.0/dist/';
     let sqlLoader = null;
+    // تقسيم على «;» اللي برّه النصوص. قبل كده التقسيم كان على «;» في آخر السطر بس، فاستعلامين
+    // في سطر واحد كانوا بيتنفذوا كواحد، وخطأ في التاني كان بيضيّع نتيجة الأول.
+    function splitSql(code) {
+      const src = String(code || '');
+      const out = [];
+      let cur = '', q = '';
+      for (let i = 0; i < src.length; i++) {
+        const ch = src[i];
+        if (q) { cur += ch; if (ch === q) q = ''; continue; }
+        if (ch === "'" || ch === '"' || ch === '`') { q = ch; cur += ch; continue; }
+        if (ch === ';') { if (cur.trim()) out.push(cur.trim()); cur = ''; continue; }
+        cur += ch;
+      }
+      if (cur.trim()) out.push(cur.trim());
+      return out;
+    }
+    // «حصلت مشكلة مؤقتة — جرّب تاني» كانت بتتقال على خطأ مستحيل ينجح بإعادة المحاولة (جدول مش
+    // موجود مثلًا). بنقول السبب الحقيقي، ومفيش دعوة لإعادة محاولة عبثية.
+    function sqlErrText(e, st) {
+      const raw = String((e && e.message) || e || '').trim();
+      const t = raw.match(/no such table:\s*([A-Za-z0-9_.]+)/i);
+      if (t) return 'مفيش جدول اسمه ' + t[1] + ' في قاعدة البيانات دي — اعمل CREATE TABLE الأول.';
+      const c = raw.match(/no such column:\s*([A-Za-z0-9_.]+)/i);
+      if (c) return 'مفيش عمود اسمه ' + c[1] + ' في الجدول ده.';
+      if (/syntax error|near \"/i.test(raw)) return 'صياغة الاستعلام فيها خطأ: ' + raw;
+      if (/[\u0600-\u06ff]/.test(raw)) return raw;
+      return 'مشكلة في الاستعلام: ' + (raw || 'من غير رسالة') + ' — الاستعلام: ' + String(st || '').replace(/\s+/g, ' ').slice(0, 60);
+    }
     function loadSqlJs() {
       if (sqlLoader) return sqlLoader;
       sqlLoader = new Promise(function (resolve, reject) {
@@ -2527,18 +2557,25 @@ function stepInstrument(src, targetLine) {
           window.__sqldb = new SQL.Database();
         }
         const db = window.__sqldb;
-        const stmts = code.split(/;\s*(?:\n|$)/).map(function (x) { return x.trim(); }).filter(Boolean);
-        let rows = 0, shown = 0;
+        const stmts = splitSql(code);
+        let rows = 0, shown = 0, failed = 0;
         for (const st of stmts) {
-          const res = db.exec(st);
-          if (!res.length) { note('✓ ' + st.replace(/\s+/g, ' ').slice(0, 48)); continue; }
-          for (const r of res) {
-            if (!shown) { say(r.columns.join(' | ')); shown = 1; }
-            for (const row of r.values.slice(0, 50)) say(row.map(function (v) { return v === null ? 'NULL' : String(v); }).join(' | '));
-            rows += r.values.length;
+          // كل استعلام لوحده: استعلام بيرمي مش المفروض يمسح نتيجة اللي قبله ولا يوقف اللي بعده.
+          try {
+            const res = db.exec(st);
+            if (!res.length) { note('✓ ' + st.replace(/\s+/g, ' ').slice(0, 48)); continue; }
+            for (const r of res) {
+              if (!shown) { say(r.columns.join(' | ')); shown = 1; }
+              for (const row of r.values.slice(0, 50)) say(row.map(function (v) { return v === null ? 'NULL' : String(v); }).join(' | '));
+              rows += r.values.length;
+            }
+          } catch (e) {
+            failed++;
+            say('\u2716 ' + sqlErrText(e, st), true);
           }
         }
-        note('✓ خلص — ' + rows + ' صف اتقرا.');
+        if (failed) note('خلص — ' + rows + ' صف اتقرا، و' + failed + ' استعلام من ' + stmts.length + ' فشل.');
+        else note('✓ خلص — ' + rows + ' صف اتقرا.');
       } catch (e) {
         say('✖ ' + window.arErr(e), true);
       }
