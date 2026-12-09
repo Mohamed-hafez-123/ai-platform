@@ -773,3 +773,16 @@ input[type=datetime-local]::-webkit-calendar-picker-indicator{opacity:.75;cursor
 ::-webkit-scrollbar-track{background:transparent}
 ::-webkit-scrollbar-thumb{background:rgba(150,140,190,.45);border-radius:8px}
 ::-webkit-scrollbar-thumb:hover{background:rgba(150,140,190,.7)}
+
+/* ── بحث جوه المحادثة ───────────────────────────────────────────────── */
+#chatFind{margin-inline-start:auto}
+#findBar{display:flex;align-items:center;gap:8px;padding:8px 12px;background:#140f22;border-bottom:1px solid rgba(255,255,255,.08);position:sticky;top:0;z-index:30}
+#findBar[hidden]{display:none}
+#findBar input{flex:1;min-width:0;background:#0d0a17;border:1px solid rgba(255,255,255,.14);border-radius:10px;color:#EDE9FE;padding:9px 11px;font:inherit;font-size:14px;-webkit-appearance:none;appearance:none}
+#findBar input::placeholder{color:#8B84A8}
+#findBar input:focus{outline:none;border-color:#a78bfa}
+#findCount{font-size:12px;color:#B9B2D8;min-width:42px;text-align:center;font-variant-numeric:tabular-nums;direction:ltr}
+#findBar button{background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.12);color:#EDE9FE;border-radius:9px;width:32px;height:32px;font-size:12px;line-height:1;cursor:pointer;padding:0;flex:0 0 auto}
+#findBar button:active{transform:scale(.96)}
+#msgs.find-on .row.find-dim{opacity:.26}
+#msgs.find-on .row.find-cur{outline:2px solid #a78bfa;outline-offset:5px;border-radius:16px}

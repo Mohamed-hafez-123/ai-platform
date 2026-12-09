@@ -817,3 +817,103 @@ const HOME_QUICK = [
   const all = $('#homeAll'); if (all) all.onclick = () => { if (window.openAllFeatures) window.openAllFeatures(); };
 })();
 renderHomeTabs('study');
+
+// ── بحث جوه المحادثة المفتوحة ───────────────────────────────────────────────
+// بيشتغل على الرسائل اللي معروضة على الشاشة، مفيش سيرفر ومفيش مفتاح.
+// بيقبل العربي بأشكاله (صوره = صورة) وبيعدّ النتائج وبيتنقل بينها بأسهم فوق/تحت.
+(function () {
+  function nrm(x) {
+    return String(x == null ? '' : x).toLowerCase()
+      .replace(/[\u064B-\u0652\u0640]/g, '')
+      .replace(/[\u0623\u0625\u0622\u0671]/g, '\u0627')
+      .replace(/\u0649/g, '\u064A').replace(/\u0629/g, '\u0647')
+      .replace(/\u0624/g, '\u0648').replace(/\u0626/g, '\u064A')
+      .replace(/\s+/g, ' ').trim();
+  }
+  function rowText(r) {
+    const b = r.querySelector('.bubble');
+    if (!b) return '';
+    const c = b.cloneNode(true);
+    c.querySelectorAll('.actions, .codeblock .copy, button').forEach(function (x) { x.remove(); });
+    return c.textContent || '';
+  }
+  let rows = [], hits = [], at = -1, bar = null, input = null, countEl = null;
+
+  function paint() {
+    const box = document.getElementById('msgs');
+    if (!box) return;
+    box.classList.toggle('find-on', !!(bar && !bar.hidden));
+    rows.forEach(function (r) { r.classList.remove('find-dim', 'find-cur'); });
+    if (!bar || bar.hidden) return;
+    const q = nrm(input.value);
+    if (!q) { hits = []; at = -1; countEl.textContent = '0/0'; return; }
+    hits = rows.filter(function (r) { return nrm(rowText(r)).indexOf(q) >= 0; });
+    rows.forEach(function (r) { if (hits.indexOf(r) < 0) r.classList.add('find-dim'); });
+    if (!hits.length) { at = -1; countEl.textContent = '0/0'; return; }
+    if (at < 0 || at >= hits.length) at = 0;
+    countEl.textContent = (at + 1) + '/' + hits.length;
+    hits.forEach(function (r) { r.classList.remove('find-cur'); });
+    hits[at].classList.add('find-cur');
+  }
+  function jump(step) {
+    if (!hits.length) return;
+    at = (at + step + hits.length) % hits.length;
+    countEl.textContent = (at + 1) + '/' + hits.length;
+    hits.forEach(function (r) { r.classList.remove('find-cur'); });
+    hits[at].classList.add('find-cur');
+    try { hits[at].scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch (e) { hits[at].scrollIntoView(); }
+  }
+  function close() {
+    if (!bar) return;
+    bar.hidden = true;
+    input.value = '';
+    at = -1; hits = [];
+    paint();
+  }
+  function open() {
+    if (!bar) return;
+    bar.hidden = false;
+    rows = Array.prototype.slice.call(document.querySelectorAll('#msgs .row'));
+    paint();
+    try { input.focus(); } catch (e) {}
+  }
+  function build() {
+    const header = document.querySelector('header');
+    if (!header || document.getElementById('chatFind')) return;
+    const btn = document.createElement('button');
+    btn.id = 'chatFind'; btn.type = 'button'; btn.className = 'hbtn';
+    btn.setAttribute('aria-label', 'ابحث في المحادثة'); btn.title = 'ابحث في المحادثة';
+    btn.innerHTML = '<svg viewBox="0 0 24 24" width="21" height="21" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.6-3.6"/></g></svg>';
+    const before = document.getElementById('theme2');
+    header.insertBefore(btn, before || null);
+    bar = document.createElement('div');
+    bar.id = 'findBar'; bar.hidden = true;
+    bar.innerHTML = '<input id="findQ" type="text" placeholder="ابحث في المحادثة..." autocomplete="off" enterkeyhint="search" aria-label="ابحث في المحادثة">' +
+      '<span id="findCount" aria-live="polite">0/0</span>' +
+      '<button type="button" id="findUp" aria-label="النتيجة السابقة">&#9650;</button>' +
+      '<button type="button" id="findDown" aria-label="النتيجة التالية">&#9660;</button>' +
+      '<button type="button" id="findX" aria-label="إغلاق البحث">&#10005;</button>';
+    header.parentNode.insertBefore(bar, header.nextSibling);
+    input = bar.querySelector('#findQ'); countEl = bar.querySelector('#findCount');
+    btn.onclick = function () { if (bar.hidden) open(); else close(); };
+    bar.querySelector('#findX').onclick = close;
+    bar.querySelector('#findUp').onclick = function () { jump(-1); };
+    bar.querySelector('#findDown').onclick = function () { jump(1); };
+    input.addEventListener('input', function () { at = -1; paint(); });
+    input.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter') { e.preventDefault(); jump(e.shiftKey ? -1 : 1); }
+      if (e.key === 'Escape') { e.preventDefault(); close(); }
+    });
+    // أي إعادة رسم للمحادثة (رد جديد، تبديل محادثة) بتعيد حساب النتائج لو البحث مفتوح.
+    const box = document.getElementById('msgs');
+    if (box && window.MutationObserver) {
+      new MutationObserver(function () {
+        if (!bar || bar.hidden) return;
+        rows = Array.prototype.slice.call(document.querySelectorAll('#msgs .row'));
+        at = -1; paint();
+      }).observe(box, { childList: true });
+    }
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', build);
+  else build();
+})();
