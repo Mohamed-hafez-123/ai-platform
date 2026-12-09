@@ -747,7 +747,7 @@
     box.innerHTML = '';
     if (sec === 'tasks') {
       const tasks = b.tasks || [];
-      if (!tasks.length) { box.innerHTML = '<div>مفيش مهام بعد في المشروع ده.</div>'; return; }
+      if (!tasks.length) { box.innerHTML = emptySection('مفيش مهام بعد في المشروع ده.'); return; }
       TASK_STEPS.forEach(function (st) {
         const group = tasks.filter(function (t) { return t.status === st; });
         if (!group.length) return;
@@ -774,7 +774,7 @@
       }
       return;
     }
-    if (!b.activity || !b.activity.length) { box.innerHTML = '<div>مفيش نشاط مسجل بعد.</div>'; return; }
+    if (!b.activity || !b.activity.length) { box.innerHTML = emptySection('مفيش نشاط مسجل بعد.'); return; }
     b.activity.forEach(function (a) {
       const d = document.createElement('div');
       d.className = 'facts';
@@ -785,6 +785,20 @@
       box.appendChild(d);
     });
   }
+  // الحالة الفاضية كانت سطر واحد في نص شاشة فاضية ومفيش طريق منها. بقت تقول إيه اللي بيتسجل هنا
+  // وفيها زرار يرجعك للمشاريع.
+  const emptySection = function (line) {
+    return '<div>' + line + '</div>' +
+      '<div class="hint" style="margin-top:8px">المهام والنشاط بيتسجلوا لوحدهم أول ما تشتغل على المشروع: الوكلاء، الاختبارات، البناء، أو أي تعديل على ملفاته.</div>' +
+      '<button type="button" class="ghost" style="margin-top:12px" data-golist="1">روح لمشاريعي</button>';
+  };
+  ['psecTasks', 'psecAct'].forEach(function (id) {
+    const el = document.getElementById(id);
+    if (el) el.addEventListener('click', function (e) {
+      const b = e.target && e.target.closest ? e.target.closest('[data-golist]') : null;
+      if (b) projShowSection('list');
+    });
+  });
   window.projShowSection = projShowSection;
   document.querySelectorAll('#pseg [data-psec]').forEach(function (b) {
     b.onclick = function () { projShowSection(b.dataset.psec); };
