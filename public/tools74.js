@@ -138,7 +138,7 @@
         '<div class="filerow" style="gap:6px;align-items:center"><input id="clTime" type="time" style="' + INP + ';max-width:130px" /><button type="button" id="clAdd" class="genbtn" style="flex:1;min-width:0">+ ضيف الميعاد</button></div></div>' +
         '<div class="pbox"><b>مواعيد اليوم</b><div id="clList" class="hint">—</div></div>' +
         '<div class="pbox"><b>الجاي</b><div id="clNext7" class="hint">—</div></div>' +
-        '<div class="filerow"><button type="button" id="clIcs" class="ghost">⬇ تصدير \u2066.ics\u2069</button></div>' +
+        '<div class="filerow"><button type="button" id="clIcs" class="ghost">تصدير \u2066.ics\u2069</button></div>' +
         '<div id="clMsg" class="hint"></div>';
     },
     bind: function () {

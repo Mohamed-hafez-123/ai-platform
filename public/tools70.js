@@ -102,7 +102,7 @@
 
   reg('writingassistant', 'مساعد الكتابة', '✍', {
     body: function () {
-      return aiBody('wa', 'مساعد الكتابة', 'بسّط النص أو وسّعه أو اختصره بذكاء المنصة نفسه (نفس المحرك اللي في الشات). مفيش مفتاح ولا اشتراك.', '✨ اشتغل على النص') +
+      return aiBody('wa', 'مساعد الكتابة', 'بسّط النص أو وسّعه أو اختصره بذكاء المنصة نفسه (نفس المحرك اللي في الشات). مفيش مفتاح ولا اشتراك.', 'اشتغل على النص') +
         '<div class="filerow" style="gap:6px"><button type="button" class="ghost" data-wa="simplify">بسّط</button><button type="button" class="ghost" data-wa="detail">وسّع</button><button type="button" class="ghost" data-wa="shorten">اختصر</button></div>';
     },
     bind: function () {
@@ -133,7 +133,7 @@
         '<input id="swProb" style="' + INP + ';max-width:150px" placeholder="المشكلة" />' +
         '<button type="button" id="swBuild" class="ghost">كوّن البداية</button></div></div>' +
         '<div class="pbox"><b>القصة</b><textarea id="swIn" rows="7" style="' + INP + '" placeholder="اكتب أول سطرين وخلي الأداة تكمّل..."></textarea></div>' +
-        '<div class="filerow"><button type="button" id="swGo" class="genbtn">▶ كمّل القصة</button><button type="button" id="swCopy" class="ghost">انسخ</button><button type="button" id="swDl" class="ghost">نزّل</button></div>' +
+        '<div class="filerow"><button type="button" id="swGo" class="genbtn">كمّل القصة</button><button type="button" id="swCopy" class="ghost">انسخ</button><button type="button" id="swDl" class="ghost">نزّل</button></div>' +
         '<div class="pbox"><b>التكملة</b><div id="swOut" style="white-space:pre-wrap;line-height:1.9;min-height:60px" class="hint">لسه مفيش تكملة.</div></div>' +
         '<div id="swMsg" class="hint"></div>';
     },

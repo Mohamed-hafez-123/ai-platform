@@ -24,7 +24,7 @@
         '<div class="pbox"><b>HTML</b><textarea dir="ltr" id="pgHtml" rows="4" spellcheck="false"><h1>مرحبا</h1>\n<button id="b">اضغط</button>\n<p id="out"></p></textarea></div>' +
         '<div class="pbox"><b>CSS</b><textarea dir="ltr" id="pgCss" rows="3" spellcheck="false">h1{color:#7c5cff}\nbutton{padding:8px 14px;border-radius:10px;border:0;background:#7c5cff;color:#fff}</textarea></div>' +
         '<div class="pbox"><b>JavaScript</b><textarea dir="ltr" id="pgJs" rows="4" spellcheck="false">var b = document.getElementById("b");\nvar out = document.getElementById("out");\nout.textContent = "الكود شغال — اضغط الزر.";\nb.onclick = function () {\n  out.textContent = "اتضغط — الساعة " + new Date().toLocaleTimeString("ar-EG");\n};</textarea></div>' +
-        '<div class="filerow"><button type="button" id="pgRun" class="genbtn">▶ شغّل</button><button type="button" id="pgClear" class="ghost">امسح النتيجة</button></div>' +
+        '<div class="filerow"><button type="button" id="pgRun" class="genbtn">شغّل</button><button type="button" id="pgClear" class="ghost">امسح النتيجة</button></div>' +
         '<div class="pbox"><b>النتيجة</b><div id="pgWrap" style="background:#fff;border-radius:12px;overflow:hidden;min-height:80px"></div></div>' +
         '<div class="pbox"><b>الكونسول</b><pre id="pgLog" class="snpre" style="max-height:160px;overflow:auto">جاهز.</pre></div>' +
         '<div id="pgMsg" class="hint"></div>';

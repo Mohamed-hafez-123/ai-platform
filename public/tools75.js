@@ -73,7 +73,7 @@
         '<div class="filerow" style="gap:6px;align-items:center;margin-top:6px"><input id="veText" style="' + INP + ';flex:1;min-width:0" placeholder="نص فوق الفيديو (اختياري)" /></div>' +
         '<div class="filerow" style="gap:6px;align-items:center;margin-top:6px"><select id="veRatio" style="' + INP + ';max-width:150px"><option value="orig">المقاس الأصلي</option><option value="9:16">9:16 ريلز</option><option value="1:1">1:1 مربع</option><option value="16:9">16:9</option></select>' +
         '<select id="veSpeed" style="' + INP + ';max-width:120px"><option value="1">سرعة عادية</option><option value="0.75">أبطأ 0.75×</option><option value="1.5">أسرع 1.5×</option><option value="2">أسرع 2×</option></select></div>' +
-        '<div class="filerow" style="margin-top:6px"><button type="button" id="vePreview" class="ghost">▶ معاينة المقطع</button><button type="button" id="veExport" class="genbtn" style="flex:1;min-width:0">⬇ تصدير</button></div>' +
+        '<div class="filerow" style="margin-top:6px"><button type="button" id="vePreview" class="ghost">معاينة المقطع</button><button type="button" id="veExport" class="genbtn" style="flex:1;min-width:0">تصدير</button></div>' +
         '<div class="pbox"><b>الناتج</b><div id="veOut" class="hint">—</div></div>' +
         '<div id="veMsg" class="hint"></div>';
     },
@@ -179,7 +179,7 @@
           const out = $('#veOut');
           if (out) {
             out.innerHTML = '<video controls src="' + u + '" style="width:100%;border-radius:12px;margin-bottom:6px"></video>' +
-              '<button type="button" id="veDl" class="ghost">⬇ نزّل WebM</button> ' +
+              '<button type="button" id="veDl" class="ghost">نزّل WebM</button> ' +
               '<span class="hint">' + Math.max(1, Math.round(blob.size / 1024)) + ' ك.ب</span>';
             const b = $('#veDl');
             if (b) b.onclick = function () { const a = document.createElement('a'); a.href = u; a.download = 'مقطع.webm'; document.body.append(a); a.click(); setTimeout(function () { a.remove(); }, 1000); };
@@ -209,11 +209,11 @@
     body: function () {
       return '<div class="hint">بيسمع من الميكروفون ويكتب اللي بتقوله. شغال على Chrome وEdge (كمبيوتر أو أندرويد) — مش شغال على فايرفوكس. الصوت بيتحوّل عند المتصفح نفسه، مش بيتخزن عندنا.</div>' +
         '<div class="filerow" style="gap:6px;align-items:center"><select id="stLang" style="' + INP + ';max-width:160px"><option value="ar-EG">عربي (مصر)</option><option value="ar-SA">عربي (السعودية)</option><option value="en-US">إنجليزي</option><option value="fr-FR">فرنسي</option></select>' +
-        '<button type="button" id="stGo" class="genbtn" style="flex:1;min-width:0">🎤 ابدأ الاستماع</button>' +
+        '<button type="button" id="stGo" class="genbtn" style="flex:1;min-width:0">ابدأ الاستماع</button>' +
         '<button type="button" id="stStop" class="ghost" style="flex:0 0 auto;width:auto">■ وقف</button></div>' +
         '<div class="pbox"><b>النص</b><textarea id="stText" rows="7" style="' + INP + '" placeholder="الكلام هيظهر هنا…"></textarea>' +
         '<div id="stInfo" class="hint">لسه مفيش تسجيل.</div></div>' +
-        '<div class="filerow" style="gap:6px"><button type="button" id="stCopy" class="ghost">نسخ</button><button type="button" id="stTxt" class="ghost">⬇ TXT</button><button type="button" id="stSrt" class="ghost">⬇ SRT</button></div>' +
+        '<div class="filerow" style="gap:6px"><button type="button" id="stCopy" class="ghost">نسخ</button><button type="button" id="stTxt" class="ghost">TXT</button><button type="button" id="stSrt" class="ghost">SRT</button></div>' +
         '<div id="stMsg" class="hint"></div>';
     },
     bind: function () {
@@ -261,7 +261,7 @@
         };
         rec.onend = function () {
           rec = null;
-          go.textContent = '🎤 ابدأ الاستماع';
+          go.textContent = 'ابدأ الاستماع';
           say('#stInfo', 'خلص — ' + ($('#stText').value.trim() ? 'النص جاهز.' : 'مفيش كلام اتسجل.'));
         };
         try { rec.start(); go.textContent = '● بيسمع…'; } catch (e) { say('#stMsg', 'مقدرتش أبدأ — جرّب تاني.'); rec = null; }

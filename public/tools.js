@@ -180,7 +180,7 @@
         '<button type="button" class="ghost on" data-sz="256">256</button><button type="button" class="ghost" data-sz="512">512</button><button type="button" class="ghost" data-sz="1024">1024</button></div>' +
         '<button type="button" id="qrGo" class="genbtn">▦ ولّد الكود</button><div id="qrMsg" class="hint"></div>' +
         '<div id="qrBox" hidden><div class="qrw"><canvas id="qrCv" width="256" height="256"></canvas></div>' +
-        '<button type="button" id="qrDl" class="ghost">⬇ نزّل الصورة \u2066(PNG)\u2069</button></div>';
+        '<button type="button" id="qrDl" class="ghost">نزّل الصورة \u2066(PNG)\u2069</button></div>';
     },
     bind: function () {
       let size = 256;
@@ -366,7 +366,7 @@
         '<button type="button" class="ghost" data-t="رسمي">رسمي</button>' +
         '<button type="button" class="ghost" data-t="تسويقي">تسويقي</button></div>' +
         '<div class="pbox"><b>الموضوع</b><textarea id="cnTopic" rows="4" placeholder="مثال: إطلاق ميزة جديدة في تطبيق إدارة المشاريع"></textarea></div>' +
-        '<button type="button" id="cnGo" class="genbtn">✍️ اكتب</button><div id="cnMsg" class="hint"></div>' +
+        '<button type="button" id="cnGo" class="genbtn">اكتب</button><div id="cnMsg" class="hint"></div>' +
         '<div class="pbox" id="cnBox" hidden><b>النص</b><textarea id="cnOut" rows="12" readonly></textarea>' +
         '<div class="filerow"><button type="button" id="cnCopy" class="ghost">انسخ</button></div></div>';
     },
@@ -435,21 +435,21 @@
   // كل وكيل بيشغّل أداة حقيقية على ملفات المشروع (نفس الأدوات اللي في التبويبات التانية) وبيسجّل
   // نتيجته في لوحة المشروع. الوكيل اللي محتاج موديل مكتوب عليه كده بصراحة بدل ما يطلع كلام عام.
   const AGENTS = [
-    { k: 'pm', n: 'مدير المشروع', ic: '🗂️', d: 'بيلاقي \u2066TODO\u2069 وروابط مكسورة وفحوصات فاشلة في المشروع ويحوّلها مهام في اللوحة.' },
-    { k: 'research', n: 'وكيل البحث', ic: '🔎', d: 'محتاج بحث خارجي أو موديل — مش شغال من غير مفتاح.', off: true },
-    { k: 'arch', n: 'المعماري', ic: '🏗️', d: 'بيقرا ملفات المشروع ويطلع الطبقات والفجوات.' },
-    { k: 'design', n: 'المصمم', ic: '🎨', d: 'بيقيس تباين الألوان في \u2066design/tokens.json\u2069.' },
-    { k: 'dev', n: 'المطوّر', ic: '🧑‍💻', d: 'بيصلّح الأخطاء اللي ليها حل واحد صح وبيكتبها في الملفات.' },
-    { k: 'db', n: 'قاعدة البيانات', ic: '🗄️', d: 'جداول المشروع وأعمدتها وعدد صفوفها من القاعدة نفسها.' },
-    { k: 'tester', n: 'المختبر', ic: '🧪', d: 'بيفحص الملفات: \u2066JSON\u2069 و\u2066JS\u2069 و\u2066CSS\u2069 و\u2066HTML\u2069 والروابط المحلية.' },
-    { k: 'security', n: 'الأمان', ic: '🔒', d: 'أسرار مكتوبة في الكود، eval، \u2066innerHTML\u2069 بمتغير، وروابط \u2066http\u2069.' },
-    { k: 'perf', n: 'الأداء', ic: '⚡', d: 'أحجام الملفات والصور والملفات الخارجية والستايل المباشر.' },
-    { k: 'reviewer', n: 'المراجع', ic: '✅', d: 'تقييم جودة على بنود مقاسة من الملفات.' },
+    { k: 'pm', n: 'مدير المشروع', ic: 'folder', d: 'بيلاقي \u2066TODO\u2069 وروابط مكسورة وفحوصات فاشلة في المشروع ويحوّلها مهام في اللوحة.' },
+    { k: 'research', n: 'وكيل البحث', ic: 'web', d: 'محتاج بحث خارجي أو موديل — مش شغال من غير مفتاح.', off: true },
+    { k: 'arch', n: 'المعماري', ic: 'grid', d: 'بيقرا ملفات المشروع ويطلع الطبقات والفجوات.' },
+    { k: 'design', n: 'المصمم', ic: 'sparkle', d: 'بيقيس تباين الألوان في \u2066design/tokens.json\u2069.' },
+    { k: 'dev', n: 'المطوّر', ic: 'code', d: 'بيصلّح الأخطاء اللي ليها حل واحد صح وبيكتبها في الملفات.' },
+    { k: 'db', n: 'قاعدة البيانات', ic: 'memory', d: 'جداول المشروع وأعمدتها وعدد صفوفها من القاعدة نفسها.' },
+    { k: 'tester', n: 'المختبر', ic: 'clipboard', d: 'بيفحص الملفات: \u2066JSON\u2069 و\u2066JS\u2069 و\u2066CSS\u2069 و\u2066HTML\u2069 والروابط المحلية.' },
+    { k: 'security', n: 'الأمان', ic: 'shield', d: 'أسرار مكتوبة في الكود، eval، \u2066innerHTML\u2069 بمتغير، وروابط \u2066http\u2069.' },
+    { k: 'perf', n: 'الأداء', ic: 'pulse', d: 'أحجام الملفات والصور والملفات الخارجية والستايل المباشر.' },
+    { k: 'reviewer', n: 'المراجع', ic: 'clipboard', d: 'تقييم جودة على بنود مقاسة من الملفات.' },
   ];
   TOOLS.agents = {
     body: function () {
       return '<div class="hint">كل وكيل بيشتغل على آخر مشروع فتحته، بأدوات حقيقية على ملفاته، ونتيجته بتتسجّل في لوحة المشروع. مفيش موديل ولا مفتاح في المسار ده.</div>' +
-        '<div id="agList">' + AGENTS.map((r) => '<div class="pbox"><b>' + r.ic + ' ' + esc(r.n) + '</b><div class="hint">' + esc(r.d) + '</div>' +
+        '<div id="agList">' + AGENTS.map((r) => '<div class="pbox"><b><i data-ic="' + r.ic + '"></i> ' + esc(r.n) + '</b><div class="hint">' + esc(r.d) + '</div>' +
           (['dev', 'tester', 'reviewer'].indexOf(r.k) >= 0
             ? '<div class="hint">وكيل متعدد الخطوات: يفحص ← يقترح التغييرات ← توافق ← ينفّذ ← يعيد الفحص.</div>' +
               '<button type="button" class="genbtn" data-ms="' + r.k + '" data-msact="scan">① افحص المشروع</button>' +
@@ -459,8 +459,8 @@
               '<button type="button" class="genbtn" data-ms="' + r.k + '" data-msact="recheck" hidden>③ إعادة الفحص</button>' +
               '<div id="agMs-' + r.k + '-out"></div>'
             : (r.off
-              ? '<div class="hint">⛔ مش شغال من غير موديل</div>'
-              : '<button type="button" class="genbtn" data-r="' + r.k + '">▶ شغّله على المشروع</button>')) +
+              ? '<div class="hint">مش شغال من غير موديل</div>'
+              : '<button type="button" class="genbtn" data-r="' + r.k + '">شغّله على المشروع</button>')) +
           '<div class="hint" id="agm-' + r.k + '"></div><div id="ago-' + r.k + '"></div></div>').join('') + '</div>';
     },
     bind: function () {
@@ -627,7 +627,7 @@
   TOOLS.tests = {
     body: function () {
       return '<div class="hint">بيشتغل على آخر مشروع فتحته، وبيختبر الملفات المحفوظة فعلًا.</div>' +
-        '<button type="button" id="tsGo" class="genbtn">🧪 شغّل الاختبارات</button>' +
+        '<button type="button" id="tsGo" class="genbtn">شغّل الاختبارات</button>' +
         '<div id="tsMsg" class="hint"></div><div id="tsOut"></div>';
     },
     bind: function () {
@@ -725,7 +725,7 @@
   // ---- screen + router ----------------------------------------------------------------------
   const scr = mk('<section id="toolScr" class="view" hidden><div class="vhead">' +
     '<button type="button" class="icon vback" id="tBack" aria-label="رجوع">›</button>' +
-    '<b id="tTitle">أداة</b><span class="vic" id="tIc">✨</span></div>' +
+    '<b id="tTitle">أداة</b><span class="vic" id="tIc"></span></div>' +
     '<div class="vbody" id="tBody"></div></section>');
   const host = document.querySelector('main') || document.body;
   host.appendChild(scr);

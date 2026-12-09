@@ -93,7 +93,7 @@
     body: function () {
       return '<div class="hint">بتحل معادلات من الدرجة الأولى والتانية وبتوريك الخطوات. اكتب زي <b>2x+3=11</b> أو <b>x^2-5x+6=0</b>. ده مش برنامج جبر كامل: الكسور والمتعددة الحدود الأعلى واللوغاريتمات مش مدعومة.</div>' +
         '<div class="pbox"><b>المعادلة</b><input id="msIn" style="' + INP + ';' + MONO + '" placeholder="x^2-5x+6=0" /></div>' +
-        '<div class="filerow"><button type="button" id="msGo" class="genbtn">▶ حل</button>' +
+        '<div class="filerow"><button type="button" id="msGo" class="genbtn">حل</button>' +
         '<button type="button" class="ghost" data-ex="2x+3=11">مثال خطّي</button>' +
         '<button type="button" class="ghost" data-ex="x^2-5x+6=0">مثال تربيعي</button></div>' +
         '<div class="pbox"><b>الخطوات</b><div id="msOut"><div class="hint">لسه مفيش مسألة.</div></div></div>' +
@@ -149,7 +149,7 @@
         '<button type="button" class="ghost" data-t="\\sum_{i=1}^{n}">مجموع</button>' +
         '</div>' +
         '<div class="pbox"><b>المعاينة</b><div id="eqOut" style="min-height:60px;display:flex;align-items:center;justify-content:center;font-size:22px;direction:ltr"></div></div>' +
-        '<div class="filerow"><button type="button" id="eqCopy" class="ghost">انسخ \u2066LaTeX\u2069</button><button type="button" id="eqPng" class="ghost">⬇ نزّل صورة \u2066SVG\u2069</button></div>' +
+        '<div class="filerow"><button type="button" id="eqCopy" class="ghost">انسخ \u2066LaTeX\u2069</button><button type="button" id="eqPng" class="ghost">نزّل صورة \u2066SVG\u2069</button></div>' +
         '<div id="eqMsg" class="hint"></div>';
     },
     bind: function () {
@@ -220,7 +220,7 @@
         '<input id="qzD" placeholder="اختيار 4" style="' + INP + ';margin-bottom:6px" />' +
         '<select id="qzK" style="' + INP + '"><option value="0">الصح: اختيار 1</option><option value="1">الصح: اختيار 2</option><option value="2">الصح: اختيار 3</option><option value="3">الصح: اختيار 4</option></select>' +
         '</div>' +
-        '<div class="filerow"><button type="button" id="qzAdd" class="genbtn">+ ضيف السؤال</button><button type="button" id="qzStart" class="ghost">▶ ابدأ الاختبار</button><button type="button" id="qzWipe" class="ghost">امسح الكل</button></div>' +
+        '<div class="filerow"><button type="button" id="qzAdd" class="genbtn">+ ضيف السؤال</button><button type="button" id="qzStart" class="ghost">ابدأ الاختبار</button><button type="button" id="qzWipe" class="ghost">امسح الكل</button></div>' +
         '<div class="pbox"><b>الأسئلة (<span id="qzCount">0</span>)</b><div id="qzList" class="hint">لسه مفيش أسئلة.</div></div>' +
         '<div class="pbox" id="qzRun" hidden><b>الاختبار</b><div id="qzBody"></div><div class="filerow"><button type="button" id="qzGrade" class="genbtn">صحّح</button></div><div id="qzScore" class="hint"></div></div>' +
         '<div id="qzMsg" class="hint"></div>';

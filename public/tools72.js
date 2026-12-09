@@ -24,11 +24,11 @@
         '<textarea id="tsText" rows="4" style="' + INP + '" placeholder="اكتب النص هنا…">أهلاً بيك في منصتي الذكية.</textarea>' +
         '<div class="filerow" style="gap:8px;margin-top:8px;align-items:center">' +
         '<select id="tsLang" style="' + INP + ';max-width:140px"><option value="ar">عربي</option><option value="en">إنجليزي</option><option value="fr">فرنسي</option><option value="es">إسباني</option><option value="de">ألماني</option></select>' +
-        '<button type="button" id="tsPlay" class="genbtn" style="flex:1;min-width:0">▶ اسمَع</button>' +
+        '<button type="button" id="tsPlay" class="genbtn" style="flex:1;min-width:0">اسمَع</button>' +
         '<button type="button" id="tsStop" class="ghost" style="flex:0 0 auto;width:auto">■ وقف</button></div>' +
         '<audio id="tsAudio" controls preload="none" style="width:100%;margin-top:8px;display:none;color-scheme:dark;border-radius:12px"></audio>' +
         '<div class="pbox"><b>أجزاء الصوت</b><div id="tsParts" class="hint">لسه مفيش صوت.</div></div>' +
-        '<div class="filerow"><button type="button" id="tsDl" class="ghost">⬇ نزّل الصوت</button></div>' +
+        '<div class="filerow"><button type="button" id="tsDl" class="ghost">نزّل الصوت</button></div>' +
         '<div id="tsMsg" class="hint"></div>';
     },
     bind: function () {

@@ -125,10 +125,10 @@
       return '<div class="hint">اكتب الموضوع، وهو يبني خطة بحث (أسئلة) وينفّذها ويرجّعلك موجز منظّم بمصادره. البحث بيشتغل على محرك المنصة (بدون مفتاح).</div>' +
         '<input id="rsTopic" style="' + INP + '" placeholder="الموضوع (مثال: أثر الذكاء الاصطناعي على التعليم في مصر)" />' +
         '<div class="pbox"><b>خطة البحث</b><div id="rsPlan" class="hint">اكتب الموضوع واضغط «خطة البحث».</div></div>' +
-        '<div class="filerow"><button type="button" id="rsPlanBtn" class="ghost">✦ خطة البحث</button><button type="button" id="rsGo" class="genbtn" style="flex:1;min-width:0">🔎 ابحث</button></div>' +
+        '<div class="filerow"><button type="button" id="rsPlanBtn" class="ghost">خطة البحث</button><button type="button" id="rsGo" class="genbtn" style="flex:1;min-width:0">ابحث</button></div>' +
         '<div class="pbox"><b>الموجز</b><div id="rsOut" class="hint">لسه مفيش نتيجة.</div></div>' +
         '<div class="pbox"><b>المصادر</b><div id="rsSrc" class="hint">—</div></div>' +
-        '<div class="filerow"><button type="button" id="rsDl" class="ghost">⬇ نزّل الموجز</button></div>' +
+        '<div class="filerow"><button type="button" id="rsDl" class="ghost">نزّل الموجز</button></div>' +
         '<div id="rsMsg" class="hint"></div>';
     },
     bind: function () {
@@ -246,7 +246,7 @@
         '<div class="pbox"><b>ملخص</b><div id="daSum" class="hint">لسه مفيش تحليل.</div></div>' +
         '<div class="pbox"><b>الرسم</b><canvas id="daChart" width="640" height="220" style="width:100%;height:auto;border-radius:12px;background:rgba(255,255,255,.03)"></canvas></div>' +
         '<div class="pbox"><b>أول صفوف</b><div id="daTable" class="hint">—</div></div>' +
-        '<div class="filerow"><button type="button" id="daDl" class="ghost">⬇ نزّل التحليل</button></div>' +
+        '<div class="filerow"><button type="button" id="daDl" class="ghost">نزّل التحليل</button></div>' +
         '<div id="daMsg" class="hint"></div>';
     },
     bind: function () {
@@ -376,11 +376,11 @@
         '<textarea id="psCtx" rows="2" style="' + TA + ';margin-bottom:6px" placeholder="السياق (لمين؟ إيه الخلفية؟)"></textarea>' +
         '<input id="psCons" style="' + INP + ';margin-bottom:6px" placeholder="قيود (الطول · اللغة · اللي ممنوع)" />' +
         '<input id="psFmt" style="' + INP + '" placeholder="شكل المخرَج (جدول · نقاط · خطوات · كود)" />' +
-        '<div class="filerow" style="gap:6px;margin-top:8px;align-items:center"><button type="button" id="psGo" class="genbtn" style="flex:1;min-width:0">✦ ابني البرومبت</button><button type="button" id="psSave" class="ghost" style="flex:0 0 auto;width:auto">احفظ</button></div>' +
+        '<div class="filerow" style="gap:6px;margin-top:8px;align-items:center"><button type="button" id="psGo" class="genbtn" style="flex:1;min-width:0">ابني البرومبت</button><button type="button" id="psSave" class="ghost" style="flex:0 0 auto;width:auto">احفظ</button></div>' +
         '<div class="pbox"><b>البرومبت</b><div id="psOut" class="hint">—</div></div>' +
         '<div class="pbox"><b>التقييم</b><div id="psScore" class="hint">—</div></div>' +
         '<div class="pbox"><b>قوالبي</b><div id="psList" class="hint">—</div></div>' +
-        '<div class="filerow"><button type="button" id="psCopy" class="ghost">نسخ</button><button type="button" id="psDl" class="ghost">⬇ نزّل</button></div>' +
+        '<div class="filerow"><button type="button" id="psCopy" class="ghost">نسخ</button><button type="button" id="psDl" class="ghost">نزّل</button></div>' +
         '<div id="psMsg" class="hint"></div>';
     },
     bind: function () {

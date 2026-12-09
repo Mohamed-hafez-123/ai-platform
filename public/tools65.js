@@ -264,7 +264,7 @@
         '</div>' +
         '<div class="pbox"><b>الهيدرز \u2066(JSON)\u2069</b><textarea id="atH" rows="2" spellcheck="false" style="' + INP + ';' + MONO + '">{"Accept":"application/json"}</textarea></div>' +
         '<div class="pbox"><b>جسم الطلب (لـ \u2066POST/PUT/PATCH\u2069)</b><textarea id="atB" rows="3" spellcheck="false" style="' + INP + ';' + MONO + '" placeholder=\'{"title":"تجربة"}\'></textarea></div>' +
-        '<div class="filerow"><button type="button" id="atGo" class="genbtn">▶ ابعت الطلب</button><button type="button" id="atClr" class="ghost">امسح</button></div>' +
+        '<div class="filerow"><button type="button" id="atGo" class="genbtn">ابعت الطلب</button><button type="button" id="atClr" class="ghost">امسح</button></div>' +
         '<div class="filerow" style="flex-wrap:wrap;gap:6px">' +
         '<button type="button" class="ghost" data-u="https://api.github.com/repos/Mohamed-hafez-123/ai-platform" data-m="GET">GitHub API</button>' +
         '<button type="button" class="ghost" data-u="https://open.er-api.com/v6/latest/USD" data-m="GET">أسعار العملات</button>' +
@@ -349,7 +349,7 @@
         '<input id="wvU" type="url" placeholder="example.com" style="' + INP + ';flex:1;min-width:170px;' + MONO + '" />' +
         '<select id="wvW" style="' + INP + ';max-width:130px"><option value="390">موبايل 390</option><option value="768">تابلت 768</option><option value="1280" selected>ديسكتوب 1280</option></select>' +
         '</div>' +
-        '<div class="filerow"><button type="button" id="wvGo" class="genbtn">▶ اعرض</button><button type="button" id="wvOpen" class="ghost">افتح في تاب جديد</button></div>' +
+        '<div class="filerow"><button type="button" id="wvGo" class="genbtn">اعرض</button><button type="button" id="wvOpen" class="ghost">افتح في تاب جديد</button></div>' +
         '<div class="pbox"><b>المعاينة</b><div id="wvWrap" style="overflow:auto;background:rgba(0,0,0,.25);border-radius:12px;min-height:260px;padding:8px"><div class="hint">اكتب عنوان واضغط اعرض.</div></div></div>' +
         '<div id="wvMsg" class="hint"></div>';
     },
