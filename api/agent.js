@@ -18,9 +18,22 @@ const CANNOT = [
   [/انشر|أنشر|نشر على|بوست|publish/i, 'النشر على مواقع التواصل أو أي موقع'],
   [/احذف|امسح|تعديل ملف|عدّل ملف|delete file/i, 'تعديل أو حذف ملفاتك'],
   [/احجز|حجز|booking|reservation/i, 'الحجز أو الدفع'],
-  [/شغّل الكود|نفّذ الكود|run code|execute code/i, 'تشغيل الكود فعليًا (الوكيل يكتب الكود فقط)'],
+  [/شغّل الكود|نفّذ الكود|run code|execute code|وشغّله|وشغله/i, 'تشغيل الكود فعليًا (الوكيل يكتب الكود فقط)'],
+  [/أنشئ ملف|انشئ ملف|اعمل ملف|إنشاء ملف|create a file|(اعمل|أنشئ|انشئ|إنشاء)\s+مشروع\s+(بايثون|جافا|جافاسكريبت|كود|برمج|صغير)/i, 'إنشاء ملفات جوه مشاريعك (الوكيل بيكتب الكود في المحادثة فقط)'],
 ];
 const cannotDo = (goal) => CANNOT.filter(([re]) => re.test(String(goal || ''))).map(([, msg]) => msg).slice(0, 3);
+// عنوان الخطوة لازم يوصف الأداة، مش الهدف. «كتابة كود» بتكتب الكود كنص في المحادثة — مش بتنشئ
+// ملف في مشروع ولا بتشغّله. الموديل كتب «أنشئ ملف main.py وشغّله» والخطوة اتعلّمت «مكتملة»،
+// وده كان ادّعاء إن حاجة حصلت وهي ماحصلتش.
+const sanitizeTitle = (tool, title) => {
+  let t = String(title || '').trim();
+  t = t.replace(/(أنشئ|انشئ|أنشيء|إنشاء|اعمل|أعمل)\s+(ملف|مشروع|فولدر|مجلد)/g, 'اكتب')
+       .replace(/(^|[،,]?\s*و)\s*(شغّله|شغله|تشغيله|نفّذه|نفذه|نفّذها|شغّلها|شغلها|شغل الكود)(?![\u0621-\u064A])/g, '')
+       .replace(/[\s،,]+$/, '')
+       .replace(/\s{2,}/g, ' ').trim();
+  if (t && tool === 'write_code' && !/^(اكتب|كتابة)/.test(t)) t = 'اكتب كود: ' + t;
+  return clip(t || TOOLS[tool].label, 80);
+};
 const mergeUnsupported = (goal, list) => [...new Set([...(Array.isArray(list) ? list : []), ...cannotDo(goal)])].slice(0, 5);
 
 const MAX_STEPS = 5; // including the final report
@@ -65,8 +78,8 @@ async function plan(body) {
   try {
     const ntrace = [];
     const defs = allowed.map(t => ({ type: 'function', function: { name: t, description: TOOLS[t].label + (t === 'search' ? ' - input: short keyword query (2-5 words)' : ''), parameters: { type: 'object', properties: { title: { type: 'string', description: 'Arabic short title' }, input: { type: 'string', description: 'details or query' } }, required: ['title', 'input'] } } }));
-    const calls = await askTools([{ role: 'system', content: 'You are the planning module of an AI agent. Call the tools needed for the user goal, in order (at most ' + (MAX_STEPS - 1) + '). Use search before analyze. Do not call tools for things the agent cannot do (sending emails, running code, browsing arbitrary sites).' }, { role: 'user', content: clip(goal, 1500) }], defs, ntrace, 25000);
-    const nsteps = (calls || []).filter(c => allowed.includes(c.name)).slice(0, MAX_STEPS - 1).map(c => ({ title: clip(c.args?.title, 80) || TOOLS[c.name].label, tool: c.name, input: clip(c.args?.input, 200) }));
+    const calls = await askTools([{ role: 'system', content: 'You are the planning module of an AI agent. Call the tools needed for the user goal, in order (at most ' + (MAX_STEPS - 1) + '). Use search before analyze. Do not call tools for things the agent cannot do (sending emails, running code, browsing arbitrary sites). The title must describe the TOOL, never the goal: write_code writes code as text in the chat, so never say "create a file" or "run it".' }, { role: 'user', content: clip(goal, 1500) }], defs, ntrace, 25000);
+    const nsteps = (calls || []).filter(c => allowed.includes(c.name)).slice(0, MAX_STEPS - 1).map(c => ({ title: sanitizeTitle(c.name, c.args?.title), tool: c.name, input: clip(c.args?.input, 200) }));
     log({ action: 'plan-native', ok: nsteps.length > 0, trace: ntrace });
     if (nsteps.length) {
       nsteps.push({ title: 'كتابة التقرير النهائي', tool: 'report', input: '' });
@@ -76,7 +89,7 @@ async function plan(body) {
   const sys = `You are the planning module of an AI agent. Output ONLY one JSON object, no markdown.
 Schema: {"summary":"one Arabic sentence: what you understood","steps":[{"title":"Arabic short title","tool":"<tool>","input":"details"}],"unsupported":["Arabic: things the user asked that the tools cannot do"]}
 Available tools: ${allowed.map(t => `${t} (${TOOLS[t].label})`).join('; ')}.
-Rules: at most ${MAX_STEPS - 1} steps (a final report step is added automatically, do not include it). For "search" the input must be a SHORT keyword query (2-5 words) for Wikipedia, in Arabic or English. Use "analyze" after searches to summarize. Use "write_code" only if code is requested. ${hasFile ? `The user attached a file named "${clip(fileName, 60)}": use analyze_file.` : 'No file is attached: never use analyze_file.'}
+Rules: at most ${MAX_STEPS - 1} steps (a final report step is added automatically, do not include it). Each title must start with the tool's own verb and must describe what the tool does: write_code writes code as TEXT in the chat, it never creates a project file and never runs anything, so a title like "create main.py and run it" is forbidden — write "write main.py code and explain how to run it" instead. For "search" the input must be a SHORT keyword query (2-5 words) for Wikipedia, in Arabic or English. Use "analyze" after searches to summarize. Use "write_code" only if code is requested. ${hasFile ? `The user attached a file named "${clip(fileName, 60)}": use analyze_file.` : 'No file is attached: never use analyze_file.'}
 The agent CANNOT send emails/messages, publish, edit or delete the user's files, browse arbitrary websites, or run code. If the goal needs those, list them in "unsupported" and plan only what is possible.`;
   const trace = [];
   const t0 = Date.now();
@@ -85,7 +98,7 @@ The agent CANNOT send emails/messages, publish, edit or delete the user's files,
   let steps = [];
   let fallback = false;
   if (j && Array.isArray(j.steps)) {
-    steps = j.steps.filter(s => s && allowed.includes(s.tool)).slice(0, MAX_STEPS - 1).map(s => ({ title: clip(s.title, 80) || TOOLS[s.tool].label, tool: s.tool, input: clip(s.input, 200) }));
+    steps = j.steps.filter(s => s && allowed.includes(s.tool)).slice(0, MAX_STEPS - 1).map(s => ({ title: sanitizeTitle(s.tool, s.title), tool: s.tool, input: clip(s.input, 200) }));
   }
   if (!steps.length) {
     if (!text) { log({ action: 'plan', ok: false, ms: Date.now() - t0, trace }); return { ok: false, error: 'الخدمة مشغولة دلوقتي. جرب بعد دقيقة.' }; }

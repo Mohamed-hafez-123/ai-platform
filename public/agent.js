@@ -2,6 +2,9 @@
 (() => {
   const LIMITS = { steps: 5, maxMs: 4 * 60 * 1000, maxLlm: 8 };
   const STATUS = { pending: 'قيد الانتظار', running: 'جارٍ التنفيذ', completed: 'مكتملة', failed: 'فشلت', skipped: 'تم تخطيها' };
+  // الشارة بتقول اللي الأداة عملته بالحرف. «مكتملة» جنب خطوة «كتابة كود» كانت بتقرأ كأن ملف
+  // اتعمل واتشغّل، والأداة بتكتب كود كنص في المحادثة بس.
+  const DONE_LABEL = { search: 'اتعمل بحث', analyze: 'اتحلّل النص', analyze_file: 'اتقرأ الملف', write_code: 'اتكتب كنص', report: 'اتكتب التقرير' };
   const TOOL_LABEL = { search: 'بحث على الإنترنت', analyze_file: 'تحليل الملف', analyze: 'تحليل وتلخيص', write_code: 'كتابة كود', report: 'تقرير' };
   // search costs one model request too (it asks the model for short queries), so the counter must see it.
   const LLM_TOOLS = ['search', 'analyze_file', 'analyze', 'write_code', 'report'];
@@ -43,7 +46,7 @@
   const E = s => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
   const AT = s => E(s).replace(/"/g, '&quot;');
   function stepsHTML(showOut) {
-    return '<ol class="ag-steps">' + S.steps.map((s, i) => `<li class="ag-step ${s.status || ''}"><span class="n">${i + 1}</span><div class="b"><div class="t">${E(s.title)}</div><div class="tl">الأداة: ${E(TOOL_LABEL[s.tool] || s.tool)}${s.input && s.tool !== 'report' ? ' · ' + E(s.input) : ''}</div>${s.error ? `<div class="err">${E(s.error)}</div>` : ''}${showOut && s.output && s.tool !== 'report' ? `<details><summary>عرض نتيجة الخطوة</summary><pre>${E(s.output)}</pre></details>` : ''}${s.status === 'failed' && !running ? `<div class="ag-row"><button class="ag-btn" data-a="retry" data-i="${i}">إعادة المحاولة</button>${s.tool !== 'report' ? `<button class="ag-btn" data-a="skip" data-i="${i}">تخطي الخطوة</button>` : ''}</div>` : ''}</div>${s.status ? `<span class="st">${STATUS[s.status] || ''}</span>` : ''}</li>`).join('') + '</ol>';
+    return '<ol class="ag-steps">' + S.steps.map((s, i) => `<li class="ag-step ${s.status || ''}"><span class="n">${i + 1}</span><div class="b"><div class="t">${E(s.title)}</div><div class="tl">الأداة: ${E(TOOL_LABEL[s.tool] || s.tool)}${s.input && s.tool !== 'report' ? ' · ' + E(s.input) : ''}</div>${s.error ? `<div class="err">${E(s.error)}</div>` : ''}${showOut && s.output && s.tool !== 'report' ? `<details><summary>عرض نتيجة الخطوة</summary><pre>${E(s.output)}</pre></details>` : ''}${s.status === 'failed' && !running ? `<div class="ag-row"><button class="ag-btn" data-a="retry" data-i="${i}">إعادة المحاولة</button>${s.tool !== 'report' ? `<button class="ag-btn" data-a="skip" data-i="${i}">تخطي الخطوة</button>` : ''}</div>` : ''}</div>${s.status ? `<span class="st">${s.status === 'completed' ? (DONE_LABEL[s.tool] || 'اتعمل') : (STATUS[s.status] || '')}</span>` : ''}</li>`).join('') + '</ol>';
   }
   function histHTML() {
     if (!hist.length) return '';
@@ -75,7 +78,7 @@
       <div class="ag-row"><button class="ag-btn pri" data-a="start">موافقة وبدء التنفيذ</button><button class="ag-btn" data-a="back">تعديل الهدف</button><button class="ag-btn dng" data-a="cancel">إلغاء</button></div></div>`;
     } else {
       const done = p === 'done';
-      h += `<div class="ag-card"><h3>${done ? 'اكتملت المهمة' : p === 'stopped' ? 'المهمة متوقفة' : 'جارٍ التنفيذ'}${p === 'running' ? ` · الخطوة ${Math.min(S.steps.filter(s => s.status === 'completed').length + 1, S.steps.length)} من ${S.steps.length}` : ''}</h3><div class="ag-note" style="margin:0 0 6px">الهدف: ${E(S.goal)}</div>${!running && (p === 'done' || p === 'stopped') ? `<div class="ag-note" style="margin:0 0 8px">${p === 'done' ? 'تم في' : 'توقفت بعد'} ${Math.max(1, Math.round(S.usedMs / 1000))} ثانية · ${S.llm} طلب للنموذج · ${S.doneCount || 0} من ${S.realCount || 0} خطوة اتنفذت${p === 'stopped' && S.steps.some(s => s.status === 'failed') ? ' · خطوة فشلت، تقدر تعيدها أو تتخطاها' : ''}</div>` : ''}${stepsHTML(true)}
+      h += `<div class="ag-card"><h3>${done ? 'اكتملت المهمة' : p === 'stopped' ? 'المهمة متوقفة' : 'جارٍ التنفيذ'}${p === 'running' ? ` · الخطوة ${Math.min(S.steps.filter(s => s.status === 'completed').length + 1, S.steps.length)} من ${S.steps.length}` : ''}</h3><div class="ag-note" style="margin:0 0 6px">الهدف: ${E(S.goal)}</div>${!running && (p === 'done' || p === 'stopped') ? `<div class="ag-note" style="margin:0 0 8px">${p === 'done' ? 'تم في' : 'توقفت بعد'} ${Math.max(1, Math.round(S.usedMs / 1000))} ثانية · ${S.llm} طلب للنموذج · ${S.doneCount || 0} من ${S.realCount || 0} خطوة اتكملت${p === 'stopped' && S.steps.some(s => s.status === 'failed') ? ' · خطوة فشلت، تقدر تعيدها أو تتخطاها' : ''}</div>` : ''}${stepsHTML(true)}
       ${S.error ? `<div class="ag-warn">${E(S.error)}</div>` : ''}
       ${!running && S.steps.some(s => s.status === 'failed') ? `<div class="ag-warn"><b>خطوات لم تكتمل:</b><br>${S.steps.map((s, i) => s.status === 'failed' ? `• الخطوة ${i + 1}: ${E(s.title)} — ${E(s.error || 'فشلت')}` : '').filter(Boolean).join('<br>')}<br>${done ? 'التقرير اتعمل من اللي اتوفر، والخطوات دي مذكورة فيه كغير مكتملة.' : 'المهمة توقفت قبل التقرير.'}</div>` : ''}
       <div class="ag-row">${running ? '<button class="ag-btn dng" data-a="stop">⏹ إيقاف</button>' : ''}${p === 'stopped' && !running && !S.steps.some(s => s.status === 'failed') ? '<button class="ag-btn pri" data-a="resume">متابعة</button>' : ''}${!running ? '<button class="ag-btn" data-a="new">مهمة جديدة</button>' : ''}</div></div>`;
@@ -144,9 +147,11 @@
     // «تم بنجاح» كانت بتطلع حتى لو ولا خطوة حقيقية اتنفذت (خطوة التقرير بس اللي بتخلص).
     // المهمة متبقاش «مكتملة» غير لما خطوة واحدة على الأقل غير التقرير تكون اتكملت.
     const _real = S.steps.filter(s => s.tool !== 'report');
-    S.doneCount = _real.filter(s => s.status === 'completed').length;
-    S.realCount = _real.length;
-    S.phase = (last.status === 'completed' || last.status === 'skipped') ? (S.doneCount ? 'done' : 'stopped') : 'stopped';
+    // العداد كان بيعدي خطوة التقرير فبيقول «1 من 1» وفيه خطوتين معروضين. بقى بيعد الخطوات
+    // المعروضة كلها، وقرار «خلصت ولا لأ» لسه بيعتمد على خطوة حقيقية غير التقرير.
+    S.doneCount = S.steps.filter(s => s.status === 'completed').length;
+    S.realCount = S.steps.length;
+    S.phase = (last.status === 'completed' || last.status === 'skipped') ? (_real.some(s => s.status === 'completed') ? 'done' : 'stopped') : 'stopped';
     record(); render();
   }
   function record() {
