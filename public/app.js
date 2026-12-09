@@ -189,6 +189,9 @@ window.__katexReady = () => { try { if ($('#send').classList.contains('stop')) r
 function arNum(n) { try { return Number(n || 0).toLocaleString('ar-EG'); } catch (e) { return String(n); } }
 // الموديل بيعصى التعليمات وبيسيب اعتذار فوق ٦ لينكات. فالفقاعة نفسها بتتعرض من المصادر لو ده حصل.
 const APOLOGY = /(عذرا|عذرًا|لا توجد لدي|لا أملك معلومات|لا أملك أي معلومات|لا يمكنني|لا أستطيع الوصول|مفيش معلومات|مش قادر|لا أستطيع تقديم)/;
+function wantsSourcesAsk(t) {
+  return /(مصادر|مصدر|مراجع|روابط|لينكات|لينك|منين جبت|من أين جبت|جبت منين|citation|sources?|links?)/i.test(String(t || ''));
+}
 function fixApology(text, sources) {
   const t = String(text == null ? '' : text);
   const list = (sources || []).slice(0, 6);
@@ -283,6 +286,9 @@ function bubbleHTML(m) {
   // الرد بيقابل اللينك رقم n. قبل كده كان في لوحة تانية بتترقّم لوحدها والرد مش مستشهد بيها،
   // فالمستخدم كان يشوف «[1]» و«[2]» في الرد من غير لينكات، أو عدد مش مطابق.
   if (m.sources?.length) h += `<p class="hint">المصادر (${m.sources.length})</p><div class="sources">` + m.sources.map((s, i) => `<a class="src" target="_blank" rel="noopener" href="${esc(s.url)}">[${i + 1}] ${esc(s.title)}</a>`).join('') + '</div>';
+  // اللي بيسأل «وقولي المصادر» ومالقاش مصادر لازم يشوف بلوك فاضي بيقول كده: السكوت مشفر
+  // بين «البحث اشتغل ومالقاش» و«البحث ماشتغلش خالص».
+  else if (m.wantsSources) h += '<p class="hint">مفيش مصادر موثوقة للسؤال ده.</p>';
   // No "I searched and found nothing" line: a normal answer is just an answer. Sources, when a
   // search really ran and found something, still show under the reply.
   return h;
@@ -492,7 +498,7 @@ async function send(opts) {
       if (editImg && good) { imageData = good; fileName = 'نسخة معدّلة'; const c2 = $('#filechip'); if (c2) { c2.hidden = false; c2.innerHTML = 'نسخة معدّلة <button type="button">✕</button>'; c2.querySelector('button').onclick = () => { imageData = ''; c2.hidden = true; }; } }
       imgOn = false; if ($('#img')) $('#img').classList.remove('on'); // back to normal chat after one image
     } else {
-      const m = { id: uid(), role: 'assistant', content: '', sources: [], ts: Date.now(), answers: userMsg.id }; let started = false;
+      const m = { id: uid(), role: 'assistant', content: '', sources: [], wantsSources: (!!webOn || wantsSourcesAsk(userMsg.content)), ts: Date.now(), answers: userMsg.id }; let started = false;
       // Only this message's own attachment is sent, and only once: an older image can never leak
       // into a newer question.
       // الشات لازم يبقى عارف مشاريع المستخدم: بنبعت ملخّص صغير (اسم + حالة) مع كل سؤال.
@@ -527,7 +533,7 @@ async function send(opts) {
       if (/^application\/json/.test(res.headers.get('content-type') || '')) {
         const r = await res.json();
         const answered = () => cur.msgs.some(x => x && x.answers === userMsg.id);
-        if (cur.req === reqId && !answered()) { const at = cur.msgs.indexOf(userMsg); cur.msgs.splice(at + 1, 0, { id: uid(), role: 'assistant', content: fixApology(r.reply || userFacing(r.error) || 'حصل خطأ، جرب تاني.', r.sources), sources: r.sources, checked: r.sourcesAll || [], searched: !!webOn, ts: Date.now(), answers: userMsg.id }); }
+        if (cur.req === reqId && !answered()) { const at = cur.msgs.indexOf(userMsg); cur.msgs.splice(at + 1, 0, { id: uid(), role: 'assistant', content: fixApology(r.reply || userFacing(r.error) || 'حصل خطأ، جرب تاني.', r.sources), sources: r.sources, checked: r.sourcesAll || [], searched: !!webOn, wantsSources: (!!webOn || wantsSourcesAsk(userMsg.content)), ts: Date.now(), answers: userMsg.id }); }
       } else {
         const rd = res.body.getReader(), dec = new TextDecoder(); let buf = '', err = '';
         // A reply for an older request must never touch this conversation any more.
@@ -592,7 +598,23 @@ $('#f').onsubmit = e => { e.preventDefault(); if (busy) { if (Date.now() - sendA
 $('#new').onclick = newChat;
 const toggle = (id, get, set) => { $(id).onclick = () => { set(!get()); $(id).classList.toggle('on', get()); }; };
 if (webOn && $('#web')) $('#web').classList.add('on');
-toggle('#web', () => webOn, v => { webOn = v; try { localStorage.setItem('webOn', v ? '1' : '0'); } catch (e) {} });
+// الزرار بيغيّر الحالة ويقفل قايمة «+» في نفس اللحظة، فالمستخدم مايشوفش أثر ويفتكر إنه ماعملش حاجة.
+// شريحة صغيرة بتفضل ظاهرة طول ما البحث مفتوح، وبتقول «مقفول» لحظة ما يتقفل.
+(function () {
+  const pill = document.createElement('div');
+  pill.id = 'webState';
+  pill.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);bottom:92px;z-index:60;background:rgba(28,26,44,.95);color:#fff;font:12px system-ui,sans-serif;padding:7px 14px;border-radius:999px;border:1px solid rgba(156,134,255,.55);box-shadow:0 6px 18px rgba(0,0,0,.35);pointer-events:none;opacity:0;transition:opacity .18s';
+  document.body.appendChild(pill);
+  let hideT = 0;
+  window.__webPill = function (on) {
+    clearTimeout(hideT);
+    pill.textContent = on ? '🔎 البحث على الإنترنت: مفتوح' : 'البحث على الإنترنت: مقفول';
+    pill.style.opacity = '1';
+    if (!on) hideT = setTimeout(function () { pill.style.opacity = '0'; }, 2200);
+  };
+})();
+toggle('#web', () => webOn, v => { webOn = v; try { localStorage.setItem('webOn', v ? '1' : '0'); } catch (e) {} try { window.__webPill(v); } catch (e) {} });
+try { if (webOn) window.__webPill(true); } catch (e) {}
 // الزرار معناه «مسموح تبحث»، والسيرفر هو اللي بيقرر يبحث فعلاً. بنعرّفه كسويتش للقارئ الآلي
 // وبنوضّح لما يتقفل، عشان مايبقاش زرار غامض.
 (function () {
