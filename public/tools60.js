@@ -54,7 +54,7 @@
       if (tokens.length && endsVal(tokens[tokens.length - 1]) && startsVal(x)) tokens.push('*');
       tokens.push(x);
     }
-    const prec = { '+': 1, '-': 1, '*': 2, '/': 2, '^': 3, '**': 3, 'u-': 4 };
+    const prec = { '+': 1, '-': 1, '*': 2, '/': 2, '^': 3, '**': 3, 'u-': 2.5 };
     const fn1 = { sin: degTrig(Math.sin), cos: degTrig(Math.cos), tan: degTrig(Math.tan), asin: invTrig(Math.asin), acos: invTrig(Math.acos), atan: invTrig(Math.atan), sqrt: Math.sqrt, cbrt: Math.cbrt, exp: Math.exp, log: Math.log10, ln: Math.log, abs: Math.abs, round: Math.round, floor: Math.floor, ceil: Math.ceil, fact: factFn };
     const out = [], ops = [];
     let prevTok = null;
