@@ -102,6 +102,13 @@
       }
       target.pending = false;
       busyModes.delete(mode);
+      // لو طلب الاقتراحات نفسه فشل، رسالة الخطأ مش اقتراح: الكارت بيتشال بدل ما يبان كأنه اقتراح.
+      if (mode === 'suggest' && target.failed) {
+        const row = document.querySelector('#msgs .row[data-i="' + at + '"]');
+        if (row) row.remove();
+        else target.hide = true;
+        return;
+      }
       if (mode === 'suggest') parseSuggestions(target);
       if (mode === 'tasks') parseTasks(target);
       if (mode === 'memory') parseMemory(target);
