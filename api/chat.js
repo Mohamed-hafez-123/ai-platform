@@ -82,6 +82,15 @@ function guardLatest(text, hits) {
   });
   return changed ? out.join('\n') : t;
 }
+// سطر تعليمات اتكتب للموديل وظهر في الرد: «مش لاقي حاجة حديثة أوثِق فيها، جرّب تسأل بطريقة تانية»
+// كان تعليمة حرفية زمان، ولحد دلوقتي الموديل بيرميها جوّه الإجابة. أي سطر زي ده بيتشال،
+// طالما الرد فيه كلام تاني — الرد مش بيتساب فاضي.
+const META_LINE = /(?:^|\n)[^\n]*(?:مش\s+لاقي\s+حاجة\s+حديثة|جرّب\s+تسأل\s+بطريقة\s+تانية|قول\s+بالحرف|ممنوع\s+تمامًا)[^\n]*(?=\n|$)/g;
+function stripMeta(text) {
+  const t = String(text || '');
+  const out = t.replace(META_LINE, '\n').replace(/\n{3,}/g, '\n\n').trim();
+  return out || t;
+}
 // صفحة توضيح، أو صفحة عنوانها مش حامل الاسم التقني نفسه، مش مصدر لسؤال عنه: «Node.js» لازم يسيب
 // صفحة Node.js ويسيب «Node (disambiguation)» و«Lymph node» برّه.
 function preferTech(q, docs) {
@@ -536,6 +545,8 @@ export default async function handler(req, res) {
   let safe = markTruncated(pruneWeakCites(cleanAnswer(stripCites(String(reply), maxCite)), sources));
   // رقم قديم متزيّن باستشهاد = المصدر اللي جنبه بيقول عكسه. بيتشال قبل أي حاجة تانية.
   safe = guardLatest(safe, hits);
+  // تعليمة مكتوبة للموديل مالهاش لازمة في وشّ الشخص.
+  safe = stripMeta(safe);
   // بحث اشتغل ورجع صفر: نفس السطر الثابت ومن غير أي كلام عن مصادر.
   if (searched && !sources.length) {
     const paras = stripClaims(safe).split(/\n{2,}/);
