@@ -540,9 +540,11 @@
         const pills = wrap.querySelectorAll('.allrows > *').length;
         const grps = wrap.querySelectorAll('.domh').length;
         const total = pills;
-        if (allMode === 'fav') cnt.textContent = pills ? ar(pills) + ' أداة استخدمتها' : '';
-        else if (f) cnt.textContent = pills ? ar(pills) + ' من ' + ar(total) + ' أداة' : '';
-        else cnt.textContent = ar(pills) + ' أداة في ' + ar(grps) + ' أقسام';
+        // العدّاد بيعد كروت، مش أدوات: من الـ٤٩ كارت ١٢ بيفتحوا شاشة أو قسم مش أداة، فكلمة «أداة»
+        // كانت بتوعد بأكتر من اللي على الشاشة. الرقم زي ما هو، والكلمة بقت «كارت».
+        if (allMode === 'fav') cnt.textContent = pills ? ar(pills) + ' كارت استخدمته' : '';
+        else if (f) cnt.textContent = pills ? ar(pills) + ' من ' + ar(total) + ' كارت' : '';
+        else cnt.textContent = ar(pills) + ' كارت في ' + ar(grps) + ' أقسام';
       }
       if (window.fillIcons) fillIcons();
     }
