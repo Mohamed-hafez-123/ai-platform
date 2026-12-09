@@ -9,6 +9,45 @@
 <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css?v=20261208c">
 <link rel="stylesheet" href="theme.css?v=20261209n1">
+<script>
+// screens.js (43 كيلو) مبقاش بيتحمّل مع أول رسم: بيتحمّل أول ما حد يفتح شاشة.
+// الدوال اللي بيفتح بيها الشاشات موجودة هنا كبدائل مؤقتة: بتستنى الملف وبعدين بتنادي الأصلية.
+window.SCREENS_SRC = "screens.js?v=20261209v1";
+window.__pendingViews = [];
+window.loadScreens = function () {
+  if (window.__screensScript) return window.__screensScript;
+  window.__screensScript = new Promise(function (res) {
+    var s = document.createElement("script");
+    s.src = window.SCREENS_SRC;
+    s.onload = function () {
+      try {
+        (window.__pendingViews || []).forEach(function (v) {
+          if (window.registerView) window.registerView(v[0], v[1]);
+        });
+      } catch (e) {}
+      window.__pendingViews = [];
+      window.__screensLoaded = 1;
+      res(true);
+    };
+    s.onerror = function () { window.__screensScript = null; res(false); };
+    document.head.appendChild(s);
+  });
+  return window.__screensScript;
+};
+(function () {
+  ["showView", "openAllFeatures", "openBoard", "openProject", "openProjSection", "projShowSection", "projBrief", "openCodeEditor", "openZoom", "toast"].forEach(function (n) {
+    var stub = function () {
+      var args = arguments;
+      return window.loadScreens().then(function () {
+        var f = window[n];
+        if (typeof f === "function" && f !== stub) return f.apply(null, args);
+      });
+    };
+    window[n] = stub;
+  });
+  window.registerView = function (k, el) { (window.__pendingViews = window.__pendingViews || []).push([k, el]); };
+})();
+</script>
 <link rel="stylesheet" href="feat.css?v=20261208z">
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin>
@@ -178,7 +217,6 @@ window.loadEditor = function () {
 <script src="fileui.js?v=20261209k"></script>
 <script src="rangeui.js?v=20261208a"></script>
 <script src="zip.js?v=20261208a"></script>
-<script src="screens.js?v=20261209s3"></script>
 <script src="vendor/qrcode.js"></script>
 <script src="tools.js?v=20261209t1"></script>
 <script src="tools60.js?v=20261209h"></script>
