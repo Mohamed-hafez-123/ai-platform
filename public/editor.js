@@ -578,7 +578,7 @@
     const save = typeof opts.onSave === 'function' ? opts.onSave : null;
     let tabs = [];
     let active = 0;
-    var EMPTY_TXT = { ready: 'لسه ماتشغلش — دوس شغّل عشان تشوف حالة التشغيل هنا.', errors: 'مفيش أخطاء.', terminal: 'مفيش ناتج لسه.', debug: 'معلومات التشغيل بتظهر هنا بعد أول Run.' };
+    var EMPTY_TXT = { ready: 'لسه ماتشغلش — دوس شغّل عشان تشوف حالة التشغيل هنا.', errors: 'مفيش أخطاء.', terminal: 'مفيش ناتج لسه.', debug: 'معلومات التشغيل بتظهر هنا بعد أول تشغيل.' };
     var ENGINE = { py: 'Pyodide (بايثون في المتصفح)', js: 'محرك JavaScript في المتصفح', ts: 'Babel ثم المتصفح', sql: 'SQLite في المتصفح (sql.js)', html: 'معاينة المتصفح', css: 'معاينة المتصفح', php: 'تجميع عن بعد', c: 'تجميع عن بعد', cpp: 'تجميع عن بعد', java: 'تجميع عن بعد', cs: 'تجميع عن بعد' };
     const escH = function (t) { return String(t == null ? '' : t).replace(/[&<>"']/g, function (c) { return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]; }); };
 
@@ -594,7 +594,7 @@
       '<span class="ed-savestate" id="edSaveState"></span>' +
       '<span class="ed-idx" id="edIdx" hidden></span>' +
       '<button type="button" class="ed-save" data-a="save"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4.8h11.2L20 8.6V19.2H5z"/><path d="M9 4.8v4.6h6V4.8"/><path d="M9 19.2v-5.6h6v5.6"/></svg>حفظ</button>' +
-      '<button type="button" class="ed-runbtn" data-a="run"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5l11 7-11 7z" fill="currentColor" stroke="none"/></svg>Run</button>' +
+      '<button type="button" class="ed-runbtn" data-a="run"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5l11 7-11 7z" fill="currentColor" stroke="none"/></svg>شغّل</button>' +
       '<button type="button" class="ed-ic" data-a="more" aria-label="المزيد">⋯</button>' +
       '<button type="button" class="ed-ic ed-mob" data-a="console" aria-label="النتيجة"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4.5" width="18" height="15" rx="2.5"/><path d="M7 10l2.5 2.5L7 15"/><path d="M12.5 15h4"/></svg></button>' +
       '</div>' +
@@ -1645,7 +1645,7 @@ function stepInstrument(src, targetLine) {
       const anyRun = out.children.length > 0;
       el.hidden = !anyRun || okNote; // سطر النجاح في المرجع واحد بس: نوت أخضر من غير شريط حالة فوقه
       el.className = 'ed-status' + (errs ? ' bad' : okNote ? ' ok' : '');
-      el.textContent = errs ? '\u2716 الكود وقف بخطأ — التفاصيل في تبويب Errors' : okNote ? '\u2713 الكود اشتغل تمام' : '\u25B6 Running…';
+      el.textContent = errs ? '\u2716 الكود وقف بخطأ — التفاصيل في تبويب الأخطاء' : okNote ? '\u2713 الكود اشتغل تمام' : '\u25B6 بيشتغل…';
     }
     function updateEmpty() {
       const emp = $('#edEmpty');
