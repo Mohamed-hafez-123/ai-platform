@@ -71,10 +71,18 @@
         }
         // أي سطر فيه أرقام وكود عملة لاتيني لازم يتعزل LTR، وإلا العربي بيقلب ترتيبه (USD = 13,493.98 EGP 250).
         const ltr = function (s) { return '<span dir="ltr" style="display:inline-block;unicode-bidi:isolate;font-variant-numeric:tabular-nums">' + esc(s) + '</span>'; };
+        // وقت آخر تحديث كان بيطلع إنجليزي بتوقيت UTC. بيتحوّل لعربي بتوقيت القاهرة، ولو المتصفح مش عارف يتعامل معاه بيرجع زي ما هو.
+        const whenAr = function (v) {
+          const d = new Date(v);
+          if (!v || isNaN(d.getTime())) return String(v || '');
+          try {
+            return new Intl.DateTimeFormat('ar-EG', { timeZone: 'Africa/Cairo', hour: '2-digit', minute: '2-digit', hour12: true }).format(d);
+          } catch (e) { return String(v || ''); }
+        };
         const o = $('#cuOut');
         if (o) o.innerHTML = '<span dir="ltr" style="display:inline-block;unicode-bidi:isolate;font-size:17px;font-weight:600;font-variant-numeric:tabular-nums">' + esc(fmt(a) + ' ' + f + ' = ' + fmt(a * rate) + ' ' + t) + '</span>';
         const rt = $('#cuRate');
-        if (rt) rt.innerHTML = ltr('1 ' + f + ' = ' + fmt(rate) + ' ' + t) + ' · ' + esc(how) + (updated && how === 'سعر السيرفر' ? ' · آخر تحديث ' + ltr(updated) : '');
+        if (rt) rt.innerHTML = ltr('1 ' + f + ' = ' + fmt(rate) + ' ' + t) + ' · ' + esc(how) + (updated && how === 'سعر السيرفر' ? ' · آخر تحديث ' + esc(whenAr(updated)) : '');
         const box = $('#cuTable');
         if (box) {
           const base = rates || {};
