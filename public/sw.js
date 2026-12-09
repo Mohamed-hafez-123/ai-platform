@@ -1,6 +1,6 @@
 // Minimal service worker: makes the site installable (standalone window, real icon).
 // Network-first for the app shell so a new build always wins; cache is only a fallback.
-const CACHE = 'mansati-20261209v89';
+const CACHE = 'mansati-20261209v90';
 const ASSETS = ['/1-icon-192.png', '/2-icon-512.png', '/5-favicon-32.png', '/manifest.webmanifest'];
 
 self.addEventListener('install', e => {

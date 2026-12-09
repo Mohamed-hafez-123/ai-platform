@@ -477,5 +477,79 @@
 
   // ---- 12) مولّد كلمة سر ---------------------------------------------------------------------
 
+  // ---- 13) محوّل الوحدات ----------------------------------------------------------------------
+  // جدول الوحدات كان موجود في الملف من غير شاشة بتستعمله. الحرارة مش ضرب في معامل (نقطة البداية
+  // مختلفة)، فبتتحول للكلڤن في النص وبعدين للوحدة التانية.
+  const T_IN = { 'سيلزيوس': function (x) { return x + 273.15; }, 'فهرنهايت': function (x) { return (x - 32) * 5 / 9 + 273.15; }, 'كلڤن': function (x) { return x; } };
+  const T_OUT = { 'سيلزيوس': function (k) { return k - 273.15; }, 'فهرنهايت': function (k) { return (k - 273.15) * 9 / 5 + 32; }, 'كلڤن': function (k) { return k; } };
+  function unFill(selEl, names, keep) {
+    if (!selEl) return;
+    selEl.innerHTML = '';
+    names.forEach(function (n) {
+      const o = document.createElement('option');
+      o.value = n; o.textContent = n;
+      selEl.appendChild(o);
+    });
+    if (keep && names.indexOf(keep) >= 0) selEl.value = keep;
+  }
+  function unCalc() {
+    const cat = val('#unCat');
+    const from = val('#unFrom'), to = val('#unTo');
+    const v = num(val('#unVal'));
+    const out = $('#unOut');
+    if (!out) return;
+    if (v === null) { out.hidden = true; say('#unMsg', 'اكتب رقم الأول.'); return; }
+    const set = UNITS[cat] || {};
+    let res;
+    if (cat === 'حرارة') {
+      if (!T_IN[from] || !T_OUT[to]) { say('#unMsg', 'اختار الوحدتين.'); return; }
+      res = T_OUT[to](T_IN[from](v));
+    } else {
+      if (!set[from] || !set[to]) { say('#unMsg', 'اختار الوحدتين.'); return; }
+      res = v * set[from] / set[to];
+    }
+    out.hidden = false;
+    out.innerHTML = '<div><b>' + fmt(v) + ' ' + esc(from) + ' = ' + fmt(res, 6) + ' ' + esc(to) + '</b></div>' +
+      '<div class="hint">' + esc(cat) + ' · 1 ' + esc(from) + ' = ' + fmt((cat === 'حرارة' ? null : set[from] / set[to]), 6) + (cat === 'حرارة' ? '' : ' ' + esc(to)) + '</div>';
+    say('#unMsg', '');
+  }
+  reg('units', 'محوّل الوحدات', '📐', {
+    body: function () {
+      const cats = Object.keys(UNITS);
+      return '<div class="pbox"><b>النوع</b><select id="unCat">' + cats.map(function (c) { return '<option>' + esc(c) + '</option>'; }).join('') + '</select></div>' +
+        '<div class="pbox"><b>من وإلى</b><div class="filerow" style="align-items:center"><input id="unVal" inputmode="decimal" placeholder="1"><select id="unFrom"></select><button type="button" id="unSwap" class="ghost">⇄</button><select id="unTo"></select></div></div>' +
+        '<div class="facts" id="unOut" hidden></div><div id="unMsg" class="hint"></div>' +
+        '<div class="hint">التحويل بمعاملات ثابتة. الحرارة بتتحوّل عن طريق الكلفن.</div>';
+    },
+    bind: function () {
+      const cat = $('#unCat');
+      if (!cat) return;
+      const refill = function () {
+        const names = Object.keys(UNITS[val('#unCat')] || {});
+        const f0 = val('#unFrom'), t0 = val('#unTo');
+        unFill($('#unFrom'), names, f0 || names[0]);
+        unFill($('#unTo'), names, t0 && names.indexOf(t0) >= 0 ? t0 : (names[1] || names[0]));
+        unCalc();
+      };
+      cat.onchange = refill;
+      ['#unFrom', '#unTo', '#unVal'].forEach(function (s) {
+        const e = $(s);
+        if (!e) return;
+        e.addEventListener('input', unCalc);
+        e.addEventListener('change', unCalc);
+      });
+      const sw = $('#unSwap');
+      if (sw) sw.onclick = function () {
+        const a = $('#unFrom'), b = $('#unTo');
+        const t = a.value; a.value = b.value; b.value = t;
+        unCalc();
+      };
+      refill();
+      const v0 = $('#unVal');
+      if (v0 && !v0.value) v0.value = '1';
+      unCalc();
+    },
+  });
+
   window.__tools60 = ['calc', 'units', 'pct', 'loan', 'vat', 'age', 'wc', 'case', 'clean', 'b64', 'diff', 'pass'];
 })();
