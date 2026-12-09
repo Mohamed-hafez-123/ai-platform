@@ -1691,8 +1691,12 @@ function stepInstrument(src, targetLine) {
       const anyRun = out.children.length > 0;
       // سطر «▶ بيشتغل…» كان بيفضل موجود بعد ما الناتج يوصل، لأن الشرط كان بيعتمد على نوت
       // نجاح بس. أي سطر ناتج معناها التشغيل خلص، حتى لو مفيهاش ✓.
-      const anyOut = !!out.querySelector('.out');
-      const done = okNote || anyOut;
+      // سطر البداية نفسه («▶ prog.php · PHP ...») بيطلع في .out، فلو حسبناه «خلصنا» الزرار
+      // بيتفك فورًا مع أول سطر. الناتج الحقيقي هو أي سطر مابيبدأش بـ▶.
+      const outs = Array.prototype.slice.call(out.querySelectorAll('.out'));
+      const realOut = outs.some(function (d) { return !/^▶/.test(String(d.textContent || '').trim()); });
+      const anyOut = outs.length > 0;
+      const done = okNote || realOut;
       el.hidden = !anyRun || done; // سطر النجاح في المرجع واحد بس: نوت أخضر من غير شريط حالة فوقه
       el.className = 'ed-status' + (errs ? ' bad' : done ? ' ok' : '');
       el.textContent = errs ? '\u2716 الكود وقف بخطأ — التفاصيل في تبويب الأخطاء' : done ? '\u2713 الكود اشتغل تمام' : '\u25B6 بيشتغل…';
