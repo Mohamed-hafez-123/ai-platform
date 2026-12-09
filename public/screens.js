@@ -353,7 +353,7 @@
       ]],
     ['البرمجة', 'code', 'indigo', [
       ['تشغيل الأكواد', 'playground', 'code'], ['مختبر API', 'apitest', 'web'], ['مستعرض Git', 'gitviz', 'folder'], ['معاينة المواقع', 'webpreview', 'web'],
-      ['استوديو الجداول', 'sheet', 'grid'], ['مختبر SQL', 'sqlplay', 'chart'],
+      ['مختبر SQL', 'sqlplay', 'chart'],
       ]],
     ['الدراسة والتعليم', 'note', 'violet', [
       ['حل المسائل', 'mathsolve', 'chart'], ['المعادلات', 'eqedit', 'code'], ['صانع اختبارات', 'quizmaker', 'clipboard'],
