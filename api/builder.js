@@ -691,6 +691,23 @@ export default async function handler(req, res) {
     return res.json({ ok: true, restored: id });
   }
 
+  // إعادة تسمية مشروع: الاسم بس، مفيش أي لمس للملفات ولا للمهام. الحذف النهائي مش موجود بالتصميم.
+  if (action === 'renameProject') {
+    const id = String(body.id || '');
+    if (!/^[0-9a-f-]{36}$/i.test(id)) return res.status(400).json({ ok: false, error: 'معرّف المشروع غلط' });
+    const name = String(body.name || '').trim().replace(/\s+/g, ' ');
+    if (name.length < 2) return res.status(400).json({ ok: false, error: 'الاسم قصير أوي' });
+    if (name.length > 80) return res.status(400).json({ ok: false, error: 'الاسم طويل أوي — ٨٠ حرف بحد أقصى' });
+    const r0 = await rest('builder_projects?id=eq.' + id + '&select=id,status');
+    const rows0 = await r0.json().catch(() => null);
+    if (!r0.ok || !Array.isArray(rows0)) return res.status(502).json({ ok: false, error: 'مش قادر أوصل للمشروع دلوقتي' });
+    if (!rows0.length) return res.status(404).json({ ok: false, error: 'المشروع مش موجود' });
+    if (String(rows0[0].status) === 'library') return res.status(400).json({ ok: false, error: 'مكتبة الأكواد مش بتتسمّى من هنا' });
+    const p1 = await rest('builder_projects?id=eq.' + id, { method: 'PATCH', headers: { Prefer: 'return=minimal' }, body: JSON.stringify({ name: name, updated_at: new Date().toISOString() }) });
+    if (!p1.ok) return res.status(502).json({ ok: false, error: 'مش قادر أغيّر الاسم دلوقتي' });
+    return res.json({ ok: true, id: id, name: name });
+  }
+
   // مكتبة الأكواد: بتتحفظ على حساب المستخدم، مش على الجهاز. التخزين في مشروع مخفي حالته
   // 'library' (ملف .builder/snippets.json) فبياخد نفس عزل RLS بتاع المشاريع، ومش بيظهر في «مشاريعي».
   const SNIPS_PATH = '.builder/snippets.json';

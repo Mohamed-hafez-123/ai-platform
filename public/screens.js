@@ -5,6 +5,22 @@
   const mk = (html) => { const d = document.createElement('div'); d.innerHTML = html.trim(); return d.firstChild; };
   // «›» كانت بتطلع مربع فاضي على الجهاز، فبقت سهم SVG من نفس ستايل أيقونات التطبيق.
   const back = '<button type="button" class="icon vback" aria-label="رجوع"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>';
+  // مجموعة أيقونات SVG صغيرة للشاشات دي: الإيموجي الملوّن كان بيطلع مربع فاضي على أجهزة كتير.
+  const IC = {
+    grid: '<rect x="3.5" y="3.5" width="7" height="7" rx="1.6"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.6"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.6"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.6"/>',
+    sparkle: '<path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/>',
+    folder: '<path d="M3 7.5A2.5 2.5 0 0 1 5.5 5h3.2c.6 0 1.2.2 1.6.6L12 7h6.5A2.5 2.5 0 0 1 21 9.5v7A2.5 2.5 0 0 1 18.5 19h-13A2.5 2.5 0 0 1 3 16.5z"/>',
+    code: '<path d="M9 7 4.5 12 9 17"/><path d="M15 7l4.5 5-4.5 5"/>',
+    trash: '<path d="M4 7h16"/><path d="M9 7V5.5A1.5 1.5 0 0 1 10.5 4h3A1.5 1.5 0 0 1 15 5.5V7"/><path d="M6.5 7l.8 12a1.6 1.6 0 0 0 1.6 1.5h6.2a1.6 1.6 0 0 0 1.6-1.5L17.5 7"/>',
+    chart: '<path d="M4 19V5"/><path d="M4 19h16"/><path d="M8 16v-4"/><path d="M12 16V8"/><path d="M16 16v-6"/>',
+    gear: '<circle cx="12" cy="12" r="3.2"/><path d="M12 2.6v2.3M12 19.1v2.3M4.3 7.6l2 1.2M17.7 15.2l2 1.2M4.3 16.4l2-1.2M17.7 8.8l2-1.2"/>',
+    pulse: '<path d="M3 12h4l2.5-6 3.5 12 2.5-6H21"/>',
+    shield: '<path d="M12 3l7 3v5.5c0 4-3 7.4-7 9.5-4-2.1-7-5.5-7-9.5V6z"/>',
+    agent: '<rect x="4" y="7.5" width="16" height="11.5" rx="3"/><circle cx="9" cy="13.2" r="1.3"/><circle cx="15" cy="13.2" r="1.3"/><path d="M12 3v4.5"/>',
+    target: '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/>',
+    file: '<path d="M7 3.5h6.5L19 9v11.5H7z"/><path d="M13 3.5V9h6"/>'
+  };
+  const ico = function (k) { return '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="vertical-align:-3px;margin:0 3px">' + (IC[k] || '') + '</svg>'; };
 
   // رسالة قصيرة فوق الشاشة. مكانين في الملف بينادوا على toast من غير ما تكون موجودة،
   // فكانوا بيرموا خطأ صامت والكارت يبان كأنه ميت (زي «فاحص المواقع» من غير مشروع).
@@ -47,25 +63,25 @@
     '<button type="button" data-s="artistic oil painting, expressive brush strokes"><span style="background:linear-gradient(135deg,#f6a23a,#c0392b)">🎨</span>فني</button>' +
     '<button type="button" data-s="cartoon style, bold outlines, colorful"><span style="background:linear-gradient(135deg,#3fd0a0,#2f9bff)">🧸</span>كرتوني</button>' +
     '<button type="button" data-s="photorealistic, ultra detailed, natural light"><span style="background:linear-gradient(135deg,#4f7bff,#38d6ff)">📷</span>واقعي</button></div>' +
-    '<button type="button" id="igen" class="genbtn">✨ إنشاء الصورة</button><div id="imsg" class="hint"></div>' +
+    '<button type="button" id="igen" class="genbtn">' + ico('sparkle') + ' إنشاء الصورة</button><div id="imsg" class="hint"></div>' +
     '<div id="ires" class="ires" hidden><img id="iout" alt="الصورة المولّدة"><div class="iact"><button type="button" id="isave">⬇ تحميل</button><button type="button" id="ishare">⤴ مشاركة</button><button type="button" id="izoom">⛶</button></div></div>' +
     '</div></section>');
   const lib = mk('<section id="libScr" class="view" hidden><div class="vhead">' + back + '<b>المكتبة</b><span></span></div><div class="vbody"><p class="hint">كل الصور التي أنشأتها في المحادثات.</p><div id="gal" class="gal"></div></div></section>');
   // Project Builder: one screen, built from the same pieces as the rest of the app (vhead, pbox,
   // genbtn, hint, facts) so it looks like the same product, not a second one.
-  const proj = mk('<section id="projScr" class="view" hidden><div class="vhead">' + back + '<b>مشاريعي</b><span class="vic">🧩</span></div><div class="vbody">' +
+  const proj = mk('<section id="projScr" class="view" hidden><div class="vhead">' + back + '<b>مشاريعي</b><span class="vic">' + ico('grid') + '</span></div><div class="vbody">' +
     '<div class="pseg" id="pseg">' +
     '<button type="button" data-psec="list" class="on">المشاريع</button>' +
     '<button type="button" data-psec="tasks">لوحة المهام</button>' +
     '<button type="button" data-psec="act">مركز النشاط</button></div>' +
     '<div id="psecList">' +
     '<div class="pbox"><b>فكرة المشروع</b><textarea id="pidea" rows="3" placeholder="مثال: موقع صغير لبيع الكتب المستعملة، المستخدم يضيف كتاب للسلة ويشتري"></textarea></div>' +
-    '<button type="button" id="pcreate" class="genbtn">✨ إنشاء المشروع</button><div id="pmsg" class="hint"></div>' +
+    '<button type="button" id="pcreate" class="genbtn">' + ico('sparkle') + ' إنشاء المشروع</button><div id="pmsg" class="hint"></div>' +
     '<div class="pbox" id="pclar" hidden><b>أسئلة سريعة قبل البناء</b><div id="pclarQ" class="facts"></div><div id="pclarNote" class="hint"></div>' +
     '<div class="filerow"><button type="button" id="pclarmake" class="genbtn">كمّل الإنشاء</button><button type="button" id="pclarskip" class="ghost">تخطي الأسئلة</button></div></div>' +
     '<div class="sty-h">مشاريعك</div><div id="plist" class="facts"><div>مفيش مشاريع لسه.</div></div>' +
     // الأرشيف: المشروع المؤرشف بيختفي من «مشاريعك» وملفاته بتفضل، وده مكان الرجوع.
-    '<div class="sty-h">🗄 الأرشيف</div><div id="plistArch" class="facts"><div class="hint">مفيش مشاريع مؤرشفة.</div></div>' +
+    '<div class="sty-h">' + ico('folder') + ' الأرشيف</div><div id="plistArch" class="facts"><div class="hint">مفيش مشاريع مؤرشفة.</div></div>' +
     '</div>' +
     '<div id="psecTasks" hidden><div class="hint" id="pstMsg"></div><div id="pstBox"></div></div>' +
     '<div id="psecAct" hidden><div class="hint" id="psaMsg"></div><div id="psaBox"></div></div>' +
@@ -73,42 +89,45 @@
   const projDet = mk('<section id="projDetScr" class="view" hidden><div class="vhead">' + back + '<b id="pdt">مشروع</b><span></span></div><div class="vbody">' +
     '<div class="hint" id="pdstat"></div>' +
     '<div class="sty-h">وضع المشروع</div>' +
-    '<div class="filerow"><button type="button" id="pdguided" class="ghost">🧭 موجّه</button><button type="button" id="pdstand" class="ghost">🧱 مستقل</button></div>' +
+    '<div class="filerow"><button type="button" id="pdguided" class="ghost"> موجّه</button><button type="button" id="pdstand" class="ghost"> مستقل</button></div>' +
     '<div id="pdmodeMsg" class="hint"></div>' +
     '<div class="sty-h">الملاحظات</div>' +
     '<div class="pbox"><textarea id="pdnote" rows="2" placeholder="ملاحظة على المشروع..."></textarea></div>' +
-    '<div class="filerow"><button type="button" id="pdnoteadd" class="ghost">＋ أضف ملاحظة</button></div>' +
+    '<div class="filerow"><button type="button" id="pdnoteadd" class="ghost">+ أضف ملاحظة</button></div>' +
     '<div id="pdnotes" class="facts"><div>مفيش ملاحظات.</div></div>' +
     '<div id="pdnoteMsg" class="hint"></div>' +    '<div class="sty-h" id="pdplanH">خطة المشروع</div>' +
     '<div class="pbox" id="pdplanBox"><textarea id="pdplan" rows="6" spellcheck="false"></textarea></div>' +
-    '<div class="filerow"><button type="button" id="pdplansave" class="ghost">💾 احفظ الخطة</button></div>' +
+    '<div class="filerow"><button type="button" id="pdplansave" class="ghost"> احفظ الخطة</button></div>' +
     '<div id="pdplanMsg" class="hint">كل سطر خطوة. لو حطيت « — » بعد العنوان، اللي بعده يعتبر معيار الإنجاز.</div>' +
     '<div class="sty-h">ملفات المشروع</div>' +
-    '<div class="filerow"><button type="button" id="pdfnew" class="ghost">＋ ملف جديد</button><button type="button" id="pdfmkd" class="ghost">📁 مجلد جديد</button></div>' +
+    '<div class="filerow"><button type="button" id="pdfnew" class="ghost">+ ملف جديد</button><button type="button" id="pdfmkd" class="ghost">' + ico('folder') + ' مجلد جديد</button></div>' +
     '<div class="pbox" id="pdfmk" hidden><b id="pdfmkt">ملف جديد</b><input id="pdfmkp" placeholder="مثال: src/app.js" autocapitalize="off" autocomplete="off" spellcheck="false"><div id="pdfmkm" class="hint"></div>' +
     '<button type="button" id="pdfmkok" class="genbtn">إنشاء</button><button type="button" id="pdfmkx" class="ghost">إلغاء</button></div>' +
     '<div id="pdfiles" class="facts"><div>مفيش ملفات بعد.</div></div><div id="pdfilem" class="hint"></div>' +
-    '<div class="filerow"><button type="button" id="pdEditor" class="ghost">⌨️ محرر الأكواد</button></div>' +
+    '<div class="filerow"><button type="button" id="pdEditor" class="ghost">' + ico('code') + ' محرر الأكواد</button></div>' +
     '<div class="pbox" id="pdfbox" hidden><b id="pdfname">ملف</b><div id="pded"></div>' +
-    '<button type="button" id="pdfsave" class="genbtn">💾 احفظ الملف</button>' +
-    '<div class="filerow"><button type="button" id="pdfren" class="ghost">✏️ إعادة تسمية</button><button type="button" id="pdfdel" class="ghost">🗑 حذف الملف</button></div>' +
+    '<button type="button" id="pdfsave" class="genbtn"> احفظ الملف</button>' +
+    '<div class="filerow"><button type="button" id="pdfren" class="ghost"> إعادة تسمية</button><button type="button" id="pdfdel" class="ghost">' + ico('trash') + ' حذف الملف</button></div>' +
     '<div id="pdfmsg" class="hint"></div></div>' +
     '<div class="pbox" id="pdfrn" hidden><b id="pdfrnt">إعادة تسمية</b><input id="pdfrnp" autocapitalize="off" autocomplete="off" spellcheck="false"><div id="pdfrnm" class="hint"></div>' +
     '<button type="button" id="pdfrnok" class="genbtn">تم</button>' +
-    '<div class="filerow"><button type="button" id="pdfrnx" class="ghost">إلغاء</button><button type="button" id="pdfrndel" class="ghost">🗑 حذف</button></div></div>' +
-    '<button type="button" id="pdboard" class="ghost">📊 لوحة المشروع</button>' +
+    '<div class="filerow"><button type="button" id="pdfrnx" class="ghost">إلغاء</button><button type="button" id="pdfrndel" class="ghost">' + ico('trash') + ' حذف</button></div></div>' +
+    '<button type="button" id="pdboard" class="ghost">' + ico('chart') + ' لوحة المشروع</button>' +
     // الأداتان كانتا في «كل المزايا» بس: بقى لهما زرار جوه المشروع نفسه، لأنهم بيشتغلوا على ملفاته.
-    '<div class="filerow"><button type="button" id="pdautofix" class="ghost">🛠 أصلح الأخطاء</button><button type="button" id="pdperf" class="ghost">⚡ اختبار الأداء</button><button type="button" id="pdsec" class="ghost">🔒 اختبار الأمان</button></div>' +
-    '<div class="filerow"><button type="button" id="pdauto" class="genbtn">🤖 نفّذ الخطة تلقائيًا</button></div>' +
+    '<div class="filerow"><button type="button" id="pdautofix" class="ghost">' + ico('gear') + ' أصلح الأخطاء</button><button type="button" id="pdperf" class="ghost">' + ico('pulse') + ' اختبار الأداء</button><button type="button" id="pdsec" class="ghost">' + ico('shield') + ' اختبار الأمان</button></div>' +
+    '<div class="filerow"><button type="button" id="pdauto" class="genbtn">' + ico('agent') + ' نفّذ الخطة تلقائيًا</button></div>' +
     '<div id="pdautofixBox" class="facts" hidden></div>' +
-    '<div class="filerow"><button type="button" id="pdqual" class="ghost">🎯 تقييم الجودة</button><button type="button" id="pdreport" class="ghost">📄 تقرير التسليم</button><button type="button" id="pdresp" class="ghost">📱 تصميم متجاوب</button></div>' +
+    '<div class="filerow"><button type="button" id="pdqual" class="ghost">' + ico('target') + ' تقييم الجودة</button><button type="button" id="pdreport" class="ghost">' + ico('file') + ' تقرير التسليم</button><button type="button" id="pdresp" class="ghost"> تصميم متجاوب</button></div>' +
     '<div id="pdqualBox" class="facts" hidden></div>' +
     '<div id="pdreportBox" class="facts" hidden></div>' +
-    '<div class="filerow"><button type="button" id="pdresume" class="ghost">▶️ كمّل المشروع</button></div>' +
+    '<div class="filerow"><button type="button" id="pdresume" class="ghost">▶ كمّل المشروع</button></div>' +
     '<div id="pdresumeBox" class="facts" hidden></div>' +
-    '<button type="button" id="pdscaf" class="ghost" hidden>🧱 جهّز ملفات البداية</button>' +
+    '<button type="button" id="pdscaf" class="ghost" hidden> جهّز ملفات البداية</button>' +
     // الاسم بيقول «أرشفة» مش «حذف»: التأكيد بيشرح إن الملفات بتفضل، فالاسم ما يخضّش المستخدم.
-    '<div class="filerow"><button type="button" id="pdarchive" class="ghost">🗄 أرشفة المشروع</button></div>' +
+    '<div class="filerow"><button type="button" id="pdarchive" class="ghost">' + ico('folder') + ' أرشفة المشروع</button></div>' +
+    // إعادة تسمية المشروع: الاسم بس. الملفات والمهام ما بتتأثرش، والأرشفة تفضل هي طريق الحذف.
+    '<div class="filerow"><button type="button" id="pdren" class="ghost">إعادة تسمية المشروع</button></div>' +
+    '<div class="pbox" id="pdrenBox" hidden><b>اسم المشروع</b><input id="pdrenp" autocapitalize="off" autocomplete="off" spellcheck="false" maxlength="80"><div id="pdrenMsg" class="hint"></div><div class="filerow"><button type="button" id="pdrenok" class="genbtn">تم</button><button type="button" id="pdrenx" class="ghost">إلغاء</button></div></div>' +
     // زر الحذف/الأرشفة متشال لحد ما يتجرب بحساب حقيقي: زر ميت أسوأ من زر مش موجود.
     '<div class="sty-h" id="sec-api">مختبر الـAPI</div>' +
     '<div class="pbox"><b>ابعت طلب</b>'
@@ -642,7 +661,7 @@
       const b = document.createElement('button');
       b.type = 'button';
       b.className = 'ghost';
-      b.textContent = '↩️ رجّع: ' + (p.name || 'مشروع');
+      b.textContent = 'رجّع: ' + (p.name || 'مشروع');
       b.onclick = async function () {
         b.disabled = true;
         const r2 = await projApi({ action: 'restoreProject', id: p.id });
@@ -961,7 +980,7 @@
     const restore = document.createElement('button');
     restore.type = 'button';
     restore.className = 'ghost';
-    restore.textContent = '↩️ رجّع مهام الخطة الناقصة';
+    restore.textContent = 'رجّع مهام الخطة الناقصة';
     restore.onclick = async function () {
       restore.disabled = true;
       const r = await projApi({ action: 'tasksMissing', id: projCur });
@@ -2152,6 +2171,36 @@
       try { await projRender(); } catch (e) {}
       view('proj');
     };
+  };
+
+  // إعادة تسمية المشروع: بنبعت الاسم للسيرفر وبعد النجاح بس بنغيّر اللي على الشاشة.
+  const pdren = $('#pdren');
+  if (pdren) pdren.onclick = function () {
+    if (!projCur) return;
+    const box = $('#pdrenBox'), inp = $('#pdrenp'), m = $('#pdrenMsg');
+    if (!box || !inp) return;
+    inp.value = (($('#pdt') && $('#pdt').textContent) || '').trim();
+    if (m) m.textContent = '';
+    box.hidden = false;
+    try { inp.focus(); inp.select(); } catch (e) {}
+  };
+  const pdrenx = $('#pdrenx');
+  if (pdrenx) pdrenx.onclick = function () { const b = $('#pdrenBox'); if (b) b.hidden = true; };
+  const pdrenok = $('#pdrenok');
+  if (pdrenok) pdrenok.onclick = async function () {
+    if (!projCur) return;
+    const inp = $('#pdrenp'), m = $('#pdrenMsg');
+    const name = String((inp && inp.value) || '').trim().replace(/\s+/g, ' ');
+    if (name.length < 2) { if (m) m.textContent = 'اكتب اسم من حرفين على الأقل.'; return; }
+    pdrenok.disabled = true;
+    if (m) m.textContent = 'بغيّر الاسم...';
+    const r = await projApi({ action: 'renameProject', id: projCur, name: name });
+    pdrenok.disabled = false;
+    if (!r.body || !r.body.ok) { if (m) m.textContent = (r.body && r.body.error) || 'مش قادر أغيّر الاسم دلوقتي'; return; }
+    if ($('#pdt')) $('#pdt').textContent = r.body.name || name;
+    if (m) m.textContent = 'اتغيّر الاسم.';
+    const b = $('#pdrenBox'); if (b) b.hidden = true;
+    try { await projRender(); } catch (e) {}
   };
 
   // مراجعة التصميم: أرقام تباين حقيقية، ولو فيه لون مش مقروء بيتصلّح بضغطة.
