@@ -776,7 +776,7 @@ input[type=datetime-local]::-webkit-calendar-picker-indicator{opacity:.75;cursor
 
 /* ── بحث جوه المحادثة ───────────────────────────────────────────────── */
 #chatFind{margin-inline-start:auto}
-#findBar{display:flex;align-items:center;gap:8px;padding:8px 12px;background:#140f22;border-bottom:1px solid rgba(255,255,255,.08);position:sticky;top:0;z-index:30}
+#findBar{display:flex;align-items:center;gap:8px;padding:8px 12px;background:#140f22;border-bottom:1px solid rgba(255,255,255,.08);flex:0 0 auto;z-index:30}
 #findBar[hidden]{display:none}
 #findBar input{flex:1;min-width:0;background:#0d0a17;border:1px solid rgba(255,255,255,.14);border-radius:10px;color:#EDE9FE;padding:9px 11px;font:inherit;font-size:14px;-webkit-appearance:none;appearance:none}
 #findBar input::placeholder{color:#8B84A8}
@@ -786,3 +786,6 @@ input[type=datetime-local]::-webkit-calendar-picker-indicator{opacity:.75;cursor
 #findBar button:active{transform:scale(.96)}
 #msgs.find-on .row.find-dim{opacity:.26}
 #msgs.find-on .row.find-cur{outline:2px solid #a78bfa;outline-offset:5px;border-radius:16px}
+
+#msgs mark.find-mark{background:rgba(167,139,250,.38);color:#fff;border-radius:4px;padding:0 2px;box-shadow:0 0 0 1px rgba(167,139,250,.55)}
+#msgs .row.find-cur mark.find-mark{background:#a78bfa;color:#12091f}

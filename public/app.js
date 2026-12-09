@@ -839,9 +839,51 @@ renderHomeTabs('study');
   }
   let rows = [], hits = [], at = -1, bar = null, input = null, countEl = null;
 
+  // بيلوّن الكلمة نفسها جوه الفقاعة (مش بس بيعتّم الباقي).
+  // بيمشي على نصوص الرسالة ويغلّف الكلمة المطابقة بـ<mark>، فمفيش innerHTML بيتغيّر
+  // وأزرار النسخ/الإعادة بتفضل شغالة زي ما هي.
+  function clearMarks() {
+    document.querySelectorAll('#msgs mark.find-mark').forEach(function (mk) {
+      const p = mk.parentNode; if (!p) return;
+      p.replaceChild(document.createTextNode(mk.textContent), mk);
+      try { p.normalize(); } catch (e) {}
+    });
+  }
+  function markRow(r, qn) {
+    const b = r.querySelector('.bubble'); if (!b) return;
+    const walker = document.createTreeWalker(b, NodeFilter.SHOW_TEXT, null);
+    const nodes = []; let n;
+    while ((n = walker.nextNode())) {
+      const p = n.parentNode;
+      if (p && p.closest && p.closest('button, .actions, mark.find-mark')) continue;
+      nodes.push(n);
+    }
+    nodes.forEach(function (node) {
+      const raw = node.nodeValue || '';
+      if (!raw.trim()) return;
+      const parts = raw.split(/(\s+)/);
+      let changed = false;
+      for (let i = 0; i < parts.length; i++) {
+        const tok = parts[i];
+        if (!tok || /^\s+$/.test(tok)) continue;
+        const tn = nrm(tok);
+        if (!tn) continue;
+        if (tn.indexOf(qn) >= 0) { parts[i] = { m: tok }; changed = true; }
+        else if (qn.length >= 4 && tn.indexOf(qn.slice(0, qn.length - 1)) >= 0) { parts[i] = { m: tok }; changed = true; }
+      }
+      if (!changed) return;
+      const frag = document.createDocumentFragment();
+      parts.forEach(function (p2) {
+        if (p2 && p2.m) { const mk = document.createElement('mark'); mk.className = 'find-mark'; mk.textContent = p2.m; frag.appendChild(mk); }
+        else frag.appendChild(document.createTextNode(p2));
+      });
+      try { node.parentNode.replaceChild(frag, node); } catch (e) {}
+    });
+  }
   function paint() {
     const box = document.getElementById('msgs');
     if (!box) return;
+    clearMarks();
     box.classList.toggle('find-on', !!(bar && !bar.hidden));
     rows.forEach(function (r) { r.classList.remove('find-dim', 'find-cur'); });
     if (!bar || bar.hidden) return;
@@ -854,6 +896,7 @@ renderHomeTabs('study');
     countEl.textContent = (at + 1) + '/' + hits.length;
     hits.forEach(function (r) { r.classList.remove('find-cur'); });
     hits[at].classList.add('find-cur');
+    hits.forEach(function (r) { markRow(r, q); });
   }
   function jump(step) {
     if (!hits.length) return;
