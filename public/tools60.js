@@ -46,10 +46,18 @@
   function evalExpr(src) {
     const t = String(src).replace(/×/g, '*').replace(/÷/g, '/').replace(/−/g, '-').replace(/٫/g, '.').replace(/(\d+(?:\.\d+)?)\s*!/g, 'fact($1)');
     const tokens = t.match(/\d+\.?\d*|[a-zA-Z]+|\*\*|\S/g) || [];
-    const prec = { '+': 1, '-': 1, '*': 2, '/': 2, '%': 2, '^': 3, '**': 3 };
+    const prec = { '+': 1, '-': 1, '*': 2, '/': 2, '%': 2, '^': 3, '**': 3, 'u-': 4 };
     const fn1 = { sin: degTrig(Math.sin), cos: degTrig(Math.cos), tan: degTrig(Math.tan), asin: invTrig(Math.asin), acos: invTrig(Math.acos), atan: invTrig(Math.atan), sqrt: Math.sqrt, cbrt: Math.cbrt, exp: Math.exp, log: Math.log10, ln: Math.log, abs: Math.abs, round: Math.round, floor: Math.floor, ceil: Math.ceil, fact: factFn };
     const out = [], ops = [];
+    let prevTok = null;
     for (const tk of tokens) {
+      // سالب أو موجب في أول التعبير أو بعد قوس أو دالة أو عملية = إشارة، مش طرح/جمع.
+      const unaryPos = prevTok === null || prevTok === '(' || !!prec[prevTok] || !!fn1[prevTok];
+      if ((tk === '-' || tk === '+') && unaryPos) {
+        if (tk === '-') ops.push('u-');
+        prevTok = tk;
+        continue;
+      }
       if (/^\d/.test(tk)) out.push(parseFloat(tk));
       else if (tk === 'pi') out.push(Math.PI);
       else if (tk === 'e') out.push(Math.E);
@@ -64,12 +72,14 @@
         while (ops.length && prec[ops[ops.length - 1]] && (prec[ops[ops.length - 1]] > prec[tk] || (prec[ops[ops.length - 1]] === prec[tk] && tk !== '^' && tk !== '**'))) out.push(ops.pop());
         ops.push(tk);
       } else throw new Error('رمز مش معروف: ' + tk);
+      prevTok = tk;
     }
     while (ops.length) { const o = ops.pop(); if (o === '(') throw new Error('قوس مش مقفول'); out.push(o); }
     const st = [];
     for (const tk of out) {
       if (typeof tk === 'number') st.push(tk);
       else if (fn1[tk]) { const a = st.pop(); if (a === undefined) throw new Error('ناقص رقم'); st.push(fn1[tk](a)); }
+      else if (tk === 'u-') { const a = st.pop(); if (a === undefined) throw new Error('ناقص رقم'); st.push(-a); }
       else {
         const b = st.pop(), a = st.pop();
         if (a === undefined || b === undefined) throw new Error('التعبير ناقص');
