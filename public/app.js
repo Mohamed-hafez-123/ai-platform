@@ -1,5 +1,9 @@
 const $ = s => document.querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+// نص الخطأ اللي جاي من السيرفر لازم يكون مفهوم للمستخدم. قبل كده كان بيظهر زي ما هو،
+// فخطأ تقني زي {"error":"boom"} كان بيطلع في فقاعة الرد كلمة إنجليزي من غير أي معنى.
+// أي نص مفيهوش حرف عربي بيتشال، وبنحط مكانه رسالة عربية واضحة.
+const userFacing = s => { const t = String(s == null ? '' : s).trim(); return /[\u0600-\u06ff]/.test(t) ? t : ''; };
 // نص الموديل بييجي ماركداون: العناوين والخط العريض والقوايم والكود بتتحول لعرض حقيقي،
 // عشان المستخدم مايشوفش ### أو ** خام. المدخل بيمر على esc الأول فمفيش HTML من بره.
 function mdLite(t) {
@@ -482,7 +486,7 @@ async function send(opts) {
         good = await new Promise(ok => { const im = new Image(); const tm = setTimeout(() => { im.src = ''; ok(''); }, 45000); im.onload = () => { clearTimeout(tm); ok(u); }; im.onerror = () => { clearTimeout(tm); ok(''); }; im.src = u; });
         if (good) break;
       }
-      cur.msgs.push(good ? { role: 'assistant', img: good } : { role: 'assistant', content: r.error || 'تعذر توليد الصورة دلوقتي. جرب تاني بعد شوية.' });
+      cur.msgs.push(good ? { role: 'assistant', img: good } : { role: 'assistant', content: userFacing(r.error) || 'تعذر توليد الصورة دلوقتي. جرب تاني بعد شوية.' });
       // An edit result becomes the picture the next instruction works on, so "وبعدين خليها ليل"
       // edits the picture you just got instead of starting again from the original.
       if (editImg && good) { imageData = good; fileName = 'نسخة معدّلة'; const c2 = $('#filechip'); if (c2) { c2.hidden = false; c2.innerHTML = '🖼 نسخة معدّلة <button type="button">✕</button>'; c2.querySelector('button').onclick = () => { imageData = ''; c2.hidden = true; }; } }
@@ -511,7 +515,7 @@ async function send(opts) {
         const r = await res.json().catch(() => ({}));
         userMsg.state = 'failed';
         if (att) { imageData = att.data; fileName = att.name; }
-        const why = r.error || r.reply || 'خلص حدك اليومي. جرب تاني بكرة.';
+        const why = userFacing(r.error || r.reply) || 'خلص حدك اليومي. جرب تاني بكرة.';
         usageNote(leftH, limH, why);
         lockComposer(true, why);
         // The refused message stays visible, but with a card under it that says why and what next.
@@ -523,7 +527,7 @@ async function send(opts) {
       if (/^application\/json/.test(res.headers.get('content-type') || '')) {
         const r = await res.json();
         const answered = () => cur.msgs.some(x => x && x.answers === userMsg.id);
-        if (cur.req === reqId && !answered()) { const at = cur.msgs.indexOf(userMsg); cur.msgs.splice(at + 1, 0, { id: uid(), role: 'assistant', content: fixApology(r.reply || r.error || 'حصل خطأ، جرب تاني.', r.sources), sources: r.sources, checked: r.sourcesAll || [], searched: !!webOn, ts: Date.now(), answers: userMsg.id }); }
+        if (cur.req === reqId && !answered()) { const at = cur.msgs.indexOf(userMsg); cur.msgs.splice(at + 1, 0, { id: uid(), role: 'assistant', content: fixApology(r.reply || userFacing(r.error) || 'حصل خطأ، جرب تاني.', r.sources), sources: r.sources, checked: r.sourcesAll || [], searched: !!webOn, ts: Date.now(), answers: userMsg.id }); }
       } else {
         const rd = res.body.getReader(), dec = new TextDecoder(); let buf = '', err = '';
         // A reply for an older request must never touch this conversation any more.
@@ -624,7 +628,7 @@ $('#file').onchange = async e => {
     showChip(`⏳ ${esc(f.name)} <span class="fz">بيترفع…</span>`);
     let r; try { r = await post('/api/extract', { name: f.name, data: b64 }); } catch { r = { error: 'تعذر رفع الملف. اتأكد من النت وجرب تاني.' }; }
   if (r.__status === 413) { if (chipEl) chipEl.hidden = true; alert('الملف كبير على الرفع (' + arNum((f.size / 1048576).toFixed(1)) + ' ميجا). جرّب ملف أصغر أو قسّمه على أكتر من ملف.'); e.target.value = ''; return; }
-  if (r.error) { if (chipEl) chipEl.hidden = true; alert(r.error); e.target.value = ''; return; }
+  if (r.error) { if (chipEl) chipEl.hidden = true; alert(userFacing(r.error) || 'تعذر رفع الملف. اتأكد من النت وحاول تاني.'); e.target.value = ''; return; }
   if (r.empty || !String(r.text || '').trim()) { if (chipEl) chipEl.hidden = true; alert(r.warning || 'مفيش نص يتقرى في الملف ده.'); e.target.value = ''; return; }
 fileText = r.text; fileName = f.name;
   const c = $('#filechip'); const fs = f.size >= 1048576 ? (f.size / 1048576).toFixed(1) + ' \u0645\u064a\u062c\u0627' : Math.max(1, Math.round(f.size / 1024)) + ' \u0643.\u0628';
