@@ -249,6 +249,26 @@
 
   // ---- 4) Database Designer ------------------------------------------------------------------
   const dbState = { tables: [{ name: 'users', cols: [{ name: 'id', type: 'INTEGER', pk: true }, { name: 'email', type: 'TEXT', pk: false }] }] };
+  // نفس مشكلة مستعرض Git: الجداول كانت في الذاكرة بس، فأي تحديث للصفحة بيمسح شغل المستخدم.
+  const DKEY = 'mansati_dbdesign_v1';
+  const dbSave = function () {
+    try { localStorage.setItem(DKEY, JSON.stringify(dbState)); } catch (e) {}
+  };
+  (function dbLoad() {
+    try {
+      const j = JSON.parse(localStorage.getItem(DKEY) || 'null');
+      if (!j || !Array.isArray(j.tables) || !j.tables.length) return;
+      const ok = j.tables.filter(function (t) { return t && t.name && Array.isArray(t.cols); }).map(function (t) {
+        return {
+          name: String(t.name),
+          cols: t.cols.filter(function (c) { return c && c.name; }).map(function (c) {
+            return { name: String(c.name), type: String(c.type || 'TEXT'), pk: !!c.pk };
+          }),
+        };
+      });
+      if (ok.length) dbState.tables = ok;
+    } catch (e) {}
+  })();
   function dbSql() {
     return dbState.tables.map(function (t) {
       const cols = t.cols.map(function (c) { return '  ' + c.name + ' ' + c.type + (c.pk ? ' PRIMARY KEY' : ''); });
@@ -258,6 +278,7 @@
   function dbDraw() {
     const box = $('#dbList');
     if (!box) return;
+    dbSave();
     box.innerHTML = '';
     dbState.tables.forEach(function (t, ti) {
       const card = document.createElement('div');
