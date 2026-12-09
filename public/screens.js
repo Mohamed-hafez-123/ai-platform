@@ -3,7 +3,8 @@
   const $ = s => document.querySelector(s);
   const main = $('main');
   const mk = (html) => { const d = document.createElement('div'); d.innerHTML = html.trim(); return d.firstChild; };
-  const back = '<button type="button" class="icon vback" aria-label="رجوع">›</button>';
+  // «›» كانت بتطلع مربع فاضي على الجهاز، فبقت سهم SVG من نفس ستايل أيقونات التطبيق.
+  const back = '<button type="button" class="icon vback" aria-label="رجوع"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>';
 
   // رسالة قصيرة فوق الشاشة. مكانين في الملف بينادوا على toast من غير ما تكون موجودة،
   // فكانوا بيرموا خطأ صامت والكارت يبان كأنه ميت (زي «فاحص المواقع» من غير مشروع).
