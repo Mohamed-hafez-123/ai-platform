@@ -86,24 +86,34 @@ export default async function handler(req, res) {
     searched = true;
     const q = lastQ;
     let hits = [], newsHits = [];
-    try { hits = await kbSearch(q, 6); } catch {}
+    // سقف زمني لخطوة البحث كلها: كل نداء شبكة جوه البحث بياخد وقت، والرد ماينفعش يفضل معلّق
+    // على مصدر بطيء. ٧ ثواني للبحث كله، وكل خطوة بتاخد من الفاضي بس.
+    const SEARCH_BUDGET = 7000;
+    const t0 = Date.now();
+    const left = () => SEARCH_BUDGET - (Date.now() - t0);
+    const capped = (p, ms) => Promise.race([p, new Promise(r => { const t = setTimeout(() => r(null), Math.max(0, Math.min(ms, left()))); if (t.unref) t.unref(); })]);
+    // اسم الموضوع بالإنجليزي كان بيتحسب ٤ مرات في نفس الطلب. مرة واحدة وكفاية.
+    let enTopic;
+    const enOnce = async () => { if (enTopic === undefined) { try { enTopic = (await capped(englishTopic(q), 2500)) || ''; } catch { enTopic = ''; } } return enTopic; };
+    // arXiv فهرس أبحاث إنجليزي، فبيتبعت له السؤال العلمي بس. «دراس» كانت بتخلي أي «دراسة» سؤال علمي،
+    // وسؤال زي «أحدث إصدار من Node.js» كان بيروح لـarXiv ويرجع بورقة مالهاش علاقة.
+    const sciQ = /arxiv|paper|ورق(ة|ه) بحث|بحث علمي|فيزياء|كيمياء|أحياء|احياء|فضاء|فلك|astro|quantum|نسبي|مريخ|جينات|DNA|RNA|خلية|ذرة|طب|علاج|مرض/i.test(q);
+    try { hits = (await capped(kbSearch(q, 6), 2500)) || []; } catch {}
     // Nothing useful in the index yet: ingest from the free sources first, then search again.
     // «أخبار» و«النهاردة» كانوا مش داخلين، فسؤال الأخبار ما كانش بيلمس الـRSS أصلاً ويرجع بدون لينكات.
     const recency = /أحدث|احدث|آخر|اخر|جديد|حديث|أخبار|اخبار|خبر|عاجل|النهاردة|النهارده|اليوم|latest|recent|newest|news|headlines/i.test(q);
-    if (hits.length < 3) {
-      const sci = /arxiv|paper|دراس|بحث علمي|فيزياء|كيمياء|أحياء|فضاء|astro|quantum|نسبية|مريخ/i.test(q);
-      try { trackIngest(await kbIngest(q, sci ? 'arxiv' : 'wikipedia')); } catch {}
-      try { hits = await kbSearch(q, 6); } catch {}
+    if (hits.length < 3 && left() > 1500) {
+      try { trackIngest(await capped(kbIngest(q, sciQ ? 'arxiv' : 'wikipedia'), 3500)); } catch {}
+      try { hits = (await capped(kbSearch(q, 6), 2000)) || hits; } catch {}
     }
     // "Latest / newest" questions need today's headlines, not an encyclopedia snapshot. The RSS
     // feeds are keyless and cached for ten minutes; a dead feed just contributes nothing.
-    if (recency) {
+    if (recency && left() > 1000) {
       // Headlines are used straight from the feeds: they need no embeddings, so a news answer keeps
       // its links even when the embedding quota is used up for the day.
       try {
-        let en = '';
-        try { en = await englishTopic(q); } catch {}
-        newsHits = (await newsSearch(q, en)).map(d => ({ ...d, doc_id: 'news:' + d.url, score: 0.9 }));
+        let en = await enOnce();
+        newsHits = ((await capped(newsSearch(q, en), 2500)) || []).map(d => ({ ...d, doc_id: 'news:' + d.url, score: 0.9 }));
         // نتايج الأخبار كانت بتتضاف بعد كل فلاتر الصلة، فأي خبر مالوش علاقة بالسؤال كان بيوصل
         // كمصدر رقم ١ (بلاغ محمد: «أحدث إصدار من Node.js» طلع معاه ورقة arxiv عن حاجة تانية).
         // الفلتر هنا قبل الضم، على السؤال أو عنوانه الإنجليزي.
@@ -111,23 +121,24 @@ export default async function handler(req, res) {
         newsHits = newsHits.filter(n => newsFloor.some(f => relevantOnly(f, [n]).length));
       try { if (debug) trace.push('news:' + newsHits.length + ':' + String(globalThis.__feedDiag || 'no-feed-log').slice(0, 160)); } catch (e0) {}
       } catch {}
-      try { trackIngest(await kbIngest(q, 'news')); } catch {}
-      try { hits = [...(await kbSearch(q, 4)), ...hits]; } catch {}
-      // Fresh papers live in an English index, so search the English topic name too and merge.
-      const en = await englishTopic(q);
-      if (en) {
-        try { trackIngest(await kbIngest(en, 'arxiv', { fresh: true })); } catch {}
-        try { hits = [...(await kbSearch(en, 3)), ...hits]; } catch {}
-      } else {
-        try { trackIngest(await kbIngest(q, 'arxiv', { fresh: true })); } catch {}
+      try { trackIngest(await capped(kbIngest(q, 'news'), 2000)); } catch {}
+      try { hits = [...((await capped(kbSearch(q, 4), 1500)) || []), ...hits]; } catch {}
+      // أوراق arXiv للسؤال العلمي بس، وبميزانية صغيرة. البحث الإنجليزي المكرر اتشال.
+      if (sciQ && left() > 1200) {
+        const en = await enOnce();
+        if (en) {
+          try { trackIngest(await capped(kbIngest(en, 'arxiv', { fresh: true }), 2500)); } catch {}
+          try { hits = [...((await capped(kbSearch(en, 3), 1200)) || []), ...hits]; } catch {}
+        } else {
+          try { trackIngest(await capped(kbIngest(q, 'arxiv', { fresh: true }), 2500)); } catch {}
+        }
       }
-      try { hits = hits.concat(await kbSearch(q, 4)); } catch {}
     }
     // Last resort: the same entity queries and country-aware scoring the agent uses, so a plain
     // sentence ("تقرير عن الطاقة الشمسية في مصر") still finds real Wikipedia pages.
-    if (!hits.length) {
+    if (!hits.length && left() > 2000) {
       try {
-        const pages = (await searchPages({ goal: q, raw: q, searchRich })).pages || [];
+        const pages = (await capped(searchPages({ goal: q, raw: q, searchRich }), 3000)).pages || [];
         hits = pages.map(o => ({ title: o.title, text: o.extract, body: o.extract, url: o.url, published: null, reliability: 3, score: 0.5, src: 'wikipedia' }));
       } catch {}
     }
@@ -135,22 +146,22 @@ export default async function handler(req, res) {
     // topic name). Anything else is dropped instead of being handed to the model as evidence.
     if (hits.length) {
       const floor = [q];
-      if (/[\u0600-\u06ff]/.test(q)) { try { const enq = await englishTopic(q); if (enq) floor.push(enq); } catch {} }
+      if (/[\u0600-\u06ff]/.test(q)) { const enq = await enOnce(); if (enq) floor.push(enq); }
       // عنوان خبر إنجليزي عن نفس الموضوع مالوش كلمة عربية مشتركة مع السؤال، فكان بيتشال هنا
       // وده كان بيسيب المستخدم بمصادر صفر. فيد البحث نفسه اختار الخبر للسؤال، فبيفضل.
       // خبر RSS كان بيفلت من فلتر الصلة، فخبر مالوش علاقة بالسؤال كان بيوصل كأنه مصدر رقم ١
       // (بلاغ محمد عن «أحدث إصدار من Node.js»). الخبر لازم يشارك السؤال أو عنوانه الإنجليزي.
       let rssFloor = floor;
-      if (/[\u0600-\u06ff]/.test(q)) { try { const enq2 = await englishTopic(q); if (enq2) rssFloor = floor.concat([enq2]); } catch {} }
+      if (/[\u0600-\u06ff]/.test(q)) { const enq2 = await enOnce(); if (enq2) rssFloor = floor.concat([enq2]); }
       hits = hits.filter(h => h.src === 'rss' ? rssFloor.some(f => relevantOnly(f, [h]).length) : floor.some(f => relevantOnly(f, [h]).length));
     }
     // Only documents ingested for this question, or genuinely similar hits, may be used as evidence.
     if (hits.length) hits = hits.filter(h => ownIds.has(h.doc_id) || (Number(h.score) || 0) >= 0.38 || h.src === 'rss');
     // Measured: the KB can return hits that every filter then drops, leaving zero sources for a
     // question Wikipedia answers well. Retry with the entity-query retrieval AFTER the filters.
-    if (!hits.length) {
+    if (!hits.length && left() > 1500) {
       try {
-        const pages = (await searchPages({ goal: q, raw: q, searchRich })).pages || [];
+        const pages = (await capped(searchPages({ goal: q, raw: q, searchRich }), 2500)).pages || [];
         hits = pages.map(o => ({ title: o.title, text: o.extract, body: o.extract, url: o.url, published: null, reliability: 3, score: 0.5, src: 'wikipedia' }));
         hits = hits.filter(h => relevantOnly(q, [h]).length || relevantOnly(h.title, [h]).length);
       } catch (e) { try { trace.push('fallback-fail:' + String(e.message || e).slice(0, 60)); } catch {} }
@@ -173,7 +184,7 @@ export default async function handler(req, res) {
     // a source: better to answer from knowledge with no links than to show a wrong link.
     if (hits.length) {
       const terms = topicTerms(q);
-      if (/[\u0600-\u06ff]/.test(q)) { try { const enq = await englishTopic(q); if (enq) terms.push(...topicTerms(enq)); } catch {} }
+      if (/[\u0600-\u06ff]/.test(q)) { const enq = await enOnce(); if (enq) terms.push(...topicTerms(enq)); }
       if (terms.length) {
         // One shared common word is not a topic: a question with three or more terms needs a page to
         // match at least two of them, so "مين رئيس مصر الحالي؟" stops pulling "النادي الأهلي (مصر)".

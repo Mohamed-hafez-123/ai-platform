@@ -242,10 +242,22 @@ export async function englishTopic(q) {
   const key = norm(String(q)).trim();
   if (EN_CACHE.has(key)) return EN_CACHE.get(key);
   try {
+    // اسم لاتيني جوه السؤال (Node.js، Python، ChatGPT) هو أدق اسم إنجليزي، ومش محتاجين
+    // نسأل ويكيبيديا عنه أصلاً — السؤال اللي فيه اسم منتج مايتحولش لموضوع تاني.
+    const lat = (String(q).match(/[A-Za-z][A-Za-z0-9.+#_-]{2,}/g) || [])
+      .map(x => x.replace(/[.+#_-]+$/, ''))
+      .filter(x => !/^(the|and|for|with|what|latest|news|new|how|why|version)$/i.test(x));
+    if (lat.length) { const v = lat.sort((a, b) => b.length - a.length)[0]; EN_CACHE.set(key, v); return v; }
     const ar = await wikiSearch(q, 'ar');
     const want = norm(q).trim();
     const exact = ar.find(p => norm(p.title).trim() === want) || ar[0];
-    const v = exact?.en || exact?.title || '';
+    if (!exact) { EN_CACHE.set(key, ''); return ''; }
+    // نتيجة ويكيبيديا لازم تكون فعلاً عن نفس الموضوع. قبل كده كان بياخد أول نتيجة على طول:
+    // «أحدث إصدار من Node.js» رجّع اسم موضوع تاني خالص، والبحث بعده جاب ورقة مالهاش علاقة،
+    // و«عاصمة أستراليا إيه؟» رجّع «ألعاب نارية». مفيش كلمة مشتركة = مفيش اسم إنجليزي.
+    const qt = terms(q), tt = terms(exact.title);
+    const shared = tt.some(w => qt.includes(w));
+    const v = shared ? (exact.en || exact.title || '') : '';
     EN_CACHE.set(key, v);
     return v;
   } catch { return ''; }
