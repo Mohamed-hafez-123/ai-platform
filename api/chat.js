@@ -248,7 +248,8 @@ export default async function handler(req, res) {
         // match at least two of them, so "مين رئيس مصر الحالي؟" stops pulling "النادي الأهلي (مصر)".
         const need = terms.length >= 3 ? 2 : 1;
         const strong = hits.filter(h => {
-          if (h.src === 'rss') return true;
+          // `if (h.src === 'rss') return true;` كان بيسيب أي خبر يعدّي بلا أي صلة — ده اللي كان
+          // بيرجّع أخبار الذكاء الاصطناعي كمصدر لسؤال عن Node.js. الخبر بيتعامل زي أي مصدر تاني.
           const key = topicKey(h.title);
           return terms.filter(w => key.includes(w)).length >= need;
         });
