@@ -439,16 +439,27 @@
     return cmLoaded;
   }
   const loadedModes = {};
+  // مود PHP في CodeMirror 5 محتاج xml وjavascript وcss وhtmlmixed قبل ملف php، وإلا بيرمي
+  // «l.indent is not a function» ويفضل يرميها مع كل تعديل.
+  const MODE_DEPS = {
+    php: ['xml/xml', 'javascript/javascript', 'css/css', 'htmlmixed/htmlmixed'],
+    html: ['xml/xml', 'javascript/javascript', 'css/css']
+  };
   function loadMode(lang) {
     const m = MODES[lang] || MODES.js;
     if (loadedModes[lang] || !m) return Promise.resolve();
     loadedModes[lang] = true;
-    return new Promise(function (res) {
-      const sc = document.createElement('script');
-      sc.src = CDN + 'mode/' + m[0] + '.min.js';
-      sc.onload = sc.onerror = function () { res(); };
-      document.head.appendChild(sc);
-    });
+    const one = function (path) {
+      return new Promise(function (res) {
+        const sc = document.createElement('script');
+        sc.src = CDN + 'mode/' + path + '.min.js';
+        sc.onload = sc.onerror = function () { res(); };
+        document.head.appendChild(sc);
+      });
+    };
+    const deps = MODE_DEPS[lang] || [];
+    return deps.reduce(function (pr, d) { return pr.then(function () { return one(d); }); }, Promise.resolve())
+      .then(function () { return one(m[0]); });
   }
 
   // تمييز سطر الخطأ: الدوال دي على مستوى الملف (مش جوّه openEditor) عشان runJs
@@ -1799,7 +1810,8 @@ function stepInstrument(src, targetLine) {
     async function setLang(l) {
       if (!tabs[active] || !MODES[l] || tabs[active].lang === l) return;
       tabs[active].lang = l;
-      await loadMode(l);
+      // تحميل المود لو فشل ميمنعش تبديل اللغة: الاختيار لازم يثبت والواجهة تتحدث.
+      try { await loadMode(l); } catch (e) {}
       renderKeys(l);
       if (cm) { cm.setOption('mode', MODES[l][1]); cm.refresh(); }
       renderTabs();
