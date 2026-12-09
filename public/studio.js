@@ -98,6 +98,19 @@
   var projects = null, lastErr = '';
 
   function authHdr() { return (window.authHdr ? window.authHdr() : Promise.resolve({})); }
+  // الرسائل كانت alert بتاع المتصفح: بيقفل الصفحة، وشكله زي خطأ من النظام مش من التطبيق،
+  // وأغلب أدوات المنصة بتستعمل window.toast. نفس الأسلوب هنا.
+  function say(msg) {
+    var m = String(msg || '');
+    try { if (window.toast) { window.toast(m); return; } } catch (e) {}
+    try { alert(m); } catch (e) {}
+  }
+  async function signedInNow() {
+    try {
+      var h = await authHdr();
+      return !!(h && (h.Authorization || h.authorization));
+    } catch (e) { return false; }
+  }
   async function api(payload) {
     try {
       var h = { 'Content-Type': 'application/json' };
@@ -247,6 +260,19 @@
       '<button type="button" class="st-new" data-act="create" style="align-self:flex-start">+ مشروع جديد في ' + esc(lg.name) + '</button>' +
       '<div class="st-sec"><h2>مشاريع ' + esc(lg.name) + '</h2></div><div class="st-list" id="stList"></div>', 'home');
     bind();
+    // الزرار كان بيدّي alert «سجّل الدخول الأول» بعد الضغط، من غير ما الشاشة تقولها قبل كده،
+    // و«مفيش مشاريع» كانت بتوحي إن عنده صفر مشاريع مش إن الحفظ محتاج حساب.
+    if (!(await signedInNow())) {
+      var nb = root.querySelector('[data-act="create"]');
+      if (nb) {
+        nb.style.opacity = '.55';
+        var note = document.createElement('div');
+        note.className = 'st-note';
+        note.style.cssText = 'margin:8px 0 4px;font-size:13px;line-height:1.7;color:#8E8B9C';
+        note.textContent = 'المشاريع بتتحفظ في حسابك — سجّل الدخول الأول عشان تعمل مشروع جديد.';
+        nb.parentNode.insertBefore(note, nb.nextSibling);
+      }
+    }
     var rows = (await loadProjects(true)).filter(function (p) { return langOf(p) === id; });
     var list = $('#stList');
     if (!rows.length) { list.appendChild(emptyBox('مفيش مشاريع ' + lg.name + ' لسه.')); return; }
@@ -298,7 +324,7 @@
     try {
       var lg = byId[langId] || byId.python;
       var r = await api({ action: 'createCode', lang: lg.id, name: lg.name + ' Project', file: lg.file, content: lg.start });
-      if (!r || !r.ok || !r.project || !r.project.id) { alert((r && r.error) || 'مش قادر أعمل مشروع دلوقتي'); return; }
+      if (!r || !r.ok || !r.project || !r.project.id) { say((r && r.error) || 'مش قادر أعمل مشروع دلوقتي'); return; }
       projects = null;
       await openProject(r.project.id);
     } finally { busy = false; }
@@ -306,7 +332,7 @@
 
   async function openProject(id) {
     var g = await api({ action: 'get', id: id });
-    if (!g || !g.ok || !g.project) { alert((g && g.error) || 'مش قادر أفتح المشروع'); return; }
+    if (!g || !g.ok || !g.project) { say((g && g.error) || 'مش قادر أفتح المشروع'); return; }
     var paths = (g.files || []).filter(function (f) { return !String(f.path).endsWith('/'); }).map(function (f) { return f.path; });
     var files = [];
     for (var i = 0; i < paths.length; i++) {
@@ -316,7 +342,7 @@
     }
     if (!files.length) files.push({ path: (byId[langOf(g.project)] || byId.python).file, value: '' });
     if (!window.editorOpen && window.loadEditor) { try { await window.loadEditor(); } catch (e) {} }
-    if (!window.editorOpen) { alert('المحرر مش متحمّل. حدّث الصفحة وجرب.'); return; }
+    if (!window.editorOpen) { say('المحرر مش متحمّل. حدّث الصفحة وجرب.'); return; }
     // محرر قديم مفتوح لازم يتقفل الأول: نسختين في نفس الصفحة بيخلوا #edOut يشاور على واحدة
     // مخفية والنتيجة تروح لها، والمستخدم يشوف «Execution stopped» أو نتيجة فاضية.
     try { if (window.editorClose) window.editorClose(); } catch (e) {}
