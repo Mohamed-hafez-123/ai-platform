@@ -528,8 +528,8 @@
         let total = 0;
         ALL_FEATURES.forEach(function (g) { total += (g.items || []).length; });
         if (allMode === 'fav') cnt.textContent = pills ? ar(pills) + ' أداة استخدمتها' : '';
-        else if (f) cnt.textContent = pills ? ar(pills) + ' من ' + ar(total) + ' ميزة' : '';
-        else cnt.textContent = ar(pills) + ' ميزة في ' + ar(grps) + ' أقسام';
+        else if (f) cnt.textContent = pills ? ar(pills) + ' من ' + ar(total) + ' أداة' : '';
+        else cnt.textContent = ar(pills) + ' أداة في ' + ar(grps) + ' أقسام';
       }
       if (window.fillIcons) fillIcons();
     }
