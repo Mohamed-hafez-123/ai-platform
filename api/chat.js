@@ -28,6 +28,10 @@ const relevantOnly = (q, docs) => { const ts = relTerms(q); if (!ts.length) retu
 export default async function handler(req, res) {
   if (!cors(req, res)) return;
   if (req.method !== 'POST') return res.status(405).json({ error: 'POST only' });
+  // جسم الطلب المكسور كان بيرجع 400 من غير أي كلام، فالشاشة تفضل ساكتة. بقى ليها رسالة زي أي خطأ تاني.
+  if (!req.body || typeof req.body !== 'object' || Array.isArray(req.body)) {
+    return res.status(400).json({ ok: false, error: 'الطلب مش مفهوم', reply: 'مش قادر أقرا الطلب ده — جرّب تبعت رسالتك تاني.' });
+  }
   const { messages = [], useSearch = false, allSources = false, fileText = '', image = '', debug = false, stream = false, memory = [], persona = '', style = '', mode = '', focus = false, feedback = [], tool = false, projects = [] } = req.body || {};
   // An empty request used to buy a full model call and a counter tick. Nothing to answer means
   // nothing to spend: answer it here, before the limiter and before the model.
