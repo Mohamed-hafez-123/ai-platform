@@ -126,34 +126,6 @@
     if (jTree.data === null) { out.textContent = 'لسه مفيش JSON.'; return; }
     jRender(jTree.data, out, []);
   }
-  reg('jsonedit', 'محرر JSON', '{ }', {
-    body: function () {
-      return '<div class="hint">الصق JSON، وبعدين عدّل أي قيمة أو امسح أي مفتاح من الشجرة نفسها.</div>' +
-        '<div class="pbox"><b>النص</b><textarea id="jsIn" rows="6" spellcheck="false" placeholder=\'{"name":"محمد","items":[1,2]}\'></textarea></div>' +
-        '<div class="filerow"><button type="button" id="jsLoad" class="genbtn">افتح الشجرة</button><button type="button" id="jsSave" class="ghost">رجّع للنص</button><button type="button" id="jsCopy" class="ghost">انسخ</button><button type="button" id="jsDl" class="ghost">نزّل</button></div>' +
-        '<div class="pbox"><b>الشجرة</b><div id="jsTree" class="facts" style="max-height:320px;overflow:auto">لسه مفيش JSON.</div></div>' +
-        '<div id="jsMsg" class="hint"></div>';
-    },
-    bind: function () {
-      const load = $('#jsLoad');
-      if (!load) return;
-      load.onclick = function () {
-        try { jTree.data = JSON.parse(val('#jsIn')); }
-        catch (e) { say('#jsMsg', window.arErr(e, 'JSON غلط — راجع الصياغة.')); return; }
-        say('#jsMsg', 'اتفتحت الشجرة. التعديل بيتحفظ في الذاكرة — اضغط «رجّع للنص» عشان تاخد الناتج.');
-        jDraw();
-      };
-      // مثال جاهز بدل صندوق فاضي بيرمي «JSON غلط» من أول ضغطة.
-      const ta0 = $('#jsIn');
-      if (ta0 && !ta0.value) { ta0.value = '{"الاسم":"محمد","المهارات":["JavaScript","Python"],"عدد المشاريع":2,"نشط":true}'; load.click(); }
-      const save = $('#jsSave');
-      if (save) save.onclick = function () { const t = $('#jsIn'); if (t) t.value = JSON.stringify(jTree.data, null, 2); say('#jsMsg', 'رجّع للنص المحدّث.'); };
-      const cp = $('#jsCopy');
-      if (cp) cp.onclick = async function () { const ok = await copy(JSON.stringify(jTree.data, null, 2)); say('#jsMsg', ok ? 'اتنسخ.' : 'مش قادر أنسخ.'); };
-      const d1 = $('#jsDl');
-      if (d1) d1.onclick = function () { dl('data.json', JSON.stringify(jTree.data, null, 2), 'application/json'); };
-    },
-  });
 
   // ---- 3) Git Visualizer ---------------------------------------------------------------------
   const gitState = { commits: [], branches: { main: 0 } };
@@ -263,23 +235,4 @@
     const out = $('#dbSql');
     if (out) out.textContent = dbSql();
   }
-  reg('dbdesign', 'مصمم قواعد البيانات', '▤', {
-    body: function () {
-      return '<div class="hint">صمّم الجداول والأعمدة، وخد SQL جاهز. المفاتيح الأساسية والأنواع بتتكتب في الـSQL نفسه.</div>' +
-        '<div id="dbList"></div>' +
-        '<div class="filerow"><button type="button" id="dbAddT" class="genbtn">+ جدول</button><button type="button" id="dbCopy" class="ghost">انسخ SQL</button><button type="button" id="dbDl" class="ghost">نزّل schema.sql</button></div>' +
-        '<div class="pbox"><b>SQL</b><pre id="dbSql" class="snpre" dir="ltr" style="text-align:left">--</pre></div>' +
-        '<div id="dbMsg" class="hint"></div>';
-    },
-    bind: function () {
-      const add = $('#dbAddT');
-      if (!add) return;
-      dbDraw();
-      add.onclick = function () { const n = prompt('اسم الجدول:', 'table' + (dbState.tables.length + 1)); if (!n) return; dbState.tables.push({ name: n, cols: [{ name: 'id', type: 'INTEGER', pk: true }] }); dbDraw(); };
-      const cp = $('#dbCopy');
-      if (cp) cp.onclick = async function () { const ok = await copy(dbSql()); say('#dbMsg', ok ? 'اتنسخ.' : 'مش قادر أنسخ.'); };
-      const d1 = $('#dbDl');
-      if (d1) d1.onclick = function () { dl('schema.sql', dbSql(), 'text/plain'); };
-    },
-  });
 })();

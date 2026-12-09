@@ -253,49 +253,6 @@
     // الحرارة مش ضرب في معامل: ليها نقطة بداية مختلفة، فبتتحوّل لكلفن في النص.
     'حرارة': { 'سيلزيوس': 1, 'فهرنهايت': 1, 'كلفن': 1 }
   };
-  reg('units', 'محوّل الوحدات', '📐', {
-    body: function () {
-      const cats = Object.keys(UNITS);
-      return '<div class="pbox"><b>النوع</b><select id="unCat">' +
-        cats.map((c) => '<option value="' + esc(c) + '">' + esc(c) + '</option>').join('') +
-        '</select></div>' +
-        '<div class="pbox"><b>من</b><input id="unVal" inputmode="decimal" value="1"><select id="unFrom"></select></div>' +
-        '<div class="pbox"><b>إلى</b><select id="unTo"></select></div>' +
-        '<div class="filerow"><button type="button" id="unGo" class="genbtn">حوّل</button></div>' +
-        '<div id="unMsg" class="hint"></div><div class="facts" id="unOut" hidden></div>';
-    },
-    bind: function () {
-      const fill = function () {
-        const cat = val('#unCat') || 'طول';
-        const keys = Object.keys(UNITS[cat] || {});
-        const from = $('#unFrom'), to = $('#unTo');
-        if (from) from.innerHTML = keys.map((k) => '<option>' + esc(k) + '</option>').join('');
-        if (to) to.innerHTML = keys.map((k, i) => '<option' + (i === 1 ? ' selected' : '') + '>' + esc(k) + '</option>').join('');
-      };
-      const cat = $('#unCat'); if (cat) cat.onchange = fill;
-      fill();
-      const go = $('#unGo');
-      if (go) go.onclick = function () {
-        const c = val('#unCat'), f = val('#unFrom'), t = val('#unTo');
-        const n = num(val('#unVal'));
-        if (n === null) { say('#unMsg', 'اكتب رقم صحيح.'); return; }
-        const table = UNITS[c] || {};
-        if (!table[f] || !table[t]) { say('#unMsg', 'اختار وحدتين.'); return; }
-        let r;
-        if (c === 'حرارة') {
-          const toK = { 'سيلزيوس': (v) => v + 273.15, 'فهرنهايت': (v) => (v - 32) * 5 / 9 + 273.15, 'كلفن': (v) => v };
-          const fromK = { 'سيلزيوس': (v) => v - 273.15, 'فهرنهايت': (v) => (v - 273.15) * 9 / 5 + 32, 'كلفن': (v) => v };
-          if (toK[f](n) < 0) { say('#unMsg', 'الحرارة دي أقل من الصفر المطلق، راجع الرقم.'); return; }
-          r = fromK[t](toK[f](n));
-        } else {
-          r = n * table[f] / table[t];
-        }
-        const out = $('#unOut');
-        if (out) { out.hidden = false; out.innerHTML = '<div><b>' + esc(fmt(r, 6)) + ' ' + esc(t) + '</b></div><div class="hint">' + esc(fmt(n, 6)) + ' ' + esc(f) + ' = ' + esc(fmt(r, 6)) + ' ' + esc(t) + '</div>'; }
-        say('#unMsg', '');
-      };
-    }
-  });
 
   // ---- 3) حاسبة النسبة -----------------------------------------------------------------------
   reg('pct', 'حاسبة النسبة المئوية', '％', {
@@ -357,33 +314,6 @@
   });
 
   // ---- 5) ضريبة القيمة المضافة ---------------------------------------------------------------
-  reg('vat', 'حاسبة الضريبة', '🧾', {
-    body: function () {
-      return '<div class="pbox"><b>المبلغ</b><input id="vtA" inputmode="decimal" placeholder="مثال: 1000"></div>' +
-        '<div class="pbox"><b>نسبة الضريبة %</b><input id="vtR" inputmode="decimal" value="14"></div>' +
-        '<div class="filerow"><button type="button" id="vtAdd" class="genbtn">ضيف الضريبة</button><button type="button" id="vtRem" class="ghost">شيل الضريبة</button></div>' +
-        '<div id="vtMsg" class="hint"></div><div class="facts" id="vtOut" hidden></div>';
-    },
-    bind: function () {
-      const calc = function (mode) {
-        const a = num(val('#vtA')), r = num(val('#vtR'));
-        if (a === null || r === null) { say('#vtMsg', 'اكتب المبلغ والنسبة.'); return; }
-        const out = $('#vtOut');
-        let base, tax, total;
-        if (mode === 'add') { base = a; tax = a * r / 100; total = a + tax; }
-        else { total = a; base = a / (1 + r / 100); tax = total - base; }
-        if (out) {
-          out.hidden = false;
-          out.innerHTML = '<div><b>الإجمالي: ' + esc(fmt(total, 2)) + '</b></div>' +
-            '<div>قبل الضريبة: ' + esc(fmt(base, 2)) + '</div>' +
-            '<div>الضريبة (' + esc(fmt(r)) + '%): ' + esc(fmt(tax, 2)) + '</div>';
-        }
-        say('#vtMsg', '');
-      };
-      const a = $('#vtAdd'); if (a) a.onclick = function () { calc('add'); };
-      const b = $('#vtRem'); if (b) b.onclick = function () { calc('rem'); };
-    }
-  });
 
   // ---- 6) حاسبة العمر ------------------------------------------------------------------------
   reg('age', 'حاسبة العمر', '🎂', {
@@ -423,132 +353,14 @@
   });
 
   // ---- 7) عدّاد الكلمات ----------------------------------------------------------------------
-  reg('wc', 'عدّاد الكلمات', '🔢', {
-    body: function () {
-      return '<div class="hint">الصق النص، وشوف عدد الكلمات والحروف على طول.</div>' +
-      '<div class="pbox"><b>النص</b><textarea id="wcIn" rows="7" placeholder="الصق النص هنا..."></textarea></div>' +
-        '<div class="facts" id="wcOut"><div>لسه مفيش نص.</div></div>' +
-        '<div class="filerow"><button type="button" id="wcClear" class="ghost">فضّي</button></div>';
-    },
-    bind: function () {
-      const upd = function () {
-        const t = val('#wcIn');
-        const out = $('#wcOut');
-        if (!out) return;
-        if (!t.trim()) { out.innerHTML = '<div>لسه مفيش نص.</div>'; return; }
-        const words = (t.trim().match(/[^\s]+/g) || []).length;
-        const lines = t.split(/\n/).length;
-        const sentences = (t.match(/[.!؟?]+/g) || []).length || (t.trim() ? 1 : 0);
-        const readMin = Math.max(1, Math.round(words / 200));
-        out.innerHTML = '<div>كلمات: <b>' + fmt(words) + '</b></div>' +
-          '<div>حروف (بدون مسافات): ' + fmt(t.replace(/\s/g, '').length) + '</div>' +
-          '<div>حروف (بالمسافات): ' + fmt(t.length) + '</div>' +
-          '<div>أسطر: ' + fmt(lines) + ' · جمل: ' + fmt(sentences) + '</div>' +
-          '<div>وقت القراءة التقريبي: ' + readMin + ' دقيقة</div>';
-      };
-      const i = $('#wcIn'); if (i) i.oninput = upd;
-      const c = $('#wcClear'); if (c) c.onclick = function () { const t = $('#wcIn'); if (t) t.value = ''; upd(); };
-      upd();
-    }
-  });
 
   // ---- 8) تغيير حالة الأحرف ------------------------------------------------------------------
-  reg('case', 'تغيير حالة الأحرف', 'Aa', {
-    body: function () {
-      return '<div class="hint">الصق النص، واختار حروف كبيرة أو صغيرة أو أول كل كلمة.</div>' +
-      '<div class="pbox"><b>النص</b><textarea id="csIn" rows="6" placeholder="اكتب أو الصق النص..."></textarea></div>' +
-        '<div class="filerow"><button type="button" class="ghost" data-cs="upper">ABC كبير</button>' +
-        '<button type="button" class="ghost" data-cs="lower">abc صغير</button>' +
-        '<button type="button" class="ghost" data-cs="title">كل كلمة كبيرة</button>' +
-        '<button type="button" class="ghost" data-cs="sentence">أول الجملة كبيرة</button>' +
-        '<button type="button" class="ghost" data-cs="flip">اعكس الحالة</button>' +
-        '<button type="button" id="csCopy" class="genbtn">انسخ</button></div>' +
-        '<div class="pbox"><b>الناتج</b><textarea id="csOut" rows="6" placeholder="هيظهر هنا..."></textarea></div>' +
-        '<div id="csMsg" class="hint"></div>';
-    },
-    bind: function () {
-      const run = function (mode) {
-        const t = val('#csIn');
-        let r = t;
-        if (mode === 'upper') r = t.toUpperCase();
-        else if (mode === 'lower') r = t.toLowerCase();
-        else if (mode === 'title') r = t.replace(/\S+/g, (w) => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase());
-        else if (mode === 'sentence') r = t.replace(/(^\s*\S)|([.!؟?]\s*\S)/g, (m) => m.toUpperCase());
-        else if (mode === 'flip') r = t.replace(/[a-zA-Z]/g, (c) => (c === c.toUpperCase() ? c.toLowerCase() : c.toUpperCase()));
-        const o = $('#csOut'); if (o) o.value = r;
-        say('#csMsg', t ? '' : 'اكتب نص الأول.');
-      };
-      document.querySelectorAll('[data-cs]').forEach(function (b) { b.onclick = function () { run(b.dataset.cs); }; });
-      const cp = $('#csCopy');
-      if (cp) cp.onclick = async function () { say('#csMsg', (await copy(val('#csOut'))) ? 'اتنسخ.' : 'النسخ مش متاح.'); };
-    }
-  });
 
   // ---- 9) تنظيف النص -------------------------------------------------------------------------
-  reg('clean', 'تنظيف النص', '🧽', {
-    body: function () {
-      return '<div class="hint">الصق نص فيه مسافات زيادة أو أسطر فاضية، والأداة تنظّفه.</div>' +
-      '<div class="pbox"><b>النص</b><textarea id="cnIn" rows="6" placeholder="الصق النص..."></textarea></div>' +
-        '<div class="filerow"><button type="button" class="ghost" data-cn="spaces">مسافات زيادة</button>' +
-        '<button type="button" class="ghost" data-cn="blank">أسطر فاضية</button>' +
-        '<button type="button" class="ghost" data-cn="dups">أسطر مكررة</button>' +
-        '<button type="button" class="ghost" data-cn="tashkeel">شيل التشكيل</button>' +
-        '<button type="button" class="ghost" data-cn="tabs">شيل التبويب</button>' +
-        '<button type="button" id="cnCopy" class="genbtn">انسخ</button></div>' +
-        '<div class="pbox"><b>الناتج</b><textarea id="cnOut" rows="6"></textarea></div>' +
-        '<div id="cnMsg" class="hint"></div>';
-    },
-    bind: function () {
-      const run = function (mode) {
-        let t = val('#cnIn');
-        if (!t) { say('#cnMsg', 'الصق نص الأول.'); return; }
-        if (mode === 'spaces') t = t.replace(/[ \t]+/g, ' ').replace(/^ | $/gm, '');
-        else if (mode === 'blank') t = t.replace(/\n{2,}/g, '\n').replace(/^\n+|\n+$/g, '');
-        else if (mode === 'dups') { const seen = new Set(); t = t.split('\n').filter((l) => { const k = l.trim(); if (!k) return true; if (seen.has(k)) return false; seen.add(k); return true; }).join('\n'); }
-        else if (mode === 'tashkeel') t = t.replace(/[\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06ED]/g, '');
-        else if (mode === 'tabs') t = t.replace(/\t/g, ' ');
-        const o = $('#cnOut'); if (o) o.value = t;
-        say('#cnMsg', 'تم.');
-      };
-      document.querySelectorAll('[data-cn]').forEach(function (b) { b.onclick = function () { run(b.dataset.cn); }; });
-      const cp = $('#cnCopy');
-      if (cp) cp.onclick = async function () { say('#cnMsg', (await copy(val('#cnOut'))) ? 'اتنسخ.' : 'النسخ مش متاح.'); };
-    }
-  });
 
   // ---- 10) Base64 ----------------------------------------------------------------------------
 
   // ---- 11) مقارنة نصين -----------------------------------------------------------------------
-  reg('diff', 'مقارنة نصين', '🆚', {
-    body: function () {
-      return '<div class="pbox"><b>النص الأول</b><textarea id="dfA" rows="5"></textarea></div>' +
-        '<div class="pbox"><b>النص التاني</b><textarea id="dfB" rows="5"></textarea></div>' +
-        '<div class="filerow"><button type="button" id="dfGo" class="genbtn">قارن</button></div>' +
-        '<div id="dfMsg" class="hint"></div><div class="facts" id="dfOut" hidden></div>';
-    },
-    bind: function () {
-      const go = $('#dfGo');
-      if (!go) return;
-      go.onclick = function () {
-        const a = val('#dfA').split('\n'), b = val('#dfB').split('\n');
-        if (!a.length || !b.length) { say('#dfMsg', 'اكتب النصين.'); return; }
-        const out = $('#dfOut');
-        const rows = [];
-        const n = Math.max(a.length, b.length);
-        let same = 0;
-        for (let i = 0; i < n; i++) {
-          const x = a[i] == null ? null : a[i], y = b[i] == null ? null : b[i];
-          if (x === y) { same++; continue; }
-          rows.push('<div>سطر ' + (i + 1) + ':</div><div class="hint">− ' + esc(x == null ? '(مش موجود)' : x) + '</div><div class="hint">+ ' + esc(y == null ? '(مش موجود)' : y) + '</div>');
-        }
-        if (out) {
-          out.hidden = false;
-          out.innerHTML = rows.length ? ('<div><b>' + rows.length + ' سطر مختلف</b> · ' + same + ' سطر متطابق</div>' + rows.slice(0, 80).join('')) : '<div><b>النصين متطابقين سطر بسطر.</b></div>';
-        }
-        say('#dfMsg', rows.length > 80 ? 'باعرض أول 80 اختلاف.' : '');
-      };
-    }
-  });
 
   // ---- 12) مولّد كلمة سر ---------------------------------------------------------------------
 

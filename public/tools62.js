@@ -192,34 +192,6 @@
     }
   });
 
-  reg('sleep', 'حاسبة النوم', '😴', {
-    body: function () {
-      return '<div class="pbox"><b>هتصحى الساعة</b><input id="spWake" type="time" value="07:00"></div>' +
-        '<div class="filerow"><button type="button" id="spGo" class="genbtn">احسب أوقات النوم</button></div>' +
-        '<div class="facts" id="spOut" hidden></div><div id="spMsg" class="hint"></div>' +
-        '<div class="hint">الحساب على دورات نوم 90 دقيقة + 15 دقيقة للدخول في النوم.</div>';
-    },
-    bind: function () {
-      const go = $('#spGo');
-      if (!go) return;
-      go.onclick = function () {
-        const t = val('#spWake');
-        if (!t) { say('#spMsg', 'اختار وقت الصحيان.'); return; }
-        const parts = t.split(':');
-        const wake = new Date();
-        wake.setHours(Number(parts[0]), Number(parts[1]), 0, 0);
-        if (wake < new Date()) wake.setDate(wake.getDate() + 1);
-        const rows = [];
-        for (let c = 6; c >= 3; c--) {
-          const d = new Date(wake.getTime() - (c * 90 + 15) * 60000);
-          rows.push('<div>' + c + ' دورات (' + (c * 1.5) + ' ساعة): <b>' + d.toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' }) + '</b></div>');
-        }
-        const out = $('#spOut');
-        if (out) { out.hidden = false; out.innerHTML = rows.join(''); }
-        say('#spMsg', '');
-      };
-    }
-  });
 
   reg('bmi', 'حاسبة كتلة الجسم', '⚖️', {
     body: function () {
@@ -249,30 +221,6 @@
     }
   });
 
-  reg('tip', 'قسمة الحساب', '🍽️', {
-    body: function () {
-      return '<div class="pbox"><b>الحساب</b><input id="tpBill" inputmode="decimal" placeholder="250"></div>' +
-        '<div class="pbox"><b>البقشيش %</b><input id="tpPct" inputmode="decimal" value="10"></div>' +
-        '<div class="pbox"><b>عدد الأشخاص</b><input id="tpN" inputmode="numeric" value="2"></div>' +
-        '<div class="filerow"><button type="button" id="tpGo" class="genbtn">احسب</button></div>' +
-        '<div class="facts" id="tpOut" hidden></div><div id="tpMsg" class="hint"></div>';
-    },
-    bind: function () {
-      const go = $('#tpGo');
-      if (!go) return;
-      go.onclick = function () {
-        const b = num(val('#tpBill')), p = num(val('#tpPct')) || 0, n = Math.max(1, num(val('#tpN')) || 1);
-        if (b === null) { say('#tpMsg', 'اكتب الحساب.'); return; }
-        const tip = b * p / 100, total = b + tip;
-        const out = $('#tpOut');
-        if (out) {
-          out.hidden = false;
-          out.innerHTML = '<div><b>الإجمالي: ' + total.toFixed(2) + '</b></div><div>البقشيش: ' + tip.toFixed(2) + '</div><div>نصيب كل واحد: ' + (total / n).toFixed(2) + '</div>';
-        }
-        say('#tpMsg', '');
-      };
-    }
-  });
 
 
   // ---- تنظيم (بيتحفظ على الجهاز) --------------------------------------------------------------
@@ -281,44 +229,7 @@
     set: function (k, v) { try { localStorage.setItem('t60_' + k, JSON.stringify(v)); return true; } catch (e) { return false; } }
   };
 
-  reg('notes', 'ملاحظات سريعة', '🗒️', {
-    body: function () {
-      return '<div class="pbox"><b>ملاحظة جديدة</b><textarea id="ntIn" rows="4" placeholder="اكتب أي حاجة..."></textarea></div>' +
-        '<div class="filerow"><button type="button" id="ntAdd" class="genbtn">احفظ</button><button type="button" id="ntClear" class="ghost">امسح الكل</button></div>' +
-        '<div class="facts" id="ntList"></div><div id="ntMsg" class="hint"></div>' +
-        '<div class="hint">الملاحظات بتتحفظ على جهازك بس.</div>';
-    },
-    bind: function () {
-      const render = function () {
-        const list = store.get('notes', []);
-        const box = $('#ntList'); if (!box) return;
-        if (!list.length) { box.innerHTML = '<div>مفيش ملاحظات لسه.</div>'; return; }
-        box.innerHTML = '';
-        list.forEach(function (n, i) {
-          const row = document.createElement('div');
-          row.className = 'filrowx';
-          const t = document.createElement('span');
-          t.textContent = new Date(n.at).toLocaleString('ar-EG', { dateStyle: 'short', timeStyle: 'short' }) + ' · ' + n.text;
-          const del = document.createElement('button');
-          del.type = 'button'; del.className = 'ghost'; del.textContent = 'حذف';
-          del.onclick = function () { const l = store.get('notes', []); l.splice(i, 1); store.set('notes', l); render(); };
-          row.appendChild(t); row.appendChild(del); box.appendChild(row);
-        });
-      };
-      const add = $('#ntAdd');
-      if (add) add.onclick = function () {
-        const t = val('#ntIn').trim();
-        if (!t) { say('#ntMsg', 'اكتب حاجة الأول.'); return; }
-        const l = store.get('notes', []); l.unshift({ text: t, at: Date.now() }); store.set('notes', l);
-        const e = $('#ntIn'); if (e) e.value = '';
-        say('#ntMsg', 'اتحفظت.'); render();
-      };
-      const c = $('#ntClear');
-      if (c) c.onclick = function () { if (!confirm('هتمسح كل الملاحظات؟')) return; store.set('notes', []); render(); say('#ntMsg', 'اتمسحت.'); };
-      render();
-    }
-  });
 
 
-  window.__tools60c = [ 'timer',  'dates',  'hijri',  'sleep',  'bmi',  'tip',  'notes'];
+  window.__tools60c = [ 'timer',   'dates',   'hijri',   'bmi'];
 })();

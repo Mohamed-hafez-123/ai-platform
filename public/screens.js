@@ -278,7 +278,6 @@
       { t: 'محرر الأكواد', ic: 'code', tone: 'indigo', editor: 1, note: 'داخل المشروع' },
     ] },
     { g: 'التصميم', ic: 'image', tone: 'pink', items: [
-      { t: 'لون المشروع', ic: 'image', tone: 'pink', tool: 'color' },
       { t: 'إنشاء صورة', ic: 'image', tone: 'violet', row: 'drImg' },
       { t: 'استوديو الهوية', ic: 'image', tone: 'amber', sec: 'brand' },
       { t: 'مصمم الواجهات', ic: 'grid', tone: 'blue', sec: 'ui' },
@@ -288,16 +287,13 @@
       { t: 'استوديو العروض', ic: 'file', tone: 'violet', sec: 'slides' },
     ] },
     { g: 'البرمجة', ic: 'code', tone: 'indigo', items: [
-      { t: 'منسّق الأكواد', ic: 'code', tone: 'indigo', tool: 'fmt' },
-      { t: 'مكتبة الأكواد', ic: 'code', tone: 'cyan', tool: 'snip' },
       { t: 'مختبر API', ic: 'web', tone: 'blue', sec: 'api', note: 'داخل المشروع' },
     ] },
     { g: 'البحث والذكاء الاصطناعي', ic: 'web', tone: 'teal', items: [
       { t: 'الوكيل الذكي', ic: 'agent', tone: 'teal', row: 'drAgent' },
       { t: 'الوكلاء', ic: 'agent', tone: 'violet', tool: 'agents' },
       { t: 'فاحص المواقع', ic: 'web', tone: 'blue', sec: 'inspect' },
-      { t: 'مختبر الأفكار', ic: 'sparkle', tone: 'amber', tool: 'idea' },
-    ] },
+      ] },
     { g: 'يومية', ic: 'clock', tone: 'amber', items: [
       { t: 'مولّد QR', ic: 'grid', tone: 'blue', tool: 'qr' },
       { t: 'محوّل العملات', ic: 'chart', tone: 'amber', tool: 'currency' },
@@ -308,50 +304,33 @@
   // مفيش أداة من غير كارت، ومفيش كارت من غير أداة.
   const MORE_TOOLS = [
     ['حساب وأرقام', 'chart', 'blue', [
-      ['حاسبة علمية', 'calc', 'chart'], ['محوّل الوحدات', 'units', 'grid'], ['حاسبة النسبة', 'pct', 'chart'],
-      ['حاسبة القسط', 'loan', 'briefcase'], ['حاسبة الضريبة', 'vat', 'file'], ['حاسبة العمر', 'age', 'clock'],
-      ['أنظمة العد', 'radix', 'code'], ['رقم بالحروف', 'numwords', 'note'], ['قاعدة 50/30/20', 'budget', 'briefcase'],
-      ['متوسط الدرجات', 'grades', 'chart'], ['كتلة الجسم', 'bmi', 'pulse'], ['قسمة الحساب', 'tip', 'person'],
-      ['حاسبة النوم', 'sleep', 'clock'],
-      ]],
-    ['نصوص ولغات', 'note', 'violet', [
-      ['عدّاد الكلمات', 'wc', 'note'], ['حالة الأحرف', 'case', 'file'], ['تنظيف النص', 'clean', 'note'],
-      ['مقارنة نصين', 'diff', 'clipboard'], ['ترتيب الأسطر', 'sortlines', 'grid'], ['مولّد الروابط', 'slug', 'web'],
-      ['نص تجريبي', 'lorem', 'file'], ['Markdown', 'markdown', 'note'], ['رموز HTML', 'entities', 'code'],
-      ]],
+      ['حاسبة علمية', 'calc', 'chart'], ['حاسبة النسبة', 'pct', 'chart'],
+      ['حاسبة القسط', 'loan', 'briefcase'], ['حاسبة العمر', 'age', 'clock'],
+      ['كتلة الجسم', 'bmi', 'pulse'], ]],
     ['يومية', 'clock', 'amber', [
       ['مؤقّت التركيز', 'timer', 'clock'], ['حساب التواريخ', 'dates', 'clock'], ['التاريخ الهجري', 'hijri', 'clock'],
-      ['ملاحظات سريعة', 'notes', 'note'], ]],
+      ]],
     ['التصميم', 'image', 'cyan', [
-      ['تصغير الصور', 'imgresize', 'image'], ['سحب لون', 'colorpick', 'image']
-    ]],
+      ]],
     ['البرمجة', 'code', 'indigo', [
-      ['تشغيل الأكواد', 'playground', 'code'], ['محرر JSON', 'jsonedit', 'code'], ['مختبر SQL', 'sqlplay', 'grid'],
-      ['مختبر API', 'apitest', 'web'], ['مستعرض Git', 'gitviz', 'folder'], ['مصمم الجداول', 'dbdesign', 'grid'],
-      ['معاينة المواقع', 'webpreview', 'web'],
+      ['تشغيل الأكواد', 'playground', 'code'], ['مختبر API', 'apitest', 'web'], ['مستعرض Git', 'gitviz', 'folder'], ['معاينة المواقع', 'webpreview', 'web'],
       ]],
     ['الدراسة والتعليم', 'note', 'violet', [
       ['حل المسائل', 'mathsolve', 'chart'], ['المعادلات', 'eqedit', 'code'], ['صانع اختبارات', 'quizmaker', 'clipboard'],
       ['مخطط الدراسة', 'studyplan', 'clock'], ['خرائط ذهنية', 'mindmap', 'grid'],
       ]],
     ['التصميم', 'image', 'pink', [
-      ['الشعارات', 'logostudio', 'sparkle'], ['محرر الصور', 'imageeditor', 'image'], ['استوديو الألوان', 'colorstudio', 'image'],
-      ['مصمم SVG', 'svgdesign', 'code'], ['الملصقات', 'poster', 'file'], ['صور مصغرة', 'thumbnail', 'image'],
-      ['تنسيق الخطوط', 'typography', 'note'], ['إزالة خلفية', 'bgremove', 'sparkle'],
       ]],
     ['الكتابة', 'file', 'amber', [
       ['مساعد الكتابة', 'writingassistant', 'note'], ['إعادة الصياغة', 'rewriter', 'note'], ['ترجمة نصوص', 'translate', 'web'],
       ['كتابة القصص', 'storywriter', 'note'],
       ]],
     ['الصوت والفيديو', 'speaker', 'pink', [
-      ['محرر الصوت', 'audioeditor', 'pulse'], ['محرر الفيديو', 'videoeditor', 'film'], ['مسجل الصوت', 'voicerec', 'voice'],
-      ['الكلام لنص', 'speechtext', 'voice'], ['النص لصوت', 'tts', 'speaker'], ['مولّد SRT', 'subtitles', 'subs']
-    ]],
+      ['محرر الفيديو', 'videoeditor', 'film'], ['الكلام لنص', 'speechtext', 'voice'], ['النص لصوت', 'tts', 'speaker'], ]],
     ['البحث والذكاء الاصطناعي', 'sparkle', 'cyan', [
-      ['مساعد البحث', 'research', 'sparkle'], ['استوديو PDF', 'pdfstudio', 'file'], ['بحث ويب', 'webresearch', 'web'],
+      ['مساعد البحث', 'research', 'sparkle'], ['بحث ويب', 'webresearch', 'web'],
       ['تحليل البيانات', 'dataanalyzer', 'chart'], ['بناء برومبت', 'promptstudio', 'sparkle'], ['ملخّص الملفات', 'filesummary', 'note'],
-      ['تنظيم المعرفة', 'knowledgeorg', 'folder']
-    ]],
+      ]],
   ];
   // القسم اللي اسمه متكرر بيتضم لقسمه بدل ما يبقى قسم تاني بنفس الاسم: كان في «التصميم»
   // و«التصميم والإبداع»، و«الكتابة» و«الكتابة والمحتوى»، و«البرمجة» و«البرمجة والتقنية»،

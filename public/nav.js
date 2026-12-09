@@ -190,11 +190,7 @@
   // الأدوات اللي خلصت بتفتح شغلها الحقيقي. قبل كده صفوفها كانت لسه مربوطة برسالة «لسه بتتبني»،
   // فاللي يدوس من القايمة كان يفتكرها مش موجودة وهي موجودة.
   const openToolRow = (id) => () => { shut(); if (window.openTool) window.openTool(id); };
-  wire('drIdeas', openToolRow('idea'));
-  wire('drColors', openToolRow('color'));
   wire('drContent', openToolRow('content'));
-  wire('drFormat', openToolRow('fmt'));
-  wire('drSnippets', openToolRow('snip'));
   wire('drQr', openToolRow('qr'));
   wire('drSummary', openToolRow('sum'));
   // الملاحظات بتتعمل جوه المشروع نفسه، فالصف بيقول مكانها بدل ما يقول «لسه بتتبني».

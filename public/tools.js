@@ -83,11 +83,7 @@
   };
 
   const TITLES = {
-    idea: ['مختبر الأفكار', '💡'],
-    color: ['لون المشروع', '🎨'],
     qr: ['مولّد QR', '▦'],
-    fmt: ['منسّق الأكواد', '⌘'],
-    snip: ['مكتبة الأكواد', '⌘'],
     sum: ['الملخص الذكي', '📝'],
     content: ['استوديو المحتوى', '✍️'],
     agents: ['الوكلاء المتخصصون', '🤖'],
@@ -100,63 +96,6 @@
   // ---- 1) مختبر الأفكار ---------------------------------------------------------------------
   // A real model call through the existing chat route: no new endpoint, and the answer is parsed
   // into cards the user can copy, not dumped as one wall of text.
-  TOOLS.idea = {
-    body: function () {
-      return '<div class="pbox"><b>فكرتك أو المجال</b><textarea id="ilIdea" rows="3" placeholder="مثال: تطبيق يساعد أصحاب المحلات الصغيرة يحسبوا الدخل اليومي"></textarea></div>' +
-        '<div class="pbox"><b>لمين؟ (اختياري)</b><textarea id="ilWho" rows="2" placeholder="مثال: أصحاب المحلات في مصر"></textarea></div>' +
-        '<button type="button" id="ilGo" class="genbtn">💡 اقترح 5 أفكار</button>' +
-        '<div id="ilMsg" class="hint"></div><div id="ilRes"></div>';
-    },
-    bind: function () {
-      const go = $('#ilGo');
-      if (!go) return;
-      go.onclick = async function () {
-        const idea = ($('#ilIdea').value || '').trim();
-        const who = ($('#ilWho').value || '').trim();
-        const res = $('#ilRes');
-        if (!idea) { say('#ilMsg', 'اكتب المجال أو الفكرة الأول.'); return; }
-        go.disabled = true;
-        say('#ilMsg', 'بفكر...');
-        res.innerHTML = '';
-        const prompt = 'اعطني 5 أفكار عملية لمشروع في المجال ده: ' + idea + (who ? (' — الجمهور: ' + who) : '') +
-          '.\nاكتب كل فكرة في 3 سطور بالظبط بالشكل ده، ومن غير أي كلام قبله أو بعده:\n' +
-          '1) الاسم: ...\nالمشكلة: ...\nأول خطوة: ...\n' +
-          'وبعد الخمسة سطر واحد يبدأ بـ«أفضل بداية:» ويقول أنهي فكرة يبدأ بيها وليه. خليك واقعي ومختصر وممنوع تخترع أرقام سوق.';
-        try {
-          const h = { 'Content-Type': 'application/json', ...(window.authHdr ? await window.authHdr() : {}) };
-          const r = await fetch(window.apiUrl ? window.apiUrl('/api/chat') : '/api/chat', {
-            method: 'POST', headers: h,
-            body: JSON.stringify({ messages: [{ role: 'user', content: prompt }], tool: true, persona: '', style: '' }),
-          });
-          const j = await r.json().catch(() => ({}));
-          go.disabled = false;
-          if (!r.ok || !j.reply) { say('#ilMsg', j.error || 'مش قادر أجيب أفكار دلوقتي، جرب تاني.'); return; }
-          const cards = parseIdeas(j.reply);
-          if (!cards.length) { say('#ilMsg', 'الرد جه بشكل مش متوقع، جرّب تاني.'); res.textContent = j.reply.slice(0, 600); return; }
-          say('#ilMsg', cards.length + ' أفكار');
-          cards.forEach(function (c, i) {
-            const box = mk('<div class="pbox"><b>' + (i + 1) + ') ' + esc(c.name || 'فكرة') + '</b>' +
-              (c.problem ? '<div class="hint">المشكلة: ' + esc(c.problem) + '</div>' : '') +
-              (c.step ? '<div class="hint">أول خطوة: ' + esc(c.step) + '</div>' : '') +
-              '<button type="button" class="ghost">📋 انسخ الفكرة</button></div>');
-            box.querySelector('button').onclick = async function () {
-              const t = [c.name, c.problem ? 'المشكلة: ' + c.problem : '', c.step ? 'أول خطوة: ' + c.step : ''].filter(Boolean).join('\n');
-              this.textContent = (await copy(t)) ? '✓ اتنسخت' : 'مش قادر أنسخ';
-              const b = this; setTimeout(() => { b.textContent = '📋 انسخ الفكرة'; }, 1600);
-            };
-            res.appendChild(box);
-          });
-          if (j.reply.indexOf('أفضل بداية') >= 0) {
-            const line = j.reply.split('\n').find((l) => l.indexOf('أفضل بداية') >= 0);
-            if (line) res.appendChild(mk('<div class="facts"><div>' + esc(line.replace(/^[-*\s]+/, '')) + '</div></div>'));
-          }
-        } catch (e) {
-          go.disabled = false;
-          say('#ilMsg', 'مش قادر أجيب أفكار دلوقتي، جرب تاني.');
-        }
-      };
-    },
-  };
 
   function parseIdeas(text) {
     const out = [];
@@ -220,80 +159,6 @@
   const swatch = (hex, label) => '<button type="button" class="sw" data-hex="' + hex + '">' +
     '<span class="sw-c" style="background:' + hex + '"></span><b>' + hex + '</b><small>' + esc(label || '') + '</small></button>';
 
-  TOOLS.color = {
-    body: function () {
-      return '<div class="pbox"><b>اللون الأساسي (HEX)</b><input id="csHex" dir="ltr" style="text-align:left" value="#7C3AED" autocapitalize="off" autocomplete="off" spellcheck="false">' +
-        '<div class="swrow" id="csPre">' + ['#7C3AED', '#4F7BFF', '#16A34A', '#DC2626', '#F59E0B', '#0EA5E9', '#111827'].map((h) => '<button type="button" class="swdot" data-hex="' + h + '" style="background:' + h + '"></button>').join('') + '</div></div>' +
-        '<div class="filerow"><button type="button" id="csGo" class="genbtn">🎨 ولّد اللوحة</button><button type="button" id="csApply" class="ghost">🎯 طبّق على المشروع</button></div><div id="csMsg" class="hint"></div>' +
-        '<div id="csOut"></div>';
-    },
-    bind: function () {
-      const go = $('#csGo');
-      const pre = $('#csPre');
-      if (pre) pre.querySelectorAll('.swdot').forEach((b) => { b.onclick = function () { const h = $('#csHex'); if (h) h.value = b.dataset.hex; render(); }; });
-      if (go) go.onclick = render;
-      const apply = $('#csApply');
-      if (apply) apply.onclick = async function () {
-        let pid = null;
-        try { pid = localStorage.projLast || null; } catch (e) {}
-        if (!pid) { say('#csMsg', 'افتح مشروع الأول من «مشاريعي».'); return; }
-        const base = hex2rgb($('#csHex').value || '');
-        if (!base) { say('#csMsg', 'اكتب لون صح بالشكل ده: #7C3AED'); return; }
-        apply.disabled = true;
-        say('#csMsg', 'بطبّق اللون على المشروع...');
-        const h = { 'Content-Type': 'application/json', ...(window.authHdr ? await window.authHdr() : {}) };
-        let v = {};
-        try {
-          const r = await fetch(window.apiUrl ? window.apiUrl('/api/builder') : '/api/builder', { method: 'POST', headers: h, body: JSON.stringify({ action: 'colorApply', id: pid, hex: rgb2hex(base) }) });
-          v = await r.json();
-        } catch (e) { v = {}; }
-        apply.disabled = false;
-        say('#csMsg', v.ok ? (v.honest || 'اتطبّق على المشروع.') : (v.error || 'مش قادر أطبّق اللون دلوقتي.'));
-      };
-      function render() {
-        const raw = ($('#csHex').value || '').trim();
-        const base = hex2rgb(raw);
-        const out = $('#csOut');
-        if (!base) { say('#csMsg', 'اكتب لون صح بالشكل ده: #7C3AED'); out.innerHTML = ''; return; }
-        say('#csMsg', '');
-        const hex = rgb2hex(base);
-        // اللي اتولد هو ده اللي يفضل مكتوب في الخانة، عشان الخانة ما تدّعيش لون تاني.
-        const field = $('#csHex');
-        if (field && field.value.trim().toUpperCase() !== hex) field.value = hex;
-        const hsl = rgb2hsl(base); const h = hsl[0], s = hsl[1];
-        const white = [255, 255, 255], black = [0, 0, 0];
-        const shades = [0.9, 0.75, 0.6, 0.45, 0.3, 0.15].map((a) => rgb2hex(mix(base, white, a)));
-        shades.push(hex);
-        [0.12, 0.24, 0.36, 0.5, 0.65].forEach((a) => shades.push(rgb2hex(mix(base, black, a))));
-        const mates = [
-          ['مكمّل', rgb2hex(hsl2rgb((h + 180) % 360, s, 0.5))],
-          ['مكمّل فاتح', rgb2hex(hsl2rgb((h + 180) % 360, s, 0.7))],
-          ['مجاور', rgb2hex(hsl2rgb((h + 30) % 360, s, 0.5))],
-          ['مجاور تاني', rgb2hex(hsl2rgb((h + 330) % 360, s, 0.5))],
-          ['ثلاثي', rgb2hex(hsl2rgb((h + 120) % 360, s, 0.5))],
-          ['ثلاثي تاني', rgb2hex(hsl2rgb((h + 240) % 360, s, 0.5))],
-        ];
-        const cw = contrast(base, white), cb = contrast(base, black);
-        const rate = (c) => (c >= 7 ? 'AAA' : c >= 4.5 ? 'AA' : c >= 3 ? 'كبير بس' : 'ضعيف');
-        out.innerHTML =
-          '<div class="sty-h">درجات اللون</div><div class="swgrid">' + shades.map((x) => swatch(x)).join('') + '</div>' +
-          '<div class="sty-h">ألوان متناسقة</div><div class="swgrid">' + mates.map((m) => swatch(m[1], m[0])).join('') + '</div>' +
-          '<div class="sty-h">تباين النص</div><div class="facts">' +
-          '<div>نص أبيض على اللون ده: ' + cw.toFixed(2) + ':1 — ' + rate(cw) + '</div>' +
-          '<div>نص أسود على اللون ده: ' + cb.toFixed(2) + ':1 — ' + rate(cb) + '</div>' +
-          '<div>الأنسب: ' + (cw >= cb ? 'نص أبيض' : 'نص أسود') + '</div></div>' +
-          '<div class="hint">دوس على أي لون ينسخ الكود.</div>';
-        out.querySelectorAll('.sw').forEach((b) => {
-          b.onclick = async function () {
-            const ok = await copy(b.dataset.hex);
-            const msg = $('#csMsg');
-            if (msg) msg.textContent = ok ? ('اتنسخ ' + b.dataset.hex) : 'مش قادر أنسخ';
-          };
-        });
-      }
-      render();
-    },
-  };
 
   // ---- 3) مولّد QR --------------------------------------------------------------------------
   // The encoder is vendored (MIT, Kazuhiko Arase) and runs here: the text never leaves the device.
@@ -364,76 +229,6 @@
   // JSON is done properly (parse + rebuild, so it either formats or says what is wrong). JS, CSS and
   // HTML get a real re-indent, and the screen says plainly that it is an indenter, not a full
   // formatter: pretending otherwise would be the shell of a tool.
-  TOOLS.fmt = {
-    body: function () {
-      return '<div class="hint">الصق كود JSON أو JS أو CSS، والأداة تنسّقه وتظبط المسافات.</div>' +
-      '<div class="sty-h">النوع</div><div class="filerow" id="fmKind">' +
-        '<button type="button" class="ghost on" data-k="json">JSON</button>' +
-        '<button type="button" class="ghost" data-k="js">JS</button>' +
-        '<button type="button" class="ghost" data-k="css">CSS</button>' +
-        '<button type="button" class="ghost" data-k="html">HTML</button></div>' +
-        '<div class="pbox"><b>الكود</b><textarea id="fmIn" rows="10" spellcheck="false" placeholder="{&quot;a&quot;:1}"></textarea></div>' +
-        '<div class="filerow"><button type="button" id="fmGo" class="genbtn">🪄 نسّق</button><button type="button" id="fmMin" class="ghost">صغّر</button></div>' +
-        '<div class="filerow"><button type="button" id="fmCopy" class="ghost">📋 انسخ النتيجة</button><button type="button" id="fmDl" class="ghost">⬇ نزّل الملف</button></div>' +
-        '<div id="fmMsg" class="hint"></div>' +
-        '<div class="pbox" id="fmOutBox" hidden><b>النتيجة</b><textarea id="fmOut" rows="12" spellcheck="false" readonly></textarea></div>';
-    },
-    bind: function () {
-      let kind = 'json';
-      const row = $('#fmKind');
-      if (row) row.querySelectorAll('button').forEach((b) => {
-        b.onclick = function () {
-          kind = b.dataset.k;
-          row.querySelectorAll('button').forEach((x) => x.classList.toggle('on', x === b));
-          // رسالة الخطأ والنتيجة بتاعت النوع القديم متبقاش معروضة على النوع الجديد
-          say('#fmMsg', '');
-          const src = $('#fmIn').value || '';
-          if (src.trim()) { run(false); }
-          else { const box = $('#fmOutBox'); if (box) box.hidden = true; }
-        };
-      });
-      const show = (text) => {
-        const box = $('#fmOutBox'), out = $('#fmOut');
-        out.value = text; box.hidden = false;
-      };
-      const run = (minify) => {
-        const src = $('#fmIn').value || '';
-        if (!src.trim()) { say('#fmMsg', 'الصق الكود الأول.'); return; }
-        try {
-          if (kind === 'json') {
-            const val = JSON.parse(src);
-            show(JSON.stringify(val, null, minify ? 0 : 2));
-            say('#fmMsg', 'JSON سليم.');
-            return;
-          }
-          const text = minify ? minifyCode(src, kind) : indentCode(src, kind);
-          show(text);
-          say('#fmMsg', 'تنسيق بسيط (مسافات بس)، مش منسّق كامل.');
-        } catch (e) {
-          say('#fmMsg', kind === 'json' ? ('JSON فيه خطأ: ' + String(e.message || e).slice(0, 160)) : ('مش قادر أنسّق: ' + String(e.message || e).slice(0, 120)));
-        }
-      };
-      const go = $('#fmGo'); if (go) go.onclick = () => run(false);
-      const mn = $('#fmMin'); if (mn) mn.onclick = () => run(true);
-      const cp = $('#fmCopy');
-      if (cp) cp.onclick = async function () {
-        const out = $('#fmOut').value;
-        if (!out) { say('#fmMsg', 'مفيش نتيجة تنسخها.'); return; }
-        say('#fmMsg', (await copy(out)) ? 'اتنسخت.' : 'مش قادر أنسخ.');
-      };
-      const dl = $('#fmDl');
-      if (dl) dl.onclick = function () {
-        const out = $('#fmOut').value;
-        if (!out) { say('#fmMsg', 'مفيش نتيجة تنزّلها.'); return; }
-        const ext = { json: 'json', js: 'js', css: 'css', html: 'html' }[kind] || 'txt';
-        const a = document.createElement('a');
-        a.href = URL.createObjectURL(new Blob([out], { type: 'text/plain;charset=utf-8' }));
-        a.download = 'formatted.' + ext;
-        document.body.append(a); a.click();
-        setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
-      };
-    },
-  };
 
   // A simple, predictable re-indent: enough to read a paste, and honest about its limits.
   function indentCode(src, kind) {
@@ -488,88 +283,6 @@
   const SNIP_KEY = 'snips';
   const snipLocal = () => { try { const v = JSON.parse(localStorage[SNIP_KEY] || '[]'); return Array.isArray(v) ? v : []; } catch (e) { return []; } };
   const snipLocalSave = (list) => { try { localStorage[SNIP_KEY] = JSON.stringify(list.slice(0, 300)); } catch (e) {} };
-  TOOLS.snip = {
-    body: function () {
-      return '<div class="hint">محفوظة على حسابك — بتظهر على أي جهاز تدخل منه.</div>' +
-        '<div class="pbox"><b>عنوان المقتطف</b><input id="snTitle" autocapitalize="off" autocomplete="off" placeholder="مثال: قراءة ملف JSON"></div>' +
-        '<div class="sty-h">اللغة</div><div class="filerow" id="snLang">' +
-        ['js', 'css', 'html', 'sql', 'bash'].map((l, i) => '<button type="button" class="ghost' + (i === 0 ? ' on' : '') + '" data-l="' + l + '">' + l + '</button>').join('') + '</div>' +
-        '<div class="pbox"><b>الكود</b><textarea id="snCode" rows="6" spellcheck="false" placeholder="const x = 1;"></textarea></div>' +
-        '<button type="button" id="snAdd" class="genbtn">💾 احفظ المقتطف</button><div id="snMsg" class="hint"></div>' +
-        '<div class="pbox"><input id="snSearch" placeholder="ابحث في المقتطفات..." autocapitalize="off" autocomplete="off"></div>' +
-        '<div class="sty-h">المقتطفات</div><div id="snList"></div>';
-    },
-    bind: function () {
-      let lang = 'js';
-      let list = snipLocal();
-      const api = async (payload) => {
-        const h = { 'Content-Type': 'application/json', ...(window.authHdr ? await window.authHdr() : {}) };
-        const r = await fetch(window.apiUrl ? window.apiUrl('/api/builder') : '/api/builder', { method: 'POST', headers: h, body: JSON.stringify(payload) });
-        return { status: r.status, body: await r.json().catch(() => ({})) };
-      };
-      async function push() {
-        snipLocalSave(list);
-        let r;
-        try { r = await api({ action: 'snipsSave', snippets: list }); } catch (e) { r = { body: {} }; }
-        if (!r.body || !r.body.ok) { say('#snMsg', 'اتحفظ على الجهاز بس — مش قادر أوصله لحسابك دلوقتي.'); return false; }
-        return true;
-      }
-      async function pull() {
-        let r;
-        try { r = await api({ action: 'snipsGet' }); } catch (e) { r = { body: {} }; }
-        if (!r.body || !r.body.ok || !Array.isArray(r.body.snippets)) return;
-        const server = r.body.snippets;
-        // لو الحساب فاضي والجهاز فيه مقتطفات قديمة، بنرفعها بدل ما نمسحها.
-        if (!server.length && list.length) { await push(); render(); return; }
-        list = server;
-        snipLocalSave(list);
-        render();
-      }
-      const row = $('#snLang');
-      if (row) row.querySelectorAll('button').forEach((b) => {
-        b.onclick = function () { lang = b.dataset.l; row.querySelectorAll('button').forEach((x) => x.classList.toggle('on', x === b)); };
-      });
-      const add = $('#snAdd');
-      if (add) add.onclick = async function () {
-        const title = ($('#snTitle').value || '').trim();
-        const code = ($('#snCode').value || '').trim();
-        if (!title || !code) { say('#snMsg', 'اكتب العنوان والكود.'); return; }
-        list.unshift({ id: 's' + Date.now(), title: title.slice(0, 120), lang: lang, code: code.slice(0, 8000), at: Date.now() });
-        $('#snTitle').value = '';
-        $('#snCode').value = '';
-        say('#snMsg', 'بحفظ على حسابك...');
-        const ok = await push();
-        if (ok) say('#snMsg', 'اتحفظ على حسابك.');
-        render();
-      };
-      const search = $('#snSearch');
-      if (search) search.oninput = render;
-      function render() {
-        const box = $('#snList');
-        if (!box) return;
-        const q = (($('#snSearch') && $('#snSearch').value) || '').trim().toLowerCase();
-        const shown = list.filter((x) => !q || (x.title + ' ' + x.code).toLowerCase().indexOf(q) >= 0);
-        if (!shown.length) { box.innerHTML = '<div class="facts"><div>مفيش مقتطفات' + (q ? ' بالبحث ده' : ' لسه') + '.</div></div>'; return; }
-        box.innerHTML = '';
-        shown.forEach(function (x) {
-          const el = mk('<div class="pbox"><b>' + esc(x.title) + '</b><div class="hint">' + esc(x.lang) + ' · ' + String(x.code).split('\n').length + ' سطر</div>' +
-            '<pre class="snpre">' + esc(String(x.code).slice(0, 400)) + '</pre>' +
-            '<div class="filerow"><button type="button" class="ghost" data-a="cp">📋 نسخ</button><button type="button" class="ghost" data-a="del">🗑 حذف</button></div></div>');
-          el.querySelector('[data-a="cp"]').onclick = async function () { say('#snMsg', (await copy(x.code)) ? 'اتنسخ.' : 'مش قادر أنسخ.'); };
-          el.querySelector('[data-a="del"]').onclick = async function () {
-            if (!confirm('تحذف المقتطف ده؟')) return;
-            list = list.filter((y) => y.id !== x.id);
-            const ok = await push();
-            if (ok) say('#snMsg', 'اتمسح من حسابك.');
-            render();
-          };
-          box.appendChild(el);
-        });
-      }
-      render();
-      pull();
-    },
-  };
 
   // ---- 6) الملخص الذكي ----------------------------------------------------------------------
   // One model call through the chat route, with the length chosen in the screen. The text never goes

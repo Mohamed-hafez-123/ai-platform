@@ -252,42 +252,6 @@
     });
   }
 
-  reg('sqlplay', 'مختبر SQL', '🧪', {
-    body: function () {
-      return '<div class="hint">محرّك SQL شغال جوه الصفحة على جدولين في الذاكرة (<b>users</b> و<b>orders</b>). المدعوم: SELECT · WHERE · GROUP BY · ORDER BY · LIMIT · COUNT/SUM/AVG/MIN/MAX · CREATE TABLE · INSERT · DELETE. الجمل المتقدمة (JOIN · Subquery · Window) مش مدعومة في النسخة دي.</div>' +
-        '<div class="pbox"><b>الجداول الحالية</b><div id="sqTables"></div></div>' +
-        '<div class="pbox"><b>الاستعلام</b><textarea id="sqIn" rows="4" spellcheck="false" style="' + INP + ';' + MONO + '">SELECT name, city, age FROM users WHERE age > 25 ORDER BY age DESC;</textarea></div>' +
-        '<div class="filerow"><button type="button" id="sqGo" class="genbtn">▶ شغّل</button><button type="button" id="sqReset" class="ghost">رجّع الجداول لأصلها</button></div>' +
-        '<div class="filerow" style="flex-wrap:wrap;gap:6px">' +
-        '<button type="button" class="ghost" data-q="SELECT city, COUNT(*) AS people FROM users GROUP BY city ORDER BY people DESC;">عدد الناس في كل مدينة</button>' +
-        '<button type="button" class="ghost" data-q="SELECT status, SUM(amount) AS total FROM orders GROUP BY status ORDER BY total DESC;">إجمالي الأوردرات لكل حالة</button>' +
-        '<button type="button" class="ghost" data-q="SELECT * FROM orders WHERE amount >= 120 AND status = \'مدفوع\' ORDER BY amount DESC LIMIT 3;">أوردرات مدفوعة كبيرة</button>' +
-        '</div>' +
-        '<div class="pbox"><b>النتيجة</b><div id="sqOut"></div></div>' +
-        '<div id="sqMsg" class="hint"></div>';
-    },
-    bind: function () {
-      const go = $('#sqGo');
-      if (!go) return;
-      let db = seedDb();
-      const paint = function () { const t = $('#sqTables'); if (t) t.innerHTML = dbTablesHtml(db); };
-      paint();
-      go.onclick = function () {
-        say('#sqMsg', '');
-        try {
-          const res = runSql(db, val('#sqIn'));
-          renderResults($('#sqOut'), res);
-          paint();
-          say('#sqMsg', 'اتنفّذ محليًا على البيانات اللي في الذاكرة. أي تعديل (INSERT/DELETE) بيرجع لأصله لو قفلت الصفحة.');
-        } catch (e) { say('#sqMsg', window.arErr(e, 'مش قادر أنفّذ الاستعلام — راجع صياغته.')); }
-      };
-      const rs = $('#sqReset');
-      if (rs) rs.onclick = function () { db = seedDb(); paint(); say('#sqOut', ''); say('#sqMsg', 'الجداول رجعت لحالتها الأصلية.'); };
-      document.querySelectorAll('[data-q]').forEach(function (b) {
-        b.onclick = function () { const ta = $('#sqIn'); if (ta) ta.value = b.getAttribute('data-q'); go.click(); };
-      });
-    }
-  });
 
   // ================= مختبر واجهات API =======================================================
   reg('apitest', 'مختبر واجهات API', '🔌', {
