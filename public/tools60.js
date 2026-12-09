@@ -139,7 +139,7 @@
           row(K('sin(', 'sin') + K('cos(', 'cos') + K('tan(', 'tan') + K('pi', 'π'), true) +
           row(K('ln(', 'ln') + K('log(', 'log') + K('inv', '1/x') + K('e', 'e'), true) +
           row(K('exp(', 'eˣ') + K('x2', 'x²') + K('^', 'xʸ') + K('sign', '+/-'), true) +
-          row(K('C', 'C', 'red') + K('del', '⌫', 'red') + K('%', '%') + K('/', '÷')) +
+          row(K('C', 'C', 'red') + K('del', '<svg viewBox=\"0 0 24 24\" width=\"26\" height=\"26\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M9.5 5H20a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H9.5L3 12z\"/><path d=\"M12.5 9.5l5 5M17.5 9.5l-5 5\"/></svg>', 'red') + K('%', '%') + K('/', '÷')) +
           row(K('7', '7') + K('8', '8') + K('9', '9') + K('*', '×')) +
           row(K('4', '4') + K('5', '5') + K('6', '6') + K('-', '−')) +
           row(K('1', '1') + K('2', '2') + K('3', '3') + K('+', '+')) +
