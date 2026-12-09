@@ -91,6 +91,17 @@
     editor: ['محرر الأكواد', '⌨️'],
   };
 
+  // الأيقونة اللي في هيدر الأداة كانت إيموجي؛ على أجهزة كتير بتطلع مربع فاضي. بقت أيقونة SVG من مجموعة التطبيق.
+  const EMOJI_IC = {
+    '\u25A6': 'grid', '\u{1F4DD}': 'note', '\u270D\uFE0F': 'note', '\u{1F916}': 'agent', '\u{1F9EA}': 'clipboard',
+    '\u2328\uFE0F': 'code', '\u{1F5D3}\uFE0F': 'clock', '\u{1F5D3}': 'clock', '\u{1F9EE}': 'chart', '\u{1F5E3}\uFE0F': 'speaker',
+    '\u{1F5D2}\uFE0F': 'note', '\u{1F5D2}': 'note', '\u{1F578}\uFE0F': 'web', '\u{1F50C}': 'pulse', '\u{1F50A}': 'speaker',
+    '\u{1F501}': 'sparkle', '\u{1F4D6}': 'note', '\u{1F4CA}': 'chart', '\u{1F4C5}': 'clock', '\u{1F3E6}': 'briefcase',
+    '\u{1F3AC}': 'film', '\u{1F382}': 'heart', '\u{1F319}': 'clock', '\u{1F310}': 'web', '\u{1F30D}': 'web',
+    '\uFF05': 'chart', '\u2726': 'sparkle', '\u270E': 'note', '\u270D': 'note', '\u2696\uFE0F': 'shield',
+    '\u25B6': 'film', '\u2442': 'code', '\u23F3': 'clock', '\u221A': 'chart', '\u2211': 'chart', '\u21C4': 'pulse'
+  };
+
   const TOOLS = {};
 
   // ---- 1) مختبر الأفكار ---------------------------------------------------------------------
@@ -292,9 +303,9 @@
       return '<div class="pbox"><b>النص</b><textarea id="smIn" rows="9" placeholder="الصق النص أو المقال اللي عايز تلخّصه"></textarea></div>' +
         '<div class="sty-h">الطول</div><div class="filerow" id="smLen">' +
         '<button type="button" class="ghost" data-n="3">3 نقاط</button><button type="button" class="ghost on" data-n="5">5 نقاط</button><button type="button" class="ghost" data-n="8">8 نقاط</button></div>' +
-        '<button type="button" id="smGo" class="genbtn">📝 لخّص</button><div id="smMsg" class="hint"></div>' +
+        '<button type="button" id="smGo" class="genbtn">لخّص</button><div id="smMsg" class="hint"></div>' +
         '<div class="pbox" id="smBox" hidden><b>الملخص</b><textarea id="smOut" rows="10" readonly></textarea>' +
-        '<div class="filerow"><button type="button" id="smCopy" class="ghost">📋 انسخ الملخص</button></div></div>';
+        '<div class="filerow"><button type="button" id="smCopy" class="ghost">انسخ الملخص</button></div></div>';
     },
     bind: function () {
       let n = 5;
@@ -357,7 +368,7 @@
         '<div class="pbox"><b>الموضوع</b><textarea id="cnTopic" rows="4" placeholder="مثال: إطلاق ميزة جديدة في تطبيق إدارة المشاريع"></textarea></div>' +
         '<button type="button" id="cnGo" class="genbtn">✍️ اكتب</button><div id="cnMsg" class="hint"></div>' +
         '<div class="pbox" id="cnBox" hidden><b>النص</b><textarea id="cnOut" rows="12" readonly></textarea>' +
-        '<div class="filerow"><button type="button" id="cnCopy" class="ghost">📋 انسخ</button></div></div>';
+        '<div class="filerow"><button type="button" id="cnCopy" class="ghost">انسخ</button></div></div>';
     },
     bind: function () {
       let kind = 'linkedin', tone = 'ودّي';
@@ -740,9 +751,11 @@
     } catch (e) { cameFrom = 'chat'; }
     const title = TITLES[id] || ['أداة', '✨'];
     const tt = scr.querySelector('#tTitle'); if (tt) tt.textContent = title[0];
-    const ti = scr.querySelector('#tIc'); if (ti) ti.textContent = title[1];
+    const ti = scr.querySelector('#tIc');
+    if (ti) { ti.textContent = ''; ti.setAttribute('data-ic', EMOJI_IC[title[1]] || 'sparkle'); }
     const body = scr.querySelector('#tBody');
     body.innerHTML = t.body();
+    if (window.fillIcons) window.fillIcons(scr);
     if (t.bind) { try { t.bind(); } catch (e) {} }
     if (window.showView) window.showView('tool');
     const s = scr.querySelector('.vbody'); if (s) s.scrollTop = 0;

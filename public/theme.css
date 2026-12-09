@@ -729,3 +729,7 @@ pre, .codeblock pre {
   max-width: 100%;
   white-space: pre;
 }
+
+/* أيقونة هيدر الأداة: SVG بحجم ثابت بدل الإيموجي */
+.vic{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;flex:0 0 22px}
+.vic svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}

@@ -446,12 +446,12 @@
   reg('filesummary', 'ملخّص الملفات', '🗒', {
     body: function () {
       return '<div class="hint">الصق نص أو افتح ملف (\u2066TXT · MD · PDF · DOCX\u2069) وهو يطلعلك أهم الجمل بترتيبها في النص، وبنسبة اختصار. التلخيص ده بيشتغل من غير إنترنت.</div>' +
-        '<textarea id="fsText" rows="6" style="' + INP + '" placeholder="الصق النص هنا…"></textarea>' +
+        '<textarea id="fsText" rows="7" style="' + INP + ';height:176px;line-height:22px;resize:vertical;overflow-y:auto" placeholder="الصق النص هنا…"></textarea>' +
         '<div class="filerow" style="gap:6px;align-items:center;margin-top:8px"><input type="file" id="fsFile" accept=".txt,.md,.csv,.pdf,.docx" style="' + INP + ';padding:8px;flex:1;min-width:0" />' +
-        '<input id="fsN" type="number" min="2" max="12" value="5" style="' + INP + ';max-width:70px" /><button type="button" id="fsGo" class="genbtn" style="flex:0 0 auto;width:auto">↻ لخّص</button></div>' +
+        '<input id="fsN" type="number" min="2" max="12" value="5" style="' + INP + ';max-width:70px" /><button type="button" id="fsGo" class="genbtn" style="flex:0 0 auto;width:auto">لخّص</button></div>' +
         '<div class="pbox"><b>الملخّص</b><div id="fsOut" class="hint">—</div></div>' +
         '<div class="pbox"><b>الأرقام</b><div id="fsStat" class="hint">—</div></div>' +
-        '<div class="filerow"><button type="button" id="fsDl" class="ghost">⬇ نزّل الملخّص</button></div>' +
+        '<div class="filerow"><button type="button" id="fsDl" class="ghost">نزّل الملخّص</button></div>' +
         '<div id="fsMsg" class="hint"></div>';
     },
     bind: function () {
@@ -482,7 +482,7 @@
         $('#fsOut').innerHTML = '<div style="white-space:pre-wrap;font-size:13px;line-height:1.9">' + mdLite(out) + '</div>';
         const words = text.split(/\s+/).filter(Boolean).length;
         const kept = picked.reduce(function (a, p) { return a + p.s.split(/\s+/).length; }, 0);
-        say('#fsStat', words.toLocaleString('en-US') + ' كلمة في الأصل · الملخّص ' + kept + ' كلمة · اختصار ' + Math.max(1, Math.round((1 - kept / words) * 100)) + '% · ' + sents.length + ' جملة');
+        say('#fsStat', words.toLocaleString('en-US') + ' كلمة في الأصل · الملخّص ' + kept + ' كلمة · اختصار ' + Math.max(1, Math.round((1 - kept / words) * 100)) + '% · ' + sents.length + ' جمل');
         say('#fsMsg', 'خلص.');
       };
       go.onclick = summarize;

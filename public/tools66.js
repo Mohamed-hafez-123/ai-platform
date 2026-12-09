@@ -149,7 +149,7 @@
         '<button type="button" class="ghost" data-t="\\sum_{i=1}^{n}">مجموع</button>' +
         '</div>' +
         '<div class="pbox"><b>المعاينة</b><div id="eqOut" style="min-height:60px;display:flex;align-items:center;justify-content:center;font-size:22px;direction:ltr"></div></div>' +
-        '<div class="filerow"><button type="button" id="eqCopy" class="ghost">📋 انسخ \u2066LaTeX\u2069</button><button type="button" id="eqPng" class="ghost">⬇ نزّل صورة \u2066SVG\u2069</button></div>' +
+        '<div class="filerow"><button type="button" id="eqCopy" class="ghost">انسخ \u2066LaTeX\u2069</button><button type="button" id="eqPng" class="ghost">⬇ نزّل صورة \u2066SVG\u2069</button></div>' +
         '<div id="eqMsg" class="hint"></div>';
     },
     bind: function () {
@@ -184,12 +184,34 @@
 
   // ============ 4) صانع الاختبارات ===========================================================
   const QZ_KEY = 'studyQuiz';
+  // رد الموديل المفروض يبقى JSON؛ بنستخرج أول مصفوفة فيه ونتحقق من كل سؤال قبل ما نضيفه.
+  function qzParse(txt) {
+    const s = String(txt || '');
+    const a = s.indexOf('['), b = s.lastIndexOf(']');
+    let arr = null;
+    if (a >= 0 && b > a) { try { arr = JSON.parse(s.slice(a, b + 1)); } catch (e) { arr = null; } }
+    if (!Array.isArray(arr)) return [];
+    const out = [];
+    arr.forEach(function (it) {
+      if (!it || !it.q || !Array.isArray(it.opts)) return;
+      const opts = it.opts.map(function (o) { return String(o == null ? '' : o).trim(); }).filter(Boolean).slice(0, 4);
+      if (opts.length < 2) return;
+      let k = parseInt(it.k, 10); if (!(k >= 0 && k < opts.length)) k = 0;
+      out.push({ q: String(it.q).trim().slice(0, 400), opts: opts, k: k });
+    });
+    return out;
+  }
   function qzLoad() { return store.get(QZ_KEY, []); }
   function qzSave(a) { store.set(QZ_KEY, a); }
 
   reg('quizmaker', 'صانع الاختبارات', '📝', {
     body: function () {
-      return '<div class="hint">ضيف أسئلة اختيار من متعدد، وبعدين امتحن نفسك: التصحيح بيحصل في الصفحة وبيوريك الإجابة الصح لكل سؤال. الأسئلة محفوظة على جهازك.</div>' +
+      return '<div class="hint">اكتب موضوع والمنصة تولّد لك أسئلة اختيار من متعدد، أو ضيف أسئلة بإيدك. بعدين امتحن نفسك: التصحيح بيحصل في الصفحة وبيوريك الإجابة الصح لكل سؤال. الأسئلة محفوظة على جهازك.</div>' +
+        '<div class="pbox"><b>ولّد أسئلة من موضوع</b>' +
+        '<div class="hint">اكتب الموضوع أو الصق جزء من مذكراتك — التوليد بيشتغل لما تدوس الزرار بس.</div>' +
+        '<input id="qzTopic" placeholder="مثال: الخلية ومكوناتها" style="' + INP + ';margin-bottom:6px" />' +
+        '<div class="filerow" style="gap:6px;align-items:center"><input id="qzN" type="number" min="1" max="10" value="5" style="' + INP + ';max-width:80px" /><button type="button" id="qzGen" class="genbtn" style="flex:1;min-width:0">ولّد الأسئلة</button></div>' +
+        '<div id="qzGenMsg" class="hint"></div></div>' +
         '<div class="pbox"><b>سؤال جديد</b>' +
         '<input id="qzQ" placeholder="نص السؤال" style="' + INP + ';margin-bottom:6px" />' +
         '<input id="qzA" placeholder="اختيار 1" style="' + INP + ';margin-bottom:6px" />' +
@@ -198,7 +220,7 @@
         '<input id="qzD" placeholder="اختيار 4" style="' + INP + ';margin-bottom:6px" />' +
         '<select id="qzK" style="' + INP + '"><option value="0">الصح: اختيار 1</option><option value="1">الصح: اختيار 2</option><option value="2">الصح: اختيار 3</option><option value="3">الصح: اختيار 4</option></select>' +
         '</div>' +
-        '<div class="filerow"><button type="button" id="qzAdd" class="genbtn">＋ ضيف السؤال</button><button type="button" id="qzStart" class="ghost">▶ ابدأ الاختبار</button><button type="button" id="qzWipe" class="ghost">امسح الكل</button></div>' +
+        '<div class="filerow"><button type="button" id="qzAdd" class="genbtn">+ ضيف السؤال</button><button type="button" id="qzStart" class="ghost">▶ ابدأ الاختبار</button><button type="button" id="qzWipe" class="ghost">امسح الكل</button></div>' +
         '<div class="pbox"><b>الأسئلة (<span id="qzCount">0</span>)</b><div id="qzList" class="hint">لسه مفيش أسئلة.</div></div>' +
         '<div class="pbox" id="qzRun" hidden><b>الاختبار</b><div id="qzBody"></div><div class="filerow"><button type="button" id="qzGrade" class="genbtn">صحّح</button></div><div id="qzScore" class="hint"></div></div>' +
         '<div id="qzMsg" class="hint"></div>';
@@ -210,7 +232,25 @@
       const paint = function () {
         const c = $('#qzCount'); if (c) c.textContent = String(qs.length);
         const l = $('#qzList');
-        if (l) l.innerHTML = qs.length ? qs.map(function (q, i) { return '<div style="margin:3px 0">' + (i + 1) + '. ' + esc(q.q) + ' <span class="hint">(الصح: ' + esc(q.opts[q.k]) + ')</span></div>'; }).join('') : 'لسه مفيش أسئلة.';
+        if (l) {
+          l.innerHTML = qs.length ? qs.map(function (q, i) {
+            return '<div style="margin:4px 0;display:flex;gap:6px;align-items:flex-start"><div style="flex:1;min-width:0">' + (i + 1) + '. ' + esc(q.q) + ' <span class="hint">(الصح: ' + esc(q.opts[q.k]) + ')</span></div>' +
+              '<button type="button" class="ghost" data-qze="' + i + '" style="flex:0 0 auto;width:auto;padding:4px 10px;font-size:12px">تعديل</button></div>';
+          }).join('') : 'لسه مفيش أسئلة.';
+          // «تعديل» بيرجّع السؤال للخانة اللي فوق، فتعدّله وتضيفه تاني — نفس الفورم، مفيش شاشة جديدة.
+          Array.prototype.forEach.call(l.querySelectorAll('[data-qze]'), function (btn) {
+            btn.onclick = function () {
+              const i = Number(btn.getAttribute('data-qze'));
+              const q = qs[i]; if (!q) return;
+              const t = $('#qzQ'); if (t) t.value = q.q;
+              ['#qzA', '#qzB', '#qzC', '#qzD'].forEach(function (s, j) { const e = $(s); if (e) e.value = q.opts[j] || ''; });
+              const k = $('#qzK'); if (k) k.value = String(q.k);
+              qs.splice(i, 1); qzSave(qs); paint();
+              say('#qzMsg', 'السؤال بقى في الخانة اللي فوق — عدّله واضغط «ضيف السؤال».');
+              if (t) { try { t.focus(); t.scrollIntoView({ block: 'center' }); } catch (e) {} }
+            };
+          });
+        }
       };
       add.onclick = function () {
         const q = val('#qzQ').trim();
@@ -223,6 +263,50 @@
         qzSave(qs); paint();
         ['#qzQ', '#qzA', '#qzB', '#qzC', '#qzD'].forEach(function (s) { const e = $(s); if (e) e.value = ''; });
         say('#qzMsg', 'اتضاف السؤال. عندك ' + qs.length + '.');
+      };
+      const gen = $('#qzGen');
+      if (gen) gen.onclick = async function () {
+        const topic = val('#qzTopic').trim();
+        const n = Math.max(1, Math.min(10, parseInt(val('#qzN'), 10) || 5));
+        if (topic.length < 3) { say('#qzGenMsg', 'اكتب الموضوع الأول (٣ حروف على الأقل).'); return; }
+        gen.disabled = true;
+        say('#qzGenMsg', 'بيولّد…');
+        try {
+          const h = { 'Content-Type': 'application/json' };
+          try { if (window.authHdr) Object.assign(h, await window.authHdr()); } catch (e) {}
+          const ask = 'اعمل ' + n + ' سؤال اختيار من متعدد (٤ اختيارات لكل سؤال، إجابة صح واحدة) عن الموضوع ده:\n' + topic.slice(0, 3000) +
+            '\n\nرجّع JSON بس من غير أي كلام تاني، بالشكل ده بالظبط:\n[{"q":"نص السؤال","opts":["اختيار 1","اختيار 2","اختيار 3","اختيار 4"],"k":0}]\n(k رقم الاختيار الصح من 0 لـ3)';
+          const r = await fetch('/api/chat', { method: 'POST', headers: h, body: JSON.stringify({ messages: [{ role: 'user', content: ask }] }) });
+          const ct = String(r.headers.get('content-type') || '');
+          let reply = '';
+          if (ct.indexOf('ndjson') >= 0) {
+            const rd = r.body.getReader(), dec = new TextDecoder();
+            let buf = '';
+            for (;;) {
+              const st = await rd.read(); if (st.done) break;
+              buf += dec.decode(st.value, { stream: true });
+              let i;
+              while ((i = buf.indexOf('\n')) >= 0) {
+                const line = buf.slice(0, i).trim(); buf = buf.slice(i + 1);
+                if (!line) continue;
+                let o = null;
+                try { o = JSON.parse(line); } catch (e) { continue; }
+                if (o && o.t === 'd' && o.v) reply += o.v;
+                if (o && o.t === 'error' && o.v) throw new Error(o.v);
+              }
+            }
+          } else {
+            const j = await r.json().catch(function () { return null; });
+            if (!r.ok || !j) throw new Error((j && (j.error || j.reply)) || ('HTTP ' + r.status));
+            reply = String(j.reply || j.text || '');
+          }
+          const got = qzParse(reply);
+          if (!got.length) { say('#qzGenMsg', 'الرد مكنش على شكل أسئلة — جرّب تاني أو اكتب الموضوع أوضح.'); return; }
+          qs = qs.concat(got); qzSave(qs); paint();
+          say('#qzGenMsg', 'اتولد ' + got.length + ' سؤال واتضافوا تحت. دوس «تعديل» على أي سؤال لو عايز تغيّره.');
+        } catch (e) {
+          say('#qzGenMsg', 'مش قادر أولّد دلوقتي — ' + (window.arErr ? window.arErr(e) : (e && e.message) || 'خطأ'));
+        } finally { gen.disabled = false; }
       };
       const wipe = $('#qzWipe');
       if (wipe) wipe.onclick = function () { qs = []; qzSave(qs); paint(); const r = $('#qzRun'); if (r) r.hidden = true; say('#qzMsg', 'اتمسحت كل الأسئلة.'); };

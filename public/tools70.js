@@ -81,8 +81,8 @@
     return '<div class="hint">' + hint + '</div>' +
       '<div class="pbox"><b>النص</b><textarea id="' + id + 'In" rows="6" style="' + INP + '"></textarea></div>' +
       '<div class="filerow"><button type="button" id="' + id + 'Go" class="genbtn">' + btn + '</button>' +
-      '<button type="button" id="' + id + 'Copy" class="ghost">📋 انسخ النتيجة</button>' +
-      '<button type="button" id="' + id + 'Use" class="ghost">↩ حطها مكان النص</button></div>' +
+      '<button type="button" id="' + id + 'Copy" class="ghost">انسخ النتيجة</button>' +
+      '<button type="button" id="' + id + 'Use" class="ghost">حطها مكان النص</button></div>' +
       '<div class="pbox"><b>النتيجة</b><div id="' + id + 'Out" style="white-space:pre-wrap;line-height:1.9;min-height:60px" class="hint">لسه مفيش نتيجة.</div></div>' +
       '<div id="' + id + 'Msg" class="hint"></div>';
   }
@@ -115,12 +115,12 @@
   });
 
   reg('rewriter', 'إعادة الصياغة', '🔁', {
-    body: function () { return aiBody('rw', 'إعادة الصياغة', 'بيعيد صياغة النص بنفس المعنى وبكلمات وترتيب مختلف، عن طريق ذكاء المنصة نفسه.', '🔁 أعد الصياغة'); },
+    body: function () { return aiBody('rw', 'إعادة الصياغة', 'بيعيد صياغة النص بنفس المعنى وبكلمات وترتيب مختلف، عن طريق ذكاء المنصة نفسه.', 'أعد الصياغة'); },
     bind: function () { aiBind('rw', 'rephrase'); }
   });
 
   reg('translate', 'استوديو الترجمة', '🌍', {
-    body: function () { return aiBody('tr', 'استوديو الترجمة', 'ترجمة عربي ↔ إنجليزي طبيعية بذكاء المنصة نفسه، والمصطلحات التقنية بتفضل زي ما هي.', '🌍 ترجم'); },
+    body: function () { return aiBody('tr', 'استوديو الترجمة', 'ترجمة عربي ↔ إنجليزي طبيعية بذكاء المنصة نفسه، والمصطلحات التقنية بتفضل زي ما هي.', 'ترجم'); },
     bind: function () { aiBind('tr', 'translate'); }
   });
 
@@ -133,7 +133,7 @@
         '<input id="swProb" style="' + INP + ';max-width:150px" placeholder="المشكلة" />' +
         '<button type="button" id="swBuild" class="ghost">كوّن البداية</button></div></div>' +
         '<div class="pbox"><b>القصة</b><textarea id="swIn" rows="7" style="' + INP + '" placeholder="اكتب أول سطرين وخلي الأداة تكمّل..."></textarea></div>' +
-        '<div class="filerow"><button type="button" id="swGo" class="genbtn">▶ كمّل القصة</button><button type="button" id="swCopy" class="ghost">📋 انسخ</button><button type="button" id="swDl" class="ghost">⬇ نزّل</button></div>' +
+        '<div class="filerow"><button type="button" id="swGo" class="genbtn">▶ كمّل القصة</button><button type="button" id="swCopy" class="ghost">انسخ</button><button type="button" id="swDl" class="ghost">نزّل</button></div>' +
         '<div class="pbox"><b>التكملة</b><div id="swOut" style="white-space:pre-wrap;line-height:1.9;min-height:60px" class="hint">لسه مفيش تكملة.</div></div>' +
         '<div id="swMsg" class="hint"></div>';
     },

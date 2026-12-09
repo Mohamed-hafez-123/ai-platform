@@ -107,7 +107,7 @@
       return '<div class="hint">اكتب الفكرة الرئيسية، وبعدين ضيف فروع. دوس على أي عقدة عشان تختارها وتضيف تحتها، والرسم بيتظبط لوحده.</div>' +
         '<div class="pbox"><b>الفكرة الرئيسية</b><input id="mmRoot" style="' + INP + '" placeholder="الخلية" /></div>' +
         '<div class="pbox"><b>فرع جديد</b><input id="mmChild" style="' + INP + '" placeholder="النواة" /></div>' +
-        '<div class="filerow"><button type="button" id="mmAdd" class="genbtn">＋ ضيف فرع</button><button type="button" id="mmDel" class="ghost">امسح المختار</button><button type="button" id="mmNew" class="ghost">خريطة جديدة</button><button type="button" id="mmDl" class="ghost">⬇ SVG</button></div>' +
+        '<div class="filerow"><button type="button" id="mmAdd" class="genbtn">+ ضيف فرع</button><button type="button" id="mmDel" class="ghost">امسح المختار</button><button type="button" id="mmNew" class="ghost">خريطة جديدة</button><button type="button" id="mmDl" class="ghost">⬇ SVG</button></div>' +
         '<div class="pbox"><b>الخريطة</b><div id="mmWrap" style="overflow:auto"><svg id="mmSvg" viewBox="0 0 360 300" style="width:100%;height:auto;background:rgba(255,255,255,.03);border-radius:12px"></svg></div></div>' +
         '<div id="mmMsg" class="hint"></div>';
     },

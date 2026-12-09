@@ -69,14 +69,18 @@
           say('#cuMsg', 'الأسعار مش متاحة دلوقتي — اكتب سعر الصرف في الخانة اللي تحت.');
           return;
         }
-        say('#cuOut', fmt(a) + ' ' + f + ' = ' + fmt(a * rate) + ' ' + t);
-        say('#cuRate', '1 ' + f + ' = ' + fmt(rate) + ' ' + t + ' · ' + how + (updated && how === 'سعر السيرفر' ? ' · آخر تحديث ' + updated : ''));
+        // أي سطر فيه أرقام وكود عملة لاتيني لازم يتعزل LTR، وإلا العربي بيقلب ترتيبه (USD = 13,493.98 EGP 250).
+        const ltr = function (s) { return '<span dir="ltr" style="display:inline-block;unicode-bidi:isolate;font-variant-numeric:tabular-nums">' + esc(s) + '</span>'; };
+        const o = $('#cuOut');
+        if (o) o.innerHTML = '<span dir="ltr" style="display:inline-block;unicode-bidi:isolate;font-size:17px;font-weight:600;font-variant-numeric:tabular-nums">' + esc(fmt(a) + ' ' + f + ' = ' + fmt(a * rate) + ' ' + t) + '</span>';
+        const rt = $('#cuRate');
+        if (rt) rt.innerHTML = ltr('1 ' + f + ' = ' + fmt(rate) + ' ' + t) + ' · ' + esc(how) + (updated && how === 'سعر السيرفر' ? ' · آخر تحديث ' + ltr(updated) : '');
         const box = $('#cuTable');
         if (box) {
           const base = rates || {};
           const list = ['USD', 'EGP', 'SAR', 'AED', 'EUR', 'GBP'];
           box.innerHTML = !rates || how.indexOf('بإيدك') >= 0 ? '—' : list.filter(function (c) { return c !== f && base[c]; }).map(function (c) {
-            return '<div style="font-size:12.5px;margin:3px 0">1 ' + f + ' = <b>' + fmt(base[c] / base[f]) + '</b> ' + c + '</div>';
+            return '<div style="font-size:12.5px;margin:3px 0">' + ltr('1 ' + f + ' = ' + fmt(base[c] / base[f]) + ' ' + c) + '</div>';
           }).join('');
         }
         say('#cuMsg', '');
@@ -131,7 +135,7 @@
         '<div class="pbox"><div id="clGrid"></div></div>' +
         '<div class="pbox"><b id="clDayTitle">اختار يوم</b>' +
         '<input id="clTitle" style="' + INP + ';margin:6px 0" placeholder="اسم الميعاد (مثال: اجتماع المشروع)" />' +
-        '<div class="filerow" style="gap:6px;align-items:center"><input id="clTime" type="time" style="' + INP + ';max-width:130px" /><button type="button" id="clAdd" class="genbtn" style="flex:1;min-width:0">＋ ضيف الميعاد</button></div></div>' +
+        '<div class="filerow" style="gap:6px;align-items:center"><input id="clTime" type="time" style="' + INP + ';max-width:130px" /><button type="button" id="clAdd" class="genbtn" style="flex:1;min-width:0">+ ضيف الميعاد</button></div></div>' +
         '<div class="pbox"><b>مواعيد اليوم</b><div id="clList" class="hint">—</div></div>' +
         '<div class="pbox"><b>الجاي</b><div id="clNext7" class="hint">—</div></div>' +
         '<div class="filerow"><button type="button" id="clIcs" class="ghost">⬇ تصدير \u2066.ics\u2069</button></div>' +
