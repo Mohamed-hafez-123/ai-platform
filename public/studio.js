@@ -159,11 +159,11 @@
 
   function railHTML(active) {
     var items = [
-      ['home', 'Home', '<path d="M4 10.5 12 4l8 6.5V19a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 19z"/>'],
-      ['files', 'Files', '<path d="M3 7.5A2.5 2.5 0 0 1 5.5 5h3.2c.6 0 1.2.2 1.6.6L12 7h6.5A2.5 2.5 0 0 1 21 9.5v7A2.5 2.5 0 0 1 18.5 19h-13A2.5 2.5 0 0 1 3 16.5z"/>'],
-      ['search', 'Search', '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.6-3.6"/>'],
-      ['ai', 'AI', '<path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/>'],
-      ['settings', 'Settings', '<circle cx="12" cy="12" r="3.2"/><path d="M12 2.6v2.3M12 19.1v2.3M4.3 7.6l2 1.2M17.7 15.2l2 1.2M4.3 16.4l2-1.2M17.7 8.8l2-1.2"/>']
+      ['home', 'الرئيسية', '<path d="M4 10.5 12 4l8 6.5V19a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 19z"/>'],
+      ['files', 'الملفات', '<path d="M3 7.5A2.5 2.5 0 0 1 5.5 5h3.2c.6 0 1.2.2 1.6.6L12 7h6.5A2.5 2.5 0 0 1 21 9.5v7A2.5 2.5 0 0 1 18.5 19h-13A2.5 2.5 0 0 1 3 16.5z"/>'],
+      ['search', 'بحث', '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.6-3.6"/>'],
+      ['ai', 'مساعد', '<path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/>'],
+      ['settings', 'الإعدادات', '<circle cx="12" cy="12" r="3.2"/><path d="M12 2.6v2.3M12 19.1v2.3M4.3 7.6l2 1.2M17.7 15.2l2 1.2M4.3 16.4l2-1.2M17.7 8.8l2-1.2"/>']
     ];
     return items.map(function (it) {
       return '<button type="button" data-nav="' + it[0] + '"' + (it[0] === active ? ' class="on"' : '') + '><svg viewBox="0 0 24 24" aria-hidden="true">' + it[2] + '</svg><span>' + it[1] + '</span></button>';
@@ -172,7 +172,7 @@
 
   function shell(inner, active) {
     return '<div class="st-card">' +
-      '<div class="st-head"><button type="button" class="st-burger" data-nav="toggle" aria-label="القائمة"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 7 4.5 12 9 17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M15 7l4.5 5-4.5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M13.6 5.5 10.4 18.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><b>Code Editor</b><span class="sp"></span>' +
+      '<div class="st-head"><button type="button" class="st-burger" data-nav="toggle" aria-label="القائمة"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 7 4.5 12 9 17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M15 7l4.5 5-4.5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M13.6 5.5 10.4 18.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><b>محرر الأكواد</b><span class="sp"></span>' +
       '<button type="button" class="st-burger" data-nav="close" aria-label="إغلاق"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>' +
       '<div class="st-body"><div class="st-rail" id="stRail">' + railHTML(active) + '</div><div class="st-main">' + inner + '</div></div></div>';
   }

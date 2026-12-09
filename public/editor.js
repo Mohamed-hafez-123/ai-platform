@@ -599,7 +599,7 @@
     root.innerHTML =
       '<style>' + CSS + '</style>' +
       '<div class="ed-top">' +
-      '<div class="ed-brand"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 7 4.5 12 9 17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M15 7l4.5 5-4.5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M13.6 5.5 10.4 18.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><b>Code Editor</b></div>' +
+      '<div class="ed-brand"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 7 4.5 12 9 17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M15 7l4.5 5-4.5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M13.6 5.5 10.4 18.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><b>محرر الأكواد</b></div>' +
       '<button type="button" class="ed-lang" data-a="lang" aria-label="اللغة"><span class="fi" id="edTopLangIco"><svg viewBox="0 0 24 24" aria-hidden="true" style="width:16px;height:16px;display:block"><path fill="#3776AB" d="M11.9 2.2c-1.9 0-3.3.3-3.3 2.3v1.9h5v.9H6.5C4.5 7.3 3.8 8.9 3.8 10.8s.7 3.4 2.7 3.4h1.5v-2.2c0-1.9 1.2-3 3.1-3h3.2c1.6 0 2.7-1 2.7-2.7V4.5c0-1.4-1.7-2.3-3.6-2.3z"/><path fill="#FFD43B" d="M12.1 21.8c1.9 0 3.3-.3 3.3-2.3v-1.9h-5v-.9h7.1c2 0 2.7-1.6 2.7-3.5s-.7-3.4-2.7-3.4h-1.5v2.2c0 1.9-1.2 3-3.1 3H9.7c-1.6 0-2.7 1-2.7 2.7v1.8c0 1.4 1.7 2.3 3.6 2.3z"/></svg></span><span id="edLangName">Python</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>' +
       '<div class="ed-acts">' +
       '<span class="ed-savestate" id="edSaveState"></span>' +
@@ -630,8 +630,8 @@
       '<div class="ed-work">' +
       '<div class="ed-rail">' +
       '<button type="button" data-a="files" class="on" aria-label="الملفات"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7.5A2.5 2.5 0 0 1 5.5 5h3.2c.6 0 1.2.2 1.6.6L12 7h6.5A2.5 2.5 0 0 1 21 9.5v7A2.5 2.5 0 0 1 18.5 19h-13A2.5 2.5 0 0 1 3 16.5z"/></svg><span>الملفات</span></button>' +
-      '<button type="button" data-a="find" aria-label="بحث"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.6-3.6"/></svg><span>Search</span></button>' +
-      '<button type="button" data-a="hint" aria-label="مساعد AI"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/></svg><span>AI</span></button>' +
+      '<button type="button" data-a="find" aria-label="بحث"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.6-3.6"/></svg><span>بحث</span></button>' +
+      '<button type="button" data-a="hint" aria-label="مساعد AI"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/></svg><span>مساعد</span></button>' +
       '<button type="button" data-a="prefs" aria-label="الإعدادات"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.6v2.3M12 19.1v2.3M4.3 7.6l2 1.2M17.7 15.2l2 1.2M4.3 16.4l2-1.2M17.7 8.8l2-1.2"/></svg><span>الإعدادات</span></button>' +
       '</div>' +
       '<div class="ed-side" id="edSide"></div>' +
@@ -1797,6 +1797,22 @@ function stepInstrument(src, targetLine) {
       if (m) return Number(m[1]);
       return 0;
     }
+    // رسالة بايثون الطويلة (Traceback …) بتدفن آخر سطر مفيد وسط مسارات داخلية للـPyodide.
+    // بنعرض سطر واحد: نوع الخطأ + نصه + رقم سطر المستخدم، والـtraceback كامل بيتخزن في تبويب الأخطاء.
+    function pyErrBrief(text) {
+      const s0 = String(text || '');
+      if (s0.indexOf('Traceback') === -1) return s0;
+      const lines = s0.split('\n').map(function (x) { return x.replace(/\s+$/, ''); }).filter(function (x) { return x; });
+      let last = '';
+      for (let i = lines.length - 1; i >= 0; i--) {
+        if (/^[A-Za-z_][\w.]*(Error|Exception|Warning|Interrupt|Exit)\b/.test(lines[i])) { last = lines[i]; break; }
+      }
+      if (!last) last = lines.length ? lines[lines.length - 1] : s0;
+      let codeLine = 0;
+      const hits = s0.match(/File "<exec>", line (\d+)/g);
+      if (hits && hits.length) { const mm = hits[hits.length - 1].match(/line (\d+)/); codeLine = mm ? parseInt(mm[1], 10) : 0; }
+      return last.trim().replace(/^\w+\./, '') + (codeLine ? ' — سطر ' + codeLine : '');
+    }
     function say(text, isErr) {
       const d = document.createElement('div');
       d.className = isErr ? 'err' : 'out';
@@ -2613,6 +2629,7 @@ function stepInstrument(src, targetLine) {
         else { const okd = document.createElement('div'); okd.className = 'out ok'; okd.textContent = '✓ الكود اشتغل تمام'; out.appendChild(okd); updateEmpty(); }
       } catch (e) {
         const msg = String((e && e.message) || e);
+        const brief = pyErrBrief(msg);
         // سبب مفهوم للموديول الناقص، بيتحسب قبل عرض الخطأ عشان يظهر في كارت النتيجة نفسه.
         const _miss = msg.match(/No module named '?([\w.]+)'?/);
         window.__edWhy = _miss ? ('الموديول «' + _miss[1] + '» مش موجود في بيئة المتصفح. الرسم بـturtle شغال، والموديولات الجاهزة (math, random, json, re) شغالة.') : '';
@@ -2620,7 +2637,21 @@ function stepInstrument(src, targetLine) {
         if (!window.__pyodide && /fetch|network|loadpyodide|import|wasm|timeout/i.test(msg)) {
           say('✖ مش قادر أحمّل بيئة بايثون من الإنترنت. اتأكد من الاتصال وجرّب تحديث الصفحة.', true);
         }
-        say('✖ ' + msg, true);
+        say('✖ ' + brief, true);
+        if (brief !== msg) {
+          // التفاصيل الخام مش في وش المستخدم، لكن مش مخفية: سطر قابل للفتح جوه تبويب الأخطاء.
+          try {
+            const det = document.createElement('details');
+            det.className = 'err';
+            const sm = document.createElement('summary');
+            sm.textContent = 'التفاصيل الكاملة';
+            const pre = document.createElement('pre');
+            pre.style.cssText = 'white-space:pre-wrap;direction:ltr;text-align:left;margin:6px 0 0;font-size:11px;opacity:.85';
+            pre.textContent = msg;
+            det.appendChild(sm); det.appendChild(pre);
+            out.appendChild(det); updateEmpty();
+          } catch (e4) {}
+        }
         // الرسمة الفاضية فوق الخطأ بتخلي الواحد يفتكر إن الرسم نفسه بايظ، فنكتب سبب التوقف جوه اللوحة.
         try {
           const wrap = document.getElementById('edTurtle');
@@ -2631,7 +2662,7 @@ function stepInstrument(src, targetLine) {
             g.fillRect(0, cv.height - 56, cv.width, 56);
             g.fillStyle = '#fee2e2';
             g.font = '13px system-ui, sans-serif';
-            g.fillText('الكود وقف بخطأ: ' + String(msg).split('\n')[0].slice(0, 80), 12, cv.height - 24);
+            g.fillText('الكود وقف بخطأ: ' + String(brief).slice(0, 80), 12, cv.height - 24);
           }
         } catch (e2) {}
         // الرسالة بتقول اسم الموديول الناقص بالحرف، مش كلام عام ممكن يكون مضلّل.
