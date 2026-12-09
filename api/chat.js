@@ -126,10 +126,19 @@ export default async function handler(req, res) {
         // لو مفيش كلمة مميزة، مفيش خبر يتحسب مصدر. (كان بيكفي أي كلمة مشتركة، فخبر عن سوق العمل
         // عدّى كمصدر لسؤال عن إصدار Node.js.)
         const STOP_AR = /^(معلومات|احدث|أحدث|افضل|أفضل|اصدار|إصدار|اخبار|أخبار|عن|على|في|من|ايه|إيه|هو|هي|اللي|التي|الذي)$/;
+        // نفس المشكلة هنا: «the» و«what» كانوا بيتحسبوا كلمة مميزة، فأي عنوان إنجليزي كان بيعدّي.
+        const STOP_EN = new Set(['the', 'a', 'an', 'of', 'to', 'in', 'on', 'for', 'and', 'or', 'with', 'is', 'are', 'was', 'were',
+          'be', 'been', 'what', 'which', 'who', 'how', 'when', 'where', 'why', 'does', 'do', 'did', 'from', 'at', 'by', 'as',
+          'it', 'its', 'this', 'that', 'these', 'those', 'about', 'into', 'than', 'then', 'there', 'their', 'you', 'your', 'can',
+          'could', 'should', 'would', 'will', 'may', 'might', 'must', 'not', 'no', 'also', 'most', 'more', 'best', 'top', 'good',
+          'great', 'any', 'all', 'some', 'just', 'only', 'very', 'much', 'many', 'one', 'two', 'get', 'got', 'use', 'using',
+          'used', 'make', 'made', 'new', 'need', 'want', 'know', 'tell', 'me', 'my', 'we', 'our', 'us', 'latest', 'newest',
+          'recent', 'today', 'news', 'headlines']);
+        const okEn = t => t.length >= 3 && !STOP_EN.has(t);
         const distinct = [...new Set([
-          ...(q.match(/[A-Za-z][A-Za-z0-9.+#-]{1,}/g) || []).map(t => t.toLowerCase()).flatMap(t => [t, ...t.split(/[.+#-]+/)]).filter(t => t.length >= 2),
+          ...(q.match(/[A-Za-z][A-Za-z0-9.+#-]{1,}/g) || []).map(t => t.toLowerCase()).flatMap(t => [t, ...t.split(/[.+#-]+/)]).filter(okEn),
           ...(q.match(/[\u0600-\u06ff]{4,}/g) || []).filter(w => !STOP_AR.test(w)),
-          ...(String(en || '').match(/[A-Za-z][A-Za-z0-9.+#-]{2,}/g) || []).map(t => t.toLowerCase())
+          ...(String(en || '').match(/[A-Za-z][A-Za-z0-9.+#-]{2,}/g) || []).map(t => t.toLowerCase()).filter(okEn)
         ])];
         newsHits = distinct.length ? newsHits.filter(n => {
           const hay = ((n.title || '') + ' ' + (n.summary || n.text || n.body || '')).toLowerCase();

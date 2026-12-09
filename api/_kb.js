@@ -159,7 +159,15 @@ export async function newsSearch(q, enQ = '') {
   // A headline counts as news about the question only when its TITLE carries at least two of the
   // question's terms: a story that merely mentions "intelligence" is not an AI story.
   const want = [q, enQ].filter(Boolean);
-  const GEN = new Set(['اخبار', 'انباء', 'اخر', 'جديد', 'حديث', 'news', 'latest', 'newest', 'recent', 'today', 'headlines']);
+  // كلمات عامة مالهاش أي دلالة على الموضوع. من غير الإنجليزي هنا، عنوان زي «What a Year …
+  // About the Art of Military Planning» كان بيعدّي على سؤال عن Node.js لمجرد إن فيه «what» و«the».
+  const GEN = new Set(['اخبار', 'انباء', 'اخر', 'جديد', 'حديث', 'news', 'latest', 'newest', 'recent', 'today', 'headlines',
+    'the', 'a', 'an', 'of', 'to', 'in', 'on', 'for', 'and', 'or', 'with', 'is', 'are', 'was', 'were', 'be', 'been', 'what',
+    'which', 'who', 'whom', 'whose', 'how', 'when', 'where', 'why', 'does', 'do', 'did', 'from', 'at', 'by', 'as', 'it', 'its',
+    'this', 'that', 'these', 'those', 'about', 'into', 'than', 'then', 'there', 'their', 'you', 'your', 'can', 'could',
+    'should', 'would', 'will', 'shall', 'may', 'might', 'must', 'not', 'no', 'yes', 'also', 'most', 'more', 'best', 'top',
+    'good', 'great', 'any', 'all', 'some', 'just', 'only', 'very', 'much', 'many', 'one', 'two', 'get', 'got', 'use',
+    'using', 'used', 'make', 'made', 'new', 'need', 'want', 'know', 'tell', 'me', 'my', 'we', 'our', 'us']);
   const score = d => Math.max(0, ...want.map(w => {
     const ts = terms(w).filter(t => !GEN.has(t)); if (!ts.length) return 0;
     const hay = norm(d.title);
