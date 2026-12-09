@@ -210,7 +210,7 @@
       return '<div class="hint">بيسمع من الميكروفون ويكتب اللي بتقوله. شغال على Chrome وEdge (كمبيوتر أو أندرويد) — مش شغال على فايرفوكس. الصوت بيتحوّل عند المتصفح نفسه، مش بيتخزن عندنا.</div>' +
         '<div class="filerow" style="gap:6px;align-items:center;flex-wrap:wrap"><select id="stLang" style="' + INP + ';max-width:160px"><option value="ar-EG">عربي (مصر)</option><option value="ar-SA">عربي (السعودية)</option><option value="en-US">إنجليزي</option><option value="fr-FR">فرنسي</option></select>' +
         '<button type="button" id="stGo" class="genbtn" style="flex:1 1 auto;min-width:max-content;white-space:nowrap">ابدأ الاستماع</button>' +
-        '<button type="button" id="stStop" class="ghost" style="flex:0 0 auto;width:auto">■ وقف</button></div>' +
+        '<button type="button" id="stStop" class="ghost" style="flex:0 0 auto;width:auto"><svg width="11" height="11" viewBox="0 0 12 12" aria-hidden="true" style="vertical-align:-1px;opacity:.85"><rect x="2" y="2" width="8" height="8" rx="1.5" fill="currentColor"/></svg> وقف</button></div>' +
         '<div class="pbox"><b>النص</b><textarea id="stText" rows="7" style="' + INP + '" placeholder="الكلام هيظهر هنا…"></textarea>' +
         '<div id="stInfo" class="hint">لسه مفيش تسجيل.</div></div>' +
         '<div class="filerow" style="gap:6px"><button type="button" id="stCopy" class="ghost">نسخ</button><button type="button" id="stTxt" class="ghost">TXT</button><button type="button" id="stSrt" class="ghost">SRT</button></div>' +

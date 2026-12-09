@@ -806,7 +806,7 @@
       if (!tasks.length) { box.innerHTML = emptySection('مفيش مهام بعد في المشروع ده.'); return; }
       TASK_STEPS.forEach(function (st) {
         const group = tasks.filter(function (t) { return t.status === st; });
-        if (!group.length) return;
+        // العمود الفاضي بيبان: «قيد التنفيذ (0)» معلومة، واختفاؤه بيوحي إن العمود مش موجود.
         const h = document.createElement('div');
         h.className = 'sty-h';
         h.textContent = TASK_AR[st] + ' (' + group.length + ')';
@@ -1122,7 +1122,7 @@
     if (!boardTasks.length) { const e = document.createElement('div'); e.textContent = 'مفيش مهام بعد.'; box.appendChild(e); return; }
     TASK_STEPS.forEach(function (st) {
       const group = boardTasks.filter(function (t) { return t.status === st; });
-      if (!group.length) return;
+      // نفس القاعدة على لوحة المشروع: الحالة الفاضية بتظهر بـ (0).
       const h = document.createElement('div'); h.className = 'sty-h'; h.style.margin = '10px 0 4px'; h.textContent = TASK_AR[st] + ' (' + group.length + ')';
       box.appendChild(h);
       group.forEach(function (t) {
