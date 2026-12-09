@@ -126,7 +126,7 @@ async function feedItems(f) {
   const c = FEED_CACHE.get(f.u);
   if (c && Date.now() - c.at < FEED_TTL) return c.items;
   try {
-    const rr = await fetch(f.u, { headers: UA, signal: AbortSignal.timeout(9000) });
+    const rr = await fetch(f.u, { headers: UA, signal: AbortSignal.timeout(4500) });
     const xml = await rr.text();
     try { globalThis.__feedDiag = (globalThis.__feedDiag ? globalThis.__feedDiag + '|' : '') + f.name + ':' + rr.status + ':' + xml.length; } catch (e0) {}
     const items = [];
@@ -166,9 +166,11 @@ export async function newsSearch(q, enQ = '') {
     const hits = ts.filter(t => hay.includes(t)).length;
     return hits >= Math.min(2, ts.length) ? hits : 0;
   }));
-  const pick = all.map(d => ({ d, s: score(d) })).filter(x => x.s > 0).sort((a, b) => b.s - a.s).map(x => x.d);
-  pick.sort((a, b) => String(b.published || '').localeCompare(String(a.published || '')));
-  return pick.slice(0, 6);
+  // الصلة الأول وبعدها الأحدث. الترتيب بالتاريخ لوحده كان بيلغي ترتيب الصلة، فخبر مالوش علاقة
+  // بالسؤال بيقعد فوق خبر مطابق (بلاغ محمد: «أحدث إصدار من Node.js»).
+  const ranked = all.map(d => ({ d, s: score(d) })).filter(x => x.s > 0)
+    .sort((a, b) => (b.s - a.s) || String(b.d.published || '').localeCompare(String(a.d.published || '')));
+  return ranked.slice(0, 6).map(x => x.d);
 }
 
 export async function store(doc) {

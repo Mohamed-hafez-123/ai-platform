@@ -98,30 +98,36 @@ export default async function handler(req, res) {
     // "Latest / newest" questions need today's headlines, not an encyclopedia snapshot. The RSS
     // feeds are keyless and cached for ten minutes; a dead feed just contributes nothing.
     if (recency) {
-      // Headlines are used straight from the feeds: they need no embeddings, so a news answer keeps
-      // its links even when the embedding quota is used up for the day.
-      try {
-        let en = '';
-        try { en = await englishTopic(q); } catch {}
-        newsHits = (await newsSearch(q, en)).map(d => ({ ...d, doc_id: 'news:' + d.url, score: 0.9 }));
-        // نتايج الأخبار كانت بتتضاف بعد كل فلاتر الصلة، فأي خبر مالوش علاقة بالسؤال كان بيوصل
-        // كمصدر رقم ١ (بلاغ محمد: «أحدث إصدار من Node.js» طلع معاه ورقة arxiv عن حاجة تانية).
-        // الفلتر هنا قبل الضم، على السؤال أو عنوانه الإنجليزي.
-        const newsFloor = en ? [q, en] : [q];
-        newsHits = newsHits.filter(n => newsFloor.some(f => relevantOnly(f, [n]).length));
+      // تلات شغلانات مستقلة — العناوين، فهرس الأخبار، والورق الجديد — كانت بتتنفذ ورا بعض،
+      // وenglishTopic() كانت بتتنادى مرتين وkbSearch(q,4) مرتين كمان. ده كان معظم الـ17 ثانية
+      // اللي سؤال أخبار كان بياخدها. بقوا مرة واحدة وبالتوازي، والموضوع الإنجليزي بيتحسب مرة.
+      let en = '';
+      try { en = await englishTopic(q); } catch {}
+      const newsFloor = en ? [q, en] : [q];
+      const [news, newsIdx, papers] = await Promise.all([
+        (async () => {
+          try {
+            const list = (await newsSearch(q, en)).map(d => ({ ...d, doc_id: 'news:' + d.url, score: 0.9 }));
+            // فلتر الصلة قبل الضم: خبر مالوش علاقة بالسؤال ما يوصلش كمصدر رقم ١.
+            return list.filter(n => newsFloor.some(f => relevantOnly(f, [n]).length));
+          } catch { return []; }
+        })(),
+        (async () => {
+          try { trackIngest(await kbIngest(q, 'news')); } catch {}
+          try { return await kbSearch(q, 4); } catch { return []; }
+        })(),
+        (async () => {
+          try { trackIngest(await kbIngest(en || q, 'arxiv', { fresh: true })); } catch {}
+          const [a, b] = await Promise.all([
+            kbSearch(en || q, 3).catch(() => []),
+            kbSearch(q, 4).catch(() => []),
+          ]);
+          return [...a, ...b];
+        })(),
+      ]);
+      newsHits = news;
       try { if (debug) trace.push('news:' + newsHits.length + ':' + String(globalThis.__feedDiag || 'no-feed-log').slice(0, 160)); } catch (e0) {}
-      } catch {}
-      try { trackIngest(await kbIngest(q, 'news')); } catch {}
-      try { hits = [...(await kbSearch(q, 4)), ...hits]; } catch {}
-      // Fresh papers live in an English index, so search the English topic name too and merge.
-      const en = await englishTopic(q);
-      if (en) {
-        try { trackIngest(await kbIngest(en, 'arxiv', { fresh: true })); } catch {}
-        try { hits = [...(await kbSearch(en, 3)), ...hits]; } catch {}
-      } else {
-        try { trackIngest(await kbIngest(q, 'arxiv', { fresh: true })); } catch {}
-      }
-      try { hits = hits.concat(await kbSearch(q, 4)); } catch {}
+      hits = [...newsIdx, ...hits, ...papers];
     }
     // Last resort: the same entity queries and country-aware scoring the agent uses, so a plain
     // sentence ("تقرير عن الطاقة الشمسية في مصر") still finds real Wikipedia pages.
