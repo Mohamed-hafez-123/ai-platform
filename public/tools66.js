@@ -181,56 +181,6 @@
   function fcLoad() { return store.get(FC_KEY, []); }
   function fcSave(a) { store.set(FC_KEY, a); }
 
-  reg('flashcards', 'صانع البطاقات التعليمية', '🗂', {
-    body: function () {
-      return '<div class="hint">اكتب كل بطاقة في سطر بالشكل <b>السؤال | الجواب</b>، وبعدين ذاكرها بوضع البطاقات: تقلبها وتعلّم اللي عارفه. البطاقات محفوظة على جهازك.</div>' +
-        '<div class="pbox"><b>إضافة بطاقات</b><textarea id="fcIn" rows="4" spellcheck="false" style="' + INP + '" placeholder="عاصمة مصر | القاهرة&#10;2+2 | 4"></textarea></div>' +
-        '<div class="filerow"><button type="button" id="fcAdd" class="genbtn">＋ ضيف</button><button type="button" id="fcClear" class="ghost">امسح الكل</button></div>' +
-        '<div class="pbox"><b>بطاقاتك (<span id="fcCount">0</span>)</b><div id="fcList" class="hint">لسه مفيش بطاقات.</div></div>' +
-        '<div class="pbox" id="fcStudy" hidden><b>وضع المراجعة</b>' +
-        '<div id="fcCard" style="margin:10px 0;padding:18px;border-radius:14px;background:rgba(139,92,246,.14);text-align:center;font-size:17px;min-height:60px;display:flex;align-items:center;justify-content:center"></div>' +
-        '<div class="filerow"><button type="button" id="fcFlip" class="genbtn">اقلب البطاقة</button><button type="button" id="fcNext" class="ghost">اللي بعدها ›</button></div>' +
-        '<div class="hint" id="fcProg"></div></div>' +
-        '<div id="fcMsg" class="hint"></div>';
-    },
-    bind: function () {
-      const add = $('#fcAdd');
-      if (!add) return;
-      let deck = fcLoad(), idx = 0, flipped = false;
-      const paint = function () {
-        const list = $('#fcList'), cnt = $('#fcCount');
-        if (cnt) cnt.textContent = String(deck.length);
-        if (list) list.innerHTML = deck.length ? deck.map(function (c, i) { return '<div style="margin:2px 0">' + (i + 1) + '. ' + esc(c.q) + ' ← ' + esc(c.a) + '</div>'; }).join('') : 'لسه مفيش بطاقات.';
-        const st = $('#fcStudy');
-        if (st) st.hidden = !deck.length;
-        const card = $('#fcCard');
-        if (card && deck.length) {
-          const c = deck[idx % deck.length];
-          card.textContent = flipped ? c.a : c.q;
-        }
-        const prog = $('#fcProg');
-        if (prog) prog.textContent = deck.length ? 'بطاقة ' + ((idx % deck.length) + 1) + ' من ' + deck.length : '';
-      };
-      add.onclick = function () {
-        const lines = val('#fcIn').split('\n').map(function (l) { return l.trim(); }).filter(Boolean);
-        let n = 0;
-        lines.forEach(function (l) {
-          const p = l.split('|');
-          if (p.length >= 2 && p[0].trim() && p[1].trim()) { deck.push({ q: p[0].trim(), a: p.slice(1).join('|').trim() }); n++; }
-        });
-        if (!n) { say('#fcMsg', 'مفيش سطر بالشكل الصح. لازم «سؤال | جواب».'); return; }
-        fcSave(deck); const t = $('#fcIn'); if (t) t.value = '';
-        say('#fcMsg', 'اتضافت ' + n + ' بطاقة.'); idx = 0; flipped = false; paint();
-      };
-      const cl = $('#fcClear');
-      if (cl) cl.onclick = function () { deck = []; fcSave(deck); idx = 0; flipped = false; paint(); say('#fcMsg', 'اتمسحت كل البطاقات من جهازك.'); };
-      const flip = $('#fcFlip');
-      if (flip) flip.onclick = function () { flipped = !flipped; paint(); };
-      const nx = $('#fcNext');
-      if (nx) nx.onclick = function () { idx = (idx + 1) % Math.max(1, deck.length); flipped = false; paint(); };
-      paint();
-    }
-  });
 
   // ============ 4) صانع الاختبارات ===========================================================
   const QZ_KEY = 'studyQuiz';

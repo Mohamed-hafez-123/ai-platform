@@ -402,40 +402,6 @@
   });
 
   // ---- 10) Base64 ----------------------------------------------------------------------------
-  reg('b64', 'Base64', '🔐', {
-    body: function () {
-      return '<div class="pbox"><b>النص</b><textarea id="b64In" rows="6" placeholder="نص عادي أو Base64"></textarea></div>' +
-        '<div class="filerow"><button type="button" id="b64Enc" class="genbtn">شفّر</button><button type="button" id="b64Dec" class="ghost">فك التشفير</button><button type="button" id="b64Copy" class="ghost">انسخ الناتج</button></div>' +
-        '<div class="pbox"><b>الناتج</b><textarea id="b64Out" rows="6"></textarea></div><div id="b64Msg" class="hint"></div>';
-    },
-    bind: function () {
-      const enc = function () {
-        const t = val('#b64In');
-        if (!t) { say('#b64Msg', 'اكتب نص.'); return; }
-        try {
-          const bytes = new TextEncoder().encode(t);
-          let bin = '';
-          bytes.forEach((b) => { bin += String.fromCharCode(b); });
-          const o = $('#b64Out'); if (o) o.value = btoa(bin);
-          say('#b64Msg', 'اتشفّر (UTF-8).');
-        } catch (e) { say('#b64Msg', 'مش قادر أشفّر النص ده.'); }
-      };
-      const dec = function () {
-        const t = val('#b64In').trim();
-        if (!t) { say('#b64Msg', 'اكتب Base64.'); return; }
-        try {
-          const bin = atob(t.replace(/\s/g, ''));
-          const bytes = Uint8Array.from(bin, (c) => c.charCodeAt(0));
-          const o = $('#b64Out'); if (o) o.value = new TextDecoder().decode(bytes);
-          say('#b64Msg', 'اتفك.');
-        } catch (e) { say('#b64Msg', 'النص ده مش Base64 سليم.'); }
-      };
-      const a = $('#b64Enc'); if (a) a.onclick = enc;
-      const b = $('#b64Dec'); if (b) b.onclick = dec;
-      const c = $('#b64Copy');
-      if (c) c.onclick = async function () { say('#b64Msg', (await copy(val('#b64Out'))) ? 'اتنسخ.' : 'النسخ مش متاح.'); };
-    }
-  });
 
   // ---- 11) مقارنة نصين -----------------------------------------------------------------------
   reg('diff', 'مقارنة نصين', '🆚', {
@@ -470,70 +436,6 @@
   });
 
   // ---- 12) مولّد كلمة سر ---------------------------------------------------------------------
-  reg('pass', 'مولّد كلمة سر', '🔑', {
-    body: function () {
-      return '<div class="pbox"><b>الطول</b><input id="pwLen" type="number" min="8" max="64" value="16"></div>' +
-        '<div class="filerow"><label class="ghost"><input type="checkbox" id="pwUp" checked> حروف كبيرة</label>' +
-        '<label class="ghost"><input type="checkbox" id="pwLow" checked> صغيرة</label>' +
-        '<label class="ghost"><input type="checkbox" id="pwNum" checked> أرقام</label>' +
-        '<label class="ghost"><input type="checkbox" id="pwSym" checked> رموز</label></div>' +
-        '<div class="filerow"><button type="button" id="pwGo" class="genbtn">ولّد</button><button type="button" id="pwCopy" class="ghost">انسخ</button></div>' +
-        '<div class="facts" id="pwOut" hidden></div><div id="pwMsg" class="hint"></div>' +
-        '<div class="hint">التوليد بيحصل على جهازك بمولّد أرقام المتصفح، ومفيش حاجة بتتبعت لأي سيرفر.</div>';
-    },
-    bind: function () {
-      const gen = function () {
-        const len = Math.max(8, Math.min(64, num(val('#pwLen')) || 16));
-        let chars = '';
-        if ($('#pwUp') && $('#pwUp').checked) chars += 'ABCDEFGHJKLMNPQRSTUVWXYZ';
-        if ($('#pwLow') && $('#pwLow').checked) chars += 'abcdefghijkmnopqrstuvwxyz';
-        if ($('#pwNum') && $('#pwNum').checked) chars += '23456789';
-        if ($('#pwSym') && $('#pwSym').checked) chars += '!@#$%^&*-_=+?';
-        if (!chars) { say('#pwMsg', 'اختار نوع حرف واحد على الأقل.'); return; }
-        const sets = [];
-        if ($('#pwUp') && $('#pwUp').checked) sets.push('ABCDEFGHJKLMNPQRSTUVWXYZ');
-        if ($('#pwLow') && $('#pwLow').checked) sets.push('abcdefghijkmnopqrstuvwxyz');
-        if ($('#pwNum') && $('#pwNum').checked) sets.push('23456789');
-        if ($('#pwSym') && $('#pwSym').checked) sets.push('!@#$%^&*-_=+?');
-        const arr = new Uint32Array(len);
-        crypto.getRandomValues(arr);
-        let p = '';
-        for (let i = 0; i < len; i++) p += chars[arr[i] % chars.length];
-        // كل نوع مختار لازم يظهر مرة على الأقل: كلمة فيها حروف ورموز بس من غير رقم بتبقى أضعف
-        // وكمان بعض المواقع بترفضها.
-        if (sets.length && len >= sets.length) {
-          const extra = new Uint32Array(sets.length * 2);
-          crypto.getRandomValues(extra);
-          const used = {};
-          sets.forEach(function (st, i) {
-            let idx = extra[i] % len;
-            let guard = 0;
-            while (used[idx] && guard++ < len) idx = (idx + 1) % len;
-            used[idx] = 1;
-            p = p.slice(0, idx) + st[extra[sets.length + i] % st.length] + p.slice(idx + 1);
-          });
-        }
-        const bits = Math.round(len * Math.log2(chars.length));
-        const strength = bits >= 90 ? 'قوية جدًا' : bits >= 70 ? 'قوية' : bits >= 50 ? 'مقبولة' : 'ضعيفة';
-        const out = $('#pwOut');
-        if (out) {
-          out.hidden = false;
-          out.innerHTML = '<div style="word-break:break-all"><b>' + esc(p) + '</b></div>' +
-            '<div class="hint">' + len + ' حرف · ' + bits + ' بت تقريبًا · ' + strength + ' · فيها من كل نوع اخترته</div>';
-          out.dataset.v = p;
-        }
-        say('#pwMsg', '');
-      };
-      const g = $('#pwGo'); if (g) g.onclick = gen;
-      const c = $('#pwCopy');
-      if (c) c.onclick = async function () {
-        const v = $('#pwOut') && $('#pwOut').dataset.v;
-        if (!v) { say('#pwMsg', 'ولّد الأول.'); return; }
-        say('#pwMsg', (await copy(v)) ? 'اتنسخت.' : 'النسخ مش متاح.');
-      };
-      gen();
-    }
-  });
 
   window.__tools60 = ['calc', 'units', 'pct', 'loan', 'vat', 'age', 'wc', 'case', 'clean', 'b64', 'diff', 'pass'];
 })();

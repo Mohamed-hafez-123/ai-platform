@@ -313,19 +313,15 @@
       ['أنظمة العد', 'radix', 'code'], ['رقم بالحروف', 'numwords', 'note'], ['قاعدة 50/30/20', 'budget', 'briefcase'],
       ['متوسط الدرجات', 'grades', 'chart'], ['كتلة الجسم', 'bmi', 'pulse'], ['قسمة الحساب', 'tip', 'person'],
       ['حاسبة النوم', 'sleep', 'clock'],
-      ['استوديو الجداول', 'sheets', 'grid']
-    ]],
+      ]],
     ['نصوص ولغات', 'note', 'violet', [
       ['عدّاد الكلمات', 'wc', 'note'], ['حالة الأحرف', 'case', 'file'], ['تنظيف النص', 'clean', 'note'],
       ['مقارنة نصين', 'diff', 'clipboard'], ['ترتيب الأسطر', 'sortlines', 'grid'], ['مولّد الروابط', 'slug', 'web'],
       ['نص تجريبي', 'lorem', 'file'], ['Markdown', 'markdown', 'note'], ['رموز HTML', 'entities', 'code'],
-      ['أرقام رومانية', 'roman', 'note'], ['جدول Markdown', 'mdtable', 'note']
-    ]],
+      ]],
     ['وقت وتنظيم', 'clock', 'amber', [
       ['مؤقّت التركيز', 'timer', 'clock'], ['حساب التواريخ', 'dates', 'clock'], ['التاريخ الهجري', 'hijri', 'clock'],
-      ['ملاحظات سريعة', 'notes', 'note'], ['الوقت والتاريخ', 'stamp', 'clock'], ['المناطق الزمنية', 'tz', 'clock'],
-      ['اختيار عشوائي', 'picker', 'sparkle'], ['قائمة مهام', 'checklist', 'clipboard'], ['دفتر ملاحظات', 'notesstudio', 'note']
-    ]],
+      ['ملاحظات سريعة', 'notes', 'note'], ]],
     ['صور', 'image', 'cyan', [
       ['تصغير الصور', 'imgresize', 'image'], ['سحب لون', 'colorpick', 'image']
     ]],
@@ -333,33 +329,20 @@
       ['تشغيل الأكواد', 'playground', 'code'], ['محرر JSON', 'jsonedit', 'code'], ['مختبر SQL', 'sqlplay', 'grid'],
       ['مختبر API', 'apitest', 'web'], ['مستعرض Git', 'gitviz', 'folder'], ['مصمم الجداول', 'dbdesign', 'grid'],
       ['معاينة المواقع', 'webpreview', 'web'],
-      ['مختبر Regex', 'regex', 'code'],
-      ['Base64', 'b64', 'code'], ['منسّق JSON', 'json', 'code'], ['CSV ↔ JSON', 'csvjson', 'grid'],
-      ['بصمة SHA', 'hash', 'code'], ['نص ↔ HEX', 'hex', 'code'], ['مولّد UUID', 'uuid', 'code'],
-      ['فك JWT', 'jwt', 'code'], ['ترميز الروابط', 'url', 'web'], ['تحليل رابط', 'urlparse', 'web'],
-      ['منسّق SQL', 'sqlfmt', 'grid'], ['مولّد .gitignore', 'gitignore', 'folder'], ['شرح Cron', 'cron', 'clock'],
-      ['مولّد كلمة سر', 'pass', 'shield'], ['وسوم المشاركة', 'metatags', 'web']
-    ]],
+      ]],
     ['الدراسة والتعليم', 'note', 'violet', [
       ['حل المسائل', 'mathsolve', 'chart'], ['المعادلات', 'eqedit', 'code'], ['صانع اختبارات', 'quizmaker', 'clipboard'],
       ['مخطط الدراسة', 'studyplan', 'clock'], ['خرائط ذهنية', 'mindmap', 'grid'],
-      ['بطاقات تعليمية', 'flashcards', 'note'], ['مولّد المراجع', 'citations', 'file'],
-      ['مدقق القواعد', 'grammar', 'note']
-    ]],
+      ]],
     ['التصميم والإبداع', 'image', 'pink', [
       ['الشعارات', 'logostudio', 'sparkle'], ['محرر الصور', 'imageeditor', 'image'], ['استوديو ألوان', 'colorstudio', 'image'],
       ['مصمم SVG', 'svgdesign', 'code'], ['الملصقات', 'poster', 'file'], ['صور مصغرة', 'thumbnail', 'image'],
       ['تنسيق الخطوط', 'typography', 'note'], ['إزالة خلفية', 'bgremove', 'sparkle'],
-      ['محوّل الألوان', 'colorconv', 'image'], ['فحص التباين', 'contrast', 'image'], ['لوحة ألوان', 'palette', 'image'],
-      ['مولّد الظل', 'shadow', 'grid'], ['مولّد التدرّج', 'gradient', 'image'], ['مولّد الحواف', 'radius', 'grid'],
-      ['محوّل المقاسات', 'rem', 'grid'], ['أفاتار بالحروف', 'avatar', 'person'], ['نمط خلفية', 'pattern', 'image'],
-      ['معاينة الخطوط', 'fontpreview', 'note'], ['مولّد فافيكون', 'favicon', 'sparkle'], ['صورة إلى Base64', 'img2b64', 'image']
-    ]],
+      ]],
     ['الكتابة والمحتوى', 'file', 'amber', [
       ['مساعد الكتابة', 'writingassistant', 'note'], ['إعادة الصياغة', 'rewriter', 'note'], ['ترجمة نصوص', 'translate', 'web'],
       ['كتابة القصص', 'storywriter', 'note'],
-      ['محرر المستندات', 'doceditor', 'file'], ['صانع العروض', 'presentation', 'file']
-    ]],
+      ]],
     ['الصوت والفيديو', 'speaker', 'pink', [
       ['محرر الصوت', 'audioeditor', 'pulse'], ['محرر الفيديو', 'videoeditor', 'film'], ['مسجل الصوت', 'voicerec', 'voice'],
       ['الكلام لنص', 'speechtext', 'voice'], ['النص لصوت', 'tts', 'speaker'], ['مولّد SRT', 'subtitles', 'subs']
@@ -368,11 +351,6 @@
       ['مساعد البحث', 'research', 'sparkle'], ['استوديو PDF', 'pdfstudio', 'file'], ['بحث ويب', 'webresearch', 'web'],
       ['تحليل البيانات', 'dataanalyzer', 'chart'], ['بناء برومبت', 'promptstudio', 'sparkle'], ['ملخّص الملفات', 'filesummary', 'note'],
       ['تنظيم المعرفة', 'knowledgeorg', 'folder']
-    ]],
-    ['أعمال وإدارة', 'briefcase', 'blue', [
-      ['صانع الفواتير', 'invoice', 'file'], ['عرض السعر', 'proposal', 'note'], ['تتبع المصاريف', 'expenses', 'chart'],
-      ['تحليل SWOT', 'swot', 'grid'], ['لوحة مؤشرات', 'kpi', 'chart'], ['مولّد خطط العمل', 'businessplan', 'briefcase'],
-      ['إدارة المشاريع', 'projectmgmt', 'clipboard']
     ]],
   ];
   MORE_TOOLS.forEach(function (sec) {

@@ -191,74 +191,6 @@
   });
 
   const NS_KEY = 'studyNotes';
-  reg('notesstudio', 'دفتر ملاحظات', '📓', {
-    body: function () {
-      return '<div class="hint">ملاحظات بعنوان ونص ووسوم، بتتحفظ على جهازك، بتدوّر فيها، وبتصدّرها ملف Markdown.</div>' +
-        '<div class="pbox"><b>العنوان</b><input id="nsT" style="' + INP + '" placeholder="ملاحظة عن الفصل التاني" /></div>' +
-        '<div class="pbox"><b>النص</b><textarea id="nsB" rows="5" style="' + INP + '" placeholder="اكتب اللي عايزه..."></textarea>' +
-        '<input id="nsG" style="' + INP + ';margin-top:6px" placeholder="وسوم مفصولة بمسافة (اختياري)" /></div>' +
-        '<div class="filerow"><button type="button" id="nsSave" class="genbtn">💾 احفظ</button><button type="button" id="nsNew" class="ghost">جديدة</button><button type="button" id="nsExp" class="ghost">⬇ نزّل الكل</button></div>' +
-        '<div class="pbox"><b>البحث</b><input id="nsQ" style="' + INP + '" placeholder="دوّر في الملاحظات" /></div>' +
-        '<div class="pbox"><b>ملاحظاتك (<span id="nsCount">0</span>)</b><div id="nsList" class="hint">لسه مفيش ملاحظات.</div></div>' +
-        '<div id="nsMsg" class="hint"></div>';
-    },
-    bind: function () {
-      const sv = $('#nsSave');
-      if (!sv) return;
-      let notes = store.get(NS_KEY, []), editId = null;
-      const paint = function () {
-        const q = val('#nsQ').trim().toLowerCase();
-        const shown = notes.filter(function (n) { return !q || (n.t + ' ' + n.b + ' ' + n.g).toLowerCase().indexOf(q) >= 0; });
-        const c = $('#nsCount'); if (c) c.textContent = String(notes.length);
-        const l = $('#nsList');
-        if (!l) return;
-        if (!shown.length) { l.innerHTML = q ? 'مفيش نتايج للبحث.' : 'لسه مفيش ملاحظات.'; return; }
-        l.innerHTML = '';
-        shown.forEach(function (n) {
-          const box = document.createElement('div');
-          box.style.cssText = 'padding:10px;border-radius:12px;border:1px solid rgba(255,255,255,.10);margin:6px 0';
-          box.innerHTML = '<div style="font-weight:700;margin-bottom:3px">' + esc(n.t || 'بدون عنوان') + '</div>' +
-            '<div style="white-space:pre-wrap;font-size:12.5px;opacity:.9">' + esc(n.b.slice(0, 220)) + (n.b.length > 220 ? '…' : '') + '</div>' +
-            (n.g ? '<div class="hint" style="margin-top:4px">#' + esc(n.g.split(/\s+/).join(' #')) + '</div>' : '');
-          const row = document.createElement('div');
-          row.className = 'filerow';
-          const e = document.createElement('button'); e.type = 'button'; e.className = 'ghost'; e.textContent = 'تعديل';
-          e.onclick = function () {
-            editId = n.id;
-            const t = $('#nsT'), b = $('#nsB'), g = $('#nsG');
-            if (t) t.value = n.t; if (b) b.value = n.b; if (g) g.value = n.g;
-            say('#nsMsg', 'بتعدّل ملاحظة موجودة. اضغط احفظ.');
-          };
-          const x = document.createElement('button'); x.type = 'button'; x.className = 'ghost'; x.textContent = 'امسح';
-          x.onclick = function () { notes = notes.filter(function (m) { return m.id !== n.id; }); store.set(NS_KEY, notes); paint(); say('#nsMsg', 'الملاحظة اتمسحت.'); };
-          row.appendChild(e); row.appendChild(x);
-          box.appendChild(row);
-          l.appendChild(box);
-        });
-      };
-      sv.onclick = function () {
-        const t = val('#nsT').trim(), b = val('#nsB'), g = val('#nsG').trim();
-        if (!t && !b.trim()) { say('#nsMsg', 'اكتب عنوان أو نص.'); return; }
-        if (editId) {
-          notes = notes.map(function (n) { return n.id === editId ? { id: n.id, t: t, b: b, g: g } : n; });
-          editId = null; say('#nsMsg', 'اتعدّلت.');
-        } else {
-          notes.unshift({ id: Date.now(), t: t, b: b, g: g });
-          say('#nsMsg', 'اتحفظت على جهازك.');
-        }
-        store.set(NS_KEY, notes); paint();
-      };
-      const nw = $('#nsNew');
-      if (nw) nw.onclick = function () { editId = null; ['#nsT', '#nsB', '#nsG'].forEach(function (s) { const e = $(s); if (e) e.value = ''; }); say('#nsMsg', 'ملاحظة جديدة.'); };
-      const ex = $('#nsExp');
-      if (ex) ex.onclick = function () {
-        if (!notes.length) { say('#nsMsg', 'مفيش ملاحظات تنزّلها.'); return; }
-        dl('notes.md', notes.map(function (n) { return '# ' + (n.t || 'بدون عنوان') + '\n\n' + n.b + (n.g ? '\n\nوسوم: ' + n.g : '') + '\n'; }).join('\n---\n\n'), 'text/markdown;charset=utf-8');
-      };
-      const q = $('#nsQ'); if (q) q.oninput = paint;
-      paint();
-    }
-  });
 
   const CT_KEY = 'studyCitations';
   function citeOne(type, f, style) {
@@ -276,51 +208,6 @@
     return A + ' (' + Y + '). ' + (f.title || 'بدون عنوان') + '. ' + (f.publisher || '') + '. ' + (f.url || '');
   }
 
-  reg('citations', 'مولد المراجع', '📚', {
-    body: function () {
-      return '<div class="hint">بيكوّن مرجع بصيغة APA أو MLA من بيانات الكتاب أو المقال أو الموقع، وبيجمعهم في قائمة تقدر تنسخها أو تنزّلها.</div>' +
-        '<div class="filerow" style="gap:8px;align-items:center">' +
-        '<select id="ctType" style="' + INP + ';max-width:130px"><option value="book">كتاب</option><option value="article">مقال</option><option value="web">موقع</option></select>' +
-        '<select id="ctStyle" style="' + INP + ';max-width:110px"><option value="apa">APA</option><option value="mla">MLA</option></select></div>' +
-        '<div class="pbox">' +
-        '<input id="ctAuthor" style="' + INP + ';margin-bottom:6px" placeholder="المؤلف (اسم العائلة، الحرف الأول)" />' +
-        '<input id="ctTitle" style="' + INP + ';margin-bottom:6px" placeholder="العنوان" />' +
-        '<input id="ctYear" style="' + INP + ';margin-bottom:6px" placeholder="السنة" />' +
-        '<input id="ctPub" style="' + INP + ';margin-bottom:6px" placeholder="الناشر أو المجلة" />' +
-        '<input id="ctUrl" style="' + INP + ';' + MONO + '" placeholder="https://..." /></div>' +
-        '<div class="filerow"><button type="button" id="ctAdd" class="genbtn">＋ ضيف المرجع</button><button type="button" id="ctCopy" class="ghost">📋 انسخ القائمة</button><button type="button" id="ctDl" class="ghost">⬇ نزّل</button><button type="button" id="ctWipe" class="ghost">امسح</button></div>' +
-        '<div class="pbox"><b>القائمة (<span id="ctCount">0</span>)</b><div id="ctList" class="hint">لسه مفيش مراجع.</div></div>' +
-        '<div id="ctMsg" class="hint"></div>';
-    },
-    bind: function () {
-      const add = $('#ctAdd');
-      if (!add) return;
-      let list = store.get(CT_KEY, []);
-      const paint = function () {
-        const c = $('#ctCount'); if (c) c.textContent = String(list.length);
-        const l = $('#ctList');
-        if (l) l.innerHTML = list.length ? list.map(function (x, i) { return '<div style="margin:4px 0;direction:ltr;text-align:left;font-size:12.5px">' + (i + 1) + '. ' + esc(x) + '</div>'; }).join('') : 'لسه مفيش مراجع.';
-      };
-      add.onclick = function () {
-        const f = { author: val('#ctAuthor').trim(), title: val('#ctTitle').trim(), year: val('#ctYear').trim(), publisher: val('#ctPub').trim(), url: val('#ctUrl').trim() };
-        if (!f.title) { say('#ctMsg', 'العنوان مطلوب على الأقل.'); return; }
-        list.push(citeOne(val('#ctType'), f, val('#ctStyle')));
-        store.set(CT_KEY, list); paint();
-        ['#ctAuthor', '#ctTitle', '#ctYear', '#ctPub', '#ctUrl'].forEach(function (s) { const e = $(s); if (e) e.value = ''; });
-        say('#ctMsg', 'اتضاف. عندك ' + list.length + ' مرجع.');
-      };
-      const cp = $('#ctCopy');
-      if (cp) cp.onclick = async function () {
-        if (!list.length) { say('#ctMsg', 'مفيش مراجع.'); return; }
-        say('#ctMsg', (await copy(list.map(function (x, i) { return (i + 1) + '. ' + x; }).join('\n'))) ? 'اتنسخت القائمة.' : 'مش قادر أنسخ.');
-      };
-      const d = $('#ctDl');
-      if (d) d.onclick = function () { if (!list.length) { say('#ctMsg', 'مفيش مراجع.'); return; } dl('references.txt', list.map(function (x, i) { return (i + 1) + '. ' + x; }).join('\n')); };
-      const w = $('#ctWipe');
-      if (w) w.onclick = function () { list = []; store.set(CT_KEY, list); paint(); say('#ctMsg', 'اتمسحت القائمة.'); };
-      paint();
-    }
-  });
 
   window.__tools60g = ['studyplan', 'mindmap', 'notesstudio', 'citations'];
 })();
