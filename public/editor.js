@@ -2138,6 +2138,21 @@ function stepInstrument(src, targetLine) {
         const j = await r.json().catch(function () { return null; });
         if (!j || !j.ok) {
           const e1 = String((j && j.error) || '');
+          // رفض مؤقت من السيرفر المجاني (قدرة مش متاحة لحظة) بيعدي لوحده، فبنعيد محاولة واحدة
+          // قبل ما نعرض رسالة الفشل.
+          if (INFRA_ERR.test(e1) || !e1) {
+            await new Promise(function (ok) { setTimeout(ok, 900); });
+            try {
+              const r2 = await fetch('/api/reply', { method: 'POST', headers: h, body: JSON.stringify({ action: 'run', lang: lang, code: code }) });
+              const j2 = await r2.json().catch(function () { return null; });
+              if (j2 && j2.ok) {
+                if (j2.out) say(j2.out);
+                if (j2.err) say(INFRA_ERR.test(String(j2.err)) ? '✖ ' + AR_DOWN : j2.err, true);
+                if (!j2.out && !j2.err) note('✓ خلص من غير ناتج.');
+                return;
+              }
+            } catch (e2) {}
+          }
           say('✖ ' + (INFRA_ERR.test(e1) ? AR_DOWN : (e1 || 'السيرفر المجاني مش راضي دلوقتي، جرّب تاني بعد شوية.')), true);
           return;
         }
