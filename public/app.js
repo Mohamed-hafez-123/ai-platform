@@ -603,16 +603,17 @@ if (webOn && $('#web')) $('#web').classList.add('on');
 (function () {
   const pill = document.createElement('div');
   pill.id = 'webState';
-  pill.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);top:64px;z-index:60;white-space:nowrap;background:rgba(28,26,44,.95);color:#fff;font:12px system-ui,sans-serif;padding:7px 14px;border-radius:999px;border:1px solid rgba(156,134,255,.55);box-shadow:0 6px 18px rgba(0,0,0,.35);pointer-events:none;opacity:0;transition:opacity .18s';
-  document.body.appendChild(pill);
+  // كانت شريحة عايمة فوق المحتوى: بتقف على عنوان قسم في «مشاريعي» وعلى صف «اقتراحات» في المحادثة.
+  // بقت جوه شريط الكتابة نفسها (بتاخد مكانها في السطر بدل ما تغطي حاجة) وبتختفي بعد ثانيتين.
+  pill.style.cssText = 'display:none;align-items:center;white-space:nowrap;background:rgba(28,26,44,.95);color:#fff;font:11.5px system-ui,sans-serif;padding:5px 10px;border-radius:999px;border:1px solid rgba(156,134,255,.55);margin-inline-end:6px';
+  const bar = document.querySelector('.bar');
+  if (bar) bar.insertBefore(pill, bar.firstChild); else document.body.appendChild(pill);
   let hideT = 0;
   window.__webPill = function (on) {
     clearTimeout(hideT);
     pill.textContent = on ? '🔎 البحث على الإنترنت: مفتوح' : 'البحث على الإنترنت: مقفول';
-    pill.style.opacity = '1';
-    // الشريحة كانت بتفضل ظاهرة طول ما البحث مفتوح، وبتقف فوق عنوان قسم في «مشاريعي» على الموبايل.
-    // شغلتها تأكيد إن الزرار اشتغل، فبتظهر ثانيتين وبتختفي — والحالة نفسها باينة من الزرار.
-    hideT = setTimeout(function () { pill.style.opacity = '0'; }, 2200);
+    pill.style.display = 'inline-flex';
+    hideT = setTimeout(function () { pill.style.display = 'none'; }, 2400);
   };
 })();
 toggle('#web', () => webOn, v => { webOn = v; try { localStorage.setItem('webOn', v ? '1' : '0'); } catch (e) {} try { window.__webPill(v); } catch (e) {} });
