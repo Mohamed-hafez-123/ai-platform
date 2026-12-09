@@ -251,7 +251,9 @@
           // القوس بيتقفل بس لو اللي قبله رقم أو قوس مقفول؛ غير كده بيفتح قوس جديد.
           // قبل كده كان بيقفل بمجرد وجود قوس مفتوح، فـ 2(3+ كان بيطلع 2(3+)
           const last = expr.slice(-1);
-          expr += /[0-9)!]/.test(last) || /^(pi|e)$/.test(expr.slice(-2)) ? ')' : '(';
+          const o = (expr.match(/\(/g) || []).length, c = (expr.match(/\)/g) || []).length;
+          const val = /[0-9)!]/.test(last) || /(pi|e)$/.test(expr);
+          expr += (o > c && val) ? ')' : '(';
           paint(expr); return;
         }
         expr += k;
