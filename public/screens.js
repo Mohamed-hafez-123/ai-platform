@@ -356,7 +356,7 @@
       ['محرر الفيديو', 'videoeditor', 'film'], ['الكلام لنص', 'speechtext', 'voice'], ['النص لصوت', 'tts', 'speaker'], ]],
     ['البحث والذكاء الاصطناعي', 'sparkle', 'cyan', [
       ['مساعد البحث', 'research', 'sparkle'], ['بحث ويب', 'webresearch', 'web'],
-      ['تحليل البيانات', 'dataanalyzer', 'chart'], ['بناء برومبت', 'promptstudio', 'sparkle'], ['ملخّص الملفات', 'filesummary', 'note'],
+      ['تحليل البيانات', 'dataanalyzer', 'chart'], ['بناء برومبت', 'promptstudio', 'sparkle'], ['تحليل ملف', 'filesummary', 'note'],
       ]],
   ];
   // القسم اللي اسمه متكرر بيتضم لقسمه بدل ما يبقى قسم تاني بنفس الاسم: كان في «التصميم»

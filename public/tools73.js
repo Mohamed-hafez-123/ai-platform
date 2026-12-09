@@ -444,7 +444,7 @@
   });
 
   // ── ملخّص الملفات ────────────────────────────────────────────────────────
-  reg('filesummary', 'ملخّص الملفات', '🗒', {
+  reg('filesummary', 'تحليل ملف', '🗒', {
     body: function () {
       return '<div class="hint">الصق نص أو افتح ملف (TXT · MD · PDF · DOCX) وهو يطلعلك أهم الجمل بترتيبها في النص، وبنسبة اختصار. التلخيص ده بيشتغل من غير إنترنت.</div>' +
         '<div style="position:relative"><textarea id="fsText" rows="7" style="' + INP + ';display:block;background:var(--panel2);height:auto;min-height:110px;line-height:22px;resize:none;overflow-y:auto" placeholder="الصق النص هنا…"></textarea>' +
