@@ -46,7 +46,7 @@
   function evalExpr(src) {
     const t = String(src).replace(/×/g, '*').replace(/÷/g, '/').replace(/−/g, '-').replace(/٫/g, '.').replace(/(\d+(?:\.\d+)?)\s*!/g, 'fact($1)');
     const tokens = t.match(/\d+\.?\d*|[a-zA-Z]+|\*\*|\S/g) || [];
-    const prec = { '+': 1, '-': 1, '*': 2, '/': 2, '%': 2, '^': 3, '**': 3, 'u-': 4 };
+    const prec = { '+': 1, '-': 1, '*': 2, '/': 2, '^': 3, '**': 3, 'u-': 4 };
     const fn1 = { sin: degTrig(Math.sin), cos: degTrig(Math.cos), tan: degTrig(Math.tan), asin: invTrig(Math.asin), acos: invTrig(Math.acos), atan: invTrig(Math.atan), sqrt: Math.sqrt, cbrt: Math.cbrt, exp: Math.exp, log: Math.log10, ln: Math.log, abs: Math.abs, round: Math.round, floor: Math.floor, ceil: Math.ceil, fact: factFn };
     const out = [], ops = [];
     let prevTok = null;
@@ -68,22 +68,32 @@
         if (!ops.length) throw new Error('قوس مقفول زيادة');
         ops.pop();
         if (ops.length && fn1[ops[ops.length - 1]]) out.push(ops.pop());
-      } else if (prec[tk]) {
+      } else if (tk === '%') { out.push('pct'); }
+      else if (prec[tk]) {
         while (ops.length && prec[ops[ops.length - 1]] && (prec[ops[ops.length - 1]] > prec[tk] || (prec[ops[ops.length - 1]] === prec[tk] && tk !== '^' && tk !== '**'))) out.push(ops.pop());
         ops.push(tk);
       } else throw new Error('رمز مش معروف: ' + tk);
       prevTok = tk;
     }
     while (ops.length) { const o = ops.pop(); if (o === '(') throw new Error('قوس مش مقفول'); out.push(o); }
-    const st = [];
+    const st = [], pf = [];
+    const put = function (v, f) { st.push(v); pf.push(!!f); };
     for (const tk of out) {
-      if (typeof tk === 'number') st.push(tk);
-      else if (fn1[tk]) { const a = st.pop(); if (a === undefined) throw new Error('ناقص رقم'); st.push(fn1[tk](a)); }
-      else if (tk === 'u-') { const a = st.pop(); if (a === undefined) throw new Error('ناقص رقم'); st.push(-a); }
+      if (typeof tk === 'number') put(tk, false);
+      else if (fn1[tk]) { const a = st.pop(); pf.pop(); if (a === undefined) throw new Error('ناقص رقم'); put(fn1[tk](a), false); }
+      else if (tk === 'u-') { const a = st.pop(); pf.pop(); if (a === undefined) throw new Error('ناقص رقم'); put(-a, false); }
+      // النسبة: الرقم اللي قبل % بيتقسم على 100، ولو اللي بعدها + أو − تتحسب نسبة من اللي قبلها
+      else if (tk === 'pct') { const a = st.pop(); pf.pop(); if (a === undefined) throw new Error('ناقص رقم'); put(a / 100, true); }
       else {
-        const b = st.pop(), a = st.pop();
+        const b = st.pop(), a = st.pop(); const fb = pf.pop(); pf.pop();
         if (a === undefined || b === undefined) throw new Error('التعبير ناقص');
-        st.push(tk === '+' ? a + b : tk === '-' ? a - b : tk === '*' ? a * b : tk === '/' ? a / b : tk === '%' ? a % b : Math.pow(a, b));
+        let r;
+        if (tk === '+') r = fb ? a + a * b : a + b;
+        else if (tk === '-') r = fb ? a - a * b : a - b;
+        else if (tk === '*') r = a * b;
+        else if (tk === '/') r = b === 0 ? NaN : a / b;
+        else r = Math.pow(a, b);
+        put(r, false);
       }
     }
     if (st.length !== 1) throw new Error('مش قادر أفهم التعبير ده');
