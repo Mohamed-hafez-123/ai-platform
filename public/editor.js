@@ -805,6 +805,7 @@
           // لحد ما الصفحة تتعمل لها reload.
           try { paintTree(); } catch (e2) {}
           try { window.dispatchEvent(new Event('ed:files')); } catch (e2) {}
+          try { if (window.__edFilesChanged) window.__edFilesChanged(); } catch (e2) {}
         }
         else { const st = $('#edSaveState'); if (st) { st.className = 'ed-savestate bad'; st.textContent = 'الحفظ فشل'; } }
       } catch (e) {
@@ -879,7 +880,7 @@
         // شريحة حمرا دايمة في الهيدر كانت بتقعد للأبد: المحاولة تفشل ومفيش حاجة بتعيدها.
         // دلوقتي بنعيد المحاولة بتباعد، وبعد تلات مرات بنقول إنها مش متاحة بدل «فشلت».
         idxFails++;
-        if (idxFails >= 3) idxChip('الفهرسة مش متاحة دلوقتي', 'wait', 'فهرسة: مش متاحة');
+        if (idxFails >= 3) { idxChip('الفهرسة مش متاحة دلوقتي', 'wait', 'فهرسة: مش متاحة'); setTimeout(idxCheck, 120000); }
         else { idxChip('الفهرسة هتتعاد…', 'wait', 'فهرسة: إعادة'); setTimeout(idxCheck, 15000 * idxFails); }
       }
       idxBusy = false;
@@ -1663,7 +1664,9 @@ function stepInstrument(src, targetLine) {
       root.querySelectorAll('.ed-con-tab').forEach(function (b) { b.classList.toggle('on', b.dataset.v === v); });
       updateEmpty();
     }
+    let RUN_BUSY = false;
     function setRunning(on) {
+      RUN_BUSY = !!on;
       root.querySelectorAll('[data-a="run"]').forEach(function (b) {
         b.disabled = !!on;
         b.style.opacity = on ? '0.45' : '';
@@ -1690,8 +1693,9 @@ function stepInstrument(src, targetLine) {
       el.hidden = !anyRun || done; // سطر النجاح في المرجع واحد بس: نوت أخضر من غير شريط حالة فوقه
       el.className = 'ed-status' + (errs ? ' bad' : done ? ' ok' : '');
       el.textContent = errs ? '\u2716 الكود وقف بخطأ — التفاصيل في تبويب الأخطاء' : done ? '\u2713 الكود اشتغل تمام' : '\u25B6 بيشتغل…';
-      // زرار التشغيل بيفصل طول ما الشغل شغال: زرار شكله ميت والتشغيل بيعمل حاجة = نفس العطل.
-      setRunning(anyRun && !done);
+      // الزرار بيتفك بس لما نتيجة أو خطأ يوصل. ماينفعش يتفك على «مفيش مخرجات لسه»،
+      // لأن updateStatus بتتنادى عند الضغط نفسه وكانت بترجّعه فورًا (عطل اتشاف مرتين).
+      if (anyRun && (done || errs)) setRunning(false);
     }
     function updateEmpty() {
       const emp = $('#edEmpty');
@@ -2058,6 +2062,7 @@ function stepInstrument(src, targetLine) {
       if (a === 'conmore') { $('#edMenu').classList.toggle('on'); return; }
       if (a === 'run') {
         if (!cm) return;
+        if (RUN_BUSY) return; // ضغطتين ورا بعض كانوا بيشغلوا نفس الملف مرتين
         RUN_T0 = Date.now();
         setRunning(true);
         // كل تشغيلة بتبدأ من غير سطح رسم قديم، عشان النتيجة النصية تطلع نص مش كانفس فاضي.
@@ -2119,7 +2124,7 @@ function stepInstrument(src, targetLine) {
         }
         if (lang === 'html') {
           if (window.innerWidth >= 720) {
-            say('▶ معاينة HTML في لوحة النتيجة.');
+            say('▶ معاينة ' + ((tabs[active] && tabs[active].name) || 'HTML') + ' في لوحة النتيجة.');
             const tp = root.querySelector('#edTurtle');
             if (tp) tp.style.display = 'none';
             const pv = $('#edPrev');
