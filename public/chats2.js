@@ -41,6 +41,30 @@
       const n = window.arNorm ? window.arNorm(needle) : String(needle).toLowerCase();
       return hay.indexOf(n) >= 0;
     }
+    // سطر واحد تحت العنوان بيوضّح فين الكلمة اتلاقت، مقصوص حواليها، والكلمة نفسها ملوّنة.
+    function snipEl(c) {
+      const needleRaw = q(); if (!needleRaw) return null;
+      const nrm = window.arNorm ? window.arNorm : function (x) { return String(x == null ? '' : x).toLowerCase(); };
+      const needle = nrm(needleRaw); if (!needle) return null;
+      const ms = (c && c.msgs) || [];
+      for (let i = 0; i < ms.length; i++) {
+        const m = ms[i]; if (!m || !m.content) continue;
+        const t = String(m.content).replace(/```[\s\S]*?```/g, ' كود ').replace(/\s+/g, ' ').trim();
+        if (!t) continue;
+        const at = nrm(t).indexOf(needle);
+        if (at < 0) continue;
+        const st = Math.max(0, at - 22);
+        const en = Math.min(t.length, at + needle.length + 34);
+        const sn = el('span', 'snip');
+        sn.append(document.createTextNode((st > 0 ? '…' : '') + t.slice(st, at)));
+        const mk = el('mark', 'snipmark');
+        mk.textContent = t.slice(at, at + needle.length);
+        sn.append(mk);
+        sn.append(document.createTextNode(t.slice(at + needle.length, en) + (en < t.length ? '…' : '')));
+        return sn;
+      }
+      return null;
+    }
     function itemEl(c, cur) {
       const d = el('div', 'item' + (c === cur ? ' on' : '') + (c.arch ? ' arch' : ''));
       // المعرّف على الصف عشان البحث في الدُرج يقدر يوصل لجسم المحادثة مش العنوان بس.
@@ -66,6 +90,8 @@
         if (A().cur() === c) { const n = chats[0]; if (n) A().openChat(n); else A().newChat(); } else { A().save(); A().render(); }
       };
       d.querySelector('.more').onclick = e => { e.stopPropagation(); menu(c); };
+      // لما فيه بحث: سطر واحد يوضّح مكان الكلمة، عشان ميفتحش تلات محادثات عشان يلاقي اللي يقصده.
+      try { const sn = snipEl(c); if (sn) { sn.setAttribute('aria-hidden', 'true'); d.append(sn); } } catch (e) {}
       return d;
     }
     function section(title, extra) {
