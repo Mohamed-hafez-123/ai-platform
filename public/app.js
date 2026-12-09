@@ -603,7 +603,7 @@ if (webOn && $('#web')) $('#web').classList.add('on');
 (function () {
   const pill = document.createElement('div');
   pill.id = 'webState';
-  pill.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);bottom:92px;z-index:60;background:rgba(28,26,44,.95);color:#fff;font:12px system-ui,sans-serif;padding:7px 14px;border-radius:999px;border:1px solid rgba(156,134,255,.55);box-shadow:0 6px 18px rgba(0,0,0,.35);pointer-events:none;opacity:0;transition:opacity .18s';
+  pill.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);bottom:124px;z-index:60;white-space:nowrap;background:rgba(28,26,44,.95);color:#fff;font:12px system-ui,sans-serif;padding:7px 14px;border-radius:999px;border:1px solid rgba(156,134,255,.55);box-shadow:0 6px 18px rgba(0,0,0,.35);pointer-events:none;opacity:0;transition:opacity .18s';
   document.body.appendChild(pill);
   let hideT = 0;
   window.__webPill = function (on) {
