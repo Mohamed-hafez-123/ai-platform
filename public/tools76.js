@@ -221,4 +221,97 @@
     '.ssbar input{flex:1 1 0;min-width:90px;padding:10px 12px;border-radius:12px;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.06);color:#fff;font:600 13px system-ui;direction:ltr}' +
     '</style>';
 
+  // ---- الشاشة ----
+  function refOf(r, c) { return colName(c) + (r + 1); }
+  function paintGrid() {
+    const box = $('#ssGrid');
+    if (!box) return;
+    recalc();
+    let html = '<table class="ssgrid"><thead><tr><th></th>';
+    for (let c = 0; c < G.cols; c++) html += '<th>' + colName(c) + '</th>';
+    html += '</tr></thead><tbody>';
+    for (let r = 0; r < G.rows; r++) {
+      html += '<tr><th>' + (r + 1) + '</th>';
+      for (let c = 0; c < G.cols; c++) {
+        const id = refOf(r, c);
+        const v = CACHE[id];
+        const isNum = typeof v === 'number' && isFinite(v);
+        html += '<td data-cell="' + id + '" class="' + (id === sel ? 'on ' : '') + (isNum ? 'num' : '') + '">' + esc(shown(id)) + '</td>';
+      }
+      html += '</tr>';
+    }
+    html += '</tbody></table>';
+    box.innerHTML = html;
+    const rf = $('#ssRef');
+    if (rf) rf.textContent = sel;
+    const inp = $('#ssInput');
+    if (inp && document.activeElement !== inp) inp.value = raw(sel);
+  }
+  function setCell(id, text) {
+    const v = String(text == null ? '' : text);
+    if (v === '') delete G.cells[id]; else G.cells[id] = v;
+    save();
+    paintGrid();
+  }
+  function moveSel(dr, dc) {
+    const p = parseRef(sel) || { r: 0, c: 0 };
+    const r = Math.max(0, Math.min(G.rows - 1, p.r + dr));
+    const c = Math.max(0, Math.min(G.cols - 1, p.c + dc));
+    sel = refOf(r, c);
+    paintGrid();
+  }
+
+  reg('sheet', 'استوديو الجداول', '📊', {
+    body: function () {
+      return CSS +
+        '<div class="hint">جدول بتحسب فيه بنفسك: اكتب رقم أو نص، أو صيغة تبدأ بـ = (زي =SUM(A1:A5) أو =AVG(B1:B4) أو =A1*2). بيتحفظ لوحده، وتقدر تنزله CSV أو Excel.</div>' +
+        '<div class="ssbar"><span class="ssref" id="ssRef">A1</span><input id="ssInput" autocomplete="off" spellcheck="false" placeholder="اكتب القيمة أو الصيغة، مثال =SUM(A1:A5)"></div>' +
+        '<div class="sswrap" id="ssWrap"><div id="ssGrid"></div></div>' +
+        '<div class="filerow" style="margin-top:10px"><button type="button" id="ssRow" class="ghost">+ صف</button><button type="button" id="ssCol" class="ghost">+ عمود</button><button type="button" id="ssDel" class="ghost">امسح الخلية</button><button type="button" id="ssCsv" class="ghost">CSV</button><button type="button" id="ssXlsx" class="ghost">Excel</button><button type="button" id="ssReset" class="ghost">جديد</button></div>' +
+        '<div id="ssMsg" class="hint"></div>';
+    },
+    bind: function () {
+      const grid = $('#ssGrid');
+      if (!grid) return;
+      paintGrid();
+      grid.addEventListener('click', function (ev) {
+        const td = ev.target && ev.target.closest ? ev.target.closest('td[data-cell]') : null;
+        if (!td) return;
+        sel = td.getAttribute('data-cell');
+        paintGrid();
+        const inp = $('#ssInput');
+        if (inp) inp.focus();
+      });
+      const inp = $('#ssInput');
+      if (inp) {
+        inp.addEventListener('keydown', function (ev) {
+          if (ev.key === 'Enter') { ev.preventDefault(); setCell(sel, inp.value); moveSel(1, 0); inp.focus(); }
+          else if (ev.key === 'Escape') { inp.value = raw(sel); }
+        });
+        inp.addEventListener('blur', function () { setCell(sel, inp.value); });
+      }
+      const on = function (id, fn) { const b = $('#' + id); if (b) b.onclick = fn; };
+      on('ssRow', function () { if (G.rows >= 200) { say('#ssMsg', 'الحد الأقصى ٢٠٠ صف.'); return; } G.rows++; save(); paintGrid(); say('#ssMsg', 'اتضاف صف.'); });
+      on('ssCol', function () { if (G.cols >= 26) { say('#ssMsg', 'الحد الأقصى ٢٦ عمود.'); return; } G.cols++; save(); paintGrid(); say('#ssMsg', 'اتضاف عمود.'); });
+      on('ssDel', function () { setCell(sel, ''); say('#ssMsg', 'اتمسحت ' + sel + '.'); });
+      on('ssCsv', function () {
+        recalc();
+        download('جدول.csv', '\ufeff' + csvText(), 'text/csv;charset=utf-8');
+        say('#ssMsg', 'اتنزل ملف CSV فيه ' + G.rows + ' صف و ' + G.cols + ' عمود.');
+      });
+      on('ssXlsx', function () {
+        recalc();
+        try { download('جدول.xlsx', xlsxBlob()); say('#ssMsg', 'اتنزل ملف Excel.'); }
+        catch (e) { say('#ssMsg', 'مش قادر أعمل ملف Excel دلوقتي — استخدم CSV.'); }
+      });
+      on('ssReset', function () {
+        G = JSON.parse(JSON.stringify(DEF));
+        sel = 'A1';
+        save();
+        paintGrid();
+        say('#ssMsg', 'جدول جديد فاضي. اللي قبله مش محفوظ تاني.');
+      });
+    },
+  });
+
 })();
