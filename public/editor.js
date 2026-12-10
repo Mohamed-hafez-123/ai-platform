@@ -737,6 +737,24 @@
     if (window.innerWidth >= 720) root.classList.add('wide');
     const $ = function (s) { return root.querySelector(s); };
     const tabsEl = $('#edTabs'), host = $('#edHost'), out = $('#edOut'), cons = $('#edConsole');
+    // آخر سطر في الكونسول كان بيتكتب تحت الحد السفلي: الصندوق بيسكرول، بس مفيش حاجة بتنزّله
+    // لآخر سطر، فالسطر الجديد (وأهم سطر لو هو خطأ) يبان مقصوص من تحت — اتقاس على اللايف:
+    // 3 بكسل مقصوصة في صندوق ارتفاعه 47 بكسل. مراقب واحد على صندوق الناتج بينزّله لآخر سطر
+    // بعد أي إضافة، ولو المستخدم طلع يقرا فوق مش بنسحبه.
+    (function watchOutEnd(el) {
+      if (!el || !window.MutationObserver || el.__endWatch) return;
+      el.__endWatch = 1;
+      let stick = true;
+      el.addEventListener('scroll', function () {
+        stick = (el.scrollHeight - el.scrollTop - el.clientHeight) < 48;
+      }, { passive: true });
+      try {
+        new MutationObserver(function () {
+          if (!stick) return;
+          el.scrollTop = el.scrollHeight;
+        }).observe(el, { childList: true, subtree: true });
+      } catch (e) {}
+    })(out);
     // ---- صندوق مساعد المحرر: كتابة أو صوت أو صورة، والموافقة قبل أي تعديل ----
     let aiImg = '';
     (function wireAI() {
