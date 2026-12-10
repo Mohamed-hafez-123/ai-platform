@@ -849,11 +849,19 @@
       const lg = tabs[active] && tabs[active].lang;
       if (lg !== 'js' && lg !== 'ts') { say('نقاط التوقف لـJavaScript بس — ' + (NAMES[lg] || lg) + ' مالوش نفس الوضع.', true); return; }
       const n = ln + 1;
-      if (bpSet.has(n)) bpSet.delete(n); else bpSet.add(n);
+      const removing = bpSet.has(n);
+      if (removing) bpSet.delete(n); else bpSet.add(n);
       bpSeen = {};
       renderBps();
+      // سطر مش جملة (فاضي، أو نص جملة متعددة الأسطر) مش هيتوقف عليه — بنقولها وقت الإضافة
+      // بدل ما المستخدم يستنى وقفة مش جاية.
+      let notStmt = false;
+      if (!removing) {
+        try { notStmt = stepTargets(cm.getValue()).indexOf(n) < 0; } catch (e) {}
+      }
       say(bpSet.size
-        ? ('نقاط التوقف: ' + Array.from(bpSet).sort(function (a, b) { return a - b; }).join('، ') + ' — دوس «تشغيل خطوة بخطوة» وهيقف عند أول واحدة، وبعدها بيكمّل للتانية.')
+        ? ('نقاط التوقف: ' + Array.from(bpSet).sort(function (a, b) { return a - b; }).join('، ') + ' — دوس «تشغيل خطوة بخطوة» وهيقف عند أول واحدة، وبعدها بيكمّل للتانية.' +
+          (notStmt ? ' (السطر ' + n + ' مش جملة لوحده — سطر فاضي أو جزء من جملة، فمش هيتوقف عليه.)' : ''))
         : 'مفيش نقاط توقف — الكليك على رقم السطر بيضيف واحدة.');
     });
     let autoT = null, pushT = null, saving = false;
