@@ -132,6 +132,7 @@ function paintAttChip() {
   } catch (e) {}
 }
 window.paintAttChip = paintAttChip;
+window.loadAtt = loadAtt;   // عشان المحادثة اللي بتترجع بعد إعادة التحميل ترجّع مرفقها كمان
 // في محادثة طويلة، لو طلعت تقرا فوق، الرجوع لآخر المحادثة كان محتاج سحب طويل. زرار صغير بيظهر
 // بس لما تكون بعيد عن الآخر، وبيختفي أول ما توصل.
 // الرد بينزل حتة حتة، وكل حتة كانت بتسحب الصفحة لآخر المحادثة: لو المستخدم طلع فوق يقرا حاجة وهو
@@ -767,7 +768,7 @@ $('#file').onchange = async e => {
   const f = e.target.files[0]; if (!f) return;
   // Some Android pickers (gallery / My Files) hand over a photo with an empty or generic MIME type: go by the extension too.
   const looksImg = /^image\//.test(f.type) || /\.(jpe?g|png|webp|gif|bmp|heic|heif|avif)$/i.test(f.name || '');
-  if (looksImg) { try { imageData = await shrink(f); } catch (err) { alert('تعذر قراءة الصورة دي (غالبًا صيغة HEIC أو تالفة). جرب صورة JPG أو PNG، أو خد لقطة شاشة للصورة.'); e.target.value = ''; return; } fileName = f.name; const c = $('#filechip'); const fs = f.size >= 1048576 ? (f.size / 1048576).toFixed(1) + ' \u0645\u064a\u062c\u0627' : Math.max(1, Math.round(f.size / 1024)) + ' \u0643.\u0628'; c.hidden = false; c.innerHTML = `<i data-ic="image"></i> ${esc(f.name)} <span class="fz">${fs}</span> <button type="button">✕</button>`; if (window.fillIcons) window.fillIcons(c); c.querySelector('button').onclick = () => { imageData = ''; c.hidden = true; $('#file').value = ''; }; e.target.value = ''; return; }
+  if (looksImg) { try { imageData = await shrink(f); } catch (err) { alert('تعذر قراءة الصورة دي (غالبًا صيغة HEIC أو تالفة). جرب صورة JPG أو PNG، أو خد لقطة شاشة للصورة.'); e.target.value = ''; return; } fileName = f.name; const c = $('#filechip'); const fs = f.size >= 1048576 ? (f.size / 1048576).toFixed(1) + ' \u0645\u064a\u062c\u0627' : Math.max(1, Math.round(f.size / 1024)) + ' \u0643.\u0628'; c.hidden = false; c.innerHTML = `<i data-ic="image"></i> ${esc(f.name)} <span class="fz">${fs}</span> <button type="button">✕</button>`; if (window.fillIcons) window.fillIcons(c); c.querySelector('button').onclick = () => { imageData = ''; c.hidden = true; $('#file').value = ''; try { saveAtt(); } catch (e) {} }; e.target.value = ''; try { saveAtt(); } catch (e) {} return; }
   if (f.size > 2.8 * 1024 * 1024) { alert('الملف كبير (' + (f.size / 1048576).toFixed(1) + ' ميجا). الحد الأقصى حوالي 2.8 ميجا. جرب ملف أصغر أو قسّمه.'); e.target.value = ''; return; }
   const b64 = await new Promise(r => { const x = new FileReader(); x.onload = () => r(x.result.split(',')[1]); x.readAsDataURL(f); });
   // حالة الرفع بتظهر على الشريط نفسه: بيترفع… → جاهز، ومعاها نوع الملف وحجمه.
@@ -795,9 +796,10 @@ fileText = r.text; fileName = f.name;
   const ic = /^PDF$|^DOCX$/.test(ty) ? 'file' : 'note';
   c.innerHTML = `<i data-ic="${ic}"></i> ${esc(f.name)} <span class="fz">${ty} · ${fs} · جاهز</span> <button type="button">✕</button>`;
   if (window.fillIcons) window.fillIcons(c);
-  c.querySelector('button').onclick = () => { fileText = ''; c.hidden = true; $('#file').value = ''; };
+  c.querySelector('button').onclick = () => { fileText = ''; c.hidden = true; $('#file').value = ''; try { saveAtt(); } catch (e) {} };
   // لو الخانة فضلت شايلة نفس الملف، اختياره تاني مابيطلقش change والمستخدم يفتكر إن الرفع باظ.
   e.target.value = '';
+  try { saveAtt(); } catch (e) {}
 };
 async function shrink(file) {
   let img;
@@ -1185,7 +1187,7 @@ renderHomeTabs('study');
       new MutationObserver(function () {
         if (!bar || bar.hidden) return;
         rows = Array.prototype.slice.call(document.querySelectorAll('#msgs .row'));
-        at = -1; paint();
+        paint();   // مش بنصفّر النتيجة الحالية: كل جزء جديد في الرد كان بيرجّع البحث لأول نتيجة
       }).observe(box, { childList: true });
     }
   }

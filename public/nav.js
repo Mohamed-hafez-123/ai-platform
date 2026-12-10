@@ -238,6 +238,7 @@
     cur = last || chats[0]; render();
     // المسودة كانت بتتحفظ وترجع في المحادثة، بس خانة الكتابة كانت بتفضل فاضية بعد إعادة التحميل.
     try { const qb = document.getElementById('q'); if (qb && cur && cur.draft) { qb.value = cur.draft; qb.dispatchEvent(new Event('input')); } } catch (e) {}
+    try { if (window.loadAtt && cur) window.loadAtt(cur); } catch (e) {}
   }
   // memory moved into the settings modal: close settings first so only one sheet is open
   act('#memBtn', () => { const s = $('#setModal'); if (s) s.hidden = true; });
