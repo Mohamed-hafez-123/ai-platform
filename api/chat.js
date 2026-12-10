@@ -225,7 +225,13 @@ export default async function handler(req, res) {
   const NO_SRC_LINE = 'البحث اشتغل على السؤال ده بس مجابش أي نتيجة موثوقة، فاللي جاي من معرفة المحرك وممكن يكون قديم.';
   const ownIds = new Set();
   const trackIngest = r => { try { for (const s of (r && r.saved) || []) if (s && s.doc_id) ownIds.add(s.doc_id); } catch {} };
-  const smallTalk = q => { const t = String(q || '').trim(); if (!t || t.length > 40) return false; const words = t.replace(/[!.,؟?،]/g, ' ').split(/\s+/).filter(Boolean); if (!words.length || words.length > 4) return false; const G = new Set(['اهلا','أهلا','اهلين','السلام','عليكم','ورحمة','الله','وبركاته','سلام','هاي','هلا','صباح','مساء','الخير','شكرا','شكرًا','متشكر','تسلم','تمام','ازيك','إزيك','عامل','ايه','يا','استاذ','hi','hello','hey','thanks','thank','you','ok','okay','good','morning','evening','كيفك','كيف','حالك','اخبارك','أخبارك','بخير','الحمد','الحمدلله','عاملة','عاملين','يومك','ماشي','طيب','اكيد','أكيد','بالتوفيق','تصبح','وحشتني']); return words.every(w => G.has(w.toLowerCase())); };
+  // «عامل إيه النهاردة؟» كانت بتعدّي على البحث لأن «النهاردة» مش في القايمة، فالسيرفر بيدوّر
+  // ويرجّع مصدر مالوش علاقة (صفحة فيلم اسمه «هو النهاردة ايه»). القاعدة: التحية بترد من غير بحث،
+  // وأي كلمة زيادة زي «النهاردة» مش سبب كافي ندور عشانها.
+  const GREET = /(?:^|\s)(?:عامل|عاملة|عاملين|إزيك|ازيك|إيه\s*أخبارك|ايه\s*اخبارك|اخبارك|أخبارك|شخبارك|كيف\s*حالك|كيفك|صباح\s*الخير|مساء\s*الخير|الحمد\s*لله|تصبح\s*على\s*خير|وحشتني|نورت)(?=[\s؟?،!.]|$)/;
+  // «النهاردة الجو عامل إيه» تحية في شكلها وسؤال طقس في معناه: الطقس والأخبار محتاجين بحث مهما كانت الصيغة ودّية.
+  const NEEDS_OUTSIDE = /(?:الجو|الطقس|درجة\s*الحرارة|الأخبار|اخبار|أسعار|اسعار|سعر|مباراة|نتيجة|نتائج)/;
+  const smallTalk = q => { const t = String(q || '').trim(); if (!t || t.length > 60) return false; const words = t.replace(/[!.,؟?،]/g, ' ').split(/\s+/).filter(Boolean); if (!words.length) return false; if (words.length <= 5 && GREET.test(t) && !NEEDS_OUTSIDE.test(t)) return true; if (words.length > 4) return false; const G = new Set(['اهلا','أهلا','اهلين','السلام','عليكم','ورحمة','الله','وبركاته','سلام','هاي','هلا','صباح','مساء','الخير','شكرا','شكرًا','متشكر','تسلم','تمام','ازيك','إزيك','عامل','ايه','يا','استاذ','hi','hello','hey','thanks','thank','you','ok','okay','good','morning','evening','كيفك','كيف','حالك','اخبارك','أخبارك','بخير','الحمد','الحمدلله','عاملة','عاملين','يومك','ماشي','طيب','اكيد','أكيد','بالتوفيق','تصبح','وحشتني']); return words.every(w => G.has(w.toLowerCase())); };
   // A search runs only when the message really needs live facts or the user asked for sources.
   // The client's web switch is an explicit request, so it still forces a search when it is on.
   const lastQ = msgs.length ? String(msgs[msgs.length - 1].content || '') : '';
