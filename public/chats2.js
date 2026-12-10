@@ -157,7 +157,18 @@
         row('مشاركة المحادثة', () => shareChat(c)),
         row('ملخص المحادثة', () => summarize(c)),
         row('▶️ كمّل من حيث وقفت', () => recap(c)),
-        row('حذف المحادثة', () => { if (!confirm('تحذف المحادثة؟ مش هينفع ترجعها.')) return; if (window.markChatDeleted) window.markChatDeleted(c.id); A().setChats(A().chats().filter(x => x !== c)); if (A().cur() === c) A().newChat(); else { A().save(); A().render(); } document.getElementById('chatMenu').remove(); }, true),
+        row('حذف المحادثة', function () {
+          // confirm() بيتجاهله بعض المتصفحات ووضع التصفح الآلي، فالزرار كان بيبقى ميت تمامًا.
+          // خطوتين على نفس الصف: أول ضغطة بتحوّله لسؤال، والتانية بتحذف فعلاً.
+          const self = this;
+          if (!self || !self.dataset || !self.dataset.armed) {
+            if (self && self.dataset) { self.dataset.armed = '1'; self.dataset.old = self.textContent; self.textContent = 'متأكد؟ دوس تاني عشان تتحذف نهائيًا'; }
+            setTimeout(function () { if (self && self.dataset && self.dataset.armed) { self.dataset.armed = ''; if (self.dataset.old) self.textContent = self.dataset.old; } }, 5000);
+            return;
+          }
+          if (self.dataset.old) self.textContent = self.dataset.old;
+          self.dataset.armed = '';
+           if (window.markChatDeleted) window.markChatDeleted(c.id); A().setChats(A().chats().filter(x => x !== c)); if (A().cur() === c) A().newChat(); else { A().save(); A().render(); } document.getElementById('chatMenu').remove(); }, true),
       );
     }
     function rename(c) {

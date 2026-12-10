@@ -108,6 +108,44 @@ window.chatSearchText = function (c) {
 let cur = null, imageData = '', fileText = '', fileName = '', webOn = (function () { try { const v = localStorage.getItem('webOn'); return v === null ? true : v === '1'; } catch (e) { return true; } })(), imgOn = false, ttsOn = false, busy = false;
 // Storage can fill up (generated images are data URLs). Dropping whole chats to fit threw away
 // conversations; drop the images in older chats first and keep every chat's text.
+// المرفق كان بيتبع المستخدم مش المحادثة: ترفع ملف في محادثة، تروح لمحادثة تانية، تلاقي نفس
+// الملف لسه مربوط وتقدر تبعته للمحادثة الغلط. بقى المرفق محفوظ مع محادثته زي المسودة.
+const saveAtt = () => { try { if (cur) cur.att = (fileText || imageData) ? { text: fileText, image: imageData, name: fileName } : null; } catch (e) {} };
+const loadAtt = c => {
+  try {
+    const at = (c && c.att) || null;
+    fileText = at ? (at.text || '') : '';
+    imageData = at ? (at.image || '') : '';
+    fileName = at ? (at.name || '') : '';
+    paintAttChip();
+  } catch (e) {}
+};
+function paintAttChip() {
+  try {
+    const c = $('#filechip'); if (!c) return;
+    if (!fileText && !imageData) { c.hidden = true; c.innerHTML = ''; return; }
+    const isImg = !!imageData && !fileText;
+    c.hidden = false;
+    c.innerHTML = `<i data-ic="${isImg ? 'image' : 'file'}"></i> ${esc(fileName || (isImg ? 'صورة' : 'ملف'))} <button type="button">✕</button>`;
+    if (window.fillIcons) window.fillIcons(c);
+    c.querySelector('button').onclick = () => { fileText = ''; imageData = ''; fileName = ''; if (cur) cur.att = null; c.hidden = true; const fi = $('#file'); if (fi) fi.value = ''; };
+  } catch (e) {}
+}
+window.paintAttChip = paintAttChip;
+// في محادثة طويلة، لو طلعت تقرا فوق، الرجوع لآخر المحادثة كان محتاج سحب طويل. زرار صغير بيظهر
+// بس لما تكون بعيد عن الآخر، وبيختفي أول ما توصل.
+(function jumpToEnd() {
+  const btn = $('#jumpEnd'), sc = $('#scroll');
+  if (!btn || !sc) return;
+  const upd = () => { try { btn.hidden = !(sc.scrollHeight - sc.scrollTop - sc.clientHeight > 220); } catch (e) {} };
+  sc.addEventListener('scroll', upd, { passive: true });
+  window.addEventListener('resize', upd);
+  // نزول فوري: السكرول الناعم بيتلغى أو بيتأجل في بعض المتصفحات، والزرار لازم يوصّل في نفس اللحظة.
+  btn.onclick = () => { try { sc.scrollTop = sc.scrollHeight; } catch (e) {} setTimeout(upd, 120); };
+  try { new MutationObserver(upd).observe(sc, { childList: true, subtree: true }); } catch (e) {}
+  window.__jumpEndUpd = upd;
+  setTimeout(upd, 600);
+})();
 const save = () => {
   const noOldImgs = k => chats.filter(c => !c.temp).slice(0, k).map((c, i) => i < 5 ? c : ({ ...c, msgs: (c.msgs || []).map(m => (m && m.img) ? { ...m, img: '' } : m) }));
   let n = 150, trimmed = false;
@@ -252,7 +290,7 @@ function newChat() {
   // a new blank row on every reload.
   const firstEmpty = chats.findIndex(c => c && !(c.msgs || []).length);
   if (firstEmpty > -1) chats = chats.filter((c, k) => k === firstEmpty || !(c && !(c.msgs || []).length));
-  const emp = chats.find(c => c && !(c.msgs && c.msgs.length)); if (emp) { try { const qb0 = $('#q'); if (cur && cur !== emp && qb0) cur.draft = qb0.value; } catch (e) {} chats = [emp, ...chats.filter(c => c !== emp)]; cur = emp; try { const qb = $('#q'); if (qb) { qb.value = emp.draft || ''; autosize(); } } catch (e) {} try { localStorage.lastChat = String(emp.id); } catch (e) {} save(); render(); side(false); const L0 = $('#list'); if (L0) L0.classList.remove('open'); return; } cur = { id: Date.now(), title: 'محادثة جديدة', msgs: [] }; chats.unshift(cur); save(); render(); side(false); const L = $('#list'); if (L) L.classList.remove('open'); }
+  const emp = chats.find(c => c && !(c.msgs && c.msgs.length)); if (emp) { try { const qb0 = $('#q'); if (cur && cur !== emp && qb0) cur.draft = qb0.value; } catch (e) {} try { if (cur && cur !== emp) saveAtt(); } catch (e) {} chats = [emp, ...chats.filter(c => c !== emp)]; cur = emp; try { const qb = $('#q'); if (qb) { qb.value = emp.draft || ''; autosize(); } } catch (e) {} try { localStorage.lastChat = String(emp.id); } catch (e) {} try { loadAtt(emp); } catch (e) {} save(); render(); side(false); const L0 = $('#list'); if (L0) L0.classList.remove('open'); return; } cur = { id: Date.now(), title: 'محادثة جديدة', msgs: [] }; chats.unshift(cur); save(); render(); side(false); const L = $('#list'); if (L) L.classList.remove('open'); }
 function renderList() {
   const l = $('#list'); l.innerHTML = '';
   chats.filter(c => c.msgs && c.msgs.length).forEach(c => {
@@ -320,7 +358,9 @@ function openChat(c) {
   // مسودة كل محادثة عندها: النص اللي كتبته في محادثة ماينفعش يروح لمحادثة تانية لو غيّرت قبل
   // ما تبعت، ومايضيعش لو رجعت.
   try { const qb0 = $('#q'); if (cur && cur !== c && qb0) cur.draft = qb0.value; } catch (e) {}
+  try { if (cur && cur !== c) saveAtt(); } catch (e) {}
   window.__picked = 1; cur = c;
+  try { loadAtt(c); } catch (e) {}
   try { const qb = $('#q'); if (qb) { qb.value = c.draft || ''; autosize(); } } catch (e) {}
   try { localStorage.lastChat = String(c.id); } catch (e) {}
   save(); render();
@@ -490,7 +530,7 @@ async function send(opts) {
   const att = (opts && opts.att) || (imageData ? { id: uid(), name: fileName || 'image.jpg', data: imageData } : null);
   const doc = (opts && opts.doc) || (fileText ? { id: uid(), name: fileName || 'file', text: fileText } : null);
   const userMsg = { id: uid(), role: 'user', content: t, ts: Date.now(), att: att || null, doc: doc || null, state: 'sending' };
-  $('#q').value = ''; autosize(); try { if (cur) cur.draft = ''; } catch (e) {}
+  $('#q').value = ''; autosize(); try { if (cur) { cur.draft = ''; cur.att = null; } } catch (e) {}
   // 32 حرف كان بيقطع العنوان في نص الجملة، والبحث في العنوان كان بيضيع.
   if (!cur.msgs.length) cur.title = t.slice(0, 80);
   cur.at = Date.now();
