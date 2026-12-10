@@ -214,6 +214,9 @@ export default async function handler(req, res) {
   if (!rateLimit(req, res, 30, 600000)) return;
   if (!(await quota(req, res, 'chat'))) return;
   const trace = [];
+  // نتايج البحث: متعرّفة هنا (مش جوه بلوك البحث) لأن مسار الرد العادي بيستخدمها بعد البلوك،
+  // وكانت undefined برّه البلوك → ReferenceError و500 على كل طلب من غير stream.
+  let hits = [];
   let msgs = messages.slice(-20).map(m => ({ role: m.role === 'assistant' ? 'assistant' : 'user', content: String(m.content || '').slice(0, 8000) }));
   let sources = [];
   let searched = false;
@@ -302,7 +305,7 @@ export default async function handler(req, res) {
       .replace(/[ \t]{2,}/g, ' ')
       .trim();
     const q = cleanAsk(searchAsk) || searchAsk;
-    let hits = [], newsHits = [];
+    hits = []; let newsHits = [];
     // سقف زمني لخطوة البحث كلها: كل نداء شبكة جوه البحث بياخد وقت، والرد ماينفعش يفضل معلّق
     // على مصدر بطيء. ٧ ثواني للبحث كله، وكل خطوة بتاخد من الفاضي بس.
     const SEARCH_BUDGET = 7000;
