@@ -1325,5 +1325,25 @@ renderHomeTabs('study');
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', function () { setTimeout(tick, 1200); });
   else setTimeout(tick, 1200);
 })();
+// لو الصفحة اتحدّثت أو التطبيق اتقفل والرد لسه مابوصلش، الرسالة كانت تفضل كأنها مبعوتة عادي، من غير
+// جواب ومن غير أي زرار «إعادة»، فالمستخدم يفتكر إن الرد ضاع منه ومش عارف يعمل إيه. بنعلّمها إنها اتقطعت.
+(function markCutReplies() {
+  try {
+    let changed = false;
+    (chats || []).forEach(c => {
+      const msgs = (c && c.msgs) || [];
+      const hits = [];
+      msgs.forEach((m, i) => { if (m && m.role === 'user' && m.state === 'sending') hits.push(i); });
+      for (let k = hits.length - 1; k >= 0; k--) {
+        const i = hits[k], m = msgs[i], nx = msgs[i + 1];
+        if (nx && nx.role === 'assistant' && nx.answers === m.id) { m.state = 'sent'; changed = true; continue; }
+        m.state = 'failed';
+        msgs.splice(i + 1, 0, { id: uid(), role: 'assistant', content: 'الرد اتقطع لأن الصفحة اتقفلت أو اتحدّثت قبل ما يخلص. دوس «إعادة» تحت السؤال أو ابعته تاني.', failed: true, ts: Date.now(), answers: m.id });
+        changed = true;
+      }
+    });
+    if (changed) save();
+  } catch (e) {}
+})();
 // إشارة إن الملف اشتغل لآخره. index.html بيقراها عشان يعرف لو الصفحة طلعت ميّتة.
 window.__appBooted = 1;
