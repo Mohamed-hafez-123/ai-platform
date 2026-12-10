@@ -433,6 +433,7 @@ function render() {
     try { inner = `<div class="avatar">✦</div><div class="bubble">${bubbleHTML(m)}${m.role === 'assistant' && m.content && !m.limit ? '<div class="actions"><button type="button" class="cp">نسخ</button>' + ((m.failed || m.stopped) ? '<button type="button" class="rt">↻ حاول تاني</button>' : '') + '</div>' : ''}</div>`; }
     catch (e) { inner = '<div class="avatar">✦</div><div class="bubble"><div class="md">تعذر عرض هذه الرسالة.</div></div>'; try { console.warn('render msg', e); } catch {} }
     r.innerHTML = inner;
+    try { r.querySelectorAll('.bubble img').forEach(im => { im.style.cursor = 'zoom-in'; im.onclick = ev => { ev.stopPropagation(); imgLight(im.src); }; }); } catch (e) {}
     const cp = r.querySelector('.cp'); if (cp) cp.onclick = async () => { let ok = true; try { await navigator.clipboard.writeText(m.content); } catch (e) { ok = false; } cp.textContent = ok ? 'تم' : 'تعذر النسخ'; setTimeout(() => cp.textContent = 'نسخ', 1400); };
     const rt = r.querySelector('.rt'); if (rt) rt.onclick = () => {
       if (busy) return;
@@ -767,6 +768,50 @@ try { ttsOn = (window.prefsGet ? !!window.prefsGet().ttsAuto : false); } catch {
 if (ttsOn && $('#tts')) $('#tts').classList.add('on');
 toggle('#tts', () => ttsOn, v => { ttsOn = v; try { window.prefsSet && window.prefsSet('ttsAuto', v); } catch {} if (!v) speechSynthesis.cancel(); });
 
+// لصق صورة (Ctrl+V) أو سحب ملف على الشاشة كان ميعملش أي حاجة: لازم تفتح زر + وتختار الملف.
+// الاتنين بيدخلوا من نفس مسار زر + بالظبط، فكل الفحوصات (الحجم، الصيغة، شريط «بيترفع…») بتشتغل زي ما هي.
+function attachFromFile(f) {
+  if (!f) return false;
+  try { const dt = new DataTransfer(); dt.items.add(f); $('#file').files = dt.files; $('#file').dispatchEvent(new Event('change')); return true; } catch (e) { return false; }
+}
+document.addEventListener('paste', e => {
+  try {
+    const cd = e.clipboardData; if (!cd) return;
+    let f = null;
+    if (cd.files && cd.files.length) f = cd.files[0];
+    else if (cd.items) { for (const it of cd.items) { if (it.kind === 'file') { f = it.getAsFile(); if (f) break; } } }
+    if (!f) return;                       // نص عادي: يلصقه زي ما هو
+    if (attachFromFile(f)) e.preventDefault();
+  } catch (err) {}
+});
+(() => {
+  const zone = document.getElementById('scroll') || document.body;
+  const on = () => { try { document.body.classList.add('dragging'); } catch (e) {} };
+  const off = () => { try { document.body.classList.remove('dragging'); } catch (e) {} };
+  document.addEventListener('dragover', e => { if (e.dataTransfer && Array.from(e.dataTransfer.types || []).indexOf('Files') >= 0) { e.preventDefault(); on(); } });
+  document.addEventListener('dragleave', e => { if (!e.relatedTarget) off(); });
+  document.addEventListener('drop', e => {
+    try {
+      const dt = e.dataTransfer; if (!dt) return;
+      if (!dt.files || !dt.files.length) return;
+      e.preventDefault(); off();
+      attachFromFile(dt.files[0]);
+    } catch (err) { off(); }
+  });
+})();
+// صورة في الرسالة كانت بتتعرض صغيرة ومفيش طريقة تشوفها أكبر (لقطة شاشة مثلًا).
+function imgLight(src) {
+  let o = document.getElementById('imgLight');
+  if (!o) {
+    o = document.createElement('div'); o.id = 'imgLight';
+    o.style.cssText = 'position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.88);display:flex;align-items:center;justify-content:center;padding:14px;cursor:zoom-out';
+    o.innerHTML = '<img alt="صورة مكبّرة" style="max-width:100%;max-height:100%;border-radius:12px;box-shadow:0 10px 44px rgba(0,0,0,.6)">';
+    o.onclick = () => { try { o.remove(); } catch (e) {} };
+    document.body.append(o);
+    document.addEventListener('keydown', ev => { if (ev.key === 'Escape') { try { o.remove(); } catch (e) {} } });
+  }
+  o.querySelector('img').src = src;
+}
 $('#cam').onchange = () => { const f = $('#cam').files[0]; if (!f) return; const dt = new DataTransfer(); dt.items.add(f); $('#file').files = dt.files; $('#file').dispatchEvent(new Event('change')); $('#cam').value = ''; };
 $('#file').onchange = async e => {
   const f = e.target.files[0]; if (!f) return;
