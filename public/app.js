@@ -413,7 +413,7 @@ function render() {
     try { inner = `<div class="avatar">✦</div><div class="bubble">${bubbleHTML(m)}${m.role === 'assistant' && m.content && !m.limit ? '<div class="actions"><button type="button" class="cp">نسخ</button>' + ((m.failed || m.stopped) ? '<button type="button" class="rt">↻ حاول تاني</button>' : '') + '</div>' : ''}</div>`; }
     catch (e) { inner = '<div class="avatar">✦</div><div class="bubble"><div class="md">تعذر عرض هذه الرسالة.</div></div>'; try { console.warn('render msg', e); } catch {} }
     r.innerHTML = inner;
-    const cp = r.querySelector('.cp'); if (cp) cp.onclick = () => { navigator.clipboard.writeText(m.content); cp.textContent = 'تم'; setTimeout(() => cp.textContent = 'نسخ', 1200); };
+    const cp = r.querySelector('.cp'); if (cp) cp.onclick = async () => { let ok = true; try { await navigator.clipboard.writeText(m.content); } catch (e) { ok = false; } cp.textContent = ok ? 'تم' : 'تعذر النسخ'; setTimeout(() => cp.textContent = 'نسخ', 1400); };
     const rt = r.querySelector('.rt'); if (rt) rt.onclick = () => {
       if (busy) return;
       const lastUser = [...cur.msgs].reverse().find(x => x && x.role === 'user' && x.content);
@@ -429,7 +429,8 @@ function render() {
     };
     box.append(r);
   });
-  box.querySelectorAll('.codeblock .copy').forEach(b => b.onclick = () => { navigator.clipboard.writeText(b.closest('.codeblock').querySelector('code').textContent); b.textContent = 'تم النسخ'; setTimeout(() => b.textContent = 'نسخ', 1200); });
+  // «تم النسخ» كانت بتظهر حتى لما النسخ نفسه يفشل، فالمستخدم يلصق حاجة فاضية.
+  box.querySelectorAll('.codeblock .copy').forEach(b => b.onclick = async () => { let ok = true; try { await navigator.clipboard.writeText(b.closest('.codeblock').querySelector('code').textContent); } catch (e) { ok = false; } b.textContent = ok ? 'تم النسخ' : 'تعذر النسخ'; setTimeout(() => b.textContent = 'نسخ', 1400); });
   if (busy && cur.msgs[cur.msgs.length - 1]?.role !== 'assistant') { const r = document.createElement('div'); r.className = 'row assistant'; r.innerHTML = `<div class="avatar">✦</div><div class="bubble"><div class="typing"><i></i><i></i><i></i></div>${webOn ? '<p class="hint">🔎 ببحث على الإنترنت…</p>' : ''}</div>`; box.append(r); }
   scrollDown($('#scroll'));
   try { window.afterRender && window.afterRender(); } catch (e) {}
@@ -734,7 +735,7 @@ $('#file').onchange = async e => {
   const f = e.target.files[0]; if (!f) return;
   // Some Android pickers (gallery / My Files) hand over a photo with an empty or generic MIME type: go by the extension too.
   const looksImg = /^image\//.test(f.type) || /\.(jpe?g|png|webp|gif|bmp|heic|heif|avif)$/i.test(f.name || '');
-  if (looksImg) { try { imageData = await shrink(f); } catch (err) { alert('تعذر قراءة الصورة دي (غالبًا صيغة HEIC أو تالفة). جرب صورة JPG أو PNG، أو خد لقطة شاشة للصورة.'); e.target.value = ''; return; } fileName = f.name; const c = $('#filechip'); const fs = f.size >= 1048576 ? (f.size / 1048576).toFixed(1) + ' \u0645\u064a\u062c\u0627' : Math.max(1, Math.round(f.size / 1024)) + ' \u0643.\u0628'; c.hidden = false; c.innerHTML = `<i data-ic="image"></i> ${esc(f.name)} <span class="fz">${fs}</span> <button type="button">✕</button>`; if (window.fillIcons) window.fillIcons(c); c.querySelector('button').onclick = () => { imageData = ''; c.hidden = true; $('#file').value = ''; }; return; }
+  if (looksImg) { try { imageData = await shrink(f); } catch (err) { alert('تعذر قراءة الصورة دي (غالبًا صيغة HEIC أو تالفة). جرب صورة JPG أو PNG، أو خد لقطة شاشة للصورة.'); e.target.value = ''; return; } fileName = f.name; const c = $('#filechip'); const fs = f.size >= 1048576 ? (f.size / 1048576).toFixed(1) + ' \u0645\u064a\u062c\u0627' : Math.max(1, Math.round(f.size / 1024)) + ' \u0643.\u0628'; c.hidden = false; c.innerHTML = `<i data-ic="image"></i> ${esc(f.name)} <span class="fz">${fs}</span> <button type="button">✕</button>`; if (window.fillIcons) window.fillIcons(c); c.querySelector('button').onclick = () => { imageData = ''; c.hidden = true; $('#file').value = ''; }; e.target.value = ''; return; }
   if (f.size > 2.8 * 1024 * 1024) { alert('الملف كبير (' + (f.size / 1048576).toFixed(1) + ' ميجا). الحد الأقصى حوالي 2.8 ميجا. جرب ملف أصغر أو قسّمه.'); e.target.value = ''; return; }
   const b64 = await new Promise(r => { const x = new FileReader(); x.onload = () => r(x.result.split(',')[1]); x.readAsDataURL(f); });
   // حالة الرفع بتظهر على الشريط نفسه: بيترفع… → جاهز، ومعاها نوع الملف وحجمه.
@@ -753,6 +754,8 @@ fileText = r.text; fileName = f.name;
   c.innerHTML = `<i data-ic="${ic}"></i> ${esc(f.name)} <span class="fz">${ty} · ${fs} · جاهز</span> <button type="button">✕</button>`;
   if (window.fillIcons) window.fillIcons(c);
   c.querySelector('button').onclick = () => { fileText = ''; c.hidden = true; $('#file').value = ''; };
+  // لو الخانة فضلت شايلة نفس الملف، اختياره تاني مابيطلقش change والمستخدم يفتكر إن الرفع باظ.
+  e.target.value = '';
 };
 async function shrink(file) {
   let img;
@@ -815,7 +818,8 @@ const micBtn = $('#micBtn'); if (micBtn && SR) { micBtn.hidden = false; micBtn.o
 $('#mic').onclick = () => {
   if (!SR) return alert('المتصفح لا يدعم الإدخال الصوتي، جرب Chrome');
   const r = new SR(); r.lang = 'ar-EG'; $('#mic').classList.add('on'); if (micBtn) micBtn.classList.add('on');
-  r.onresult = e => { $('#q').value = e.results[0][0].transcript; autosize(); send(); };
+  // الكلام اللي اتكتب قبل المايك كان بيتمسح. بقى بيتضاف بعده، والإرسال زي ما هو.
+  r.onresult = e => { const t2 = e.results[0][0].transcript || ''; const qb2 = $('#q'); const had = (qb2.value || '').trim(); qb2.value = (had ? had + ' ' : '') + t2; autosize(); send(); };
   r.onend = () => { $('#mic').classList.remove('on'); if (micBtn) micBtn.classList.remove('on'); };
   // قبل كده لو الإذن مرفوض أو مفيش مايك، الزرار كان بيرجع يطفي من غير أي كلمة.
   r.onerror = (ev) => {
@@ -1206,12 +1210,11 @@ renderHomeTabs('study');
     row.id = 'buildRow'; row.type = 'button'; row.className = 'ghost';
     row.title = 'اضغط لنسخ رقم النسخة';
     row.innerHTML = 'النسخة: <b style="direction:ltr;unicode-bidi:isolate;font-variant-numeric:tabular-nums">' + tok + '</b>';
-    row.onclick = function () {
-      try {
-        navigator.clipboard.writeText(tok);
-        row.textContent = 'تم نسخ رقم النسخة';
-        setTimeout(function () { row.innerHTML = 'النسخة: <b style="direction:ltr;unicode-bidi:isolate;font-variant-numeric:tabular-nums">' + tok + '</b>'; }, 1500);
-      } catch (e) {}
+    row.onclick = async function () {
+      let ok = true;
+      try { await navigator.clipboard.writeText(tok); } catch (e) { ok = false; }
+      row.textContent = ok ? 'تم نسخ رقم النسخة' : 'مقدرتش أنسخ — رقم النسخة: ' + tok;
+      setTimeout(function () { row.innerHTML = 'النسخة: <b style="direction:ltr;unicode-bidi:isolate;font-variant-numeric:tabular-nums">' + tok + '</b>'; }, 1800);
     };
     const clear = document.getElementById('clrChats');
     if (clear && clear.parentNode === box) box.insertBefore(row, clear); else box.appendChild(row);
