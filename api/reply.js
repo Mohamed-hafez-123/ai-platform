@@ -129,7 +129,13 @@ export default async function handler(req, res) {
     user = 'النص المطلوب إعادة صياغته:\n<<<\n' + answer + '\n>>>';
   }
 
-  const msgs = [{ role: 'system', content: parts.join('\n\n') }, { role: 'user', content: user }];
+  // نفس قاعدة الشات: القيد على شكل الرد بيتكرر في آخر رسالة (آخر حاجة الموديل بيقراها).
+  const caps = [];
+  if (b.style === 'short') caps.push('أقصى ٤٠ كلمة');
+  if (b.focus) caps.push('أقصى ٥٠ كلمة، بدون اقتراحات ولا أسئلة متابعة');
+  if (b.mode === 'learn') caps.push('خطوات مرقّمة 1. 2. 3. وآخر سطر يبدأ بـ«تلميح:»');
+  const userWithCaps = caps.length ? user + '\n\n[قيد إجباري على شكل الرد: ' + caps.join(' · ') + ']' : user;
+  const msgs = [{ role: 'system', content: parts.join('\n\n') }, { role: 'user', content: userWithCaps }];
   const trace = [];
 
   res.setHeader('Content-Type', 'application/x-ndjson; charset=utf-8');

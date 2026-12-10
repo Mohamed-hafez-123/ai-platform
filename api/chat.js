@@ -571,6 +571,18 @@ export default async function handler(req, res) {
       try { if (debug) trace.push('pages-in-question:' + curr.pages.length); } catch {}
     }
   }
+  // الطول والشكل كانوا بيتقالوا في بلوك system بعيد، والموديل بيتجاهلهم: «مختصر» طلّع ١٥٥ كلمة
+  // بدل ٤٠ على اللايف ١٠ ديسمبر. القيد بيتكرر في آخر رسالة المستخدم — آخر حاجة الموديل بيقراها.
+  try {
+    const caps = [];
+    if (style === 'short') caps.push('أقصى ٤٠ كلمة');
+    if (focus) caps.push('أقصى ٥٠ كلمة، بدون اقتراحات ولا أسئلة متابعة');
+    if (mode === 'learn') caps.push('خطوات مرقّمة 1. 2. 3. وآخر سطر يبدأ بـ«تلميح:»');
+    if (caps.length) {
+      const last = msgs[msgs.length - 1];
+      if (last && last.role === 'user' && typeof last.content === 'string') last.content += '\n\n[قيد إجباري على شكل الرد: ' + caps.join(' · ') + ']';
+    }
+  } catch {}
   // رسالة مفيهاش بحث: ممنوع الموديل يقول إنه بحث أو يذكر مصادر أو لينكات، عشان مفيش حاجة
   // تبان مصدر وهي مش موجودة.
   if (!doSearch && !sources.length) msgs = [{ role: 'system', content: 'مفيش بحث في الرسالة دي. ممنوع تقول إنك بحثت أو ذكرت مصادر أو لينكات أو أرقام استشهاد [n]، وممنوع جملة زي «بحسب المصدر الرسمي». لو محتاج معلومة حديثة قول إنك مش متأكد وممكن تكون قديمة.' }, ...msgs];
