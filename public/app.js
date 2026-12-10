@@ -790,12 +790,29 @@ document.addEventListener('click', e => {
 // Chat routes plain image requests to image generation automatically (the ð¨ button still works). No model call.
 // Does the sentence ask for a change to the attached picture? "شيل الراجل من الصورة" is an edit;
 // "إيه ده؟" is a question about it and must stay analysis. Only consulted when a photo is attached.
+// الأوامر اللي بقت تتقرأ على إنها «عدّل الصورة» بقت كلمة كاملة، مش أي جزء من كلمة.
+// «معدل» و«الجودة» و«اللون» و«حول» كانت بتتنطبق عليها الكلمات دي، فسؤال عن صورة
+// («وضّح لي اللي في الصورة»، «إيه معدل النمو في الرسم ده؟») كان بيتبعت لمحرر الصور
+// ويرجع صورة بدل إجابة. «وضّح» نفسها اتفصلت لأن معناها الأشهر في المصري «اشرح».
+const EDIT_STEMS = ['عدل', 'غير', 'شيل', 'احذف', 'امسح', 'ازال', 'ضيف', 'اضف', 'حط', 'خلي', 'حسن', 'بدل', 'كبر', 'صغر', 'زود', 'قلل', 'قص', 'اقص', 'دمج', 'اطمس', 'احجب', 'بلور', 'رخم', 'اعملها'];
+const arStem = w => String(w).replace(/[\u064B-\u0652\u0670\u0640]/g, '').replace(/[أإآ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه');
 function editIntent(t) {
   const s = String(t || '').trim();
   if (!s || s.length > 400) return false;
   if (/^(ايه|إيه|اي|إي|هو|هي)\s+(ده|دي|دا)/.test(s)) return false;
-  return /(عدّل|عدل|غيّر|تغيير|شيل|احذف|امسح|إزالة|ازالة|ضيف|أضف|اضف|حط|خلي|خلّي|حول|حوّل|لون|خلفي|وضح|حسّن|حسن|جود|ريتوش|فلتر|ستايل|بدّل|بدل|كبّر|كبر|صغّر|صغر|زوّد|زود|قلّل|قلل|اعملها|قص|اقص|قصها|دمج|اطمس|احجب|بلور|رخّم)/.test(s)
-    || /\b(remove|delete|change|replace|edit|make it|add|turn|restyle|upscale|blur|crop|extend)\b/i.test(s);
+  const stems = new Set(EDIT_STEMS.map(arStem));
+  const words = arStem(s).split(/[^\u0621-\u064A]+/);
+  for (let i = 0; i < words.length; i++) {
+    const w = words[i]; if (!w) continue;
+    const forms = [w, w.replace(/^(وال|بال|كال|فال|ال|و|ف|ب|ك|ل)/, '')];
+    forms.slice().forEach(f => forms.push(f.replace(/(ها|هم|هن|ه|ي|لي|لنا|وني)$/, '')));
+    if (forms.some(f => f.length >= 2 && stems.has(f))) return true;
+    // «حوّل الصورة لرسمة» أمر تعديل، و«حول الصورة دي» حرف جر. الفرق إن بعدها حاجة مبدوءة بـ«لـ»
+    // أو «إلى» في جملة مش سؤال.
+    const lam = x => !!x && x.charAt(0) === 'ل' && !/^(لو|لكن|ليه|لسه|لم|لن|لما)$/.test(x);
+    if (w === 'حول' && (lam(words[i + 1]) || lam(words[i + 2]))) return true;
+  }
+  return /\b(remove|delete|change|replace|edit|make it|add|turn|restyle|upscale|blur|crop|extend)\b/i.test(s);
 }
 // FLUX.2 [klein] refuses any input image 512px or larger, so the browser sends 500px on the long side.
 async function shrinkForEdit(dataUrl) {
