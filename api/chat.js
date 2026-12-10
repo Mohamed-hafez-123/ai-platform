@@ -758,14 +758,16 @@ export default async function handler(req, res) {
     safe = 'مش لاقي إجابة مؤكدة في المصادر اللي وصلتني عن السؤال ده. دي أهم اللي وصلتني:\n' + shownOut.slice(0, 6).map((s, i) => (i + 1) + '. ' + String(s.title || 'مصدر')).join('\n');
   }
   // أرضية: إطار فاضي مش رد. محاولة إصلاح واحدة، وبعدها الحقيقة في سطرين مع المصادر.
-  if (!hasSubstance(safe)) {
+  // بتشتغل بس لما فيه بحث أو مصادر: «قول تمام» رد قصير مش إطار فاضي، وكان بيتبدّل
+  // برسالة «مش لاقي حاجة حديثة» على مسار الرد العادي.
+  if ((searched || sources.length) && !hasSubstance(safe)) {
     try {
       const fix = await ask([...msgs, { role: 'system', content: 'الرد اللي فات طلع فاضي أو مجرد عناوين. اكتب دلوقتي إجابة كاملة من سطرين على الأقل من الأدلة اللي عندك، أو قول بصراحة إن البحث مجابش إجابة قابلة للاستخدام.' }], hasImage, trace, { route: 'research' });
       const fixed = stripMeta(guardLatest(pruneWeakCites(dropSourceBlock(cleanAnswer(stripCites(String(fix || ''), maxCite))), sources, searchAsk), hits));
       if (hasSubstance(fixed)) { safe = fixed; try { trace.push('repaired'); } catch (e) {} }
     } catch (e) { try { trace.push('repair-fail'); } catch (e2) {} }
   }
-  if (!hasSubstance(safe)) {
+  if ((searched || sources.length) && !hasSubstance(safe)) {
     safe = sources.length
       ? 'البحث اشتغل بس مجابش إجابة أقدر أأكدها. المصادر اللي وصلتني تحت، ولو تحب جرّب تسأل بطريقة تانية أو حدد اللي محتاجه بالظبط.'
       : EMPTY_ANSWER;
