@@ -110,10 +110,16 @@ let cur = null, imageData = '', fileText = '', fileName = '', webOn = (function 
 // conversations; drop the images in older chats first and keep every chat's text.
 const save = () => {
   const noOldImgs = k => chats.filter(c => !c.temp).slice(0, k).map((c, i) => i < 5 ? c : ({ ...c, msgs: (c.msgs || []).map(m => (m && m.img) ? { ...m, img: '' } : m) }));
-  let n = 150;
+  let n = 150, trimmed = false;
   while (n > 0) {
     try { localStorage.chats = JSON.stringify(chats.filter(c => !c.temp).slice(0, n)); break; }
-    catch { try { localStorage.chats = JSON.stringify(noOldImgs(n)); break; } catch { n = Math.floor(n / 2); } }
+    catch { try { localStorage.chats = JSON.stringify(noOldImgs(n)); trimmed = true; break; } catch { n = Math.floor(n / 2); trimmed = true; } }
+  }
+  // لو المساحة ضاقت، الحفظ بيشيل صور المحادثات القديمة (وساعات محادثات) عشان يلاقي مكان. ده كان
+  // بيحصل في صمت: المستخدم بيفتح تاني ويلاقي حاجات ناقصة ومش عارف ليه. بنقولها مرة واحدة.
+  if (trimmed && !window.__storeWarned) {
+    window.__storeWarned = 1;
+    try { toastLite('مساحة الجهاز ضاقت — بعض الصور في المحادثات القديمة اتشالت من الحفظ عشان الكلام يفضل. نزّل نسخة من الإعدادات.'); } catch (e) {}
   }
   if (window.syncPush) window.syncPush();
 };

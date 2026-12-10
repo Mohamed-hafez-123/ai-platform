@@ -156,14 +156,43 @@
           const have = {}; (chats || []).forEach(c => { if (c && c.id) have[c.id] = 1; });
           let added = 0;
           inc.forEach(c => { if (c && c.id && !have[c.id]) { chats.push(c); added++; } });
+          // الملف فيه الذاكرة كمان — بنرجّعها مع المحادثات بدل ما تتساب.
+          let memAdded = 0;
+          try {
+            const memIn = Array.isArray(j.memory) ? j.memory.filter(x => typeof x === 'string' && x.trim()) : [];
+            if (memIn.length && window.App && window.App.memGet && window.App.memSet) {
+              const cur2 = window.App.memGet() || [];
+              const seen = {}; cur2.forEach(x => { seen[String(x)] = 1; });
+              const merged = cur2.slice();
+              memIn.forEach(x => { if (!seen[String(x)] && merged.length < 20) { merged.push(x); seen[String(x)] = 1; memAdded++; } });
+              if (memAdded) { window.App.memSet(merged); try { window.memRender && window.memRender(); } catch (e) {} }
+            }
+          } catch (e) {}
           if (added) { try { save(); } catch (e) {} try { render(); } catch (e) {} }
-          if (window.toastLite) toastLite(added ? ('رجعت ' + added + ' محادثة من الملف.') : 'المحادثات اللي في الملف موجودة عندك أصلاً.');
+          if (window.toastLite) toastLite((added || memAdded) ? ('رجعت ' + added + ' محادثة' + (memAdded ? (' و' + memAdded + ' معلومة في الذاكرة') : '') + ' من الملف.') : 'المحادثات اللي في الملف موجودة عندك أصلاً.');
         } catch (e) { if (window.toastLite) toastLite('الملف مش مقروء — لازم يكون ملف النسخة اللي نزّلته.'); }
       };
       rd.readAsText(f);
     };
   }
-  act('#clrChats', () => { if (confirm('مسح كل المحادثات؟')) { if (window.markChatsCleared) window.markChatsCleared(); chats = []; newChat(); $('#setModal').hidden = true; } });
+  // مسح كل المحادثات: confirm() بيتجاهله بعض المتصفحات وبيتحاصر في وضع التصفح الآلي، وكان أول
+  // ضغطة كفاية تمسح كل حاجة. بقى خطوتين على الزرار نفسه، وبيرشّد على زرار النسخة اللي فوقه.
+  let clrArmed = 0;
+  act('#clrChats', () => {
+    const b = $('#clrChats');
+    if (Date.now() - clrArmed > 5000) {
+      clrArmed = Date.now();
+      if (b) { b.dataset.old = b.textContent; b.textContent = 'متأكد؟ دوس تاني للمسح — أو نزّل نسخة الأول'; }
+      setTimeout(() => { if (Date.now() - clrArmed >= 4900) { clrArmed = 0; if (b && b.dataset.old) b.textContent = b.dataset.old; } }, 5200);
+      return;
+    }
+    clrArmed = 0;
+    if (b && b.dataset.old) b.textContent = b.dataset.old;
+    if (window.markChatsCleared) window.markChatsCleared();
+    chats = []; newChat();
+    const m = $('#setModal'); if (m) m.hidden = true;
+    if (window.toastLite) toastLite('اتمسحت كل المحادثات. لو عندك نسخة نزّلتها، تقدر ترجعها من «استرجع من نسخة».');
+  });
   // placeholder reset when image mode is turned off
   act('#img', () => setTimeout(() => { $('#q').placeholder = $('#img').classList.contains('on') ? 'صف الصورة التي تريد إنشاءها...' : 'اسأل أي حاجة...'; }, 50));
   // ---- drawer: real counts and a real search over the saved conversations ----
