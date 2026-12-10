@@ -500,7 +500,10 @@ async function send(opts) {
         good = await new Promise(ok => { const im = new Image(); const tm = setTimeout(() => { im.src = ''; ok(''); }, 45000); im.onload = () => { clearTimeout(tm); ok(u); }; im.onerror = () => { clearTimeout(tm); ok(''); }; im.src = u; });
         if (good) break;
       }
-      cur.msgs.push(good ? { role: 'assistant', img: good } : { role: 'assistant', content: userFacing(r.error) || 'تعذر توليد الصورة دلوقتي. جرب تاني بعد شوية.', failed: true });
+      cur.msgs.push(good ? { role: 'assistant', img: good } : { role: 'assistant', content: (userFacing(r.error) || 'تعذر توليد الصورة دلوقتي.') + ' الوصف لسه في خانة الكتابة — دوس إرسال تاني.', failed: true });
+      // لما التوليد يفشل، الوصف كان بيضيع والمستخدم لازم يكتبه من أوله. بنرجّعه لخانة الكتابة
+      // زي ما هو (والصورة الأصلية بتفضل موجودة لو كانت تعديل)، فالمحاولة التانية ضغطة واحدة.
+      if (!good) { try { const qb = $('#q'); if (qb && !qb.value.trim()) { qb.value = t; autosize(); } } catch (e) {} }
       // An edit result becomes the picture the next instruction works on, so "وبعدين خليها ليل"
       // edits the picture you just got instead of starting again from the original.
       if (editImg && good) { imageData = good; fileName = 'نسخة معدّلة'; const c2 = $('#filechip'); if (c2) { c2.hidden = false; c2.innerHTML = 'نسخة معدّلة <button type="button">✕</button>'; c2.querySelector('button').onclick = () => { imageData = ''; c2.hidden = true; }; } }
