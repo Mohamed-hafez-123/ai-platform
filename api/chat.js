@@ -703,7 +703,11 @@ export default async function handler(req, res) {
     // sources = what the answer cited; sourcesAll = what the search verified. A small model forgets
     // to cite often, and then a user who asked for sources saw an empty panel.
     if (full) {
-      const fixed = markTruncated(pruneWeakCites(shown, sources, searchAsk));
+      // وضع التعلّم لازم يقفل بسطر «تلميح:» — الموديل بيكتب «نصيحة إضافية:» أو «ملاحظة:» بدلها
+      // (قياس لايف ١٠ ديسمبر: ٦ خطوات مرقّمة صح، والسطر الأخير «نصيحة إضافية:»). بنغيّر العنوان بس،
+      // مش بنخترع سطر مش موجود.
+      const hintFix = t => (style === 'learn') ? String(t).replace(/(^|\n)([ \t*#>_-]*)(?:نصيحة(?: إضافية| عامة)?|ملاحظة|تنبيه)[ \t]*:/, (m, nl, pre) => nl + pre + 'تلميح:') : t;
+      const fixed = markTruncated(pruneWeakCites(hintFix(shown), sources, searchAsk));
       if (fixed && fixed !== shown) { w({ t: 'r' }); w({ t: 'd', v: fixed }); shown = fixed; }
       citedNow = citedIdx(shown);
       w({ t: 'end', sources: panelSources().map(({ extract, ...r }) => r), sourcesAll: sources.map(({ extract, ...r }) => r), wantsSources: wantsSources(lastQ) });
