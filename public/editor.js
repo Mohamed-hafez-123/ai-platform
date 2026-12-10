@@ -198,6 +198,20 @@
   .ed-inrow .ed-inlbl{font:12.5px system-ui,sans-serif;color:#C3AEFF;max-width:42%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .ed-inrow input{flex:1;min-width:0;background:#0B1129;border:1px solid var(--ed-line2);border-radius:8px;color:#E9EDF2;font:14px system-ui,sans-serif;padding:9px 10px;outline:none}
   .ed-inrow button{background:var(--ed-acc);border:0;color:#fff;border-radius:8px;font:600 13px system-ui,sans-serif;padding:9px 14px;cursor:pointer}
+  /* صندوق مساعد المحرر: طلب بالكتابة أو الصوت أو صورة — والموافقة قبل أي تعديل على الملف */
+  .ed-ai{display:flex;gap:6px;align-items:flex-end;padding:8px 10px;background:var(--ed-panel2);border-top:1px solid var(--ed-line);flex:0 0 auto}
+  .ed-ai textarea{flex:1;min-width:0;max-height:88px;resize:none;background:#0B1129;border:1px solid var(--ed-line2);border-radius:10px;color:#E9EDF2;font:13.5px system-ui,sans-serif;padding:9px 10px;outline:none;line-height:1.5}
+  .ed-ai textarea:focus{border-color:var(--ed-acc)}
+  .ed-ai .ed-aib{width:34px;height:34px;flex:0 0 auto;display:grid;place-items:center;background:#16233A;border:1px solid var(--ed-line2);border-radius:9px;color:#C3AEFF;cursor:pointer}
+  .ed-ai .ed-aib svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+  .ed-ai .ed-aib.on{background:#E5484D;color:#fff;border-color:transparent}
+  .ed-ai .ed-aisend{width:34px;height:34px;flex:0 0 auto;display:grid;place-items:center;background:var(--ed-acc);border:0;border-radius:9px;color:#fff;cursor:pointer}
+  .ed-ai .ed-aisend svg{width:17px;height:17px;fill:currentColor;stroke:none}
+  .ed-ai .ed-aiimg{position:relative;flex:0 0 auto}
+  .ed-ai .ed-aiimg img{width:34px;height:34px;object-fit:cover;border-radius:8px;border:1px solid var(--ed-line2);display:block}
+  .ed-ai .ed-aiimg button{position:absolute;top:-6px;inset-inline-end:-6px;width:18px;height:18px;border-radius:50%;border:0;background:#E5484D;color:#fff;font:700 11px system-ui;cursor:pointer;line-height:1;padding:0}
+  /* الموبايل: الصندوق بياخد سطر كامل والأزرار تحته، بدل ما يتزنق في ٢٧٠px */
+  @media (max-width:719px){ .ed-ai{flex-wrap:wrap;padding:8px 8px 10px} .ed-ai textarea{flex:1 1 100%;order:-1;min-height:40px} }
   .ed-con-out .dbg{color:#8E8B9C}
   .ed-stepmark{background:rgba(255,201,60,.22);box-shadow:inset 3px 0 0 #ffc93c}
   /* اللي المستخدم كتبه بنفسه (input) بلون أزرق، مش نفس لون مخرجات البرنامج */
@@ -665,6 +679,14 @@
       '<div class="ed-mcard" id="edMCard" hidden><span class="ed-mok">✓</span><span class="ed-mct">الكود اشتغل تمام</span><span class="ed-ms">⏱ <b id="edMSec">0.00</b>s</span></div>' +
       '<div class="ed-inrow" id="edInRow"><span class="ed-inlbl" id="edInLbl">إدخال</span><input id="edInField" type="text" dir="auto" autocomplete="off" placeholder="اكتب الإجابة…"><button type="button" id="edInGo">↵</button></div>' +
       '<div class="ed-con-out" id="edOut"></div>' +
+      '<div class="ed-ai" id="edAI">' +
+      '<textarea id="edAIIn" rows="1" dir="auto" placeholder="اطلب من المساعد… (Enter يرسل · Shift+Enter سطر جديد)"></textarea>' +
+      '<span class="ed-aiimg" id="edAIPrev" hidden><img id="edAIImg" alt=""><button type="button" id="edAIClear" aria-label="شيل الصورة">×</button></span>' +
+      '<button type="button" class="ed-aib" id="edAIImgBtn" aria-label="إرفاق صورة"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4.5" width="18" height="15" rx="2.5"/><circle cx="8.5" cy="9.5" r="1.6"/><path d="M4 17l5-4.5 4 3.5 3-2.5 4 3.5"/></svg></button>' +
+      '<button type="button" class="ed-aib" id="edAIMic" aria-label="إدخال صوتي"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0"/><path d="M12 18v3"/></svg></button>' +
+      '<button type="button" class="ed-aisend" id="edAISend" aria-label="إرسال"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.4 20.4 21 12 3.4 3.6 3.4 10l12.2 2-12.2 2z"/></svg></button>' +
+      '<input type="file" id="edAIFile" accept="image/*" hidden>' +
+      '</div>' +
       '<div class="ed-mresbar" id="edMResBar">' +
       '<button type="button" data-a="run"><span>↻</span>شغّل تاني</button>' +
       '<button type="button" data-a="save"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h11l3 3v13H5z"/><path d="M8 4v5h8V4"/><rect x="8" y="13" width="8" height="6" rx="1"/></svg>حفظ</button>' +
@@ -711,6 +733,60 @@
     if (window.innerWidth >= 720) root.classList.add('wide');
     const $ = function (s) { return root.querySelector(s); };
     const tabsEl = $('#edTabs'), host = $('#edHost'), out = $('#edOut'), cons = $('#edConsole');
+    // ---- صندوق مساعد المحرر: كتابة أو صوت أو صورة، والموافقة قبل أي تعديل ----
+    let aiImg = '';
+    (function wireAI() {
+      const box = $('#edAI'), inp = $('#edAIIn'), mic = $('#edAIMic'), imgB = $('#edAIImgBtn'),
+        file = $('#edAIFile'), sendB = $('#edAISend'), prev = $('#edAIPrev'), prevImg = $('#edAIImg'), clr = $('#edAIClear');
+      if (!box || !inp) return;
+      const grow = function () { inp.style.height = 'auto'; inp.style.height = Math.min(88, inp.scrollHeight || 34) + 'px'; };
+      inp.addEventListener('input', grow);
+      inp.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); aiSend(); }
+      });
+      if (sendB) sendB.addEventListener('click', function () { aiSend(); });
+      if (imgB && file) imgB.addEventListener('click', function () { file.click(); });
+      if (clr) clr.addEventListener('click', function () { aiImg = ''; if (prev) prev.hidden = true; });
+      if (file) file.addEventListener('change', function () {
+        const f = file.files && file.files[0];
+        try { file.value = ''; } catch (e0) {}
+        if (!f) return;
+        shrinkImage(f, function (dataUrl, w, h) {
+          aiImg = dataUrl;
+          if (prevImg) prevImg.src = dataUrl;
+          if (prev) prev.hidden = false;
+          say('الصورة جاهزة (' + w + '×' + h + ') — اكتب طلبك وابعتها.');
+        }, function (msg) { say(msg, true); });
+      });
+      // الصوت: Web Speech API بتاعة المتصفح — مجانية ومفيش أي مفتاح. لو المتصفح مش داعمها بنقول الحقيقة.
+      let rec = null, baseText = '';
+      if (mic) mic.addEventListener('click', function () {
+        const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+        if (!SR) { say('الإدخال الصوتي مش مدعوم في المتصفح ده — افتح الصفحة على Chrome أو Edge، أو اكتب طلبك.', true); return; }
+        if (rec) { try { rec.stop(); } catch (e1) {} return; }
+        let r;
+        try { r = new SR(); } catch (e2) { say('مش قادر أبدأ الإدخال الصوتي في المتصفح ده.', true); return; }
+        rec = r;
+        r.lang = 'ar-EG'; r.interimResults = true; r.continuous = false; r.maxAlternatives = 1;
+        baseText = inp.value ? (inp.value.replace(/\s+$/, '') + ' ') : '';
+        mic.classList.add('on');
+        say('بيسمع… اتكلم، ولما تسكت هيكتب اللي قاله في الصندوق. دوس المايك تاني لو عايز توقف.');
+        r.onresult = function (ev) {
+          let t = '';
+          for (let i = 0; i < ev.results.length; i++) { const alt = ev.results[i] && ev.results[i][0]; if (alt) t += alt.transcript; }
+          inp.value = baseText + t.trim();
+          grow();
+        };
+        r.onerror = function (ev) {
+          const m = (ev && ev.error) || '';
+          say(m === 'not-allowed' || m === 'service-not-allowed'
+            ? 'المتصفح رافض الميكروفون — لازم تسمح بالوصول للميك من إعدادات الموقع (أيقونة القفل جنب العنوان).'
+            : (m === 'no-speech' ? 'مسمعتش كلام — دوس المايك واتكلم تاني.' : ('الإدخال الصوتي وقف (' + m + ') — تقدر تكتب طلبك عادي.')), true);
+        };
+        r.onend = function () { rec = null; mic.classList.remove('on'); };
+        try { r.start(); } catch (e3) { rec = null; mic.classList.remove('on'); say('مش قادر أبدأ التسجيل — جرّب تاني.', true); }
+      });
+    })();
     const ok = await loadCM();
 
     if (!tabs.length) {
@@ -1229,6 +1305,23 @@
       const noFence = txt.replace(/^```[a-zA-Z0-9+#._-]*[ \t]*\r?\n?/, '').replace(/```[ \t]*$/, '');
       return noFence.trim();
     }
+    // تصغير الصورة قبل الإرسال: المحرك بيرفض أو بيقطع الصور الكبيرة
+    function shrinkImage(f, ok, fail) {
+      try {
+        const img = new Image();
+        img.onload = function () {
+          const max = 768;
+          const k = Math.min(1, max / Math.max(img.width, img.height));
+          const c = document.createElement('canvas');
+          c.width = Math.max(1, Math.round(img.width * k));
+          c.height = Math.max(1, Math.round(img.height * k));
+          c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+          ok(c.toDataURL('image/jpeg', 0.85), c.width, c.height);
+        };
+        img.onerror = function () { fail('مش قادر أقرا الصورة دي.'); };
+        img.src = URL.createObjectURL(f);
+      } catch (e) { fail('مش قادر أقرا الصورة دي.'); }
+    }
     function openVision() {
       const old = $('#edVis');
       if (old) { old.remove(); return; }
@@ -1525,6 +1618,67 @@
         try { console.warn('[editor ai]', e); } catch (e2) {}
       }
     }
+
+    // ---- صندوق المساعد: طلب بالكتابة أو الصوت أو الصورة، والموافقة قبل أي تعديل ----
+    async function aiSend() {
+      if (!cm) { say('المحرر لسه بيحمّل — جرّب تاني بعد لحظة.', true); return; }
+      const inp = $('#edAIIn');
+      const q = inp ? String(inp.value || '').trim() : '';
+      const img = aiImg;
+      if (!q && !img) { say('اكتب طلبك الأول — أو دوس المايك واتكلم، أو ارفق صورة.', true); return; }
+      aiImg = '';
+      const prev = $('#edAIPrev'); if (prev) prev.hidden = true;
+      if (inp) { inp.value = ''; inp.style.height = 'auto'; }
+      const lang = (tabs[active] && tabs[active].lang) || 'js';
+      const name = (tabs[active] && tabs[active].name) || 'main.js';
+      const code = String(cm.getValue() || '').slice(0, 4000);
+      openConsole(); setView('terminal');
+      const mine = document.createElement('div'); mine.className = 'in';
+      mine.textContent = 'أنت: ' + (q || '(صورة)');
+      out.appendChild(mine);
+      const line = document.createElement('div'); line.className = 'out';
+      line.textContent = 'المساعد بيفكر…';
+      out.appendChild(line);
+      const prompt = 'انت مساعد برمجة جوه محرر أكواد. اللغة: ' + (NAMES[lang] || lang) + '\n' +
+        'الملف المفتوح: ' + name + '\n```\n' + code + '\n```\n' +
+        (img ? 'فيه صورة مرفقة — اعتبرها مرجع للشكل المطلوب.\n' : '') +
+        'طلب المستخدم: ' + (q || 'حوّل الصورة دي لكود') + '\n' +
+        'لو الطلب محتاج كود، اكتب الكود الكامل في كتلة واحدة (مش جزء ناقص)، واشرح التغيير في سطرين بس. متحطش مقدمات.';
+      try {
+        const body = { messages: [{ role: 'user', content: prompt }] };
+        if (img) body.image = img;
+        const res = await streamChat(body, function (t) {
+          line.textContent = String(t || '').replace(/```[a-zA-Z0-9+#._-]*\n?/g, '');
+          try { out.scrollTop = out.scrollHeight; } catch (e2) {}
+        });
+        const txt = String(res.reply || '').trim();
+        if (!txt) { line.remove(); say('المساعد مرجّعش رد — جرّب تاني.', true); return; }
+        line.textContent = txt.replace(/```[a-zA-Z0-9+#._-]*\n?/g, '');
+        // كتلة كود في الرد؟ مفيش أي كتابة على الملف غير لما المستخدم يدوس بنفسه.
+        const m = txt.match(/```[a-zA-Z0-9+#._-]*[ \t]*\r?\n([\s\S]*?)```/);
+        if (m && m[1] && m[1].trim()) {
+          const code2 = m[1].replace(/\s+$/, '');
+          const bar = document.createElement('div');
+          bar.style.cssText = 'display:flex;gap:6px;flex-wrap:wrap;margin:6px 0 0';
+          const b = document.createElement('button');
+          b.type = 'button'; b.className = 'ghost'; b.textContent = 'طبّق على ' + name;
+          b.onclick = function () {
+            cm.replaceRange(code2 + '\n', { line: 0, ch: 0 }, { line: cm.lastLine(), ch: cm.getLine(cm.lastLine()).length });
+            b.disabled = true; b.textContent = 'اتطبّق ✓';
+            say('اتطبّق على ' + name + '. لو مش عاجبك، Ctrl+Z بيرجّعه زي ما كان.');
+          };
+          const b2 = document.createElement('button');
+          b2.type = 'button'; b2.className = 'ghost'; b2.textContent = 'افتحه في تبويب جديد';
+          b2.onclick = function () { addTab(lang, 'مساعد ' + name, code2); };
+          bar.appendChild(b); bar.appendChild(b2); out.appendChild(bar);
+        }
+      } catch (e) {
+        line.remove();
+        say('المساعد مش متاح دلوقتي — جرّب تاني بعد شوية.', true);
+        try { console.warn('[editor ai composer]', e); } catch (e2) {}
+      }
+    }
+
 
     // ===== «تشغيل خطوة بخطوة (JavaScript فقط)» =====
     // ده مش debugger: مفيش سيرفر بيوقف البرنامج. بنحط علامة __S قبل كل جملة، والعلامة
@@ -2243,7 +2397,7 @@ function stepInstrument(src, targetLine) {
       if (a === 'files') { showSide(); }
       if (a === 'toggletree') { showSide(); return; }
       if (a === 'syms') { symbolsSheet(); return; }
-      if (a === 'hint') { aiAsk(); }
+      if (a === 'hint') { const ai = $('#edAIIn'); if (ai) { openConsole(); ai.focus(); say('اكتب طلبك للمساعد هنا، أو دوس المايك واتكلم، أو ارفق صورة — ومفيش أي تعديل على الملف غير لما توافق.'); } else { aiAsk(); } }
       if (a === 'more') $('#edMenu').classList.toggle('on');
       if (a === 'console') { openConsole(); return; }
       if (a === 'conback') cons.classList.remove('on');
