@@ -699,6 +699,21 @@ try {
 } catch {}
 const autosize = () => { const q = $('#q'); q.style.height = 'auto'; q.style.height = Math.min(q.scrollHeight, 180) + 'px'; };
 $('#q').oninput = autosize;
+// مسودة مكتوبة ولسه مابعتتهاش كانت بتضيع لو قفلت التطبيق أو الصفحة اتحدّثت: كانت بتتحفظ بس لما
+// تغيّر المحادثة. بقت بتتحفظ وهي بتتكتب (بعد وقفة قصيرة) عشان ترجع زي ما هي.
+let draftTimer = 0;
+$('#q').addEventListener('input', () => {
+  clearTimeout(draftTimer);
+  draftTimer = setTimeout(() => {
+    try {
+      if (!cur) return;
+      const v = $('#q').value;
+      if ((cur.draft || '') === v) return;
+      cur.draft = v; save();
+    } catch (e) {}
+  }, 700);
+});
+window.addEventListener('beforeunload', () => { try { if (cur) cur.draft = $('#q').value; } catch (e) {} });
 $('#q').onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); if (!busy) send(); } };
 // A double tap on send used to abort the message it had just sent (the button becomes stop at
 // once). Ignore stop taps for the first moment of a request; a real stop still works after that.
@@ -758,8 +773,18 @@ $('#file').onchange = async e => {
   // حالة الرفع بتظهر على الشريط نفسه: بيترفع… → جاهز، ومعاها نوع الملف وحجمه.
   const chipEl = $('#filechip');
   const showChip = (state) => { if (!chipEl) return; chipEl.hidden = false; chipEl.innerHTML = state; };
-    showChip(`<i data-ic="clock"></i> ${esc(f.name)} <span class="fz">بيترفع…</span>`);
-    let r; try { r = await post('/api/extract', { name: f.name, data: b64 }); } catch { r = { error: 'تعذر رفع الملف. اتأكد من النت وجرب تاني.' }; }
+    // الرفع كان ممكن يعلّق للأبد: الشريحة تفضل «بيترفع…» من غير زرار إلغاء ولا مهلة، والإرسال بعدها
+    // يبعت النص من غير الملف وهو فاكر إن الملف معاه.
+    showChip(`<i data-ic="clock"></i> ${esc(f.name)} <span class="fz">بيترفع…</span> <button type="button" aria-label="إلغاء الرفع">✕</button>`);
+    let cancelled = false;
+    try { const cb2 = chipEl && chipEl.querySelector('button'); if (cb2) cb2.onclick = () => { cancelled = true; try { chipEl.hidden = true; chipEl.innerHTML = ''; } catch (e) {} try { e.target.value = ''; } catch (e) {} }; } catch (e) {}
+    let r; try {
+      r = await Promise.race([
+        post('/api/extract', { name: f.name, data: b64 }),
+        new Promise(res => setTimeout(() => res({ error: 'الرفع خد وقت طويل — اتأكد من النت وجرب تاني.' }), 45000)),
+      ]);
+    } catch { r = { error: 'تعذر رفع الملف. اتأكد من النت وجرب تاني.' }; }
+    if (cancelled) return;
   if (r.__status === 413) { if (chipEl) chipEl.hidden = true; alert('الملف كبير على الرفع (' + arNum((f.size / 1048576).toFixed(1)) + ' ميجا). جرّب ملف أصغر أو قسّمه على أكتر من ملف.'); e.target.value = ''; return; }
   if (r.error) { if (chipEl) chipEl.hidden = true; alert(userFacing(r.error) || 'تعذر رفع الملف. اتأكد من النت وحاول تاني.'); e.target.value = ''; return; }
   if (r.empty || !String(r.text || '').trim()) { if (chipEl) chipEl.hidden = true; alert(r.warning || 'مفيش نص يتقرى في الملف ده.'); e.target.value = ''; return; }

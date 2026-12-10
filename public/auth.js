@@ -182,8 +182,18 @@
         if (!error) break;
         await new Promise(res => setTimeout(res, 700));
       }
-      if (error) console.warn('sync push', error.message);
-    } catch (e) { console.warn('sync push', e); }
+      if (error) { console.warn('sync push', error.message); syncWarn(); }
+      else { window.__syncWarnAt = 0; }
+    } catch (e) { console.warn('sync push', e); syncWarn(); }
+  }
+  // لو الحفظ على الحساب فشل، الإعدادات بتفضل تقول إن المحادثات على حسابك ومحدش بيقول للمستخدم.
+  // تنبيه واحد كل ٥ دقايق بالكتير، وبيتصفّر أول ما الحفظ ينجح.
+  function syncWarn() {
+    try {
+      if (window.__syncWarnAt && Date.now() - window.__syncWarnAt < 300000) return;
+      window.__syncWarnAt = Date.now();
+      if (window.toastLite) window.toastLite('مش قادر أحفظ محادثاتك على حسابك دلوقتي — اللي على الجهاز موجود، بس نزّل نسخة لو هتقفل المتصفح.');
+    } catch (e) {}
   }
   window.syncPush = () => { if (!user) return; clearTimeout(timer); timer = setTimeout(push, 1200); };
   async function pull() {
