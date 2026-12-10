@@ -134,6 +134,11 @@ function paintAttChip() {
 window.paintAttChip = paintAttChip;
 // في محادثة طويلة، لو طلعت تقرا فوق، الرجوع لآخر المحادثة كان محتاج سحب طويل. زرار صغير بيظهر
 // بس لما تكون بعيد عن الآخر، وبيختفي أول ما توصل.
+// الرد بينزل حتة حتة، وكل حتة كانت بتسحب الصفحة لآخر المحادثة: لو المستخدم طلع فوق يقرا حاجة وهو
+// بيرد، أول حتة جديدة بترجّعه لتحت. بقى بينزل بس لو هو أصلاً عند الآخر (أو لسه باعت رسالة).
+let forceBottom = true;
+const atBottom = (sc, m) => !!sc && (sc.scrollHeight - sc.scrollTop - sc.clientHeight) < (m || 240);
+const scrollDown = sc => { if (!sc) return; if (forceBottom || atBottom(sc)) sc.scrollTop = sc.scrollHeight; forceBottom = false; };
 (function jumpToEnd() {
   const btn = $('#jumpEnd'), sc = $('#scroll');
   if (!btn || !sc) return;
@@ -141,7 +146,7 @@ window.paintAttChip = paintAttChip;
   sc.addEventListener('scroll', upd, { passive: true });
   window.addEventListener('resize', upd);
   // نزول فوري: السكرول الناعم بيتلغى أو بيتأجل في بعض المتصفحات، والزرار لازم يوصّل في نفس اللحظة.
-  btn.onclick = () => { try { sc.scrollTop = sc.scrollHeight; } catch (e) {} setTimeout(upd, 120); };
+  btn.onclick = () => { forceBottom = true; try { scrollDown(sc); } catch (e) {} setTimeout(upd, 120); };
   try { new MutationObserver(upd).observe(sc, { childList: true, subtree: true }); } catch (e) {}
   window.__jumpEndUpd = upd;
   setTimeout(upd, 600);
@@ -285,7 +290,7 @@ function md(src) {
 }
 
 function newChat() {
-  window.__picked = 1;
+  window.__picked = 1; forceBottom = true;
   // Reuse the empty chat if there is one, and drop the extra empty ones so the drawer does not grow
   // a new blank row on every reload.
   const firstEmpty = chats.findIndex(c => c && !(c.msgs || []).length);
@@ -329,6 +334,7 @@ function bubbleHTML(m) {
   }
   if (m.content == null && !m.img) return '<div class="md">تعذر عرض هذه الرسالة.</div>';
   let h = `<div class="md">${md(m.content)}</div>`;
+  if (m.stopped) h += '<p class="hint">⏹ وقفت الرد قبل ما يخلص — دوس «حاول تاني» لو عايز الباقي.</p>';
   // عدد المصادر وعدد اللينكات من نفس القايمة، والترقيم هنا هو نفسه اللي في نص الرد: أي [n] في
   // الرد بيقابل اللينك رقم n. قبل كده كان في لوحة تانية بتترقّم لوحدها والرد مش مستشهد بيها،
   // فالمستخدم كان يشوف «[1]» و«[2]» في الرد من غير لينكات، أو عدد مش مطابق.
@@ -363,7 +369,7 @@ function openChat(c) {
   try { loadAtt(c); } catch (e) {}
   try { const qb = $('#q'); if (qb) { qb.value = c.draft || ''; autosize(); } } catch (e) {}
   try { localStorage.lastChat = String(c.id); } catch (e) {}
-  save(); render();
+  forceBottom = true; save(); render();
 }
 function renderHome() {
   const box = $('#homeLast'), rec = $('#homeRecent'), empty = $('#homeEmpty');
@@ -404,7 +410,7 @@ function render() {
     if (m && m.role === 'assistant' && !m.content && !m.img && !m.limit && !m.follow && !m.tasks && !m.mem && !m.pending && !m.task) return;
     const r = document.createElement('div'); r.className = 'row ' + m.role; r.dataset.i = mi; r.dataset.mid = mid(m);
     let inner;
-    try { inner = `<div class="avatar">✦</div><div class="bubble">${bubbleHTML(m)}${m.role === 'assistant' && m.content && !m.limit ? '<div class="actions"><button type="button" class="cp">نسخ</button>' + (m.failed ? '<button type="button" class="rt">↻ حاول تاني</button>' : '') + '</div>' : ''}</div>`; }
+    try { inner = `<div class="avatar">✦</div><div class="bubble">${bubbleHTML(m)}${m.role === 'assistant' && m.content && !m.limit ? '<div class="actions"><button type="button" class="cp">نسخ</button>' + ((m.failed || m.stopped) ? '<button type="button" class="rt">↻ حاول تاني</button>' : '') + '</div>' : ''}</div>`; }
     catch (e) { inner = '<div class="avatar">✦</div><div class="bubble"><div class="md">تعذر عرض هذه الرسالة.</div></div>'; try { console.warn('render msg', e); } catch {} }
     r.innerHTML = inner;
     const cp = r.querySelector('.cp'); if (cp) cp.onclick = () => { navigator.clipboard.writeText(m.content); cp.textContent = 'تم'; setTimeout(() => cp.textContent = 'نسخ', 1200); };
@@ -425,7 +431,7 @@ function render() {
   });
   box.querySelectorAll('.codeblock .copy').forEach(b => b.onclick = () => { navigator.clipboard.writeText(b.closest('.codeblock').querySelector('code').textContent); b.textContent = 'تم النسخ'; setTimeout(() => b.textContent = 'نسخ', 1200); });
   if (busy && cur.msgs[cur.msgs.length - 1]?.role !== 'assistant') { const r = document.createElement('div'); r.className = 'row assistant'; r.innerHTML = `<div class="avatar">✦</div><div class="bubble"><div class="typing"><i></i><i></i><i></i></div>${webOn ? '<p class="hint">🔎 ببحث على الإنترنت…</p>' : ''}</div>`; box.append(r); }
-  const s = $('#scroll'); s.scrollTop = s.scrollHeight;
+  scrollDown($('#scroll'));
   try { window.afterRender && window.afterRender(); } catch (e) {}
 }
 // The daily counter lives in the response headers. The image call used to throw them away, so the
@@ -532,11 +538,14 @@ async function send(opts) {
   const userMsg = { id: uid(), role: 'user', content: t, ts: Date.now(), att: att || null, doc: doc || null, state: 'sending' };
   $('#q').value = ''; autosize(); try { if (cur) { cur.draft = ''; cur.att = null; } } catch (e) {}
   // 32 حرف كان بيقطع العنوان في نص الجملة، والبحث في العنوان كان بيضيع.
-  if (!cur.msgs.length) cur.title = t.slice(0, 80);
-  cur.at = Date.now();
-  cur.msgs.push(userMsg); busy = true; sendAt = Date.now(); setSendBtn(true); abortCtl = new AbortController();
-  const reqId = uid(); cur.req = reqId;   // this conversation is now waiting on this request only
-  render();
+  // الرد بيلزم المحادثة اللي اتبعت فيها، مش المحادثة المفتوحة دلوقتي: لو غيّرت المحادثة وهو بيرد،
+  // الرد القديم كان بيتقطع في نصه أو بيتحط في المحادثة التانية.
+  const chatAtSend = cur;
+  if (!chatAtSend.msgs.length) chatAtSend.title = t.slice(0, 80);
+  chatAtSend.at = Date.now();
+  chatAtSend.msgs.push(userMsg); busy = true; sendAt = Date.now(); setSendBtn(true); abortCtl = new AbortController();
+  const reqId = uid(); chatAtSend.req = reqId;   // this conversation is now waiting on this request only
+  forceBottom = true; render();
   // A photo the user attached plus a sentence that asks for a change is an EDIT, not a question
   // about the photo: it goes to the same endpoint with the picture, so the model changes the real
   // image instead of describing it. Everything else with a photo stays a normal chat analysis.
@@ -558,7 +567,7 @@ async function send(opts) {
         good = await new Promise(ok => { const im = new Image(); const tm = setTimeout(() => { im.src = ''; ok(''); }, 45000); im.onload = () => { clearTimeout(tm); ok(u); }; im.onerror = () => { clearTimeout(tm); ok(''); }; im.src = u; });
         if (good) break;
       }
-      cur.msgs.push(good ? { role: 'assistant', img: good } : { role: 'assistant', content: (userFacing(r.error) || 'تعذر توليد الصورة دلوقتي.') + ' الوصف لسه في خانة الكتابة — دوس إرسال تاني.', failed: true, imgFail: true });
+      chatAtSend.msgs.push(good ? { role: 'assistant', img: good } : { role: 'assistant', content: (userFacing(r.error) || 'تعذر توليد الصورة دلوقتي.') + ' الوصف لسه في خانة الكتابة — دوس إرسال تاني.', failed: true, imgFail: true });
       // لما التوليد يفشل، الوصف كان بيضيع والمستخدم لازم يكتبه من أوله. بنرجّعه لخانة الكتابة
       // زي ما هو (والصورة الأصلية بتفضل موجودة لو كانت تعديل)، فالمحاولة التانية ضغطة واحدة.
       if (!good) { try { const qb = $('#q'); if (qb && !qb.value.trim()) { qb.value = t; autosize(); } } catch (e) {} }
@@ -573,7 +582,7 @@ async function send(opts) {
       // الشات لازم يبقى عارف مشاريع المستخدم: بنبعت ملخّص صغير (اسم + حالة) مع كل سؤال.
       let projBrief = [];
       try { if (window.projBrief) projBrief = await window.projBrief(); } catch (e) { projBrief = []; }
-      const res = await fetch(window.apiUrl ? window.apiUrl('/api/chat') : '/api/chat', { method: 'POST', signal: abortCtl.signal, headers: { 'Content-Type': 'application/json', ...(window.authHdr ? await window.authHdr() : {}) }, body: JSON.stringify({ messages: cur.msgs.filter(x => !x.img && x.content && !x.failed && !/^⏹ تم الإيقاف\.?$/.test(String(x.content).trim())).map(({ role, content }) => ({ role, content })), useSearch: webOn, fileText: doc ? doc.text : '', image: att ? att.data : '', stream: true, memory: memEnabled() ? memGet() : [], projects: projBrief, ...(window.chatExtra ? window.chatExtra() : {}) }) });
+      const res = await fetch(window.apiUrl ? window.apiUrl('/api/chat') : '/api/chat', { method: 'POST', signal: abortCtl.signal, headers: { 'Content-Type': 'application/json', ...(window.authHdr ? await window.authHdr() : {}) }, body: JSON.stringify({ messages: chatAtSend.msgs.filter(x => !x.img && x.content && !x.failed && !/^⏹ تم الإيقاف\.?$/.test(String(x.content).trim())).map(({ role, content }) => ({ role, content })), useSearch: webOn, fileText: doc ? doc.text : '', image: att ? att.data : '', stream: true, memory: memEnabled() ? memGet() : [], projects: projBrief, ...(window.chatExtra ? window.chatExtra() : {}) }) });
       // Accepted: the message owns the image now, so the composer draft is cleared (and only if it
       // is still the same image the user picked).
       userMsg.state = 'sent';
@@ -594,26 +603,29 @@ async function send(opts) {
         usageNote(leftH, limH, why);
         lockComposer(true, why);
         // The refused message stays visible, but with a card under it that says why and what next.
-        cur.msgs.splice(cur.msgs.indexOf(userMsg) + 1, 0, { id: uid(), role: 'assistant', limit: true, title: 'خلص الحد اليومي', content: why + ' مش هينفع أبعت رسالة تانية لحد ما الحد يتجدد.', ts: Date.now(), answers: userMsg.id });
-        if (cur.req === reqId) cur.req = '';
+        chatAtSend.msgs.splice(chatAtSend.msgs.indexOf(userMsg) + 1, 0, { id: uid(), role: 'assistant', limit: true, title: 'خلص الحد اليومي', content: why + ' مش هينفع أبعت رسالة تانية لحد ما الحد يتجدد.', ts: Date.now(), answers: userMsg.id });
+        if (chatAtSend.req === reqId) chatAtSend.req = '';
         busy = false; abortCtl = null; setSendBtn(false); save(); render();
         return;
       }
       if (/^application\/json/.test(res.headers.get('content-type') || '')) {
         const r = await res.json();
-        const answered = () => cur.msgs.some(x => x && x.answers === userMsg.id);
-        if (cur.req === reqId && !answered()) { const at = cur.msgs.indexOf(userMsg); cur.msgs.splice(at + 1, 0, { id: uid(), role: 'assistant', content: fixApology(r.reply || userFacing(r.error) || 'حصل خطأ، جرب تاني.', r.sources), sources: r.sources, checked: r.sourcesAll || [], searched: !!webOn, wantsSources: (typeof r.wantsSources === 'boolean' ? (r.wantsSources || !!webOn) : (!!webOn || wantsSourcesAsk(userMsg.content))), ts: Date.now(), answers: userMsg.id }); }
+        const answered = () => chatAtSend.msgs.some(x => x && x.answers === userMsg.id);
+        if (chatAtSend.req === reqId && !answered()) { const at = chatAtSend.msgs.indexOf(userMsg); chatAtSend.msgs.splice(at + 1, 0, { id: uid(), role: 'assistant', content: fixApology(r.reply || userFacing(r.error) || 'حصل خطأ، جرب تاني.', r.sources), sources: r.sources, checked: r.sourcesAll || [], searched: !!webOn, wantsSources: (typeof r.wantsSources === 'boolean' ? (r.wantsSources || !!webOn) : (!!webOn || wantsSourcesAsk(userMsg.content))), ts: Date.now(), answers: userMsg.id }); }
       } else {
         const rd = res.body.getReader(), dec = new TextDecoder(); let buf = '', err = '', sawEnd = false;
-        // A reply for an older request must never touch this conversation any more.
-        const stale = () => cur.req !== reqId || cur.msgs.indexOf(userMsg) < 0;
+        // The reply keeps filling its own chat even while another chat is open; it only paints when
+        // its own chat is the one on screen.
+        const alive = () => chatAtSend.msgs.indexOf(userMsg) >= 0;
+        const showing = () => cur === chatAtSend && alive();
         const paint = () => {
-          if (stale()) return;
-          if (!started) { started = true; const at = cur.msgs.indexOf(userMsg); cur.msgs.splice(at + 1, 0, m); render(); }
+          if (!alive()) return;
+          if (!started) { started = true; const at = chatAtSend.msgs.indexOf(userMsg); chatAtSend.msgs.splice(at + 1, 0, m); }
+          if (!showing()) return;
           const row = document.querySelector('#msgs .row[data-mid="' + m.id + '"]');
           const box2 = row && row.querySelector('.md');
           if (box2) box2.innerHTML = md(m.content); else render();
-          const s = $('#scroll'); s.scrollTop = s.scrollHeight;
+          scrollDown($('#scroll'));
         };
         while (true) {
           const { done, value } = await rd.read(); if (done) break;
@@ -621,28 +633,34 @@ async function send(opts) {
           while ((i = buf.indexOf('\n')) >= 0) {
             const line = buf.slice(0, i); buf = buf.slice(i + 1); if (!line.trim()) continue;
             let o; try { o = JSON.parse(line); } catch { continue; }
-            if (o.t === 'd') { if (stale()) continue; m.content += o.v; paint(); }
-            else if (o.t === 'r') { if (stale()) continue; m.content = ''; paint(); }   // the server is retrying: start the bubble clean
+            if (o.t === 'd') { if (!alive()) continue; m.content += o.v; paint(); }
+            else if (o.t === 'r') { if (!alive()) continue; m.content = ''; paint(); }   // the server is retrying: start the bubble clean
             else if (o.t === 'end') { sawEnd = true; m.sources = o.sources || []; m.checked = o.sourcesAll || []; if (typeof o.wantsSources === 'boolean') m.wantsSources = o.wantsSources || !!webOn; m.content = fixApology(m.content, m.sources); } else if (o.t === 'err') err = o.v;
           }
         }
         m.searched = !!webOn;
         // لو الاتصال قفل قبل ما يوصل 'end'، النص اللي وصل ناقص — وكان بيتعرض كأنه رد كامل،
         // فالمستخدم ميعرفش إن في باقي ضاع. بنقولها على الرد نفسه.
-        if (!sawEnd && !err && m.content && !stale()) { m.content += '\n\n⚠️ الرد اتقطع قبل آخره — ابعت السؤال تاني لو محتاج الباقي.'; m.failed = true; }
-        if (stale()) { /* the conversation moved on; drop this reply */ }
-        const already = cur.msgs.some(x => x && x.answers === userMsg.id);
-        if (!m.content) { m.content = err || 'حصل خطأ، جرب تاني.'; m.failed = true; userMsg.state = 'failed'; if (!started && !already) { const at = cur.msgs.indexOf(userMsg); cur.msgs.splice(at + 1, 0, m); } }
-        else if (!started && !already) { const at = cur.msgs.indexOf(userMsg); cur.msgs.splice(at + 1, 0, m); }
+        if (!sawEnd && !err && m.content && alive()) { m.content += '\n\n⚠️ الرد اتقطع قبل آخره — ابعت السؤال تاني لو محتاج الباقي.'; m.failed = true; }
+        const already = chatAtSend.msgs.some(x => x && x.answers === userMsg.id);
+        if (!m.content) { m.content = err || 'حصل خطأ، جرب تاني.'; m.failed = true; userMsg.state = 'failed'; if (!started && !already) { const at = chatAtSend.msgs.indexOf(userMsg); if (at >= 0) chatAtSend.msgs.splice(at + 1, 0, m); } }
+        else if (!started && !already) { const at = chatAtSend.msgs.indexOf(userMsg); if (at >= 0) chatAtSend.msgs.splice(at + 1, 0, m); }
         if (ttsOn && m.content) { const u = new SpeechSynthesisUtterance(m.content.replace(/[`*#]/g, '')); u.lang = 'ar-EG'; speechSynthesis.speak(u); }
       }
     }
   } catch (e) {
-    const at = cur.msgs.indexOf(userMsg);
-    if (e.name === 'AbortError') { userMsg.state = 'sent'; const nx = cur.msgs[at + 1]; if (nx && nx.role === 'assistant' && !nx.content) cur.msgs.splice(at + 1, 1); else if (!nx || nx.role !== 'assistant') cur.msgs.splice(at + 1, 0, { id: uid(), role: 'assistant', content: '⏹ تم الإيقاف.', ts: Date.now(), answers: userMsg.id }); }
-    else { userMsg.state = 'failed'; if (!cur.msgs.some(x => x && x.answers === userMsg.id)) cur.msgs.splice(at + 1, 0, { id: uid(), role: 'assistant', content: 'تعذر الاتصال بالخادم، جرب تاني.', failed: true, ts: Date.now(), answers: userMsg.id }); }
+    const at = chatAtSend.msgs.indexOf(userMsg);
+    if (e.name === 'AbortError') {
+      userMsg.state = 'sent';
+      const nx = at >= 0 ? chatAtSend.msgs[at + 1] : null;
+      // الرد اللي اتوقف في نصه كان بيقعد كأنه رد كامل. بقى مكتوب عليه إنه متوقف.
+      if (nx && nx.role === 'assistant' && !nx.content) chatAtSend.msgs.splice(at + 1, 1);
+      else if (nx && nx.role === 'assistant') nx.stopped = true;
+      else if (at >= 0) chatAtSend.msgs.splice(at + 1, 0, { id: uid(), role: 'assistant', content: '⏹ تم الإيقاف.', ts: Date.now(), answers: userMsg.id });
+    }
+    else { userMsg.state = 'failed'; if (!chatAtSend.msgs.some(x => x && x.answers === userMsg.id) && at >= 0) chatAtSend.msgs.splice(at + 1, 0, { id: uid(), role: 'assistant', content: 'تعذر الاتصال بالخادم، جرب تاني.', failed: true, ts: Date.now(), answers: userMsg.id }); }
   }
-  if (cur.req === reqId) cur.req = '';   // this request is over; nothing else may paint into the chat
+  if (chatAtSend.req === reqId) chatAtSend.req = '';   // this request is over; nothing else may paint into the chat
   busy = false; abortCtl = null; setSendBtn(false); save(); render();
 }
 // On-screen keyboard: shrink the space under the composer by the real keyboard height, so the
