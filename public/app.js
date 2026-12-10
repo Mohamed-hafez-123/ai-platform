@@ -105,7 +105,7 @@ window.chatSearchText = function (c) {
   return window.arNorm(parts.join(' \n '));
 };
 // البحث بيبدأ **مفتوح**، ولو المستخدم قفله بنحفظ اختياره عشان مايتفتحش غصب عنه ولا يفضل مقفول للأبد.
-let cur = null, imageData = '', fileText = '', fileName = '', webOn = (function () { try { const v = localStorage.getItem('webOn'); return v === null ? true : v === '1'; } catch (e) { return true; } })(), imgOn = false, ttsOn = false, busy = false;
+let cur = null, imageData = '', fileText = '', uploading = false, fileName = '', webOn = (function () { try { const v = localStorage.getItem('webOn'); return v === null ? true : v === '1'; } catch (e) { return true; } })(), imgOn = false, ttsOn = false, busy = false;
 // Storage can fill up (generated images are data URLs). Dropping whole chats to fit threw away
 // conversations; drop the images in older chats first and keep every chat's text.
 // المرفق كان بيتبع المستخدم مش المحادثة: ترفع ملف في محادثة، تروح لمحادثة تانية، تلاقي نفس
@@ -342,7 +342,7 @@ function renderList() {
 function bubbleHTML(m) {
   if (m.limit) return '<div class="limitcard"><b>⛔ ' + esc(m.title || 'خلص حدك النهاردة') + '</b><span>' + esc(m.content || '') + '</span></div>';
   if (m.task) { try { if (window.taskHTML) return window.taskHTML(m); } catch (e) {} return `<div class="md">${md(m.content)}</div>`; }
-  if (m.img) return `<img src="${m.img}" alt="صورة مولّدة" onerror="this.outerHTML='<div class=&quot;md&quot;>تعذر تحميل الصورة. جرب تولدها تاني.</div>'">`;
+  if (m.img) return `<img src="${m.img}" alt="صورة مولّدة" onerror="this.outerHTML='<div class=&quot;md&quot;>تعذر تحميل الصورة. جرب تولدها تاني.</div>'">` + `<a class="imgsave" download="صورة-من-منصتي.png" href="${m.img}" style="display:inline-block;margin-top:6px;font-size:12px;opacity:.85;text-decoration:none;border:1px solid currentColor;border-radius:9px;padding:3px 9px">⬇ حفظ الصورة</a>`;
   if (m.role === 'user') {
     // The photo the user attached was stored on the message but never drawn, so their bubble looked
     // text-only even though the upload worked and the model read it.
@@ -390,6 +390,27 @@ function openChat(c) {
   try { const qb = $('#q'); if (qb) { qb.value = c.draft || ''; autosize(); } } catch (e) {}
   try { localStorage.lastChat = String(c.id); } catch (e) {}
   forceBottom = true; save(); render();
+  // جاي من نتيجة بحث: افتح المحادثة على الرسالة اللي فيها الكلمة، بدل ما تنزل لآخرها وتدوّر بنفسك.
+  try { const nd = window.__findJump; window.__findJump = ''; if (nd) setTimeout(() => jumpToMatch(nd), 70); } catch (e) {}
+}
+function jumpToMatch(needle) {
+  try {
+    const nrm = window.arNorm || (x => String(x == null ? '' : x).toLowerCase());
+    const n = nrm(needle); if (!n) return;
+    const rows = Array.from(document.querySelectorAll('#msgs .row'));
+    for (const r of rows) {
+      let txt = '';
+      try { txt = nrm(typeof rowText === 'function' ? rowText(r) : (r.textContent || '')); } catch (e) { txt = nrm(r.textContent || ''); }
+      if (txt.indexOf(n) < 0) continue;
+      try { r.scrollIntoView({ block: 'center' }); } catch (e) {}
+      try {
+        const old = r.style.cssText;
+        r.style.transition = 'background .25s'; r.style.background = 'rgba(124,92,255,.18)'; r.style.borderRadius = '14px';
+        setTimeout(() => { try { r.style.cssText = old; } catch (e) {} }, 2200);
+      } catch (e) {}
+      return;
+    }
+  } catch (e) {}
 }
 function renderHome() {
   const box = $('#homeLast'), rec = $('#homeRecent'), empty = $('#homeEmpty');
@@ -551,6 +572,8 @@ async function send(opts) {
   if ((!t && !imageData && !fileText) || busy || sendLock) return;
   // الجهاز أوفلاين: بدل ما نستنى الطلب يفشل بعد ثواني، نقولها فورًا والنص بيفضل مكانه.
   if (navigator.onLine === false) { try { toastLite('مفيش نت — الرسالة ما اتبعتتش. النص لسه في خانة الكتابة.'); } catch (e) {} return; }
+  // الملف لسه بيترفع: لو بعت دلوقتي، الرسالة بتروح من غير الملف وهو فاكر إنه معاها.
+  if (uploading) { try { toastLite('الملف لسه بيترفع — استنى ثانية وأبعت.'); } catch (e) {} return; }
   if (!t) t = imageData ? 'إيه ده؟' : 'لخص الملف ده';
   sendLock = true; setTimeout(() => { sendLock = false; }, 400);   // a double tap sends once
   // The server keeps the first 8000 characters of a message; say so instead of cutting it silently.
@@ -828,12 +851,14 @@ $('#file').onchange = async e => {
     showChip(`<i data-ic="clock"></i> ${esc(f.name)} <span class="fz">بيترفع…</span> <button type="button" aria-label="إلغاء الرفع">✕</button>`);
     let cancelled = false;
     try { const cb2 = chipEl && chipEl.querySelector('button'); if (cb2) cb2.onclick = () => { cancelled = true; try { chipEl.hidden = true; chipEl.innerHTML = ''; } catch (e) {} try { e.target.value = ''; } catch (e) {} }; } catch (e) {}
+    uploading = true;
     let r; try {
       r = await Promise.race([
         post('/api/extract', { name: f.name, data: b64 }),
         new Promise(res => setTimeout(() => res({ error: 'الرفع خد وقت طويل — اتأكد من النت وجرب تاني.' }), 45000)),
       ]);
     } catch { r = { error: 'تعذر رفع الملف. اتأكد من النت وجرب تاني.' }; }
+    uploading = false;
     if (cancelled) return;
   if (r.__status === 413) { if (chipEl) chipEl.hidden = true; alert('الملف كبير على الرفع (' + arNum((f.size / 1048576).toFixed(1)) + ' ميجا). جرّب ملف أصغر أو قسّمه على أكتر من ملف.'); e.target.value = ''; return; }
   if (r.error) { if (chipEl) chipEl.hidden = true; alert(userFacing(r.error) || 'تعذر رفع الملف. اتأكد من النت وحاول تاني.'); e.target.value = ''; return; }

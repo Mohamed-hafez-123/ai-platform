@@ -297,7 +297,9 @@
       if (!list.dataset.owned) {
         list.dataset.owned = '1';
         const search = document.getElementById('drSearch');
-        if (search) search.addEventListener('input', () => { try { renderList(); } catch {} });
+        if (search) search.addEventListener('input', () => { try { renderList(); } catch {} try { if (!q()) window.__findJump = ''; } catch (e) {} });
+        // فتح محادثة من نتيجة بحث لازم ينزّل على الرسالة اللي فيها الكلمة، مش على آخر المحادثة.
+        list.addEventListener('click', () => { try { const v = q(); if (v) window.__findJump = v; } catch (e) {} }, true);
         const nav = document.querySelector('.dr-menu');
         if (nav && !document.getElementById('tempChatBtn')) {
           const b = el('button', 'dr-item', ''); b.id = 'tempChatBtn'; b.type = 'button';
