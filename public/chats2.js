@@ -319,6 +319,7 @@
     }
     function tempChat() {
       const a = A();
+      try { if (window.__drClearSearch) window.__drClearSearch(); } catch (e) {}
       const c = { id: Date.now(), title: 'محادثة مؤقتة', msgs: [], temp: true, at: Date.now() };
       a.setChats([c, ...a.chats()]); a.openChat(c);
       // No toast here: the banner inside the conversation already says it once.
@@ -334,6 +335,28 @@
         if (search) search.addEventListener('input', () => { try { renderList(); } catch {} try { if (!q()) window.__findJump = ''; } catch (e) {} });
         // فتح محادثة من نتيجة بحث لازم ينزّل على الرسالة اللي فيها الكلمة، مش على آخر المحادثة.
         list.addEventListener('click', () => { try { const v = q(); if (v) window.__findJump = v; } catch (e) {} }, true);
+        // على الموبايل مسح كلمة البحث كان محتاج تحدد النص وتمسحه حرف حرف. بقى فيه ✕ واحد.
+        window.__drClearSearch = () => { try { const sc = document.getElementById('drSearch'); if (sc) { sc.value = ''; sc.dispatchEvent(new Event('input')); } window.__findJump = ''; } catch (e) {} };
+        try {
+          const wrap = search && search.parentNode;
+          if (wrap && !document.getElementById('drClear')) {
+            const cb = document.createElement('button');
+            cb.id = 'drClear'; cb.type = 'button'; cb.setAttribute('aria-label', 'امسح البحث'); cb.title = 'امسح البحث';
+            cb.textContent = '✕';
+            cb.style.cssText = 'background:none;border:0;color:inherit;font:inherit;font-size:15px;padding:0 8px;cursor:pointer;opacity:.75;display:none';
+            cb.onclick = ev => { ev.preventDefault(); ev.stopPropagation(); window.__drClearSearch(); try { search.focus(); } catch (e) {} };
+            wrap.append(cb);
+            const sync = () => { cb.style.display = search.value ? 'block' : 'none'; };
+            search.addEventListener('input', sync); sync();
+            search._drSync = sync;
+          }
+        } catch (e) {}
+        // Esc: يقفل قائمة خيارات المحادثة الأول، وبعدها الدُرج نفسه.
+        document.addEventListener('keydown', ev => {
+          if (ev.key !== 'Escape') return;
+          try { const m = document.getElementById('chatMenu'); if (m) { m.remove(); ev.preventDefault(); return; } } catch (e) {}
+          try { const sd = document.getElementById('side'); if (sd && sd.classList.contains('open')) { a.side(false); ev.preventDefault(); } } catch (e) {}
+        });
         const nav = document.querySelector('.dr-menu');
         if (nav && !document.getElementById('tempChatBtn')) {
           const b = el('button', 'dr-item', ''); b.id = 'tempChatBtn'; b.type = 'button';

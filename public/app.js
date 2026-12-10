@@ -307,6 +307,8 @@ function md(src) {
 
 function newChat() {
   window.__picked = 1; forceBottom = true;
+  // بحث قديم في الدُرج كان بيخلي المحادثة الجديدة مخفية ورا الفلتر.
+  try { if (window.__drClearSearch) window.__drClearSearch(); } catch (e) {}
   // Reuse the empty chat if there is one, and drop the extra empty ones so the drawer does not grow
   // a new blank row on every reload.
   const firstEmpty = chats.findIndex(c => c && !(c.msgs || []).length);
