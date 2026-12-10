@@ -337,20 +337,7 @@
         list.addEventListener('click', () => { try { const v = q(); if (v) window.__findJump = v; } catch (e) {} }, true);
         // على الموبايل مسح كلمة البحث كان محتاج تحدد النص وتمسحه حرف حرف. بقى فيه ✕ واحد.
         window.__drClearSearch = () => { try { const sc = document.getElementById('drSearch'); if (sc) { sc.value = ''; sc.dispatchEvent(new Event('input')); } window.__findJump = ''; } catch (e) {} };
-        try {
-          const wrap = search && search.parentNode;
-          if (wrap && !document.getElementById('drClear')) {
-            const cb = document.createElement('button');
-            cb.id = 'drClear'; cb.type = 'button'; cb.setAttribute('aria-label', 'امسح البحث'); cb.title = 'امسح البحث';
-            cb.textContent = '✕';
-            cb.style.cssText = 'background:none;border:0;color:inherit;font:inherit;font-size:15px;padding:0 8px;cursor:pointer;opacity:.75;display:none';
-            cb.onclick = ev => { ev.preventDefault(); ev.stopPropagation(); window.__drClearSearch(); try { search.focus(); } catch (e) {} };
-            wrap.append(cb);
-            const sync = () => { cb.style.display = search.value ? 'block' : 'none'; };
-            search.addEventListener('input', sync); sync();
-            search._drSync = sync;
-          }
-        } catch (e) {}
+        // مفيش زرار مسح من عندنا: خانة البحث نوعها search والمتصفح بيعرض ✕ جوه الخانة أصلاً.
         // Esc: يقفل قائمة خيارات المحادثة الأول، وبعدها الدُرج نفسه.
         document.addEventListener('keydown', ev => {
           if (ev.key !== 'Escape') return;
