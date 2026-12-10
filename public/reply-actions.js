@@ -51,6 +51,14 @@
       if (mode === 'regen') {
         target = cur.msgs[index]; at = index;
         if (!target) return;
+        // «إعادة» على رسالة صورة فاشلة لازم تعيد طلب الصورة نفسه (نفس الوصف ونفس الصورة الأصلية
+        // لو كانت تعديل). قبل كده كانت بتروح كسؤال نصي، فالرد ييجي كلام بدل صورة.
+        if (target.imgFail && window.__retryImage) {
+          const qi = cur.msgs.indexOf(target);
+          if (qi >= 0) cur.msgs.splice(qi, 1);
+          a.render();
+          if (window.__retryImage(question)) return;
+        }
         target.content = ''; target.failed = false; target.sources = [];
       } else {
         target = { role: 'assistant', content: '', mode, at: Date.now() };

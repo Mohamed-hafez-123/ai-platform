@@ -500,7 +500,7 @@ async function send(opts) {
         good = await new Promise(ok => { const im = new Image(); const tm = setTimeout(() => { im.src = ''; ok(''); }, 45000); im.onload = () => { clearTimeout(tm); ok(u); }; im.onerror = () => { clearTimeout(tm); ok(''); }; im.src = u; });
         if (good) break;
       }
-      cur.msgs.push(good ? { role: 'assistant', img: good } : { role: 'assistant', content: (userFacing(r.error) || 'تعذر توليد الصورة دلوقتي.') + ' الوصف لسه في خانة الكتابة — دوس إرسال تاني.', failed: true });
+      cur.msgs.push(good ? { role: 'assistant', img: good } : { role: 'assistant', content: (userFacing(r.error) || 'تعذر توليد الصورة دلوقتي.') + ' الوصف لسه في خانة الكتابة — دوس إرسال تاني.', failed: true, imgFail: true });
       // لما التوليد يفشل، الوصف كان بيضيع والمستخدم لازم يكتبه من أوله. بنرجّعه لخانة الكتابة
       // زي ما هو (والصورة الأصلية بتفضل موجودة لو كانت تعديل)، فالمحاولة التانية ضغطة واحدة.
       if (!good) { try { const qb = $('#q'); if (qb && !qb.value.trim()) { qb.value = t; autosize(); } } catch (e) {} }
@@ -697,6 +697,19 @@ function toastLite(msg) {
   } catch (e) {}
 }
 window.toastLite = toastLite;
+// إعادة طلب صورة فشلت: نفس الوصف، ونفس الصورة الأصلية لو كانت تعديل. الشات العادي عنده
+// «↻ حاول تاني»، والصورة مكانتش عندها حاجة، فكان لازم المستخدم يكتب الوصف من أوله.
+window.__retryImage = function (prompt) {
+  try {
+    if (busy) return false;
+    const t = String(prompt || '').trim();
+    if (!t) return false;
+    imgOn = true;
+    const qb = $('#q'); if (qb) { qb.value = t; autosize(); }
+    send();
+    return true;
+  } catch (e) { return false; }
+};
 // مفيش أي إشارة كانت بتقول للمستخدم إن النت قاطع: بيكتب سؤال طويل، يبعته، وبعد ثواني يطلع له
 // «تعذر الاتصال بالخادم» وهو مش عارف إن السبب النت من الأول. شريط رفيع فوق بيقولها قبل ما يحاول.
 (function () {
