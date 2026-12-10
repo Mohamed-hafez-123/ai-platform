@@ -471,7 +471,9 @@
     let autoTimer = null;
     function autoFollow() {
       const a = app(); const cur = a && a.cur(); if (!cur || !cur.msgs || !cur.msgs.length) return;
-      const p = prefs(); if (p.suggest === false) return;
+      // وضع التركيز معناه «إجابة مباشرة بدون اقتراحات إضافية» (نص الوضع في _style.js). كان الطلب
+      // التلقائي للاقتراحات بيتبعت برضه، فالكروت كانت بتظهر تحت الرد في الوضعين.
+      const p = prefs(); if (p.suggest === false || p.mode === 'focus') return;
       const last = cur.msgs[cur.msgs.length - 1];
       if (!last || last.role !== 'assistant' || last.limit || last.pending || last.follow || last.fuTried || last.failed) return;
       if (document.body.classList.contains('limit-hit')) return;   // no model calls once the daily limit is gone
