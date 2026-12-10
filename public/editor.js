@@ -1789,15 +1789,18 @@ function stepInstrument(src, targetLine) {
         try { cmi.refresh(); } catch (e) {}
       } catch (e) {}
     }
+    // تمييز سطر الوقفة بكلاس على خلفية السطر بدل markText: الـmarkText كان بيرسم نص السطر
+    // مرتين فوق بعض (باين في سكرين شوت ١٠ ديسمبر) لما السطر عليه كمان كلاس هامش.
     function markStepLine(n) {
       try {
         const host = document.querySelector('.ed-root .CodeMirror');
         const cmi = host && host.CodeMirror;
         if (!cmi) return;
-        if (stepState.mark) { try { stepState.mark.clear(); } catch (e0) {} stepState.mark = null; }
+        if (stepState.markLine) { try { cmi.removeLineClass(stepState.markLine - 1, 'background', 'ed-stepmark'); } catch (e0) {} stepState.markLine = 0; }
         if (!n) return;
         const idx = Math.min(cmi.lineCount() - 1, Math.max(0, Number(n) - 1));
-        stepState.mark = cmi.markText({ line: idx, ch: 0 }, { line: idx, ch: (cmi.getLine(idx) || '').length }, { className: 'ed-stepmark' });
+        cmi.addLineClass(idx, 'background', 'ed-stepmark');
+        stepState.markLine = idx + 1;
         cmi.scrollIntoView({ line: idx, ch: 0 }, 120);
       } catch (e) {}
     }
