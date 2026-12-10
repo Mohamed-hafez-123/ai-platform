@@ -214,6 +214,7 @@
   @media (max-width:719px){ .ed-ai{flex-wrap:wrap;padding:8px 8px 10px} .ed-ai textarea{flex:1 1 100%;order:-1;min-height:40px} }
   .ed-con-out .dbg{color:#8E8B9C}
   .ed-stepmark{background:rgba(255,201,60,.22);box-shadow:inset 3px 0 0 #ffc93c}
+  .ed-bpdot{display:block;width:9px;height:9px;border-radius:50%;background:#E5484D;margin:3px auto 0}
   /* اللي المستخدم كتبه بنفسه (input) بلون أزرق، مش نفس لون مخرجات البرنامج */
   .ed-con-out .in{color:#7FB3F2}
   .ed-con-out>div{unicode-bidi:plaintext;text-align:start}
@@ -718,6 +719,7 @@
       '<button data-m="aiproj">مساعد المشروع (AI)</button>' +
       '<button data-m="runproj">تشغيل المشروع كله (من ملف البداية)</button>' +
       '<button data-m="step">تشغيل خطوة بخطوة (JavaScript فقط)</button>' +
+      '<button data-m="clearbp">مسح نقاط التوقف</button>' +
       '<button data-m="vision">افهم صورة → كود</button>' +
       '<button data-m="deps">خريطة التبعيات</button>' +
       '<button data-m="find">بحث واستبدال</button>' +
@@ -841,12 +843,17 @@
       host.innerHTML = '<div style="padding:16px;color:#ffb4b4;font-family:system-ui">مش قادر أحمّل المحرر دلوقتي (مكتبة التلوين مش وصلت). جرّب تحديث الصفحة.</div>';
     }
     // اختيار سطر الوقفة: كليك على رقم السطر في الهامش (خطوة بخطوة لـJavaScript بس)
+    // كليك على رقم السطر = نقطة توقف (بتتضاف وتتشال). أكتر من نقطة، والعدّ بيتصفّر لما تتغيّر.
     if (cm) cm.on('gutterClick', function (c, ln) {
       const lg = tabs[active] && tabs[active].lang;
-      if (lg !== 'js' && lg !== 'ts') { say('اختيار سطر الوقفة لـJavaScript بس — ' + (NAMES[lg] || lg) + ' مالوش نفس الوضع.', true); return; }
-      stepState.target = ln + 1;
-      markStepLine(ln + 1);
-      say('هوقف عند السطر ' + (ln + 1) + ' — افتح القائمة ودوس «تشغيل خطوة بخطوة (JavaScript فقط)».');
+      if (lg !== 'js' && lg !== 'ts') { say('نقاط التوقف لـJavaScript بس — ' + (NAMES[lg] || lg) + ' مالوش نفس الوضع.', true); return; }
+      const n = ln + 1;
+      if (bpSet.has(n)) bpSet.delete(n); else bpSet.add(n);
+      bpSeen = {};
+      renderBps();
+      say(bpSet.size
+        ? ('نقاط التوقف: ' + Array.from(bpSet).sort(function (a, b) { return a - b; }).join('، ') + ' — دوس «تشغيل خطوة بخطوة» وهيقف عند أول واحدة، وبعدها بيكمّل للتانية.')
+        : 'مفيش نقاط توقف — الكليك على رقم السطر بيضيف واحدة.');
     });
     let autoT = null, pushT = null, saving = false;
     function rowsOf() {
@@ -1759,6 +1766,20 @@ function stepInstrument(src, targetLine) {
       return { code: res.join('\n'), targets: targets };
     }
     let stepState = { code: '', count: 0, target: 0, mark: null };
+    // نقاط التوقف: السطر → عدد المرات اللي وقفنا فيها عنده (عشان «كمّل» يعدّي الوقفة اللي فاتت)
+    let bpSet = new Set(), bpSeen = {};
+    function renderBps() {
+      try {
+        const host = document.querySelector('.ed-root .CodeMirror');
+        const cmi = host && host.CodeMirror;
+        if (!cmi) return;
+        for (let i = 0; i < cmi.lineCount(); i++) {
+          let dot = null;
+          if (bpSet.has(i + 1)) { dot = document.createElement('span'); dot.className = 'ed-bpdot'; }
+          cmi.setGutterMarker(i, 'CodeMirror-gutters', dot);
+        }
+      } catch (e) {}
+    }
     function markStepLine(n) {
       try {
         const host = document.querySelector('.ed-root .CodeMirror');
@@ -1772,7 +1793,8 @@ function stepInstrument(src, targetLine) {
       } catch (e) {}
     }
     // تشغيل الكود المحقون جوّه iframe معزول، والتوقف عند السطر/العدّاد المطلوب
-    function runJsStep(code, out, target, count, done) {
+    function runJsStep(code, out, opts, done) {
+      const target = Number((opts && opts.stopLine) || 0), count = Number((opts && opts.stopCount) || 0), bps = (opts && opts.bps) || {};
       const frame = document.createElement('iframe');
       frame.setAttribute('sandbox', 'allow-scripts');
       frame.style.display = 'none';
@@ -1783,9 +1805,10 @@ function stepInstrument(src, targetLine) {
         'var send=function(k,a){try{parent.postMessage({ed:' + JSON.stringify(id) + ',k:k,t:Array.prototype.map.call(a,function(x){try{return (typeof x==="object"&&x!==null)?JSON.stringify(x):String(x)}catch(e){return String(x)}}).join(" ")}, "*")}catch(e){}};' +
         'console.log=function(){send("log",arguments)};console.error=function(){send("error",arguments)};console.warn=console.log;console.info=console.log;' +
         'window.onerror=function(m,src,l){send("error",[m+(l?(" (سطر "+l+")"):"")])};' +
-        'var __n=0,STOPL=' + Number(target || 0) + ',STOPC=' + Number(count || 0) + ';' +
-        'function __S(l,snap){__n++;if((STOPL&&l===STOPL)||(!STOPL&&STOPC&&__n===STOPC)){var v=null;if(snap){try{v=snap()}catch(e){}}try{parent.postMessage({ed:' + JSON.stringify(id) + ',k:"stop",line:l,vars:v,n:__n},"*")}catch(e){}throw {__step:1};}}' +
+        'var __n=0,__c={},STOPL=' + Number(target || 0) + ',STOPC=' + Number(count || 0) + ',BPS=' + JSON.stringify(bps) + ';' +
+        'function __S(l,snap){__n++;__c[l]=(__c[l]||0)+1;var bp=!!(BPS[l]!==undefined&&__c[l]>BPS[l]);if(bp||(STOPL&&l===STOPL)||(!STOPL&&STOPC&&__n===STOPC)){var v=null;if(snap){try{v=snap()}catch(e){}}try{parent.postMessage({ed:' + JSON.stringify(id) + ',k:"stop",line:l,vars:v,n:__n,c:__c[l],bp:bp},"*")}catch(e){}throw {__step:1};}}' +
         'try{' + safe + '}catch(e){if(!(e&&e.__step)){var __st=(e&&e.stack)||"";var __m=__st.match(/:(\\d+):(\\d+)/);send("error",[((e&&e.message)?e.message:String(e))+(__m?(" (سطر "+__m[1]+")"):"")])}}' +
+        'try{send("done",[__n])}catch(e){}' +
         '<\/script>';
       frame.srcdoc = html;
       function onMsg(ev) {
@@ -1794,6 +1817,12 @@ function stepInstrument(src, targetLine) {
           window.removeEventListener('message', onMsg);
           try { frame.remove(); } catch (e) {}
           if (done) done(ev.data);
+          return;
+        }
+        if (ev.data.k === 'done') {
+          window.removeEventListener('message', onMsg);
+          try { frame.remove(); } catch (e) {}
+          if (done) done({ done: true, n: Number(ev.data.t) || 0 });
           return;
         }
         const d = document.createElement('div');
@@ -1814,26 +1843,42 @@ function stepInstrument(src, targetLine) {
       }
       const se = jsSyntaxError(code);
       if (se) { say('✖ خطأ في الصياغة (SyntaxError): ' + se, true); return; }
+      // فيه نقاط توقف؟ يبقى «تشغيل خطوة بخطوة» معناه: اجرِ لحد أول نقطة، وبعدها كمّل للتالية.
+      const useBp = bpSet.size > 0;
       const fresh = stepState.code !== code;
-      const ins = stepInstrument(code, fresh ? stepState.target : 0);
+      const ins = stepInstrument(code, (!useBp && fresh) ? stepState.target : 0);
       if (!ins.targets.length) { say('مش قادر أحدد جمل في الكود ده — شغّلته تشغيل عادي.', true); runJs(code, out); return; }
       openConsole(); out.innerHTML = '';
       setView('terminal');
-      const stopLine = fresh ? stepState.target : 0;
-      const stopCount = fresh ? (stopLine ? 0 : 1) : stepState.count + 1;
+      const stopLine = (!useBp && fresh) ? stepState.target : 0;
+      const stopCount = useBp ? 0 : (fresh ? (stopLine ? 0 : 1) : stepState.count + 1);
+      const bps = {};
+      if (useBp) bpSet.forEach(function (l) { bps[l] = bpSeen[l] || 0; });
       stepState.code = code;
-      dbg('خطوة بخطوة: ' + ins.targets.length + ' جملة · ' + (stopLine ? ('هوقف عند السطر ' + stopLine) : ('الخطوة رقم ' + stopCount)) +
-        ' · كل خطوة بتعيد تشغيل البرنامج من الأول (أي fetch أو كتابة ملف هتتكرر)');
-      say(stopLine ? ('▶ بجري لحد السطر ' + stopLine + ' ...') : ('▶ الخطوة رقم ' + stopCount + ' ...'));
-      runJsStep(ins.code, out, stopLine, stopCount, function (d) {
+      const bpList = useBp ? Array.from(bpSet).sort(function (a, b) { return a - b; }).join('، ') : '';
+      dbg((useBp ? ('نقاط التوقف: ' + bpList) : ('خطوة بخطوة: ' + ins.targets.length + ' جملة · ' + (stopLine ? ('هوقف عند السطر ' + stopLine) : ('الخطوة رقم ' + stopCount)))) +
+        ' · كل وقفة بتعيد تشغيل البرنامج من الأول (أي fetch أو كتابة ملف هتتكرر)');
+      say(useBp ? ('▶ بجري لحد أول نقطة توقف (' + bpList + ') ...') : (stopLine ? ('▶ بجري لحد السطر ' + stopLine + ' ...') : ('▶ الخطوة رقم ' + stopCount + ' ...')));
+      runJsStep(ins.code, out, { stopLine: stopLine, stopCount: stopCount, bps: bps }, function (d) {
+        if (d && d.done) {
+          stepState.count = 0; stepState.code = '';
+          const doneRow = document.createElement('div');
+          doneRow.className = 'out';
+          doneRow.textContent = '✓ الكود خلص (' + (Number(d.n) || 0) + ' جملة اتنفذت) من غير ما يوصل لنقطة توقف تانية.';
+          out.appendChild(doneRow);
+          return;
+        }
       const line = Number(d.line) || 0, vars = (d.vars && typeof d.vars === 'object') ? d.vars : {};
-      const n = Number(d.n) || 0;
+      const n = Number(d.n) || 0, isBp = !!d.bp;
         stepState.count = n;
+        if (isBp) bpSeen[line] = Number(d.c) || 0;
         if (fresh && stopLine) stepState.target = 0;
         markStepLine(line);
         const row = document.createElement('div');
         row.className = 'out';
-        row.textContent = '⏸ وقفت عند السطر ' + line + ' — دوس «تشغيل خطوة بخطوة» تاني عشان السطر اللي بعده.';
+        row.textContent = isBp
+          ? ('⏸ وقفت عند نقطة توقف سطر ' + line + ' (المرة ' + (Number(d.c) || 1) + ') — دوس «تشغيل خطوة بخطوة» تاني وهيكمّل لحد النقطة اللي بعدها.')
+          : ('⏸ وقفت عند السطر ' + line + ' — دوس «تشغيل خطوة بخطوة» تاني عشان السطر اللي بعده.');
         out.appendChild(row);
         const keys = Object.keys(vars);
         if (keys.length) {
@@ -2300,6 +2345,7 @@ function stepInstrument(src, targetLine) {
         if (m === 'aiproj') { $('#edMenu').classList.remove('on'); aiProject(); return; }
         if (m === 'runproj') { $('#edMenu').classList.remove('on'); runProject(); return; }
         if (m === 'step') { runStep(); return; }
+        if (m === 'clearbp') { bpSet.clear(); bpSeen = {}; renderBps(); say('اتمسحت كل نقاط التوقف.'); return; }
         if (m === 'vision') { openVision(); return; }
         if (m === 'deps') { openDeps(); return; }
         if (m === 'save') {
