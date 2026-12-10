@@ -84,7 +84,13 @@
       d.onkeydown = e => { if (e.target !== d) return; if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); A().openChat(c); } };
       d.querySelector('.del').onclick = e => {
         e.stopPropagation();
-        if (!confirm('تحذف المحادثة «' + label.slice(0, 40) + '»؟ مش هينفع ترجعها.')) return;
+        // نفس مشكلة النوافذ: confirm() بيتجاهله بعض المتصفحات فالزرار يبقى ميت. خطوتين على الزرار.
+        const db = e.currentTarget;
+        if (db.dataset.armed !== '1') {
+          db.dataset.armed = '1'; db.textContent = 'متأكد؟'; db.title = 'دوس تاني عشان تتحذف نهائيًا';
+          setTimeout(() => { try { if (db.isConnected) { db.dataset.armed = ''; db.textContent = '🗑'; db.title = 'حذف'; } } catch (err) {} }, 5000);
+          return;
+        }
         if (window.markChatDeleted) window.markChatDeleted(c.id);
         const chats = A().chats().filter(x => x !== c); A().setChats(chats);
         if (A().cur() === c) { const n = chats[0]; if (n) A().openChat(n); else A().newChat(); } else { A().save(); A().render(); }
@@ -103,7 +109,9 @@
       const list = document.getElementById('list'); if (!list) return;
       const a = A(); if (!a) return;
       const cur = a.cur(), needle = q().toLowerCase();
-      const all = a.chats().filter(c => c && (c.msgs || []).length && matches(c, needle));
+      // الترتيب كان بترتيب الإنشاء: المحادثة اللي بتتكلم فيها دلوقتي تفضل مدفونة تحت محادثات
+      // قديمة. بقى بترتيب آخر استخدام، زي الشاشة الرئيسية.
+      const all = a.chats().filter(c => c && (c.msgs || []).length && matches(c, needle)).slice().sort((x, y) => a.chatAt(y) - a.chatAt(x));
       const pinned = all.filter(c => c.pin && !c.arch);
       const rest = all.filter(c => !c.pin && !c.arch);
       const arch = all.filter(c => c.arch);

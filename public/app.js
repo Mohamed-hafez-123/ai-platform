@@ -314,14 +314,18 @@ function newChat() {
   const emp = chats.find(c => c && !(c.msgs && c.msgs.length)); if (emp) { try { const qb0 = $('#q'); if (cur && cur !== emp && qb0) cur.draft = qb0.value; } catch (e) {} try { if (cur && cur !== emp) saveAtt(); } catch (e) {} chats = [emp, ...chats.filter(c => c !== emp)]; cur = emp; try { const qb = $('#q'); if (qb) { qb.value = emp.draft || ''; autosize(); } } catch (e) {} try { localStorage.lastChat = String(emp.id); } catch (e) {} try { loadAtt(emp); } catch (e) {} save(); render(); side(false); const L0 = $('#list'); if (L0) L0.classList.remove('open'); return; } cur = { id: Date.now(), title: 'محادثة جديدة', msgs: [] }; chats.unshift(cur); save(); render(); side(false); const L = $('#list'); if (L) L.classList.remove('open'); }
 function renderList() {
   const l = $('#list'); l.innerHTML = '';
-  chats.filter(c => c.msgs && c.msgs.length).forEach(c => {
+  // القايمة كانت بترتيب الإنشاء: المحادثة اللي لسه بتتكلم فيها تفضل في نص القايمة. بقت بترتيب
+  // آخر استخدام، زي الشاشة الرئيسية بالظبط.
+  chats.filter(c => c.msgs && c.msgs.length).slice().sort((a, b) => chatAt(b) - chatAt(a)).forEach(c => {
     const d = document.createElement('div'); d.className = 'item' + (c === cur ? ' on' : '');
     const t0 = String(c.title || '').trim();
     const dflt = !t0 || /^محادثة( جديدة|\s*\d+)?$/.test(t0);
     const first = (c.msgs || []).find(m => m.role === 'user' && m.content);
     const label = (!dflt && t0) || (first && String(first.content).replace(/\s+/g, ' ').trim().slice(0, 40)) || t0 || 'محادثة جديدة';
     d.innerHTML = `<span class="it-ico" aria-hidden="true"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.4 8.4 0 0 1-9 8.4 9 9 0 0 1-3.9-.9L3 21l1.9-4.6A8.4 8.4 0 0 1 12 3.1a8.4 8.4 0 0 1 9 8.4Z"/></svg></span><span class="t">${esc(label)}</span><span class="w">${esc(whenLabel(chatAt(c)))}</span><button class="del" title="حذف">🗑</button>`;
-    d.onclick = () => { window.__picked = 1; cur = c; save(); render(); side(false); const L = $('#list'); if (L) L.classList.remove('open'); };
+    // الفتح من القايمة كان بيعمل cur = c وبس: مسودة المحادثة الحالية كانت تفضل في خانة الكتابة
+    // وتتبعت للمحادثة الجديدة، ونفس الحكاية للمرفق، وآخر محادثة مابيتحدّثش. بقى بيمر على openChat.
+    d.onclick = () => { window.__picked = 1; try { openChat(c); } catch (e) { cur = c; save(); render(); } side(false); const L = $('#list'); if (L) L.classList.remove('open'); };
     // The delete button is invisible until hover, so on a phone it was an unmarked tap target that
     // removed a chat instantly with no way back. Ask first.
     d.querySelector('.del').onclick = e => {
@@ -1068,7 +1072,9 @@ renderHomeTabs('study');
     const b = r.querySelector('.bubble');
     if (!b) return '';
     const c = b.cloneNode(true);
-    c.querySelectorAll('.actions, .codeblock .copy, button').forEach(function (x) { x.remove(); });
+    // النص اللي بيدوّر عليه لازم يبقى كلام الرسالة نفسها، مش «المصادر» و«وقفت الرد» و«نسخ»:
+    // البحث عن كلمة كانت بيطلّع نتايج من العناوين اللي التطبيق نفسه بيكتبها.
+    c.querySelectorAll('.actions, .codeblock .copy, button, .hint, .limitcard, .src').forEach(function (x) { x.remove(); });
     return c.textContent || '';
   }
   let rows = [], hits = [], at = -1, bar = null, input = null, countEl = null;
