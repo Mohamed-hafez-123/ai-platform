@@ -252,7 +252,7 @@ function newChat() {
   // a new blank row on every reload.
   const firstEmpty = chats.findIndex(c => c && !(c.msgs || []).length);
   if (firstEmpty > -1) chats = chats.filter((c, k) => k === firstEmpty || !(c && !(c.msgs || []).length));
-  const emp = chats.find(c => c && !(c.msgs && c.msgs.length)); if (emp) { chats = [emp, ...chats.filter(c => c !== emp)]; cur = emp; save(); render(); side(false); const L0 = $('#list'); if (L0) L0.classList.remove('open'); return; } cur = { id: Date.now(), title: 'محادثة جديدة', msgs: [] }; chats.unshift(cur); save(); render(); side(false); const L = $('#list'); if (L) L.classList.remove('open'); }
+  const emp = chats.find(c => c && !(c.msgs && c.msgs.length)); if (emp) { try { const qb0 = $('#q'); if (cur && cur !== emp && qb0) cur.draft = qb0.value; } catch (e) {} chats = [emp, ...chats.filter(c => c !== emp)]; cur = emp; try { const qb = $('#q'); if (qb) { qb.value = emp.draft || ''; autosize(); } } catch (e) {} try { localStorage.lastChat = String(emp.id); } catch (e) {} save(); render(); side(false); const L0 = $('#list'); if (L0) L0.classList.remove('open'); return; } cur = { id: Date.now(), title: 'محادثة جديدة', msgs: [] }; chats.unshift(cur); save(); render(); side(false); const L = $('#list'); if (L) L.classList.remove('open'); }
 function renderList() {
   const l = $('#list'); l.innerHTML = '';
   chats.filter(c => c.msgs && c.msgs.length).forEach(c => {
@@ -314,7 +314,17 @@ const oneLine = c => {
   const t = String(m.content).replace(/```[\s\S]*?```/g, ' كود ').replace(/[#*_>`]/g, '').replace(/\s+/g, ' ').trim();
   return t.length > 90 ? t.slice(0, 90) + '…' : t;
 };
-function openChat(c) { if (!c) return; try { if (window.showView) window.showView('chat'); } catch (e) {} window.__picked = 1; cur = c; save(); render(); }
+function openChat(c) {
+  if (!c) return;
+  try { if (window.showView) window.showView('chat'); } catch (e) {}
+  // مسودة كل محادثة عندها: النص اللي كتبته في محادثة ماينفعش يروح لمحادثة تانية لو غيّرت قبل
+  // ما تبعت، ومايضيعش لو رجعت.
+  try { const qb0 = $('#q'); if (cur && cur !== c && qb0) cur.draft = qb0.value; } catch (e) {}
+  window.__picked = 1; cur = c;
+  try { const qb = $('#q'); if (qb) { qb.value = c.draft || ''; autosize(); } } catch (e) {}
+  try { localStorage.lastChat = String(c.id); } catch (e) {}
+  save(); render();
+}
 function renderHome() {
   const box = $('#homeLast'), rec = $('#homeRecent'), empty = $('#homeEmpty');
   if (!box || !rec) return;
@@ -480,7 +490,7 @@ async function send(opts) {
   const att = (opts && opts.att) || (imageData ? { id: uid(), name: fileName || 'image.jpg', data: imageData } : null);
   const doc = (opts && opts.doc) || (fileText ? { id: uid(), name: fileName || 'file', text: fileText } : null);
   const userMsg = { id: uid(), role: 'user', content: t, ts: Date.now(), att: att || null, doc: doc || null, state: 'sending' };
-  $('#q').value = ''; autosize();
+  $('#q').value = ''; autosize(); try { if (cur) cur.draft = ''; } catch (e) {}
   // 32 حرف كان بيقطع العنوان في نص الجملة، والبحث في العنوان كان بيضيع.
   if (!cur.msgs.length) cur.title = t.slice(0, 80);
   cur.at = Date.now();
@@ -554,7 +564,7 @@ async function send(opts) {
         const answered = () => cur.msgs.some(x => x && x.answers === userMsg.id);
         if (cur.req === reqId && !answered()) { const at = cur.msgs.indexOf(userMsg); cur.msgs.splice(at + 1, 0, { id: uid(), role: 'assistant', content: fixApology(r.reply || userFacing(r.error) || 'حصل خطأ، جرب تاني.', r.sources), sources: r.sources, checked: r.sourcesAll || [], searched: !!webOn, wantsSources: (typeof r.wantsSources === 'boolean' ? (r.wantsSources || !!webOn) : (!!webOn || wantsSourcesAsk(userMsg.content))), ts: Date.now(), answers: userMsg.id }); }
       } else {
-        const rd = res.body.getReader(), dec = new TextDecoder(); let buf = '', err = '';
+        const rd = res.body.getReader(), dec = new TextDecoder(); let buf = '', err = '', sawEnd = false;
         // A reply for an older request must never touch this conversation any more.
         const stale = () => cur.req !== reqId || cur.msgs.indexOf(userMsg) < 0;
         const paint = () => {
@@ -573,10 +583,13 @@ async function send(opts) {
             let o; try { o = JSON.parse(line); } catch { continue; }
             if (o.t === 'd') { if (stale()) continue; m.content += o.v; paint(); }
             else if (o.t === 'r') { if (stale()) continue; m.content = ''; paint(); }   // the server is retrying: start the bubble clean
-            else if (o.t === 'end') { m.sources = o.sources || []; m.checked = o.sourcesAll || []; if (typeof o.wantsSources === 'boolean') m.wantsSources = o.wantsSources || !!webOn; m.content = fixApology(m.content, m.sources); } else if (o.t === 'err') err = o.v;
+            else if (o.t === 'end') { sawEnd = true; m.sources = o.sources || []; m.checked = o.sourcesAll || []; if (typeof o.wantsSources === 'boolean') m.wantsSources = o.wantsSources || !!webOn; m.content = fixApology(m.content, m.sources); } else if (o.t === 'err') err = o.v;
           }
         }
         m.searched = !!webOn;
+        // لو الاتصال قفل قبل ما يوصل 'end'، النص اللي وصل ناقص — وكان بيتعرض كأنه رد كامل،
+        // فالمستخدم ميعرفش إن في باقي ضاع. بنقولها على الرد نفسه.
+        if (!sawEnd && !err && m.content && !stale()) { m.content += '\n\n⚠️ الرد اتقطع قبل آخره — ابعت السؤال تاني لو محتاج الباقي.'; m.failed = true; }
         if (stale()) { /* the conversation moved on; drop this reply */ }
         const already = cur.msgs.some(x => x && x.answers === userMsg.id);
         if (!m.content) { m.content = err || 'حصل خطأ، جرب تاني.'; m.failed = true; userMsg.state = 'failed'; if (!started && !already) { const at = cur.msgs.indexOf(userMsg); cur.msgs.splice(at + 1, 0, m); } }

@@ -231,7 +231,12 @@
   // Open on the home screen with an empty chat in view, but do not create a new stored chat on every
   // load: the drawer filled up with empty "محادثة جديدة" rows after each reload. The empty chat is
   // created only when the user actually sends something.
-  if (chats[0]) { cur = chats[0]; render(); }
+  // كان بيفتح أول محادثة في القايمة مهما كانت اللي كان فيها. بقى يفتح آخر واحدة فتحها.
+  if (chats[0]) {
+    let last = null;
+    try { const id = localStorage.lastChat; if (id) last = chats.filter(c => c && String(c.id) === String(id))[0] || null; } catch (e) {}
+    cur = last || chats[0]; render();
+  }
   // memory moved into the settings modal: close settings first so only one sheet is open
   act('#memBtn', () => { const s = $('#setModal'); if (s) s.hidden = true; });
 })();
