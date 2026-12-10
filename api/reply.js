@@ -143,10 +143,31 @@ export default async function handler(req, res) {
   let shown = '';
   const push = v => { if (!v) return; shown += v; w({ t: 'd', v }); };
   const emit = v => { if (sentHead) return push(v); head += v; if (head.length >= 60) { sentHead = true; push(cleanAnswer(head)); } };
-  let full = await askStream(msgs, false, trace, emit, ac.signal, { route: 'general' });
-  if (!full) {
-    const alt = await ask(msgs, false, trace);
-    if (alt) { full = alt; push(sentHead ? alt : cleanAnswer(alt)); sentHead = true; }
+  // «كمّل» على اللايف ١٠ ديسمبر رجّع نفس النقط اللي كانت في الإجابة (القلب، المزاج) بدل ما يكمّل.
+  // البرومبت لوحده مش كفاية، فبنقيس: نسبة الكلمات المهمة المشتركة بين الرد الجديد والإجابة القديمة.
+  // القياس على نصوص حقيقية من اللايف: رد «كمّل» المكرر طلع ٤١٪ كلمات مشتركة مع الإجابة القديمة،
+  // والتكملة الحقيقية ٩٪ — فالعتبة ٢٥٪. لو التكرار فوقها، بنطلب مرة تانية بتعليمات أشد وبنستخدم الأقل. التكملة مش بتستريم
+  // عشان نقدر نستبدل الرد قبل ما المستخدم يشوفه.
+  const contWords = t => new Set(String(t || '').toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, ' ').split(/\s+/).filter(w => w.length > 3));
+  const contOverlap = (a, b) => { const A = contWords(a), B = contWords(b); if (!A.size || !B.size) return 0; let n = 0; A.forEach(w => { if (B.has(w)) n++; }); return n / A.size; };
+  let full = '';
+  if (mode === 'continue') {
+    const strict = user + '\n\nمهم: الكلام اللي فوق اتقال خلاص. ممنوع تكرار أي فكرة أو مثال أو كلمة مفتاحية منه. اكتب معلومات جديدة بس. لو مفيش جديد فعلاً، اكتب سطر واحد: «الإجابة كده خلصت — تحب أضيف حاجة معينة؟»';
+    const first = await ask(msgs, false, trace) || '';
+    let best = first, score = contOverlap(first, answer);
+    if (first && score > 0.25) {
+      const retry = await ask([{ role: 'system', content: parts.join('\n\n') }, { role: 'user', content: strict }], false, trace) || '';
+      if (retry && contOverlap(retry, answer) < score) { best = retry; score = contOverlap(retry, answer); }
+    }
+    full = best;
+    if (full) { sentHead = true; push(cleanAnswer(full)); }
+    if (b.debug) w({ t: 'repeat', v: Math.round(score * 100) });
+  } else {
+    full = await askStream(msgs, false, trace, emit, ac.signal, { route: 'general' });
+    if (!full) {
+      const alt = await ask(msgs, false, trace);
+      if (alt) { full = alt; push(sentHead ? alt : cleanAnswer(alt)); sentHead = true; }
+    }
   }
   // البادئة المحتجزة (أقل من ٦٠ حرف) ما تندفعش غير لما نعرف إن الرد كمّل: قبل كده لو الستريم
   // اتقطع بعد كلمتين، المستخدم كان بيشوف «The user» في خانة النتيجة كأنها ترجمة كاملة.
