@@ -577,7 +577,7 @@ export default async function handler(req, res) {
     const caps = [];
     if (style === 'short') caps.push('أقصى ٤٠ كلمة');
     if (focus) caps.push('أقصى ٥٠ كلمة، بدون اقتراحات ولا أسئلة متابعة');
-    if (mode === 'learn') caps.push('خطوات مرقّمة 1. 2. 3. وآخر سطر يبدأ بـ«تلميح:»');
+    if (mode === 'learn') caps.push('خطوات مرقّمة 1. 2. 3. (٦ كحد أقصى) وبعدها سطر أخير إلزامي بالحرف «تلميح: » + جملة واحدة. ممنوع تكتب «نصيحة» أو «ملاحظة» أو تنهي الرد قبل السطر ده — الرد من غيره يعتبر ناقص.');
     if (caps.length) {
       const last = msgs[msgs.length - 1];
       if (last && last.role === 'user' && typeof last.content === 'string') last.content += '\n\n[قيد إجباري على شكل الرد: ' + caps.join(' · ') + ']';
