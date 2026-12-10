@@ -61,7 +61,7 @@
     if (p === 'input' || p === 'planning') {
       h += '<div class="ag-hero"><div class="hero">🤖</div><h1>وكيل الذكاء الاصطناعي</h1><p>اكتب هدفًا أو مهمة كبيرة، والوكيل يخطط وينفذ خطوة بخطوة بعد موافقتك.</p></div>';
       h += `<div class="ag-card"><h3>الهدف</h3><textarea id="agGoal" placeholder="مثال: ابحث عن الطاقة الشمسية واكتب تقريرًا قصيرًا عن مميزاتها وعيوبها" ${p === 'planning' ? 'disabled' : ''}>${E(S.goal)}</textarea>
-      <div class="ag-row"><label class="ag-btn">📎 إرفاق ملف (PDF / Word / TXT)<input type="file" id="agFile" accept=".pdf,.docx,.txt" hidden></label>${S.fileName ? `<span class="filechip">📄 ${E(S.fileName)} <button type="button" data-a="rmfile">✕</button></span>` : ''}</div>
+      <div class="ag-row"><button type="button" class="ag-btn" data-a="pickfile">📎 إرفاق ملف (PDF / Word / TXT)</button><input type="file" id="agFile" accept=".pdf,.docx,.txt" hidden data-fancy="1">${S.fileName ? `<span class="filechip">📄 ${E(S.fileName)} <button type="button" data-a="rmfile">✕</button></span>` : ''}</div>
       ${S.error ? `<div class="ag-warn">${E(S.error)}</div>` : ''}
       <div class="ag-row">${['ابحث عن أحدث اكتشافات المريخ ولخصها في 5 نقاط', 'قارن الطاقة الشمسية وطاقة الرياح: التكلفة والأثر', 'اشرح النسبية بمثال بسيط مع مصدر'].map(x => `<button class="ag-btn" type="button" data-a="ex" data-v="${E(x)}">${E(x)}</button>`).join('')}</div>
       <div class="ag-row"><button class="ag-btn pri" data-a="plan" ${p === 'planning' ? 'disabled' : ''}>${p === 'planning' ? 'جارٍ إعداد الخطة...' : 'إنشاء الخطة'}</button></div>
@@ -80,9 +80,9 @@
       const done = p === 'done';
       h += `<div class="ag-card"><h3>${done ? 'اكتملت المهمة' : p === 'stopped' ? 'المهمة متوقفة' : 'جارٍ التنفيذ'}${p === 'running' ? ` · الخطوة ${Math.min(S.steps.filter(s => s.status === 'completed').length + 1, S.steps.length)} من ${S.steps.length}` : ''}</h3><div class="ag-note" style="margin:0 0 6px">الهدف: ${E(S.goal)}</div>${!running && (p === 'done' || p === 'stopped') ? `<div class="ag-note" style="margin:0 0 8px">${p === 'done' ? 'تم في' : 'توقفت بعد'} ${Math.max(1, Math.round(S.usedMs / 1000))} ثانية · ${S.llm} طلب للنموذج · ${S.doneCount || 0} من ${S.realCount || 0} خطوة اتكملت${p === 'stopped' && S.steps.some(s => s.status === 'failed') ? ' · خطوة فشلت، تقدر تعيدها أو تتخطاها' : ''}</div>` : ''}${stepsHTML(true)}
       ${S.error ? `<div class="ag-warn">${E(S.error)}</div>` : ''}
-      ${!running && S.steps.some(s => s.status === 'failed') ? `<div class="ag-warn"><b>خطوات لم تكتمل:</b><br>${S.steps.map((s, i) => s.status === 'failed' ? `• الخطوة ${i + 1}: ${E(s.title)} — ${E(s.error || 'فشلت')}` : '').filter(Boolean).join('<br>')}<br>${done ? 'التقرير اتعمل من اللي اتوفر، والخطوات دي مذكورة فيه كغير مكتملة.' : 'المهمة توقفت قبل التقرير.'}</div>` : ''}
+      ${!running && S.steps.some(s => s.status === 'failed') ? `<div class="ag-warn"><b>خطوات لم تكتمل:</b><br>${S.steps.map((s, i) => s.status === 'failed' ? `• الخطوة ${i + 1}: ${E(s.title)} — ${E(s.error || 'فشلت')}` : '').filter(Boolean).join('<br>')}<br>${S.report ? 'التقرير اتعمل من اللي اتوفر، والخطوات دي مذكورة فيه كغير مكتملة.' : 'المهمة توقفت قبل ما التقرير يتكتب.'}</div>` : ''}
       <div class="ag-row">${running ? '<button class="ag-btn dng" data-a="stop">⏹ إيقاف</button>' : ''}${p === 'stopped' && !running && !S.steps.some(s => s.status === 'failed') ? '<button class="ag-btn pri" data-a="resume">متابعة</button>' : ''}${!running ? '<button class="ag-btn" data-a="new">مهمة جديدة</button>' : ''}</div></div>`;
-      if (done && S.report) {
+      if (S.report) {
         h += `<div class="ag-card"><h3>النتيجة النهائية</h3><div class="md">${md(S.report)}</div>${S.sources.length ? '<div class="sources">' + S.sources.map((s, i) => `<a class="src" target="_blank" rel="noopener" href="${AT(s.url)}">[${i + 1}] ${E(s.title)}</a>`).join('') + '</div>' : '<div class="ag-note">لم تُستخدم مصادر إنترنت في هذه المهمة.</div>'}
         <div class="ag-row"><button class="ag-btn" data-a="copy">نسخ</button><button class="ag-btn" data-a="dlmd">تحميل .md</button><button class="ag-btn" data-a="dlhtml">تحميل .html</button></div></div>`;
       }
@@ -144,6 +144,8 @@
     S.usedMs = base + Date.now() - t0;
     running = false; ctl = null;
     const last = S.steps[S.steps.length - 1];
+    // خطة رجعت من غير خطوات كانت بتوقع TypeError وتسييب الشاشة على «جارٍ التنفيذ» للأبد.
+    if (!last) { S.phase = 'stopped'; S.error = 'الخطة رجعت من غير خطوات. جرب تكتب الهدف تاني.'; record(); render(); return; }
     // «تم بنجاح» كانت بتطلع حتى لو ولا خطوة حقيقية اتنفذت (خطوة التقرير بس اللي بتخلص).
     // المهمة متبقاش «مكتملة» غير لما خطوة واحدة على الأقل غير التقرير تكون اتكملت.
     const _real = S.steps.filter(s => s.tool !== 'report');
@@ -159,7 +161,7 @@
     const rec = { id: S.id, goal: S.goal, status: S.phase === 'done' ? 'done' : 'partial', steps: S.steps, report: S.report, sources: S.sources, at: Date.now(), ms: S.usedMs, llm: S.llm };
     hist = hist.filter(h => h.id !== S.id); hist.unshift(rec); saveHist();
   }
-  const dl = (name, type, text) => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type })); a.download = name; a.click(); };
+  const dl = (name, type, text) => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type })); a.download = name; a.click(); setTimeout(() => { try { URL.revokeObjectURL(a.href); } catch (e) {} }, 5000); };
   const htmlDoc = () => `<!doctype html><html lang="ar" dir="rtl"><meta charset="utf-8"><title>${E(S.goal.slice(0, 60))}</title><body style="font-family:Tahoma,sans-serif;max-width:800px;margin:30px auto;line-height:1.8;padding:0 16px">${md(S.report)}${S.sources.length ? '<hr><h3>المصادر</h3><ol>' + S.sources.map(s => `<li><a href="${AT(s.url)}">${E(s.title)}</a></li>`).join('') + '</ol>' : ''}</body></html>`;
 
   root().addEventListener('click', async e => {
@@ -177,10 +179,35 @@
     if (a === 'cancel' || a === 'new') { S = fresh(); return render(); }
     if (a === 'rmfile') { S.fileName = ''; S.fileText = ''; return render(); }
     if (a === 'clearhist') { if (!confirm('مسح سجل المهام من هذا الجهاز؟')) return; hist = []; try { localStorage.removeItem('agentTasks'); } catch {} return render(); }
-    if (a === 'copy') { navigator.clipboard.writeText(S.report); b.textContent = 'تم'; return; }
+    if (a === 'copy') {
+      // الزرار كان بيكتب «تم» على طول من غير ما يستنى نتيجة النسخ: على webview أو صفحة مش https
+      // كان بيقول «تم» وهو ناسخ صفر حاجة.
+      const t = S.report || '';
+      let ok = false;
+      try { if (navigator.clipboard && navigator.clipboard.writeText) { await navigator.clipboard.writeText(t); ok = true; } } catch (e) { ok = false; }
+      if (!ok) {
+        try {
+          const ta = document.createElement('textarea'); ta.value = t; ta.setAttribute('readonly', '');
+          ta.style.cssText = 'position:fixed;top:0;left:0;width:1px;height:1px;opacity:0';
+          document.body.appendChild(ta); ta.select(); ta.setSelectionRange(0, t.length);
+          ok = document.execCommand('copy'); ta.remove();
+        } catch (e) { ok = false; }
+      }
+      if (ok) { b.textContent = 'تم ✓'; return; }
+      const card = document.querySelector('.ag-card .md');
+      if (card) { const rg = document.createRange(); rg.selectNodeContents(card); const sel = getSelection(); sel.removeAllRanges(); sel.addRange(rg); b.textContent = 'اتحدد — انسخه'; }
+      else b.textContent = 'مقدرتش أنسخ';
+      return;
+    }
+    if (a === 'pickfile') { const f = document.getElementById('agFile'); if (f) f.click(); return; }
     if (a === 'dlmd') return dl('report.md', 'text/markdown;charset=utf-8', S.report + (S.sources.length ? '\n\n## المصادر\n' + S.sources.map((s, n) => `${n + 1}. [${s.title}](${s.url})`).join('\n') : ''));
     if (a === 'dlhtml') return dl('report.html', 'text/html;charset=utf-8', htmlDoc());
-    if (a === 'open') { const h = hist[i]; S = { ...fresh(), id: h.id, goal: h.goal, steps: h.steps, report: h.report, sources: h.sources, phase: h.status === 'done' ? 'done' : 'stopped' }; return render(); }
+    if (a === 'open') {
+      // إعادة فتح مهمة من السجل كانت بتصفّر العدادات: «تم في 1 ثانية · 0 طلب للنموذج · 0 من 0 خطوة».
+      const h = hist[i]; const hs = Array.isArray(h.steps) ? h.steps : [];
+      S = { ...fresh(), id: h.id, goal: h.goal, steps: hs, report: h.report, sources: h.sources || [], usedMs: h.ms || 0, llm: h.llm || 0, doneCount: hs.filter(s => s.status === 'completed').length, realCount: hs.length, phase: h.status === 'done' ? 'done' : 'stopped' };
+      return render();
+    }
   });
   root().addEventListener('input', e => { if (e.target.id === 'agGoal') S.goal = e.target.value; });
   root().addEventListener('change', async e => {
