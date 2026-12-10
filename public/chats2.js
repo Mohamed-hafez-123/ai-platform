@@ -87,8 +87,9 @@
         // نفس مشكلة النوافذ: confirm() بيتجاهله بعض المتصفحات فالزرار يبقى ميت. خطوتين على الزرار.
         const db = e.currentTarget;
         if (db.dataset.armed !== '1') {
+          db.dataset.orig = db.innerHTML;
           db.dataset.armed = '1'; db.textContent = 'متأكد؟'; db.title = 'دوس تاني عشان تتحذف نهائيًا';
-          setTimeout(() => { try { if (db.isConnected) { db.dataset.armed = ''; db.textContent = '🗑'; db.title = 'حذف'; } } catch (err) {} }, 5000);
+          setTimeout(() => { try { if (db.isConnected) { db.dataset.armed = ''; db.innerHTML = db.dataset.orig || ''; db.title = 'حذف'; } } catch (err) {} }, 5000);
           return;
         }
         if (window.markChatDeleted) window.markChatDeleted(c.id);
