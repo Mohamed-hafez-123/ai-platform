@@ -215,7 +215,8 @@
   .ed-con-out .dbg{color:#8E8B9C}
   .ed-stepmark{background:rgba(255,201,60,.22);box-shadow:inset 3px 0 0 #ffc93c}
   /* نقطة التوقف: رقم السطر نفسه بيبقى أحمر — أوضح من نقطة صغيرة في هامش ضيق */
-  .ed-bpline .CodeMirror-linenumber{color:#fff!important;background:#E5484D;border-radius:3px;padding:0 3px}
+  .ed-bpline .CodeMirror-linenumber{color:#FF6B6B!important;font-weight:700}
+  .ed-bpline{box-shadow:inset 3px 0 0 #E5484D}
   /* اللي المستخدم كتبه بنفسه (input) بلون أزرق، مش نفس لون مخرجات البرنامج */
   .ed-con-out .in{color:#7FB3F2}
   .ed-con-out>div{unicode-bidi:plaintext;text-align:start}
