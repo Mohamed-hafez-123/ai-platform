@@ -391,6 +391,7 @@
       if (it.auth) { const m = document.getElementById('authModal'); if (m) m.hidden = false; return; }
       if (it.psec) { if (window.showView) window.showView('proj'); if (window.projShowSection) window.projShowSection(it.psec); return; }
       if (it.sec) { if (window.openProjSection) return window.openProjSection(it.sec); return; }
+      if (it.tool && window.openToolSafe) return window.openToolSafe(it.tool);
       if (it.tool && window.openTool) return window.openTool(it.tool);
       const row = it.row ? document.getElementById(it.row) : null;
       if (row) row.click();

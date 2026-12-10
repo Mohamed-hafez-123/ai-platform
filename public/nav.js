@@ -85,7 +85,40 @@
   // «تحليل ملف» كان بيدوس على input ملف مخفي: لو المتصفح منع الدوسة البرمجية، أو المستخدم مش عارف
   // إن اللي فتح ده ويندو اختيار ملف، الشاشة مش بتتغيّر خالص. دلوقتي بيفتح لوحة «ملخص الملفات» نفسها
   // اللي فيها مربع لصق + رفع ملف، فالطريق شغال حتى لو الرفع نفسه مش متاح.
-  act('#drFile', () => { close(); if (window.openTool) { try { window.openTool('filesummary'); return; } catch (e) {} } const f = $('#file'); if (f) f.click(); });
+  // حزمة الأدوات ١٧ ملف وبتتحمّل أول ما حد يفتح أداة. لو الشبكة وقعت في نصهم، openTool بيرجع
+  // false في صمت: الدُرج بيقفل والصفحة بتفضل زي ما هي، فالزرار يبان ميت من غير أي كلمة. كل زرار
+  // بيفتح أداة بقى بيمر من هنا: محاولة، ومحاولة تانية بعد تفريغ الكاش، وبعدها كلمة للمستخدم
+  // وبديل حقيقي بدل السكوت.
+  function openToolSafe(id, fallback) {
+    const attempt = () => {
+      if (!window.openTool) return Promise.resolve(false);
+      try {
+        const r = window.openTool(id);
+        if (r && typeof r.then === 'function') return r.then(v => v !== false).catch(() => false);
+        return Promise.resolve(r !== false);
+      } catch (e) { return Promise.resolve(false); }
+    };
+    attempt().then(ok => {
+      if (ok) return true;
+      try { window.__toolsScript = null; window.__toolsLoaded = false; } catch (e) {}
+      return attempt();
+    }).then(ok => {
+      if (ok) return;
+      if (typeof fallback === 'function') { try { fallback(); return; } catch (e) {} }
+      try { if (window.toastLite) window.toastLite('الأداة مش راضية تفتح دلوقتي — جرّب تاني بعد لحظة.'); } catch (e) {}
+    }).catch(() => {});
+  }
+  window.openToolSafe = openToolSafe;
+  act('#drFile', () => {
+    close();
+    openToolSafe('filesummary', () => {
+      // البديل لما لوحة تحليل الملف ما تفتحش: المحادثة نفسها، والملف يتفتح من هناك ويترفع ويتحلل.
+      try { if (window.showView) showView('chat'); } catch (e) {}
+      try { if (window.toastLite) window.toastLite('لوحة تحليل الملف مش متاحة دلوقتي (ملفات الأدوات ما وصلتش). ارفع الملف هنا في المحادثة وهحللهولك.'); } catch (e) {}
+      const q = $('#q'); if (q) { try { q.focus(); } catch (e) {} }
+      const f = $('#file'); if (f) { try { f.click(); } catch (e) {} }
+    });
+  });
   act('#drCode', () => { close(); try { if (window.showView) window.showView('chat'); } catch (e) {} const q = $('#q'); if (q) { q.value = 'اكتب لي كود بايثون يطبع الأرقام من 1 إلى 10 ثم شغّله'; q.focus(); } });
   act('#drVoice', () => { close(); $('#mic').click(); });
   const open = id => { close(); $(id).hidden = false; };
@@ -194,7 +227,7 @@
   wire('drAct', () => { shut(); window.openBoard && window.openBoard('activity'); });
   // الأدوات اللي خلصت بتفتح شغلها الحقيقي. قبل كده صفوفها كانت لسه مربوطة برسالة «لسه بتتبني»،
   // فاللي يدوس من القايمة كان يفتكرها مش موجودة وهي موجودة.
-  const openToolRow = (id) => () => { shut(); if (window.openTool) window.openTool(id); };
+  const openToolRow = (id) => () => { shut(); openToolSafe(id); };
   wire('drContent', openToolRow('content'));
   wire('drQr', openToolRow('qr'));
   wire('drSummary', openToolRow('sum'));
