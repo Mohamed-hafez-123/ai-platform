@@ -358,6 +358,9 @@ function render() {
       if (!lastUser) { render(); return; }
       cur.msgs = cur.msgs.filter(x => x !== m);
       const i = cur.msgs.lastIndexOf(lastUser); if (i >= 0) cur.msgs.splice(i, 1);
+      // «حاول تاني» على صورة فاشلة: لو الرسالة كان معاها صورة (تعديل)، لازم الصورة دي ترجع
+      // قبل الإرسال، وإلا المحاولة تبقى توليد جديد من الصفر بدل تعديل.
+      try { if (lastUser.att && lastUser.att.data) { imageData = lastUser.att.data; fileName = lastUser.att.name || 'image.jpg'; } } catch (e) {}
       $('#q').value = lastUser.content; autosize(); save(); render();
       // Retry reuses the attachment that message already had: no re-picking the file.
       send(lastUser.att || lastUser.doc ? { att: lastUser.att, doc: lastUser.doc } : undefined);
@@ -497,7 +500,7 @@ async function send(opts) {
         good = await new Promise(ok => { const im = new Image(); const tm = setTimeout(() => { im.src = ''; ok(''); }, 45000); im.onload = () => { clearTimeout(tm); ok(u); }; im.onerror = () => { clearTimeout(tm); ok(''); }; im.src = u; });
         if (good) break;
       }
-      cur.msgs.push(good ? { role: 'assistant', img: good } : { role: 'assistant', content: userFacing(r.error) || 'تعذر توليد الصورة دلوقتي. جرب تاني بعد شوية.' });
+      cur.msgs.push(good ? { role: 'assistant', img: good } : { role: 'assistant', content: userFacing(r.error) || 'تعذر توليد الصورة دلوقتي. جرب تاني بعد شوية.', failed: true });
       // An edit result becomes the picture the next instruction works on, so "وبعدين خليها ليل"
       // edits the picture you just got instead of starting again from the original.
       if (editImg && good) { imageData = good; fileName = 'نسخة معدّلة'; const c2 = $('#filechip'); if (c2) { c2.hidden = false; c2.innerHTML = 'نسخة معدّلة <button type="button">✕</button>'; c2.querySelector('button').onclick = () => { imageData = ''; c2.hidden = true; }; } }
@@ -691,6 +694,27 @@ function toastLite(msg) {
   } catch (e) {}
 }
 window.toastLite = toastLite;
+// مفيش أي إشارة كانت بتقول للمستخدم إن النت قاطع: بيكتب سؤال طويل، يبعته، وبعد ثواني يطلع له
+// «تعذر الاتصال بالخادم» وهو مش عارف إن السبب النت من الأول. شريط رفيع فوق بيقولها قبل ما يحاول.
+(function () {
+  function paint(on) {
+    try {
+      var b = document.getElementById('netbar');
+      if (!on) { if (b) b.remove(); return; }
+      if (b) return;
+      b = document.createElement('div');
+      b.id = 'netbar';
+      b.setAttribute('role', 'status');
+      b.textContent = 'مفيش نت — الرسائل مش هتوصل لحد ما الاتصال يرجع.';
+      b.style.cssText = 'position:fixed;top:0;left:0;right:0;z-index:2147483001;background:#7f1d1d;color:#fff;font:13px/1.5 system-ui,sans-serif;text-align:center;padding:7px 10px;direction:rtl';
+      document.body.appendChild(b);
+    } catch (e) {}
+  }
+  function check() { paint(navigator.onLine === false); }
+  window.addEventListener('online', check);
+  window.addEventListener('offline', check);
+  if (document.readyState === 'complete') check(); else window.addEventListener('load', check);
+})();
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 const micBtn = $('#micBtn'); if (micBtn && SR) { micBtn.hidden = false; micBtn.onclick = () => $('#mic').click(); }   // visible only where dictation really exists
 $('#mic').onclick = () => {
