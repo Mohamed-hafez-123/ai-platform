@@ -342,7 +342,7 @@ function renderList() {
 function bubbleHTML(m) {
   if (m.limit) return '<div class="limitcard"><b>⛔ ' + esc(m.title || 'خلص حدك النهاردة') + '</b><span>' + esc(m.content || '') + '</span></div>';
   if (m.task) { try { if (window.taskHTML) return window.taskHTML(m); } catch (e) {} return `<div class="md">${md(m.content)}</div>`; }
-  if (m.img) return `<img src="${m.img}" alt="صورة مولّدة" onerror="this.outerHTML='<div class=&quot;md&quot;>تعذر تحميل الصورة. جرب تولدها تاني.</div>'">` + `<a class="imgsave" download="صورة-من-منصتي.png" href="${m.img}" style="display:inline-block;margin-top:6px;font-size:12px;opacity:.85;text-decoration:none;border:1px solid currentColor;border-radius:9px;padding:3px 9px">⬇ حفظ الصورة</a>`;
+  if (m.img) return `<img src="${m.img}" alt="صورة مولّدة" onerror="this.outerHTML='<div class=&quot;md&quot;>تعذر تحميل الصورة. جرب تولدها تاني.</div>'">`;
   if (m.role === 'user') {
     // The photo the user attached was stored on the message but never drawn, so their bubble looked
     // text-only even though the upload worked and the model read it.

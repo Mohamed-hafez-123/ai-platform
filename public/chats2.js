@@ -65,6 +65,42 @@
       }
       return null;
     }
+    // الحذف كان نهائي على طول. بقى فيه ٧ ثواني «تراجع» — وبيتشال كمان من قايمة المحذوفات
+    // عشان المزامنة متمسحهوش تاني بعد ما المستخدم يرجّعه.
+    let undoEl = null, undoTimer = null;
+    function delChat(c) {
+      const a = A();
+      const list = a.chats().slice();
+      const idx = list.indexOf(c);
+      if (window.markChatDeleted) window.markChatDeleted(c.id);
+      a.setChats(list.filter(x => x !== c));
+      if (a.cur() === c) { const n = a.chats()[0]; if (n) a.openChat(n); else a.newChat(); } else { a.save(); a.render(); }
+      try { if (undoEl) undoEl.remove(); } catch (e) {}
+      try { clearTimeout(undoTimer); } catch (e) {}
+      try {
+        const el2 = document.createElement('div');
+        el2.id = 'undoDel'; el2.setAttribute('role', 'status');
+        el2.style.cssText = 'position:fixed;left:12px;right:12px;bottom:calc(86px + env(safe-area-inset-bottom));z-index:2147483000;background:#221a3a;color:#EDE9FE;border:1px solid rgba(167,139,250,.45);border-radius:12px;padding:10px 12px;font:14px/1.6 system-ui,sans-serif;direction:rtl;display:flex;align-items:center;gap:10px;justify-content:space-between;box-shadow:0 10px 28px rgba(0,0,0,.45)';
+        const sp = document.createElement('span');
+        sp.textContent = 'اتحذفت «' + String(c.title || 'محادثة').slice(0, 28) + '»';
+        sp.style.cssText = 'overflow:hidden;text-overflow:ellipsis;white-space:nowrap';
+        const ub = document.createElement('button');
+        ub.type = 'button'; ub.textContent = 'تراجع';
+        ub.style.cssText = 'background:#7c5cff;color:#fff;border:0;border-radius:9px;padding:6px 14px;font:inherit;font-weight:600;cursor:pointer;flex:0 0 auto';
+        ub.onclick = () => {
+          try {
+            if (window.unmarkChatDeleted) window.unmarkChatDeleted(c.id);
+            const now = a.chats().slice();
+            now.splice(Math.max(0, Math.min(idx, now.length)), 0, c);
+            a.setChats(now); a.openChat(c);
+          } catch (e) {}
+          try { el2.remove(); } catch (e) {}
+        };
+        el2.append(sp, ub); document.body.append(el2);
+        undoEl = el2;
+        undoTimer = setTimeout(() => { try { el2.remove(); } catch (e) {} undoEl = null; }, 7000);
+      } catch (e) {}
+    }
     function itemEl(c, cur) {
       const d = el('div', 'item' + (c === cur ? ' on' : '') + (c.arch ? ' arch' : ''));
       // المعرّف على الصف عشان البحث في الدُرج يقدر يوصل لجسم المحادثة مش العنوان بس.
@@ -92,9 +128,7 @@
           setTimeout(() => { try { if (db.isConnected) { db.dataset.armed = ''; db.innerHTML = db.dataset.orig || ''; db.title = 'حذف'; } } catch (err) {} }, 5000);
           return;
         }
-        if (window.markChatDeleted) window.markChatDeleted(c.id);
-        const chats = A().chats().filter(x => x !== c); A().setChats(chats);
-        if (A().cur() === c) { const n = chats[0]; if (n) A().openChat(n); else A().newChat(); } else { A().save(); A().render(); }
+        delChat(c);
       };
       d.querySelector('.more').onclick = e => { e.stopPropagation(); menu(c); };
       // لما فيه بحث: سطر واحد يوضّح مكان الكلمة، عشان ميفتحش تلات محادثات عشان يلاقي اللي يقصده.
@@ -177,7 +211,7 @@
           }
           if (self.dataset.old) self.textContent = self.dataset.old;
           self.dataset.armed = '';
-           if (window.markChatDeleted) window.markChatDeleted(c.id); A().setChats(A().chats().filter(x => x !== c)); if (A().cur() === c) A().newChat(); else { A().save(); A().render(); } document.getElementById('chatMenu').remove(); }, true),
+           delChat(c); document.getElementById('chatMenu').remove(); }, true),
       );
     }
     function rename(c) {

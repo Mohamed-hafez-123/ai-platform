@@ -149,7 +149,9 @@
   // merge below cannot bring a deleted chat back.
   const delIds = () => { try { const v = JSON.parse(localStorage.chatsDel || '[]'); return Array.isArray(v) ? v : []; } catch { return []; } };
   window.markChatDeleted = ids => { try { const s = new Set(delIds()); [].concat(ids).forEach(i => { if (i != null) s.add(String(i)); }); localStorage.chatsDel = JSON.stringify([...s].slice(-200)); } catch {} };
-  window.markChatsCleared = () => { try { localStorage.chatsClearedAt = String(Date.now()); localStorage.chatsDel = '[]'; } catch {} };
+
+  // «تراجع» عن حذف محادثة: لازم تتشال كمان من قايمة المحذوفات، وإلا المزامنة بتحذفها تاني.
+  window.unmarkChatDeleted = id => { try { const s = new Set(delIds()); s.delete(String(id)); localStorage.chatsDel = JSON.stringify([...s]); } catch {} };  window.markChatsCleared = () => { try { localStorage.chatsClearedAt = String(Date.now()); localStorage.chatsDel = '[]'; } catch {} };
   const goneFilter = list => {
     const gone = new Set(delIds()); const clearedAt = Number(localStorage.chatsClearedAt || 0);
     return (list || []).filter(c => c && c.id != null && !gone.has(String(c.id)) && Number(c.id) > clearedAt);
