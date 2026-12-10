@@ -35,7 +35,11 @@ export default async function handler(req, res) {
       const q = String(b.q || '').trim().slice(0, 500);
       if (!q) return res.status(400).json({ error: 'اكتب سؤال البحث' });
       const hits = await kbSearch(q, Math.min(Number(b.k) || 8, 20));
-      return res.json({ ok: true, count: hits.length, hits });
+      // نفس أرضية الصلة اللي الشات بيفلتر بيها: أقرب حاجة مش بالضرورة حاجة ليها علاقة.
+      // من غيرها كان استعلام زي «أحدث اكتشافات المريخ» بيرجّع أخبار تقنية بتشابه 0.29.
+      const FLOOR = Number(b.floor) >= 0 && Number(b.floor) <= 1 ? Number(b.floor) : 0.35;
+      const kept = hits.filter(h => (Number(h.score) || 0) >= FLOOR);
+      return res.json({ ok: true, count: kept.length, dropped: hits.length - kept.length, floor: FLOOR, hits: kept });
     }
     if (action === 'ingest') {
       if (!isAdmin(req)) return res.status(403).json({ ok: false, error: 'غير مصرح: إدخال مصادر للمكتبة يحتاج مفتاح إدارة.' });
