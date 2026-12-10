@@ -227,7 +227,7 @@
   /* الفلترة بين تابات النتيجة */
   /* سطر الخطأ بيفضل ظاهر في أي تاب: المستخدم مايتحبسش في تاب فاضي ويشوف «details in Errors» بس */
   .ed-console[data-v="ready"] .ed-con-out>div:not(.note):not(.err),
-  .ed-console[data-v="errors"] .ed-con-out>div:not(.err),
+  .ed-console[data-v="errors"] .ed-con-out>div:not(.err):not(.out),
   .ed-console[data-v="terminal"] .ed-con-out>div:not(.out):not(.err),
   .ed-console[data-v="debug"] .ed-con-out>div:not(.dbg):not(.err){display:none}
   /* لوحة النتيجة على الجنب */
@@ -492,13 +492,14 @@
     return 0;
   }
   let edErrMark = null;
+  function clearErrMark() { if (edErrMark) { try { edErrMark.clear(); } catch (e0) {} edErrMark = null; } }
   function markErrLine(n) {
     if (!n) return;
     try {
       const host = document.querySelector('.ed-root .CodeMirror');
       const cmi = host && host.CodeMirror;
       if (!cmi) return;
-      if (edErrMark) { try { edErrMark.clear(); } catch (e0) {} edErrMark = null; }
+      clearErrMark();
       const idx = Math.min(cmi.lineCount() - 1, Math.max(0, Number(n) - 1));
       edErrMark = cmi.markText({ line: idx, ch: 0 }, { line: idx, ch: (cmi.getLine(idx) || '').length }, { className: 'ed-errline' });
       cmi.scrollIntoView({ line: idx, ch: 0 }, 120);
@@ -2127,13 +2128,18 @@ function stepInstrument(src, targetLine) {
       if (typeof INFRA_ERR !== 'undefined' && INFRA_ERR.test(raw)) { say('\u2716 ' + AR_DOWN, true); return; }
       const rt = runtimeErr(raw);
       if (rt) {
-        say('\u2716 ' + (rt.msg ? ('الكود وقف بخطأ: ' + rt.msg.slice(0, 160)) : 'الكود وقف بخطأ.'), true);
-        const ln0 = errLineOf(raw); if (ln0) markErrLine(ln0);
+        const ln0 = errLineOf(raw);
+        // خطأ التشغيل في C++ (terminate/what) مفيش فيه رقم سطر أصلاً. قبل كده كان بيتساب من غير
+        // علامة ومن غير كلام، فالمستخدم يفتكر إن المحرر علّم على سطر وهو ماعلّمش.
+        say('\u2716 ' + (rt.msg ? ('الكود وقف بخطأ: ' + rt.msg.slice(0, 160)) : 'الكود وقف بخطأ.') + (ln0 ? '' : ' — الخطأ مش مربوط بسطر معيّن، فمفيش سطر متعلّم.'), true);
+        if (ln0) markErrLine(ln0); else clearErrMark();
         appendRawErr(raw);
         return;
       }
       const brief = runErrBrief(raw);
-      say('\u2716 ' + brief, true);
+      const ln3 = errLineOf(raw);
+      say('\u2716 ' + brief + (ln3 ? '' : ' — الخطأ مش مربوط بسطر معيّن، فمفيش سطر متعلّم.'), true);
+      if (ln3) markErrLine(ln3); else clearErrMark();
       if (brief !== raw.trim()) appendRawErr(raw);
     }
     // سطر «بجهّز بيئة …» كان بيفضل في الكونسول بعد ما التشغيل يخلص بخطأ. أي سطر ناتج أو خطأ
@@ -2821,7 +2827,9 @@ function stepInstrument(src, targetLine) {
             const res = db.exec(st);
             if (!res.length) { note('✓ ' + st.replace(/\s+/g, ' ').slice(0, 48)); continue; }
             for (const r of res) {
-              if (!shown) { say(r.columns.join(' | ')); shown = 1; }
+              // هيدر كل استعلام بيتطبع معاه. قبل كده كان أول استعلام بس اللي بيطبع هيدره،
+              // فنتيجة الاستعلام التاني كانت بتطلع أرقام من غير أسماء أعمدة.
+              say(r.columns.join(' | '));
               for (const row of r.values.slice(0, 50)) say(row.map(function (v) { return v === null ? 'NULL' : String(v); }).join(' | '));
               rows += r.values.length;
             }
