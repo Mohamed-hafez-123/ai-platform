@@ -214,7 +214,8 @@
   @media (max-width:719px){ .ed-ai{flex-wrap:wrap;padding:8px 8px 10px} .ed-ai textarea{flex:1 1 100%;order:-1;min-height:40px} }
   .ed-con-out .dbg{color:#8E8B9C}
   .ed-stepmark{background:rgba(255,201,60,.22);box-shadow:inset 3px 0 0 #ffc93c}
-  .ed-bpdot{display:block;width:9px;height:9px;border-radius:50%;background:#E5484D;margin:3px auto 0}
+  /* نقطة التوقف: رقم السطر نفسه بيبقى أحمر — أوضح من نقطة صغيرة في هامش ضيق */
+  .ed-bpline .CodeMirror-linenumber{color:#fff!important;background:#E5484D;border-radius:3px;padding:0 3px}
   /* اللي المستخدم كتبه بنفسه (input) بلون أزرق، مش نفس لون مخرجات البرنامج */
   .ed-con-out .in{color:#7FB3F2}
   .ed-con-out>div{unicode-bidi:plaintext;text-align:start}
@@ -1773,11 +1774,8 @@ function stepInstrument(src, targetLine) {
         const host = document.querySelector('.ed-root .CodeMirror');
         const cmi = host && host.CodeMirror;
         if (!cmi) return;
-        for (let i = 0; i < cmi.lineCount(); i++) {
-          let dot = null;
-          if (bpSet.has(i + 1)) { dot = document.createElement('span'); dot.className = 'ed-bpdot'; }
-          cmi.setGutterMarker(i, 'CodeMirror-gutters', dot);
-        }
+        for (let i = 0; i < cmi.lineCount(); i++) cmi.removeLineClass(i, 'gutter', 'ed-bpline');
+        bpSet.forEach(function (l) { try { cmi.addLineClass(l - 1, 'gutter', 'ed-bpline'); } catch (e) {} });
       } catch (e) {}
     }
     function markStepLine(n) {
