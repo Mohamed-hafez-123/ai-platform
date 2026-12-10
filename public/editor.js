@@ -209,6 +209,7 @@
   .ed-ai .ed-aisend svg{width:17px;height:17px;fill:currentColor;stroke:none}
   .ed-ai .ed-aiimg{position:relative;flex:0 0 auto}
   .ed-ai .ed-aiimg img{width:34px;height:34px;object-fit:cover;border-radius:8px;border:1px solid var(--ed-line2);display:block}
+  .ed-ai #edAIFile{display:none!important}
   .ed-ai .ed-aiimg button{position:absolute;top:-6px;inset-inline-end:-6px;width:18px;height:18px;border-radius:50%;border:0;background:#E5484D;color:#fff;font:700 11px system-ui;cursor:pointer;line-height:1;padding:0}
   /* الموبايل: الصندوق بياخد سطر كامل والأزرار تحته، بدل ما يتزنق في ٢٧٠px */
   @media (max-width:719px){ .ed-ai{flex-wrap:wrap;padding:8px 8px 10px} .ed-ai textarea{flex:1 1 100%;order:-1;min-height:40px} }
