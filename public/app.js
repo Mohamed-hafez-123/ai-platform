@@ -1149,3 +1149,5 @@ renderHomeTabs('study');
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', function () { setTimeout(tick, 1200); });
   else setTimeout(tick, 1200);
 })();
+// إشارة إن الملف اشتغل لآخره. index.html بيقراها عشان يعرف لو الصفحة طلعت ميّتة.
+window.__appBooted = 1;
