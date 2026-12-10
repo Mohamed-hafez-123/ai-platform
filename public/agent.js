@@ -45,6 +45,10 @@
   // ---- rendering ----
   const E = s => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
   const AT = s => E(s).replace(/"/g, '&quot;');
+  // التقرير بيترسم بـmd() اللي جاية من app.js. لو app.js ما اشتغلتش (تحميل بطيء، فشل مؤقت، أو
+  // نسخة قديمة في الكاش) الدالة مش موجودة، وrender() كانت بترمي استثناء يوقف المهمة على
+  // «جارٍ التنفيذ» للأبد مع زرار إيقاف ميّت. شوفناها بتحصل فعلاً على اللايف.
+  const mdSafe = t => { try { return (typeof md === 'function') ? md(t) : '<pre>' + E(t) + '</pre>'; } catch (e) { return '<pre>' + E(t) + '</pre>'; } };
   function stepsHTML(showOut) {
     return '<ol class="ag-steps">' + S.steps.map((s, i) => `<li class="ag-step ${s.status || ''}"><span class="n">${i + 1}</span><div class="b"><div class="t">${E(s.title)}</div><div class="tl">الأداة: ${E(TOOL_LABEL[s.tool] || s.tool)}${s.input && s.tool !== 'report' ? ' · ' + E(s.input) : ''}</div>${s.error ? `<div class="err">${E(s.error)}</div>` : ''}${showOut && s.output && s.tool !== 'report' ? `<details><summary>عرض نتيجة الخطوة</summary><pre>${E(s.output)}</pre></details>` : ''}${s.status === 'failed' && !running ? `<div class="ag-row"><button class="ag-btn" data-a="retry" data-i="${i}">إعادة المحاولة</button>${s.tool !== 'report' ? `<button class="ag-btn" data-a="skip" data-i="${i}">تخطي الخطوة</button>` : ''}</div>` : ''}</div>${s.status ? `<span class="st">${s.status === 'completed' ? (DONE_LABEL[s.tool] || 'اتعمل') : (STATUS[s.status] || '')}</span>` : ''}</li>`).join('') + '</ol>';
   }
@@ -83,7 +87,7 @@
       ${!running && S.steps.some(s => s.status === 'failed') ? `<div class="ag-warn"><b>خطوات لم تكتمل:</b><br>${S.steps.map((s, i) => s.status === 'failed' ? `• الخطوة ${i + 1}: ${E(s.title)} — ${E(s.error || 'فشلت')}` : '').filter(Boolean).join('<br>')}<br>${S.report ? 'التقرير اتعمل من اللي اتوفر، والخطوات دي مذكورة فيه كغير مكتملة.' : 'المهمة توقفت قبل ما التقرير يتكتب.'}</div>` : ''}
       <div class="ag-row">${running ? '<button class="ag-btn dng" data-a="stop">⏹ إيقاف</button>' : ''}${p === 'stopped' && !running && !S.steps.some(s => s.status === 'failed') ? '<button class="ag-btn pri" data-a="resume">متابعة</button>' : ''}${!running ? '<button class="ag-btn" data-a="new">مهمة جديدة</button>' : ''}</div></div>`;
       if (S.report) {
-        h += `<div class="ag-card"><h3>النتيجة النهائية</h3><div class="md">${md(S.report)}</div>${S.sources.length ? '<div class="sources">' + S.sources.map((s, i) => `<a class="src" target="_blank" rel="noopener" href="${AT(s.url)}">[${i + 1}] ${E(s.title)}</a>`).join('') + '</div>' : '<div class="ag-note">لم تُستخدم مصادر إنترنت في هذه المهمة.</div>'}
+        h += `<div class="ag-card"><h3>النتيجة النهائية</h3><div class="md">${mdSafe(S.report)}</div>${S.sources.length ? '<div class="sources">' + S.sources.map((s, i) => `<a class="src" target="_blank" rel="noopener" href="${AT(s.url)}">[${i + 1}] ${E(s.title)}</a>`).join('') + '</div>' : '<div class="ag-note">لم تُستخدم مصادر إنترنت في هذه المهمة.</div>'}
         <div class="ag-row"><button class="ag-btn" data-a="copy">نسخ</button><button class="ag-btn" data-a="dlmd">تحميل .md</button><button class="ag-btn" data-a="dlhtml">تحميل .html</button></div></div>`;
       }
     }
@@ -111,6 +115,7 @@
   async function run() {
     if (running) return;
     running = true; stopFlag = false; S.phase = 'running'; S.error = '';
+    try {
     S.steps.forEach(s => { if (s.status === '' || s.status === 'running') s.status = 'pending'; });
     render();
     const t0 = Date.now(), base = S.usedMs;
@@ -142,7 +147,6 @@
       render();
     }
     S.usedMs = base + Date.now() - t0;
-    running = false; ctl = null;
     const last = S.steps[S.steps.length - 1];
     // خطة رجعت من غير خطوات كانت بتوقع TypeError وتسييب الشاشة على «جارٍ التنفيذ» للأبد.
     if (!last) { S.phase = 'stopped'; S.error = 'الخطة رجعت من غير خطوات. جرب تكتب الهدف تاني.'; record(); render(); return; }
@@ -154,7 +158,15 @@
     S.doneCount = S.steps.filter(s => s.status === 'completed').length;
     S.realCount = S.steps.length;
     S.phase = (last.status === 'completed' || last.status === 'skipped') ? (_real.some(s => s.status === 'completed') ? 'done' : 'stopped') : 'stopped';
-    record(); render();
+    } catch (e) {
+      // أي استثناء جوه الحلقة أو جوه الرسم مايسيبش المهمة معلّقة على «جارٍ التنفيذ».
+      S.error = 'حصل خطأ غير متوقع والمهمة اتوقفت. جرّب تعيدها من «مهمة جديدة».';
+      S.phase = 'stopped';
+    } finally {
+      running = false; ctl = null;
+      try { record(); } catch (e) {}
+      try { render(); } catch (e) {}
+    }
   }
   function record() {
     if (!S.id) S.id = Date.now();
@@ -162,7 +174,7 @@
     hist = hist.filter(h => h.id !== S.id); hist.unshift(rec); saveHist();
   }
   const dl = (name, type, text) => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type })); a.download = name; a.click(); setTimeout(() => { try { URL.revokeObjectURL(a.href); } catch (e) {} }, 5000); };
-  const htmlDoc = () => `<!doctype html><html lang="ar" dir="rtl"><meta charset="utf-8"><title>${E(S.goal.slice(0, 60))}</title><body style="font-family:Tahoma,sans-serif;max-width:800px;margin:30px auto;line-height:1.8;padding:0 16px">${md(S.report)}${S.sources.length ? '<hr><h3>المصادر</h3><ol>' + S.sources.map(s => `<li><a href="${AT(s.url)}">${E(s.title)}</a></li>`).join('') + '</ol>' : ''}</body></html>`;
+  const htmlDoc = () => `<!doctype html><html lang="ar" dir="rtl"><meta charset="utf-8"><title>${E(S.goal.slice(0, 60))}</title><body style="font-family:Tahoma,sans-serif;max-width:800px;margin:30px auto;line-height:1.8;padding:0 16px">${mdSafe(S.report)}${S.sources.length ? '<hr><h3>المصادر</h3><ol>' + S.sources.map(s => `<li><a href="${AT(s.url)}">${E(s.title)}</a></li>`).join('') + '</ol>' : ''}</body></html>`;
 
   root().addEventListener('click', async e => {
     const b = e.target.closest('[data-a]'); if (!b) return;
@@ -170,7 +182,12 @@
     if (a === 'backchat') return setMode(false);
     if (a === 'plan') return makePlan();
     if (a === 'start') return run();
-    if (a === 'stop') { stopFlag = true; ctl?.abort(); return; }
+    if (a === 'stop') {
+      stopFlag = true; try { ctl && ctl.abort(); } catch (e) {}
+      // لو الحلقة كانت ماتت قبل كده، الإيقاف لازم يرجّع الشاشة لحالة مفهومة بدل ما يفضل ميّت.
+      setTimeout(() => { if (running) { running = false; S.phase = 'stopped'; S.error = 'المهمة اتوقفت.'; try { render(); } catch (e) {} } }, 1200);
+      return;
+    }
     if (a === 'resume') return run();
     if (a === 'retry') { S.steps[i].status = 'pending'; S.steps[i].error = ''; return run(); }
     if (a === 'skip') { S.steps[i].status = 'skipped'; S.steps[i].error = ''; return run(); }
