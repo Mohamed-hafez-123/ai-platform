@@ -1785,6 +1785,8 @@ function stepInstrument(src, targetLine) {
         if (!cmi) return;
         for (let i = 0; i < cmi.lineCount(); i++) cmi.removeLineClass(i, 'gutter', 'ed-bpline');
         bpSet.forEach(function (l) { try { cmi.addLineClass(l - 1, 'gutter', 'ed-bpline'); } catch (e) {} });
+        // من غير refresh الكود بيعيد رسم نفسه مرتين فوق بعض (نص مكرر) بعد تغيير كلاسات الهامش
+        try { cmi.refresh(); } catch (e) {}
       } catch (e) {}
     }
     function markStepLine(n) {
