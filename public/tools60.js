@@ -252,7 +252,7 @@
       if (!app || !out) return;
       if (scr) scr.classList.add('clfull');
       const back = $('#clBack'); if (back) back.onclick = function () { const b = document.getElementById('tBack'); if (b) b.click(); };
-      const units = $('#clUnits'); if (units) units.onclick = function () { if (window.openTool) window.openTool('units'); };
+      const units = $('#clUnits'); if (units) units.onclick = function () { if (window.openToolSafe) window.openToolSafe('units'); else if (window.openTool) window.openTool('units'); };
       let expr = '';
       let deg = false;
       const paint = function (v) {

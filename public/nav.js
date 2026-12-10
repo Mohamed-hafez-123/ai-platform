@@ -79,7 +79,7 @@
   }
   window.addEventListener('resize', fitHist);
   { const l0 = $('#list'); if (l0 && window.MutationObserver) new MutationObserver(() => requestAnimationFrame(fitHist)).observe(l0, { childList: true }); }
-  act('#drAgent', () => { close(); if (window.__agentOpen) window.__agentOpen(); });
+  act('#drAgent', () => { close(); if (window.__agentOpen) { try { window.__agentOpen(); return; } catch (e) {} } if (window.toastLite) toastLite('الوكيل مش متاح دلوقتي — جرّب تحدّث الصفحة.'); });
   act('#drImg', () => { if (window.showView) { close(); showView('img'); return; } close(); if (!$('#img').classList.contains('on')) $('#img').click(); $('#q').placeholder = 'صف الصورة التي تريد إنشاءها...'; $('#q').focus(); });
   act('#drWeb', () => { close(); if (!$('#web').classList.contains('on')) $('#web').click(); $('#q').focus(); });
   // «تحليل ملف» كان بيدوس على input ملف مخفي: لو المتصفح منع الدوسة البرمجية، أو المستخدم مش عارف
@@ -125,6 +125,44 @@
   act('#drSet', () => open('#setModal')); act('#drHelp', () => open('#helpModal')); act('#drAbout', () => open('#aboutModal'));
   document.querySelectorAll('.modal .mclose').forEach(b => b.onclick = () => b.closest('.modal').hidden = true);
   ['#setModal', '#helpModal', '#aboutModal'].forEach(id => { const e = $(id); e.onclick = ev => { if (ev.target === e) e.hidden = true; }; });
+  // المحادثات محفوظة على المتصفح بس. «مسح كل المحادثات» أو مسح بيانات المتصفح = ضياع كل حاجة
+  // ومفيش أي طريق لاسترجاعها. زرارين: واحد بينزّل نسخة كاملة، وواحد بيرجّعها من الملف.
+  act('#bkChats', () => {
+    try {
+      const all = (typeof chats !== 'undefined' && chats) ? chats : [];
+      const data = { app: 'mansati', v: 1, at: new Date().toISOString(), chats: all, memory: (window.memGet ? window.memGet() : []) };
+      const blob = new Blob([JSON.stringify(data)], { type: 'application/json' });
+      const d = new Date(), pad = n => String(n).padStart(2, '0');
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'mansati-' + d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + '.json';
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => { try { URL.revokeObjectURL(a.href); } catch (e) {} }, 4000);
+      if (window.toastLite) toastLite('نزلت نسخة فيها ' + all.length + ' محادثة.');
+    } catch (e) { if (window.toastLite) toastLite('مقدرتش أعمل النسخة — جرّب تاني.'); }
+  });
+  act('#bkRestore', () => { const f = $('#bkFile'); if (f) f.click(); });
+  {
+    const inp = $('#bkFile');
+    if (inp) inp.onchange = function () {
+      const f = inp.files && inp.files[0]; inp.value = '';
+      if (!f) return;
+      const rd = new FileReader();
+      rd.onload = function () {
+        try {
+          const j = JSON.parse(String(rd.result || '{}'));
+          const inc = Array.isArray(j.chats) ? j.chats : (Array.isArray(j) ? j : []);
+          if (!inc.length) { if (window.toastLite) toastLite('الملف ده مفيهوش محادثات.'); return; }
+          const have = {}; (chats || []).forEach(c => { if (c && c.id) have[c.id] = 1; });
+          let added = 0;
+          inc.forEach(c => { if (c && c.id && !have[c.id]) { chats.push(c); added++; } });
+          if (added) { try { save(); } catch (e) {} try { render(); } catch (e) {} }
+          if (window.toastLite) toastLite(added ? ('رجعت ' + added + ' محادثة من الملف.') : 'المحادثات اللي في الملف موجودة عندك أصلاً.');
+        } catch (e) { if (window.toastLite) toastLite('الملف مش مقروء — لازم يكون ملف النسخة اللي نزّلته.'); }
+      };
+      rd.readAsText(f);
+    };
+  }
   act('#clrChats', () => { if (confirm('مسح كل المحادثات؟')) { if (window.markChatsCleared) window.markChatsCleared(); chats = []; newChat(); $('#setModal').hidden = true; } });
   // placeholder reset when image mode is turned off
   act('#img', () => setTimeout(() => { $('#q').placeholder = $('#img').classList.contains('on') ? 'صف الصورة التي تريد إنشاءها...' : 'اسأل أي حاجة...'; }, 50));

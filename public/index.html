@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#08070c">
-<meta name="app-build" content="20261210v150">
+<meta name="app-build" content="20261210v151">
 <script>
 /* تنبيه النسخة القديمة: الفحص جوه الصفحة نفسها، وبيقرا رقم البناء من الشبكة
    بـno-store عشان ما يتقدّمش من الكاش ولا من الـservice worker. لو الرقم مختلف،
@@ -51,12 +51,12 @@
 <title>منصتي الذكية</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=20261210v150">
-<link rel="stylesheet" href="theme.css?v=20261210v150">
+<link rel="stylesheet" href="style.css?v=20261210v151">
+<link rel="stylesheet" href="theme.css?v=20261210v151">
 <script>
 // screens.js (43 كيلو) مبقاش بيتحمّل مع أول رسم: بيتحمّل أول ما حد يفتح شاشة.
 // الدوال اللي بيفتح بيها الشاشات موجودة هنا كبدائل مؤقتة: بتستنى الملف وبعدين بتنادي الأصلية.
-window.SCREENS_SRC = "screens.js?v=20261210v150";
+window.SCREENS_SRC = "screens.js?v=20261210v151";
 window.__pendingViews = [];
 window.loadScreens = function () {
   if (window.__screensScript) return window.__screensScript;
@@ -121,7 +121,7 @@ window.loadScreens = function () {
   earlyWire("drLib", function () { window.showView("lib"); });
 })();
 </script>
-<link rel="stylesheet" href="feat.css?v=20261210v150">
+<link rel="stylesheet" href="feat.css?v=20261210v151">
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin>
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -254,7 +254,7 @@ window.loadScreens = function () {
     <section id="agent" hidden><div class="ag-wrap" id="agMain"></div></section>
   </main>
 </div>
-<div id="memModal" class="modal" hidden><div class="modal-box"><div class="modal-head"><b><i data-ic="memory"></i> الذاكرة</b><button type="button" id="memClose" class="icon">✕</button></div><p class="hint">معلومات تكتبها بنفسك ويستخدمها المساعد في ردوده. تُحفظ على جهازك فقط وتُرسل مع رسائلك لما تكون مفعّلة. تقدر تعدلها أو تمسحها في أي وقت.</p><label class="memrow"><input type="checkbox" id="memOn"> تفعيل الذاكرة</label><div id="memList"></div><div class="memadd"><input id="memNew" maxlength="300" placeholder="مثال: اسمي محمد وأنا طالب"><button type="button" id="memAdd" class="btn-new">إضافة</button></div><button type="button" id="memClear" class="ghost danger">مسح كل الذاكرة</button></div></div><div id="setModal" class="modal" hidden><div class="modal-box"><div class="modal-head"><b><i data-ic="gear"></i> الإعدادات</b><button type="button" class="icon mclose">✕</button></div><button id="memBtn" class="ghost" type="button"><i data-ic="memory"></i> الذاكرة والمعرفة</button><button id="theme" class="ghost" type="button">الوضع: داكن</button><button id="clrChats" class="ghost danger" type="button">مسح كل المحادثات</button><a id="privLink" class="ghost" href="/privacy" style="display:block;text-align:center;text-decoration:none"><i data-ic="shield"></i> سياسة الخصوصية</a><p class="hint">المحادثات والذاكرة تُحفظ على حسابك لو سجلت دخولك، أو على جهازك فقط كضيف.</p></div></div>
+<div id="memModal" class="modal" hidden><div class="modal-box"><div class="modal-head"><b><i data-ic="memory"></i> الذاكرة</b><button type="button" id="memClose" class="icon">✕</button></div><p class="hint">معلومات تكتبها بنفسك ويستخدمها المساعد في ردوده. تُحفظ على جهازك فقط وتُرسل مع رسائلك لما تكون مفعّلة. تقدر تعدلها أو تمسحها في أي وقت.</p><label class="memrow"><input type="checkbox" id="memOn"> تفعيل الذاكرة</label><div id="memList"></div><div class="memadd"><input id="memNew" maxlength="300" placeholder="مثال: اسمي محمد وأنا طالب"><button type="button" id="memAdd" class="btn-new">إضافة</button></div><button type="button" id="memClear" class="ghost danger">مسح كل الذاكرة</button></div></div><div id="setModal" class="modal" hidden><div class="modal-box"><div class="modal-head"><b><i data-ic="gear"></i> الإعدادات</b><button type="button" class="icon mclose">✕</button></div><button id="memBtn" class="ghost" type="button"><i data-ic="memory"></i> الذاكرة والمعرفة</button><button id="theme" class="ghost" type="button">الوضع: داكن</button><button id="bkChats" class="ghost" type="button">⬇️ نزّل نسخة من محادثاتك</button><button id="bkRestore" class="ghost" type="button">↥ استرجع من نسخة</button><input id="bkFile" type="file" accept=".json,application/json" hidden><button id="clrChats" class="ghost danger" type="button">مسح كل المحادثات</button><a id="privLink" class="ghost" href="/privacy" style="display:block;text-align:center;text-decoration:none"><i data-ic="shield"></i> سياسة الخصوصية</a><p class="hint">المحادثات والذاكرة تُحفظ على حسابك لو سجلت دخولك، أو على جهازك فقط كضيف.</p></div></div>
   <div id="helpModal" class="modal" hidden><div class="modal-box"><div class="modal-head"><b><i data-ic="speaker"></i> المساعدة والدعم</b><button type="button" class="icon mclose">✕</button></div><p class="hint">• اكتب سؤالك في الشريط السفلي أو اضغط 🎤 للإملاء.<br>• زر + فيه: الكاميرا، رفع ملف PDF أو Word أو صورة، إنشاء صورة، البحث على الإنترنت، قراءة الردود بصوت عالٍ.<br>• لإنشاء صورة اكتب مثلاً: «ارسم لي غروب الشمس على البحر».<br>• الوكيل الذكي ينفّذ مهمة من عدة خطوات ويرجّع لك تقرير.<br>• سجّل دخولك لتحفظ محادثاتك وتفتحها من أي جهاز.<br>• الذكاء الاصطناعي قد يخطئ، راجع المعلومات المهمة.</p></div></div>
   <div id="aboutModal" class="modal" hidden><div class="modal-box"><div class="modal-head"><b>ⓘ حول التطبيق</b><button type="button" class="icon mclose">✕</button></div><p class="hint">منصتي الذكية: منصة ذكاء اصطناعي مجانية للمحادثة بالعربية، تحليل الملفات والصور، البحث على الإنترنت، إنشاء الصور، تشغيل الأكواد، والوكيل الذكي. مشروع مدرسي.</p><p class="hint" style="margin-top:8px"><a href="/privacy" style="color:#9C86FF"><i data-ic="shield"></i> سياسة الخصوصية</a></p></div></div>
   
@@ -264,14 +264,14 @@ window.loadScreens = function () {
 window.API_BASE = window.API_BASE || "";
 window.apiUrl = function (p) { var b = String(window.API_BASE || "").replace(/\/$/, ""); return b ? b + p : p; };
 </script>
-<script src="app.js?v=20261210v150"></script>
-<script src="agent.js?v=20261210v150"></script>
-<script src="chat-task.js?v=20261210v150"></script>
-<script src="nav.js?v=20261210v150"></script>
+<script src="app.js?v=20261210v151"></script>
+<script src="agent.js?v=20261210v151"></script>
+<script src="chat-task.js?v=20261210v151"></script>
+<script src="nav.js?v=20261210v151"></script>
 <script>
 // محرر الأكواد (49 كيلو) مبقاش بيتحمّل مع كل زيارة: بيتحمّل أول ما حد يفتح المحرر.
 // نفس الشكل اللي كان، بس بعد الحاجة بدل قبلها.
-window.ED_SRC = "editor.js?v=20261210v150";
+window.ED_SRC = "editor.js?v=20261210v151";
 window.loadEditor = function () {
   if (window.__edScript) return window.__edScript;
   window.__edScript = new Promise(function (res) {
@@ -294,16 +294,16 @@ window.loadEditor = function () {
   return window.__edScript;
 };
 </script>
-<script src="studio.js?v=20261210v150"></script>
-<script src="fileui.js?v=20261210v150"></script>
-<script src="rangeui.js?v=20261210v150"></script>
-<script src="zip.js?v=20261210v150"></script>
+<script src="studio.js?v=20261210v151"></script>
+<script src="fileui.js?v=20261210v151"></script>
+<script src="rangeui.js?v=20261210v151"></script>
+<script src="zip.js?v=20261210v151"></script>
 <script src="vendor/qrcode.js"></script>
-<script src="tools.js?v=20261210v150"></script>
+<script src="tools.js?v=20261210v151"></script>
 <script>
 // حزمة الأدوات (17 ملف، ~90 كيلو مضغوطة) مبقاش بيتحمّلوا مع أول رسم:
 // بيتحمّلوا أول ما حد يفتح أداة، وبنستنى تحميلهم قبل ما الأداة تفتح.
-window.TOOL_SRCS = ["tools60.js?v=20261210v150","tools61.js?v=20261210v150","tools62.js?v=20261210v150","tools63.js?v=20261210v150","tools64.js?v=20261210v150","tools65.js?v=20261210v150","tools66.js?v=20261210v150","tools67.js?v=20261210v150","tools68.js?v=20261210v150","tools69.js?v=20261210v150","tools70.js?v=20261210v150","tools71.js?v=20261210v150","tools72.js?v=20261210v150","tools73.js?v=20261210v150","tools74.js?v=20261210v150","tools75.js?v=20261210v150","tools76.js?v=20261210v150"];
+window.TOOL_SRCS = ["tools60.js?v=20261210v151","tools61.js?v=20261210v151","tools62.js?v=20261210v151","tools63.js?v=20261210v151","tools64.js?v=20261210v151","tools65.js?v=20261210v151","tools66.js?v=20261210v151","tools67.js?v=20261210v151","tools68.js?v=20261210v151","tools69.js?v=20261210v151","tools70.js?v=20261210v151","tools71.js?v=20261210v151","tools72.js?v=20261210v151","tools73.js?v=20261210v151","tools74.js?v=20261210v151","tools75.js?v=20261210v151","tools76.js?v=20261210v151"];
 window.loadTools = function () {
   if (window.__toolsScript) return window.__toolsScript;
   window.__toolsScript = Promise.all(window.TOOL_SRCS.map(function (src) {
@@ -331,11 +331,11 @@ window.loadTools = function () {
   };
 })();
 </script>
-<script src="auth.js?v=20261210v150"></script>
-<script src="prefs.js?v=20261210v150"></script>
-<script src="reply-actions.js?v=20261210v150"></script>
-<script src="voice.js?v=20261210v150"></script>
-<script src="chats2.js?v=20261210v150"></script>
+<script src="auth.js?v=20261210v151"></script>
+<script src="prefs.js?v=20261210v151"></script>
+<script src="reply-actions.js?v=20261210v151"></script>
+<script src="voice.js?v=20261210v151"></script>
+<script src="chats2.js?v=20261210v151"></script>
 <script>if('serviceWorker' in navigator){addEventListener('load',()=>navigator.serviceWorker.register('/sw.js').catch(()=>{}))}</script>
 <script>
 /* حماية من «الموقع الميت»: لو app.js ما وصلتش أو وقعت في نصها، الصفحة بتفضل شكلها عادي

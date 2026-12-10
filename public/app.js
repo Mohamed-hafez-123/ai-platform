@@ -463,6 +463,8 @@ async function send(opts) {
   // An image or a document on its own is a valid message: "sometimes it doesn't send" was partly
   // the empty-text guard.
   if ((!t && !imageData && !fileText) || busy || sendLock) return;
+  // الجهاز أوفلاين: بدل ما نستنى الطلب يفشل بعد ثواني، نقولها فورًا والنص بيفضل مكانه.
+  if (navigator.onLine === false) { try { toastLite('مفيش نت — الرسالة ما اتبعتتش. النص لسه في خانة الكتابة.'); } catch (e) {} return; }
   if (!t) t = imageData ? 'إيه ده؟' : 'لخص الملف ده';
   sendLock = true; setTimeout(() => { sendLock = false; }, 400);   // a double tap sends once
   // The server keeps the first 8000 characters of a message; say so instead of cutting it silently.
