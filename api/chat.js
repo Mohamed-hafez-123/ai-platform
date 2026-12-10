@@ -715,6 +715,7 @@ export default async function handler(req, res) {
     if (debug) w({ t: 'trace', v: trace });
     return res.end();
   }
+  try {
   const reply = await ask(msgs, hasImage, trace, { route: doSearch ? 'research' : '' });
   if (!reply) return res.json({ reply: hasImage ? 'تحليل الصور مش متاح دلوقتي. جرب بعد دقيقة.' : BUSY_MSG, sources: sources.map(({ extract, ...r }) => r), busy: true, ...(debug ? { trace } : {}) });
   // Guard against invented citation numbers: a [7] with six sources is a wrong reference, so drop it.
@@ -768,4 +769,8 @@ export default async function handler(req, res) {
   citedNow = citedIdx(safe);
   if (debug) trace.push('src:' + sources.length + ':shown:' + shown.length + ':cited:' + citedNow.size);
   res.json({ reply: safe.trim() ? safe : EMPTY_ANSWER, sources: shownOut.map(({ extract, ...r }) => r), sourcesAll: sources.map(({ extract, ...r }) => r), wantsSources: wantsSources(lastQ), ...(debug ? { trace } : {}) });
+  } catch (e) {
+    // تشخيص مؤقت: مسار الرد غير المتدفق بيرجّع 500 من غير أي رسالة
+    try { return res.status(500).json({ ok: false, diag: String((e && e.stack) || e).slice(0, 700) }); } catch (e2) { throw e; }
+  }
 }
