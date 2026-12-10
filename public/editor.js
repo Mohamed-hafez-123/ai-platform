@@ -209,7 +209,6 @@
   .ed-ai .ed-aisend svg{width:17px;height:17px;fill:currentColor;stroke:none}
   .ed-ai .ed-aiimg{position:relative;flex:0 0 auto}
   .ed-ai .ed-aiimg img{width:34px;height:34px;object-fit:cover;border-radius:8px;border:1px solid var(--ed-line2);display:block}
-  .ed-ai #edAIFile{display:none!important}
   .ed-ai .ed-aiimg button{position:absolute;top:-6px;inset-inline-end:-6px;width:18px;height:18px;border-radius:50%;border:0;background:#E5484D;color:#fff;font:700 11px system-ui;cursor:pointer;line-height:1;padding:0}
   /* الموبايل: الصندوق بياخد سطر كامل والأزرار تحته، بدل ما يتزنق في ٢٧٠px */
   @media (max-width:719px){ .ed-ai{flex-wrap:wrap;padding:8px 8px 10px} .ed-ai textarea{flex:1 1 100%;order:-1;min-height:40px} }
@@ -686,7 +685,6 @@
       '<button type="button" class="ed-aib" id="edAIImgBtn" aria-label="إرفاق صورة"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4.5" width="18" height="15" rx="2.5"/><circle cx="8.5" cy="9.5" r="1.6"/><path d="M4 17l5-4.5 4 3.5 3-2.5 4 3.5"/></svg></button>' +
       '<button type="button" class="ed-aib" id="edAIMic" aria-label="إدخال صوتي"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0"/><path d="M12 18v3"/></svg></button>' +
       '<button type="button" class="ed-aisend" id="edAISend" aria-label="إرسال"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.4 20.4 21 12 3.4 3.6 3.4 10l12.2 2-12.2 2z"/></svg></button>' +
-      '<input type="file" id="edAIFile" accept="image/*" hidden>' +
       '</div>' +
       '<div class="ed-mresbar" id="edMResBar">' +
       '<button type="button" data-a="run"><span>↻</span>شغّل تاني</button>' +
@@ -738,7 +736,7 @@
     let aiImg = '';
     (function wireAI() {
       const box = $('#edAI'), inp = $('#edAIIn'), mic = $('#edAIMic'), imgB = $('#edAIImgBtn'),
-        file = $('#edAIFile'), sendB = $('#edAISend'), prev = $('#edAIPrev'), prevImg = $('#edAIImg'), clr = $('#edAIClear');
+        sendB = $('#edAISend'), prev = $('#edAIPrev'), prevImg = $('#edAIImg'), clr = $('#edAIClear');
       if (!box || !inp) return;
       const grow = function () { inp.style.height = 'auto'; inp.style.height = Math.min(88, inp.scrollHeight || 34) + 'px'; };
       inp.addEventListener('input', grow);
@@ -746,19 +744,25 @@
         if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); aiSend(); }
       });
       if (sendB) sendB.addEventListener('click', function () { aiSend(); });
-      if (imgB && file) imgB.addEventListener('click', function () { file.click(); });
-      if (clr) clr.addEventListener('click', function () { aiImg = ''; if (prev) prev.hidden = true; });
-      if (file) file.addEventListener('change', function () {
-        const f = file.files && file.files[0];
-        try { file.value = ''; } catch (e0) {}
-        if (!f) return;
-        shrinkImage(f, function (dataUrl, w, h) {
-          aiImg = dataUrl;
-          if (prevImg) prevImg.src = dataUrl;
-          if (prev) prev.hidden = false;
-          say('الصورة جاهزة (' + w + '×' + h + ') — اكتب طلبك وابعتها.');
-        }, function (msg) { say(msg, true); });
+      // حقل الملفات بيتعمل لحظيًا وبره الصفحة: fileui.js بيحوّل أي input[type=file] ظاهر لصف
+      // «اختار ملف / مفيش ملف مختار»، وده كان بياخد مكان صندوق المساعد كله.
+      if (imgB) imgB.addEventListener('click', function () {
+        const f = document.createElement('input');
+        f.type = 'file';
+        f.accept = 'image/*';
+        f.addEventListener('change', function () {
+          const file = f.files && f.files[0];
+          if (!file) return;
+          shrinkImage(file, function (dataUrl, w, h) {
+            aiImg = dataUrl;
+            if (prevImg) prevImg.src = dataUrl;
+            if (prev) prev.hidden = false;
+            say('الصورة جاهزة (' + w + '×' + h + ') — اكتب طلبك وابعتها.');
+          }, function (msg) { say(msg, true); });
+        });
+        f.click();
       });
+      if (clr) clr.addEventListener('click', function () { aiImg = ''; if (prev) prev.hidden = true; });
       // الصوت: Web Speech API بتاعة المتصفح — مجانية ومفيش أي مفتاح. لو المتصفح مش داعمها بنقول الحقيقة.
       let rec = null, baseText = '';
       if (mic) mic.addEventListener('click', function () {
