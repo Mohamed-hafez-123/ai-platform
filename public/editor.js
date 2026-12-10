@@ -911,7 +911,11 @@
       }
       saving = false;
     }
+    // تبديل التبويبات بيعمل setValue، والـchange كان بيعدّه تعديل من المستخدم فالملف يتعلّم
+    // «مش محفوظ» وتظهر تحذيرات خروج كدّابة لمجرد إنه فتح ملف تاني. العلم ده بيوقف العدّ.
+    let cmSwap = false;
     function autosave() {
+      if (cmSwap) { if (cm) tabs[active].content = cm.getValue(); return; }
       if (cm) tabs[active].content = cm.getValue();
       verPush('auto');
       markDirty(true);
@@ -1574,9 +1578,12 @@
       renderKeys(tabs[i].lang);
       const syms = $('#edSyms'); if (syms) syms.remove();
       if (cm) {
-        cm.setValue(tabs[i].content);
-        cm.setOption('mode', MODES[tabs[i].lang][1]);
-        cm.refresh();
+        cmSwap = true;
+        try {
+          cm.setValue(tabs[i].content);
+          cm.setOption('mode', MODES[tabs[i].lang][1]);
+          cm.refresh();
+        } finally { setTimeout(function () { cmSwap = false; }, 0); }
       }
       renderTabs();
     }
