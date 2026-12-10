@@ -38,6 +38,41 @@ const COMMON_WORDS = new Set(['هي', 'هو', 'في', 'من', 'على', 'عن', 
   'the', 'and', 'for', 'with', 'from', 'that', 'this', 'was', 'are', 'its', 'his', 'her', 'their', 'city',
   'capital', 'official', 'country', 'according', 'also', 'have', 'has', 'been', 'which', 'about']);
 const bare = (w) => String(w || '').replace(/^و/, '').replace(/^ال/, '').replace(/^لل/, '');
+function dropSourceBlock(text) {
+  const lines = String(text || '').split('\n');
+  const bare = (ln) => ln.replace(/[*_#\s:：]/g, '');
+  const looksSrc = (ln) => /^\s*([-*•\d]|\.)/.test(ln) || /\.(gov|com|org|net|edu|info)\b/i.test(ln) || /\|/.test(ln);
+  const isHead = (ln) => {
+    const t = bare(ln);
+    return /^(ال)?(مصادر|مراجع)/.test(t) && t.length <= 40;
+  };
+  // «المصادر: • موقع الحكومة الأسترالية الرسمي. • الموسوعة البريطانية (Britannica).» — العنوان
+  // واللستة في سطر واحد، وده اللي عدّى من الفلتر الأول لأنه أطول من 40 حرف. أي سطر يبدأ بكلمة
+  // مصادر/مراجع/Sources وبعدها نقطتين بيتشال هو وكل سطر شبه مصدر بعده.
+  const inlineHead = (ln) => /^\s*[*_#>\s]*((ال)?مصادر|(ال)?مراجع|sources?)(\s+(الرسمية|الرسمي|المعتمدة|المعتمد|الرئيسية|الأساسية|الموثوقة|المستخدمة))?\s*[*_]*\s*[:：]/i.test(ln);
+  // بنشيل بلوك المصادر بس لو العنوان فعلًا متبوع بسطور شبه مصادر. جملة عادية بتبدأ بكلمة
+  // «المصادر» (زي «المصادر اللي عندي مش كفاية») لازم تفضل زي ما هي.
+  const dropFrom = new Array(lines.length).fill(false);
+  for (let i = 0; i < lines.length; i++) {
+    if (inlineHead(lines[i])) { dropFrom[i] = true; continue; }
+    if (!isHead(lines[i])) continue;
+    let k = i + 1;
+    while (k < lines.length && !lines[k].trim()) k++;
+    if (k < lines.length && looksSrc(lines[k])) dropFrom[i] = true;
+  }
+  const out = [];
+  let skipping = false;
+  for (let i = 0; i < lines.length; i++) {
+    if (dropFrom[i]) { skipping = true; continue; }
+    if (skipping) {
+      if (!lines[i].trim() || looksSrc(lines[i])) continue;
+      skipping = false;
+    }
+    out.push(lines[i]);
+  }
+  return out.join('\n').replace(/\n{3,}/g, '\n\n').trim();
+}
+
 function pruneWeakCites(text, srcs, qText) {
   // كلمات السؤال نفسها مش دليل على إن المصدر بيدعم الجملة: مقال عن «سفارة أستراليا» بيتشارك
   // «أستراليا» مع أي سؤال عن أستراليا. الدعم لازم يجي بكلمة من برّه السؤال.
@@ -608,40 +643,6 @@ export default async function handler(req, res) {
     // لما البحث ميرجعش ولا مصدر، الموديل كان بيكتب أسماء مواقع كنص عادي («Australia.gov.au»،
     // «Encyclopædia Britannica») من غير أي لينك، وتحتها سطرنا «مفيش مصادر موثوقة» — فالمستخدم
     // يشوف مصدرين مكتوبين وسطر بيقول مفيش مصادر. اللي مش معاه لينك مش مصدر، فبيتشال.
-    function dropSourceBlock(text) {
-      const lines = String(text || '').split('\n');
-      const bare = (ln) => ln.replace(/[*_#\s:：]/g, '');
-      const looksSrc = (ln) => /^\s*([-*•\d]|\.)/.test(ln) || /\.(gov|com|org|net|edu|info)\b/i.test(ln) || /\|/.test(ln);
-      const isHead = (ln) => {
-        const t = bare(ln);
-        return /^(ال)?(مصادر|مراجع)/.test(t) && t.length <= 40;
-      };
-      // «المصادر: • موقع الحكومة الأسترالية الرسمي. • الموسوعة البريطانية (Britannica).» — العنوان
-      // واللستة في سطر واحد، وده اللي عدّى من الفلتر الأول لأنه أطول من 40 حرف. أي سطر يبدأ بكلمة
-      // مصادر/مراجع/Sources وبعدها نقطتين بيتشال هو وكل سطر شبه مصدر بعده.
-      const inlineHead = (ln) => /^\s*[*_#>\s]*((ال)?مصادر|(ال)?مراجع|sources?)(\s+(الرسمية|الرسمي|المعتمدة|المعتمد|الرئيسية|الأساسية|الموثوقة|المستخدمة))?\s*[*_]*\s*[:：]/i.test(ln);
-      // بنشيل بلوك المصادر بس لو العنوان فعلًا متبوع بسطور شبه مصادر. جملة عادية بتبدأ بكلمة
-      // «المصادر» (زي «المصادر اللي عندي مش كفاية») لازم تفضل زي ما هي.
-      const dropFrom = new Array(lines.length).fill(false);
-      for (let i = 0; i < lines.length; i++) {
-        if (inlineHead(lines[i])) { dropFrom[i] = true; continue; }
-        if (!isHead(lines[i])) continue;
-        let k = i + 1;
-        while (k < lines.length && !lines[k].trim()) k++;
-        if (k < lines.length && looksSrc(lines[k])) dropFrom[i] = true;
-      }
-      const out = [];
-      let skipping = false;
-      for (let i = 0; i < lines.length; i++) {
-        if (dropFrom[i]) { skipping = true; continue; }
-        if (skipping) {
-          if (!lines[i].trim() || looksSrc(lines[i])) continue;
-          skipping = false;
-        }
-        out.push(lines[i]);
-      }
-      return out.join('\n').replace(/\n{3,}/g, '\n\n').trim();
-    }
     // البحث اشتغل ورجع صفر نتايج موثوقة: مفيش [n] خالص، والسطر اللي بيقول ده سطرنا إحنا مش
     // تخمين الموديل. بنستنى الرد كامل عشان نمسح أي استشهاد أو جملة «بحسب المصدر الرسمي» قبل
     // ما تترسم في الفقاعة، بدل ما نحاول نشيلها بعد ما المستخدم شافها.
@@ -715,7 +716,6 @@ export default async function handler(req, res) {
     if (debug) w({ t: 'trace', v: trace });
     return res.end();
   }
-  try {
   const reply = await ask(msgs, hasImage, trace, { route: doSearch ? 'research' : '' });
   if (!reply) return res.json({ reply: hasImage ? 'تحليل الصور مش متاح دلوقتي. جرب بعد دقيقة.' : BUSY_MSG, sources: sources.map(({ extract, ...r }) => r), busy: true, ...(debug ? { trace } : {}) });
   // Guard against invented citation numbers: a [7] with six sources is a wrong reference, so drop it.
@@ -769,8 +769,4 @@ export default async function handler(req, res) {
   citedNow = citedIdx(safe);
   if (debug) trace.push('src:' + sources.length + ':shown:' + shown.length + ':cited:' + citedNow.size);
   res.json({ reply: safe.trim() ? safe : EMPTY_ANSWER, sources: shownOut.map(({ extract, ...r }) => r), sourcesAll: sources.map(({ extract, ...r }) => r), wantsSources: wantsSources(lastQ), ...(debug ? { trace } : {}) });
-  } catch (e) {
-    // تشخيص مؤقت: مسار الرد غير المتدفق بيرجّع 500 من غير أي رسالة
-    try { return res.status(500).json({ ok: false, diag: String((e && e.stack) || e).slice(0, 700) }); } catch (e2) { throw e; }
-  }
 }
