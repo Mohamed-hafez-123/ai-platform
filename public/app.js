@@ -152,17 +152,32 @@ const scrollDown = sc => { if (!sc) return; if (forceBottom || atBottom(sc)) sc.
   setTimeout(upd, 600);
 })();
 const save = () => {
-  const noOldImgs = k => chats.filter(c => !c.temp).slice(0, k).map((c, i) => i < 5 ? c : ({ ...c, msgs: (c.msgs || []).map(m => (m && m.img) ? { ...m, img: '' } : m) }));
-  let n = 150, trimmed = false;
-  while (n > 0) {
-    try { localStorage.chats = JSON.stringify(chats.filter(c => !c.temp).slice(0, n)); break; }
-    catch { try { localStorage.chats = JSON.stringify(noOldImgs(n)); trimmed = true; break; } catch { n = Math.floor(n / 2); trimmed = true; } }
+  // مساحة الجهاز محدودة. قبل كده لو محادثة واحدة كبيرة ماليات المساحة، الحفظ كان بيستسلم في صمت
+  // وكل اللي بيكتبه بعد كده مبيتحفظش. دلوقتي بينزل بالمستوى لحد ما يلاقي مكان، وبيقول إنه قصّر.
+  const live = () => chats.filter(c => !c.temp);
+  const stripImgs = list => list.map((c, i) => i < 5 ? c : ({ ...c, msgs: (c.msgs || []).map(m => (m && m.img) ? { ...m, img: '' } : m) }));
+  const lastMsgs = (list, k) => list.map(c => (c.msgs && c.msgs.length > k) ? { ...c, msgs: c.msgs.slice(-k) } : c);
+  const tries = [
+    () => live(),
+    () => stripImgs(live()),
+    () => stripImgs(live().slice(0, 150)),
+    () => stripImgs(lastMsgs(live().slice(0, 40), 60)),
+    () => stripImgs(lastMsgs(live().slice(0, 10), 25)),
+    () => stripImgs(lastMsgs(live().slice(0, 3), 12)),
+  ];
+  let trimmed = false, wrote = false;
+  for (let i = 0; i < tries.length && !wrote; i++) {
+    try { localStorage.chats = JSON.stringify(tries[i]()); wrote = true; trimmed = i > 0; } catch (e) {}
   }
+  if (!wrote) trimmed = false;
   // لو المساحة ضاقت، الحفظ بيشيل صور المحادثات القديمة (وساعات محادثات) عشان يلاقي مكان. ده كان
   // بيحصل في صمت: المستخدم بيفتح تاني ويلاقي حاجات ناقصة ومش عارف ليه. بنقولها مرة واحدة.
-  if (trimmed && !window.__storeWarned) {
+  if (!wrote && !window.__storeFailWarned) {
+    window.__storeFailWarned = 1;
+    try { toastLite('مقدرتش أحفظ المحادثة على الجهاز — المساحة مليانة. نزّل نسخة من محادثاتك من الإعدادات.'); } catch (e) {}
+  } else if (trimmed && !window.__storeWarned) {
     window.__storeWarned = 1;
-    try { toastLite('مساحة الجهاز ضاقت — بعض الصور في المحادثات القديمة اتشالت من الحفظ عشان الكلام يفضل. نزّل نسخة من الإعدادات.'); } catch (e) {}
+    try { toastLite('مساحة الجهاز ضاقت — الصور القديمة وبعض الرسائل الأقدم اتقصّت من الحفظ عشان آخر الكلام يفضل. نزّل نسخة من الإعدادات.'); } catch (e) {}
   }
   if (window.syncPush) window.syncPush();
 };
@@ -431,7 +446,7 @@ function render() {
   });
   // «تم النسخ» كانت بتظهر حتى لما النسخ نفسه يفشل، فالمستخدم يلصق حاجة فاضية.
   box.querySelectorAll('.codeblock .copy').forEach(b => b.onclick = async () => { let ok = true; try { await navigator.clipboard.writeText(b.closest('.codeblock').querySelector('code').textContent); } catch (e) { ok = false; } b.textContent = ok ? 'تم النسخ' : 'تعذر النسخ'; setTimeout(() => b.textContent = 'نسخ', 1400); });
-  if (busy && cur.msgs[cur.msgs.length - 1]?.role !== 'assistant') { const r = document.createElement('div'); r.className = 'row assistant'; r.innerHTML = `<div class="avatar">✦</div><div class="bubble"><div class="typing"><i></i><i></i><i></i></div>${webOn ? '<p class="hint">🔎 ببحث على الإنترنت…</p>' : ''}</div>`; box.append(r); }
+  if (busy && (busyChat == null || busyChat === cur.id) && cur.msgs[cur.msgs.length - 1]?.role !== 'assistant') { const r = document.createElement('div'); r.className = 'row assistant'; r.innerHTML = `<div class="avatar">✦</div><div class="bubble"><div class="typing"><i></i><i></i><i></i></div>${webOn ? '<p class="hint">🔎 ببحث على الإنترنت…</p>' : ''}</div>`; box.append(r); }
   scrollDown($('#scroll'));
   try { window.afterRender && window.afterRender(); } catch (e) {}
 }
@@ -450,6 +465,8 @@ const post = async (u, b) => {
 
 let abortCtl = null;
 let sendAt = 0;
+// المحادثة اللي مستنية رد دلوقتي: نقط الانتظار كانت بتظهر في أي محادثة تفتحها طول ما فيه رد شغال.
+let busyChat = null;
 // Every message and every attachment carries its own id, so a request can be bound to the exact
 // message it answers and a late reply can never be painted over a newer one.
 const uid = () => (window.crypto && crypto.randomUUID ? crypto.randomUUID() : 'id-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8));
@@ -544,7 +561,7 @@ async function send(opts) {
   const chatAtSend = cur;
   if (!chatAtSend.msgs.length) chatAtSend.title = t.slice(0, 80);
   chatAtSend.at = Date.now();
-  chatAtSend.msgs.push(userMsg); busy = true; sendAt = Date.now(); setSendBtn(true); abortCtl = new AbortController();
+  chatAtSend.msgs.push(userMsg); busy = true; busyChat = chatAtSend.id; sendAt = Date.now(); setSendBtn(true); abortCtl = new AbortController();
   const reqId = uid(); chatAtSend.req = reqId;   // this conversation is now waiting on this request only
   forceBottom = true; render();
   // A photo the user attached plus a sentence that asks for a change is an EDIT, not a question
@@ -606,7 +623,7 @@ async function send(opts) {
         // The refused message stays visible, but with a card under it that says why and what next.
         chatAtSend.msgs.splice(chatAtSend.msgs.indexOf(userMsg) + 1, 0, { id: uid(), role: 'assistant', limit: true, title: 'خلص الحد اليومي', content: why + ' مش هينفع أبعت رسالة تانية لحد ما الحد يتجدد.', ts: Date.now(), answers: userMsg.id });
         if (chatAtSend.req === reqId) chatAtSend.req = '';
-        busy = false; abortCtl = null; setSendBtn(false); save(); render();
+        busy = false; busyChat = null; abortCtl = null; setSendBtn(false); save(); render();
         return;
       }
       if (/^application\/json/.test(res.headers.get('content-type') || '')) {
@@ -662,7 +679,7 @@ async function send(opts) {
     else { userMsg.state = 'failed'; if (!chatAtSend.msgs.some(x => x && x.answers === userMsg.id) && at >= 0) chatAtSend.msgs.splice(at + 1, 0, { id: uid(), role: 'assistant', content: 'تعذر الاتصال بالخادم، جرب تاني.', failed: true, ts: Date.now(), answers: userMsg.id }); }
   }
   if (chatAtSend.req === reqId) chatAtSend.req = '';   // this request is over; nothing else may paint into the chat
-  busy = false; abortCtl = null; setSendBtn(false); save(); render();
+  busy = false; busyChat = null; abortCtl = null; setSendBtn(false); save(); render();
 }
 // On-screen keyboard: shrink the space under the composer by the real keyboard height, so the
 // input and the last message are never hidden behind it (iOS and Android report it differently).
@@ -863,7 +880,17 @@ $('#memClose').onclick = () => $('#memModal').hidden = true;
 $('#memModal').onclick = e => { if (e.target.id === 'memModal') $('#memModal').hidden = true; };
 $('#memOn').onchange = e => { localStorage.memOn = e.target.checked ? '1' : '0'; };
 $('#memAdd').onclick = () => { const v = $('#memNew').value.trim(); if (!v) return; const a = memGet(); if (a.length >= 20) return alert('الحد الأقصى 20 معلومة'); a.push(v); memSet(a); $('#memNew').value = ''; memRender(); };
-$('#memClear').onclick = () => { if (confirm('مسح كل الذاكرة؟')) { memSet([]); memRender(); } };
+// confirm() بيتجاهله بعض المتصفحات وبيتحاصر في التصفح الآلي، فالزرار كان بيبقى ميت. خطوتين بدل نافذة.
+$('#memClear').onclick = (ev) => {
+  const b = (ev && ev.currentTarget) || $('#memClear');
+  if (b.dataset.armed !== '1') {
+    b.dataset.armed = '1'; b.textContent = 'متأكد؟ دوس تاني عشان تتمسح';
+    setTimeout(() => { try { if (b.isConnected) { b.dataset.armed = ''; b.textContent = 'مسح كل الذاكرة'; } } catch (e) {} }, 5000);
+    return;
+  }
+  b.dataset.armed = ''; b.textContent = 'مسح كل الذاكرة';
+  memSet([]); memRender();
+};
 
 // Public surface for the optional feature files (reply actions, voice, chat organisation).
 // They load after this file and every one of them is wrapped so a failure there cannot stop chat.

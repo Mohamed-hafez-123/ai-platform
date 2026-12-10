@@ -195,7 +195,16 @@
     if (a === 'back') { S.phase = 'input'; return render(); }
     if (a === 'cancel' || a === 'new') { S = fresh(); return render(); }
     if (a === 'rmfile') { S.fileName = ''; S.fileText = ''; return render(); }
-    if (a === 'clearhist') { if (!confirm('مسح سجل المهام من هذا الجهاز؟')) return; hist = []; try { localStorage.removeItem('agentTasks'); } catch {} return render(); }
+    if (a === 'clearhist') {
+      // confirm() بيتجاهله بعض المتصفحات وبيتحاصر في التصفح الآلي، فالزرار كان بيبقى ميت تمامًا.
+      // خطوتين على الزرار نفسه بدل نافذة.
+      if (b.dataset.armed !== '1') {
+        b.dataset.armed = '1'; b.textContent = 'متأكد؟ دوس تاني عشان يتمسح';
+        setTimeout(() => { try { if (b.isConnected) { b.dataset.armed = ''; b.textContent = 'مسح السجل'; } } catch (e) {} }, 5000);
+        return;
+      }
+      hist = []; try { localStorage.removeItem('agentTasks'); } catch {} return render();
+    }
     if (a === 'copy') {
       // الزرار كان بيكتب «تم» على طول من غير ما يستنى نتيجة النسخ: على webview أو صفحة مش https
       // كان بيقول «تم» وهو ناسخ صفر حاجة.
