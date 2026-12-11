@@ -1,5 +1,5 @@
 // deploy retry marker
-import { ask, askStream, searchBetter, searchRich, BUSY_MSG, SYSTEM_PROMPT, rateLimit, quota, pickChunks, cors } from './_lib.js';
+import { ask, askStream, searchBetter, searchRich, BUSY_MSG, SYSTEM_PROMPT, rateLimit, quota, pickChunks, cors, lastFinish } from './_lib.js';
 import { searchPages } from './_search.js';
 import { stylePrompt } from './_style.js';
 import { exchangeRate } from './_fx.js';
@@ -106,10 +106,13 @@ function pruneWeakCites(text, srcs, qText) {
   }).join(' ');
 }
 // رد اتقطع في نص جملة لازم يقول كده. السكوت بيخلي القارئ يفكر إن ده كل اللي عندنا.
-function markTruncated(text) {
+function markTruncated(text, cut) {
   const t = String(text || '').trim();
-  if (t.length < 60) return t;
-  return /[.!?\u061f\u2026»)\]\u06d4]$/.test(t) ? t : t + '\n\n…(الرد اتقطع قبل الآخر — اسأل تاني لو محتاج الباقي)';
+  // cut = المزوّد قال إنه وقف عشان المساحة خلصت. لو مش عارفين، مندّعيش إن الرد اتقطع:
+  // «الرد اتقطع قبل الآخر» على إجابة كاملة أسوأ من السكوت.
+  if (!cut || t.length < 60) return t;
+  // المزوّد قال إنه وقف عشان المساحة خلصت: ده رد مقطوع مهما كانت آخر علامة فيه.
+  return t + '\n\n…(الرد اتقطع قبل الآخر — اسأل تاني لو محتاج الباقي)';
 }
 // سؤال «أحدث إصدار» لازم ياخد الرقم من المصدر الرسمي للمنتج، مش من مقال فيه جدول إصدارات:
 // المقال بيرجّع صف قديم والرد يقول «22» وهو بقى 26. فهرس nodejs.org/dist/index.json صفحة رسمية
@@ -711,7 +714,7 @@ export default async function handler(req, res) {
       // (قياس لايف ١٠ ديسمبر: ٦ خطوات مرقّمة صح، والسطر الأخير «نصيحة إضافية:»). بنغيّر العنوان بس،
       // مش بنخترع سطر مش موجود.
       const hintFix = t => (style === 'learn') ? String(t).replace(/(^|\n)([ \t*#>_-]*)(?:نصيحة(?: إضافية| عامة)?|ملاحظة|تنبيه)[ \t]*:/, (m, nl, pre) => nl + pre + 'تلميح:') : t;
-      const fixed = markTruncated(pruneWeakCites(hintFix(shown), sources, searchAsk));
+      const fixed = markTruncated(pruneWeakCites(hintFix(shown), sources, searchAsk), lastFinish() === 'length');
       if (fixed && fixed !== shown) { w({ t: 'r' }); w({ t: 'd', v: fixed }); shown = fixed; }
       citedNow = citedIdx(shown);
       w({ t: 'end', sources: panelSources().map(({ extract, ...r }) => r), sourcesAll: sources.map(({ extract, ...r }) => r), wantsSources: wantsSources(lastQ) });
@@ -726,7 +729,7 @@ export default async function handler(req, res) {
   const maxCite = sources.length;
   // Handles grouped citations like [1, 3, 4] too: a single-number regex let those through unchecked.
   // let مش const: safe بيتعاد إسناده تحت في فرعي «مفيش إنترنت» والرد الاعتذاري — const كان بيرمي TypeError
-  let safe = markTruncated(pruneWeakCites(dropSourceBlock(cleanAnswer(stripCites(String(reply), maxCite))), sources, searchAsk));
+  let safe = markTruncated(pruneWeakCites(dropSourceBlock(cleanAnswer(stripCites(String(reply), maxCite))), sources, searchAsk), lastFinish() === 'length');
   // رقم قديم متزيّن باستشهاد = المصدر اللي جنبه بيقول عكسه. بيتشال قبل أي حاجة تانية.
   safe = guardLatest(safe, hits);
   // تعليمة مكتوبة للموديل مالهاش لازمة في وشّ الشخص.

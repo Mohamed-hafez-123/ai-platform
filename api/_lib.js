@@ -113,7 +113,14 @@ export function routeFor(messages, hasImage = false, useSearch = false) {
 const orList = (route, hasImage) => (hasImage ? OR_VISION : (ROUTES[route] || ROUTES.general));
 
 // hasImage: only some providers can read images.
+// آخر سبب إنهاء من المزوّد ('stop' أو 'length'). markTruncated في chat.js كان بيخمّن
+// إن الرد اتقطع من علامة الترقيم الأخيرة، فكان بيلزق «الرد اتقطع» على إجابات كاملة
+// بتخلص بإيموجي أو رقم أو سطر كود. دلوقتي بنعتمد على سبب الإنهاء الحقيقي.
+let LAST_FINISH = '';
+export const lastFinish = () => LAST_FINISH;
+
 export async function ask(messages, hasImage = false, trace = [], opts = {}) {
+  LAST_FINISH = '';
   const tries = []; const t0 = Date.now(); const mt = opts.maxTokens || 1500;
   if (hasImage && GEMINI_KEY) for (const m of GEMINI_MODELS) tries.push(() => geminiVision(messages, m.trim(), trace, 1200));
   if (GEMINI_KEY) for (const m of GEMINI_MODELS) tries.push(() => call(GEMINI_URL, GEMINI_KEY, m.trim(), messages, trace, mt));
@@ -356,6 +363,7 @@ const BAD = /api key|budget|rate limit|quota|insufficient|edit.*key|enter\.polli
 // Streaming: tries providers in order; emits deltas only once a provider has produced
 // real text. Returns the full text, or null if every provider failed.
 export async function askStream(messages, hasImage, trace, onDelta, signal, opts = {}) {
+  LAST_FINISH = '';
   const provs = [];
   const route = opts.route || routeFor(messages, hasImage);
   if (route !== 'general') trace.push('route:' + route);
@@ -386,6 +394,7 @@ export async function askStream(messages, hasImage, trace, onDelta, signal, opts
           const d = line.slice(5).trim(); if (d === '[DONE]') break outer;
           let j; try { j = JSON.parse(d); } catch { continue; }
           if (j.error) { full = ''; break outer; }
+          const fr = j.choices?.[0]?.finish_reason; if (fr) LAST_FINISH = String(fr);
           const c = j.choices?.[0]?.delta?.content; if (!c) continue;
           full += c;
           if (arab && FOREIGN.test(c)) { full = full.slice(0, full.length - c.length) + stripForeign(c); }
