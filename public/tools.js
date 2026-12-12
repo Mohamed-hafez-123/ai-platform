@@ -198,7 +198,15 @@
         const cv = $('#qrCv');
         const box = $('#qrBox');
         if (!text) { say('#qrMsg', 'اكتب النص أو الرابط الأول.'); box.hidden = true; return; }
-        if (typeof window.qrcode !== 'function') { say('#qrMsg', 'المولّد مش محمّل، حدّث الصفحة وجرب تاني.'); return; }
+        // المكتبة بقت تتحمّل عند الحاجة: أول ضغطة بتجيبها وبعدها بتولّد عادي.
+        if (typeof window.qrcode !== 'function') {
+          const load = window.loadQr ? window.loadQr() : Promise.reject(new Error('qr'));
+          say('#qrMsg', 'بنجهّز المولّد…');
+          load.then(function () { go.click(); }, function () {
+            say('#qrMsg', 'المولّد مش راضي يتحمّل — اتأكد من النت وجرّب تاني.');
+          });
+          return;
+        }
         try {
           const qr = window.qrcode(0, 'M');
           qr.addData(text);

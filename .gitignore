@@ -1,2 +1,5 @@
 node_modules/
 .wrangler/
+# أسرار البيئة — عمرها ما تتسجل في الريبو
+.env
+.env.*
