@@ -371,3 +371,150 @@
   if (side && window.MutationObserver) new MutationObserver(upd).observe(side, { attributes: true, attributeFilter: ['class', 'hidden'] });
   upd();
 })();
+
+// ---- أدوات مسجلة كانت بلا مدخل في «كل المزايا» -------------------------------------------------
+// ١٨ أداة شغالة (اتفحصت واحدة واحدة: تسجيلها ودالة عرضها وربطها) مكانتش بتوصلها أي زرار:
+// قايمة الشاشة (ALL_FEATURES) في screens.js، فبنضيف كروتها من هنا بنفس الكلاسات والنمط
+// (domh/allrows/allpill) بعد كل رسم للشاشة، وبتتفلتر مع بحث الشاشة نفسه وبتدخل عدّاد الكروت.
+// الحل الأنضف على المدى الطويل: نقل نفس المجموعات دي جوه ALL_FEATURES في screens.js وحذف الجزء ده.
+(function extraTools() {
+  const GROUPS = [
+    { g: 'الكتابة والبحث', ic: 'note', tone: 'amber', items: [
+      { t: 'استوديو المحتوى', ic: 'note', tone: 'violet', tool: 'content', k: 'منشورات لينكدإن تغريدة كابشن إيميل' },
+      { t: 'مساعد البحث', ic: 'web', tone: 'cyan', tool: 'research', k: 'خطة بحث موجز مصادر' },
+      { t: 'إعادة الصياغة', ic: 'note', tone: 'amber', tool: 'rewriter', k: 'صياغة تحسين نص' },
+      { t: 'كتابة القصص', ic: 'sparkle', tone: 'amber', tool: 'storywriter', k: 'قصة حكاية تكملة' },
+    ] },
+    { g: 'الدراسة', ic: 'clipboard', tone: 'violet', items: [
+      { t: 'مخطط الدراسة', ic: 'clipboard', tone: 'violet', tool: 'studyplan', k: 'مذاكرة جدول مواد امتحان' },
+      { t: 'خرائط ذهنية', ic: 'grid', tone: 'teal', tool: 'mindmap', k: 'خريطة ذهنية أفكار فروع' },
+      { t: 'صانع الاختبارات', ic: 'clipboard', tone: 'teal', tool: 'quizmaker', k: 'أسئلة اختبار امتحان كويز' },
+      { t: 'الاختبارات الآلية', ic: 'shield', tone: 'indigo', tool: 'tests', k: 'فحص ملفات المشروع أخطاء', note: 'على آخر مشروع' },
+    ] },
+    { g: 'حساب ويومية', ic: 'chart', tone: 'blue', items: [
+      { t: 'حاسبة القسط', ic: 'chart', tone: 'blue', tool: 'loan', k: 'قرض فايدة تمويل' },
+      { t: 'محوّل الوحدات', ic: 'pulse', tone: 'blue', tool: 'units', k: 'طول وزن حرارة تحويل' },
+      { t: 'حساب التواريخ', ic: 'clock', tone: 'amber', tool: 'dates', k: 'فرق أيام تاريخ' },
+      { t: 'التاريخ الهجري', ic: 'clock', tone: 'teal', tool: 'hijri', k: 'هجري ميلادي تحويل' },
+      { t: 'حاسبة كتلة الجسم', ic: 'heart', tone: 'pink', tool: 'bmi', k: 'وزن طول صحة' },
+      { t: 'استوديو الجداول', ic: 'grid', tone: 'indigo', tool: 'sheet', k: 'جدول إكسل خلايا معادلات' },
+    ] },
+    { g: 'المطوّر', ic: 'code', tone: 'indigo', items: [
+      { t: 'مختبر API', ic: 'web', tone: 'indigo', tool: 'apitest', k: 'طلبات واجهات برمجية' },
+      { t: 'معاينة المواقع', ic: 'web', tone: 'cyan', tool: 'webpreview', k: 'موقع إطار موبايل ديسكتوب' },
+      { t: 'مختبر SQL', ic: 'code', tone: 'indigo', tool: 'sqlplay', k: 'قاعدة بيانات استعلام' },
+    ] },
+    { g: 'الصوت', ic: 'speaker', tone: 'pink', items: [
+      { t: 'الكلام لنص', ic: 'voice', tone: 'pink', tool: 'speechtext', k: 'ميكروفون إملاء تسجيل صوتي' },
+    ] },
+  ];
+  const nrm = x => String(x == null ? '' : x).toLowerCase()
+    .replace(/[ً-ٰٟـ]/g, '')
+    .replace(/[أإآٱ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه')
+    .replace(/ؤ/g, 'و').replace(/ئ/g, 'ي').replace(/\s+/g, ' ').trim();
+  function bump(name) {
+    try {
+      const u = JSON.parse(localStorage.getItem('allFavs') || '{}') || {};
+      u[name] = (u[name] || 0) + 1;
+      localStorage.setItem('allFavs', JSON.stringify(u));
+    } catch (e) {}
+  }
+  function pill(it) {
+    const c = document.createElement('button');
+    c.type = 'button';
+    c.className = 'allpill';
+    c.setAttribute('data-tool', it.tool);
+    const ic = document.createElement('span');
+    ic.className = 'pill-ic tone-' + (it.tone || 'violet');
+    ic.setAttribute('data-ic', it.ic || 'grid');
+    const tx = document.createElement('span');
+    tx.className = 'pill-tx';
+    const b = document.createElement('b');
+    b.textContent = it.t;
+    tx.appendChild(b);
+    if (it.note) { const sm = document.createElement('small'); sm.textContent = it.note; tx.appendChild(sm); c.classList.add('has-note'); }
+    const go = document.createElement('i');
+    go.className = 'pill-go';
+    go.textContent = '‹';
+    c.appendChild(ic); c.appendChild(tx); c.appendChild(go);
+    c.onclick = function () {
+      if (c.getAttribute('aria-busy') === 'true') return;
+      c.setAttribute('aria-busy', 'true');
+      c.classList.add('card-loading');
+      setTimeout(function () { c.removeAttribute('aria-busy'); c.classList.remove('card-loading'); }, 4000);
+      try { if (window.side) side(false); } catch (e) {}
+      bump(it.t);
+      if (window.openToolSafe) return window.openToolSafe(it.tool);
+      if (window.openTool) return window.openTool(it.tool);
+    };
+    return c;
+  }
+  function inject() {
+    const box = document.getElementById('allBody');
+    if (!box) return false;
+    const wrap = box.firstElementChild;
+    if (!wrap || wrap.querySelector('[data-extra-tools]')) return true;
+    // وضع «المفضلة» بيعرض الأكثر استخدامًا بس؛ الكروت دي بتتسجل في نفس عدّاد الاستخدام
+    // أول ما تتفتح، فمفيش داعي نزحم الوضع ده بمجموعات كاملة.
+    if (document.querySelector('.allnav [data-n="fav"].on')) return true;
+    const q = document.getElementById('allQ');
+    const f = nrm(q ? q.value : '');
+    const art = wrap.querySelector('.allart');
+    let added = 0;
+    GROUPS.forEach(function (grp) {
+      const items = grp.items.filter(function (it) {
+        if (!f) return true;
+        const hay = nrm(it.t + ' ' + it.tool + ' ' + (it.k || ''));
+        return f.split(' ').every(function (w) { return hay.indexOf(w.replace(/^ال/, '')) >= 0 || hay.indexOf(w) >= 0; });
+      });
+      if (!items.length) return;
+      const h = document.createElement('div');
+      h.className = 'domh';
+      h.setAttribute('data-extra-tools', '1');
+      const di = document.createElement('span');
+      di.className = 'domic tone-' + (grp.tone || 'violet');
+      di.setAttribute('data-ic', grp.ic || 'grid');
+      const hb = document.createElement('b');
+      hb.textContent = grp.g;
+      h.appendChild(di); h.appendChild(hb);
+      const rows = document.createElement('div');
+      rows.className = 'allrows';
+      rows.setAttribute('data-extra-tools', '1');
+      items.forEach(function (it) { rows.appendChild(pill(it)); added++; });
+      if (art) { wrap.insertBefore(h, art); wrap.insertBefore(rows, art); }
+      else { wrap.appendChild(h); wrap.appendChild(rows); }
+    });
+    if (!added) return true;
+    // بحث الشاشة ممكن يكون قال «مفيش أداة بالاسم ده» قبل ما كروتنا توصل.
+    wrap.querySelectorAll(':scope > .hint').forEach(function (n) {
+      if (n.textContent.indexOf('مفيش أداة بالاسم ده') >= 0) n.remove();
+    });
+    if (window.fillIcons) window.fillIcons(wrap);
+    // العدّاد اتحسب قبل ما الكروت دي توصل؛ نعيد حسابه بنفس صيغة الشاشة من الكروت المرسومة فعلًا.
+    const cnt = document.getElementById('allCount');
+    if (cnt) {
+      const pills = wrap.querySelectorAll('.allrows > *').length;
+      const grps = wrap.querySelectorAll('.domh').length;
+      cnt.textContent = f ? pills + ' من ' + pills + ' كارت' : pills + ' كارت في ' + grps + ' أقسام';
+    }
+    return true;
+  }
+  if (!window.MutationObserver) return;
+  let queued = false;
+  const kick = function () {
+    if (queued) return;
+    queued = true;
+    requestAnimationFrame(function () { queued = false; try { inject(); } catch (e) {} });
+  };
+  // شاشة «كل المزايا» بتتبني في screens.js اللي بيتحمّل كسولًا، فبنراقب الصفحة لحد ما تظهر
+  // وبعدها بنراقب جسم الشاشة نفسه (كل رسم/بحث/تبديل وضع بيبدّل محتواه).
+  const boot = new MutationObserver(function () {
+    const box = document.getElementById('allBody');
+    if (!box) return;
+    boot.disconnect();
+    new MutationObserver(kick).observe(box, { childList: true, subtree: true });
+    kick();
+  });
+  boot.observe(document.documentElement, { childList: true, subtree: true });
+  kick();
+})();

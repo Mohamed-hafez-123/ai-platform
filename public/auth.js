@@ -12,11 +12,18 @@
   modal.innerHTML = '<div class="modal-box"><div class="modal-head"><b id="auTitle">تسجيل الدخول</b><button type="button" id="auClose" class="icon">✕</button></div>' +
     '<button type="button" id="auGh" class="btn-new auth-oauth">الدخول بحساب GitHub</button>' +
     (GOOGLE_ON ? '<button type="button" id="auGg" class="btn-new auth-oauth">الدخول بحساب Google</button>' : '') +
-    '<div class="auth-or">أو بالبريد الإلكتروني</div>' +
+    '<div class="auth-or" id="auOr">أو بالبريد الإلكتروني</div>' +
     '<input id="auEmail" type="email" autocomplete="email" placeholder="البريد الإلكتروني" dir="ltr">' +
     '<input id="auPass" type="password" autocomplete="current-password" placeholder="كلمة المرور (٦ أحرف على الأقل)" dir="ltr">' +
-    '<div class="auth-row"><button type="button" id="auIn" class="btn-new">دخول</button><button type="button" id="auUp" class="ghost">إنشاء حساب</button></div>' +
-    '<p id="auMsg" class="hint"></p><p class="hint">تقدر تكمل كضيف بدون حساب. بعد الدخول تتحفظ محادثاتك وذاكرتك على حسابك وتظهر على أي جهاز.</p></div>';
+    '<div class="auth-row" id="auRow"><button type="button" id="auIn" class="btn-new">دخول</button><button type="button" id="auUp" class="ghost">إنشاء حساب</button></div>' +
+    '<button type="button" id="auForgot" style="background:none;border:0;padding:2px 0;color:var(--accent);font:inherit;cursor:pointer;align-self:flex-start">نسيت كلمة المرور؟</button>' +
+    // «نسيت كلمة المرور»: نفس حقل البريد، وزرار إرسال رابط الاستعادة + رجوع.
+    '<div class="auth-row" id="auForgotRow" hidden><button type="button" id="auSendReset" class="btn-new">ابعت رابط الاستعادة</button><button type="button" id="auBack" class="ghost">رجوع للدخول</button></div>' +
+    // تعيين كلمة مرور جديدة بعد الرجوع من رابط الاستعادة في البريد.
+    '<input id="auNewPass" type="password" autocomplete="new-password" placeholder="كلمة المرور الجديدة (٦ أحرف على الأقل)" dir="ltr" hidden>' +
+    '<input id="auNewPass2" type="password" autocomplete="new-password" placeholder="كرر كلمة المرور الجديدة" dir="ltr" hidden>' +
+    '<div class="auth-row" id="auResetRow" hidden><button type="button" id="auResetGo" class="btn-new">حفظ كلمة المرور الجديدة</button></div>' +
+    '<p id="auMsg" class="hint"></p><p class="hint" id="auHint">تقدر تكمل كضيف بدون حساب. بعد الدخول تتحفظ محادثاتك وذاكرتك على حسابك وتظهر على أي جهاز.</p></div>';
   document.body.append(modal);
   const btn = document.createElement('button');
   btn.id = 'authBtn'; btn.type = 'button'; btn.className = 'ghost'; btn.textContent = 'تسجيل الدخول';
@@ -79,12 +86,44 @@
     const m = String((e && e.message) || e || '');
     if (/Invalid login/i.test(m)) return 'البريد أو كلمة المرور غير صحيحة.';
     if (/already registered|already been registered/i.test(m)) return 'هذا البريد مسجّل بالفعل، جرّب «دخول».';
+    // قبل فحص الضعف: رسالة «نفس القديمة» بتبدأ بـ New password should be فكانت بتتلقط غلط.
+    if (/same.*password|different from the old/i.test(m)) return 'كلمة المرور الجديدة زي القديمة، اختار واحدة مختلفة.';
     if (/Password should be/i.test(m)) return 'كلمة المرور ضعيفة: ٦ أحرف على الأقل.';
     if (/valid email|invalid format|Unable to validate/i.test(m)) return 'البريد الإلكتروني غير صحيح.';
     if (/rate limit/i.test(m)) return 'محاولات كثيرة، جرّب بعد قليل.';
     if (/not enabled|provider is not/i.test(m)) return 'هذه الطريقة غير مفعّلة بعد.';
     if (/confirm/i.test(m)) return 'لازم تأكيد البريد أولًا.';
+    if (/session missing|invalid.*token|expired/i.test(m)) return 'رابط الاستعادة منتهي أو غير صالح. اطلب رابط جديد من «نسيت كلمة المرور؟».';
     return 'حصل خطأ، جرّب تاني.';
+  };
+  // شاشة الدخول ليها ٣ أوضاع في نفس المودال: دخول، طلب رابط استعادة، وتعيين كلمة
+  // مرور جديدة بعد الرجوع من الرابط. recoveryPending يعني المستخدم رجع من رابط
+  // الاستعادة ولسه ما عيّنش كلمة مرور جديدة (جلسته مفتوحة بجلسة الاستعادة).
+  let auView = 'login', recoveryPending = false;
+  const showView = v => {
+    auView = v;
+    const login = v === 'login', forgot = v === 'forgot', rec = v === 'recovery';
+    $('#auTitle').textContent = rec ? 'كلمة مرور جديدة' : forgot ? 'استعادة كلمة المرور' : 'تسجيل الدخول';
+    $('#auGh').hidden = !login;
+    const gg = $('#auGg'); if (gg) gg.hidden = !login;
+    $('#auOr').hidden = !login;
+    $('#auEmail').hidden = rec;
+    $('#auPass').hidden = !login;
+    $('#auRow').hidden = !login;
+    $('#auForgot').hidden = !login;
+    $('#auForgotRow').hidden = !forgot;
+    $('#auNewPass').hidden = !rec;
+    $('#auNewPass2').hidden = !rec;
+    $('#auResetRow').hidden = !rec;
+    $('#auHint').hidden = rec;
+  };
+  const openRecovery = () => {
+    recoveryPending = true;
+    showView('recovery');
+    msg('اكتب كلمة مرور جديدة لحسابك.');
+    modal.hidden = false;
+    if (window.side) try { side(false); } catch {}
+    setTimeout(() => { try { $('#auNewPass').focus(); } catch {} }, 50);
   };
   function ui() {
     if (user) {
@@ -101,6 +140,9 @@
   // which left a signed-in user with no way out. The first tap arms it, the second signs out.
   let armedAt = 0;
   btn.onclick = async () => {
+    // رجع من رابط الاستعادة وقفل المودال قبل ما يعيّن كلمة مرور جديدة: الزرار
+    // بيرجّعه لنفس الشاشة بدل ما يعرض الخروج (جلسته مفتوحة بجلسة الاستعادة).
+    if (recoveryPending) { openRecovery(); return; }
     if (user) {
       if (Date.now() - armedAt > 5000) {
         armedAt = Date.now(); btn.textContent = '👤 تأكيد الخروج؟';
@@ -113,7 +155,7 @@
       btn.disabled = false; ui(); msg('');
       return;
     }
-    msg(''); modal.hidden = false; if (window.side) try { side(false); } catch {}
+    showView('login'); msg(''); modal.hidden = false; if (window.side) try { side(false); } catch {}
     // أول نقرة دخول بتحمّل مكتبة Supabase لو لسه ما اتحمّلتش في الخمول (111 كيلو مش لازم
     // تنزل مع أول رسم لزائر ممكن ما يسجّلش أصلاً). المودال بيفتح فورًا والتحميل في الخلفية.
     ensureSb().catch(() => {});
@@ -136,6 +178,52 @@
     if (error) return msg(arErr(error), 1);
     if (data.session) modal.hidden = true; else msg('تم إنشاء الحساب. افتح رسالة التأكيد على بريدك ثم ادخل.');
   };
+  $('#auForgot').onclick = () => {
+    showView('forgot');
+    msg('اكتب بريدك وهنبعتلك رابط تعيين كلمة مرور جديدة.');
+    try { $('#auEmail').focus(); } catch {}
+  };
+  $('#auBack').onclick = () => { showView('login'); msg(''); };
+  $('#auSendReset').onclick = async () => {
+    const email = $('#auEmail').value.trim();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return msg('اكتب بريد إلكتروني صحيح.', 1);
+    const go = $('#auSendReset'); go.disabled = true; msg('جارٍ إرسال الرابط...');
+    try {
+      await ensureSb();
+      // نفس عنوان الرجوع بتاع الدخول الاجتماعي (أصل الموقع) عشان يكون مسموحًا
+      // أصلًا في إعدادات Redirect URLs عند Supabase.
+      const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: location.origin + '/' });
+      // رسالة موحدة سواء البريد مسجل أو لا: الشاشة ما تكشفش مين عنده حساب.
+      // الاستثناء الوحيد حد المحاولات، وهو ما بيكشفش حاجة عن البريد نفسه.
+      if (error && /rate limit/i.test(error.message || '')) msg('محاولات كثيرة، جرّب بعد قليل.', 1);
+      else if (error) msg('تعذر إرسال الرابط دلوقتي، جرّب تاني.', 1);
+      else msg('لو البريد مسجل هيوصلك رابط الاستعادة. افتح بريدك واضغط الرابط، ولو ما وصلش بص على الرسائل غير المرغوبة.');
+    } catch (e) { msg('تعذر تحميل تسجيل الدخول. اتأكد من النت وجرّب تاني.', 1); }
+    go.disabled = false;
+  };
+  $('#auResetGo').onclick = async () => {
+    const p1 = $('#auNewPass').value, p2 = $('#auNewPass2').value;
+    // نفس حد التسجيل الحالي: ٦ أحرف على الأقل.
+    if (p1.length < 6) return msg('كلمة المرور ضعيفة: ٦ أحرف على الأقل.', 1);
+    if (p1 !== p2) return msg('كلمتا المرور مش زي بعض، اكتبهما تاني.', 1);
+    const go = $('#auResetGo'); go.disabled = true; msg('جارٍ حفظ كلمة المرور الجديدة...');
+    try {
+      await ensureSb();
+      const { error } = await sb.auth.updateUser({ password: p1 });
+      if (error) { msg(arErr(error), 1); go.disabled = false; return; }
+      recoveryPending = false;
+      $('#auNewPass').value = ''; $('#auNewPass2').value = ''; $('#auPass').value = '';
+      // نشيل بقايا رابط الاستعادة من العنوان عشان تحديث الصفحة ما يعيدش الشاشة.
+      try { history.replaceState(null, '', location.pathname); } catch {}
+      msg('تم تعيين كلمة المرور الجديدة. إنت دلوقتي مسجل دخولك.');
+      $('#auMsg').style.color = '#3fb950';
+      setTimeout(() => { modal.hidden = true; showView('login'); msg(''); }, 1600);
+    } catch (e) { msg('تعذر الاتصال. جرّب تاني.', 1); }
+    go.disabled = false;
+  };
+  // Enter بيكمّل الخطوة الحالية بدل ما يبقى زرار ميت في حقل البريد/كلمة المرور.
+  $('#auEmail').addEventListener('keydown', e => { if (e.key === 'Enter' && auView === 'forgot') $('#auSendReset').click(); });
+  $('#auNewPass2').addEventListener('keydown', e => { if (e.key === 'Enter') $('#auResetGo').click(); });
   $('#auGh').onclick = async () => {
     try { await ensureSb(); } catch (e) { return msg('تعذر تحميل تسجيل الدخول. اتأكد من النت وجرّب تاني.', 1); }
     sb.auth.signInWithOAuth({ provider: 'github', options: { redirectTo: location.origin + '/' } });
@@ -273,6 +361,9 @@
     window.authHdr = async () => { try { const { data } = await sb.auth.getSession(); const t = data && data.session && data.session.access_token; return t ? { Authorization: 'Bearer ' + t } : {}; } catch { return {}; } };
     sb.auth.onAuthStateChange((ev, session) => {
       const was = user; user = session ? session.user : null; ui();
+      // الرجوع من رابط الاستعادة (PKCE: كود في الرابط بيتبدل بجلسة استعادة):
+      // نفتح شاشة تعيين كلمة مرور جديدة بدل ما المستخدم يلاقي نفسه داخل وخلاص.
+      if (ev === 'PASSWORD_RECOVERY') openRecovery();
       // أي شاشة بتحتاج تعرف إن حالة الدخول اتغيرت بتسمع الحدث ده. شاشة «مشاريعي» كانت بتترسم
       // مرة واحدة عند الفتح، فلو سجّل الدخول من جوّاها بتفضل شايفة حالة الزائر لحد الريفريش.
       try { window.dispatchEvent(new Event('instinct:auth')); } catch (e) {}
@@ -303,6 +394,7 @@
   const hasSavedSession = () => {
     try {
       if (/[?&#](code|access_token|error|error_description)=/.test(location.search + location.hash)) return true;
+      if (/[#&?]type=recovery\b/.test(location.search + location.hash)) return true;
       for (let i = 0; i < localStorage.length; i++) {
         const k = localStorage.key(i);
         if (k && /^sb-.+-auth-token$/.test(k)) return true;
@@ -342,6 +434,20 @@
       return t ? { Authorization: 'Bearer ' + t } : {};
     } catch (e) { return {}; }
   };
+  // رجوع من رابط في البريد: رابط الاستعادة بصيغة type=recovery بيفتح شاشة كلمة
+  // المرور الجديدة فورًا (المكتبة بتكمل الجلسة وتبعت PASSWORD_RECOVERY كمان)،
+  // والرابط المنتهي/المستخدم قبل كده بيرجع بخطأ في العنوان فنقوله يطلب رابط جديد
+  // بدل ما يلاقي الصفحة ساكتة. بننضف العنوان عشان التحديث ما يعيدش الرسالة.
+  try {
+    const urlParams = new URLSearchParams((location.hash || '').replace(/^#/, '') + '&' + (location.search || '').replace(/^\?/, ''));
+    if (urlParams.get('type') === 'recovery') openRecovery();
+    else if (urlParams.get('error') || urlParams.get('error_code')) {
+      showView('login');
+      msg('الرابط منتهي أو غير صالح. لو كنت بتستعيد كلمة المرور، اطلب رابط جديد من «نسيت كلمة المرور؟».', 1);
+      modal.hidden = false;
+      try { history.replaceState(null, '', location.pathname); } catch {}
+    }
+  } catch (e) {}
   if (hasSavedSession()) ensureSb().catch(() => {});
   else if (window.requestIdleCallback) requestIdleCallback(() => ensureSb().catch(() => {}), { timeout: 4000 });
   else setTimeout(() => ensureSb().catch(() => {}), 2500);

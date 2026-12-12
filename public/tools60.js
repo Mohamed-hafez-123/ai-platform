@@ -146,7 +146,7 @@
       tokens.push(x);
     }
     const prec = { '+': 1, '-': 1, '*': 2, '/': 2, '^': 3, '**': 3, 'u-': 2.5 };
-    const fn1 = { sin: degTrig(Math.sin), cos: degTrig(Math.cos), tan: tanFn, asin: arcFn(Math.asin, 'asin'), acos: arcFn(Math.acos, 'acos'), atan: invTrig(Math.atan), sqrt: sqrtFn, cbrt: Math.cbrt, exp: Math.exp, log: logFn(Math.log10, 'log'), ln: logFn(Math.log, 'ln'), abs: Math.abs, round: Math.round, floor: Math.floor, ceil: Math.ceil, fact: factFn };
+    const fn1 = { sin: degTrig(Math.sin), cos: degTrig(Math.cos), tan: tanFn, asin: arcFn(Math.asin, 'sin⁻¹'), acos: arcFn(Math.acos, 'cos⁻¹'), atan: invTrig(Math.atan), sqrt: sqrtFn, cbrt: Math.cbrt, exp: Math.exp, log: logFn(Math.log10, 'log'), ln: logFn(Math.log, 'ln'), abs: Math.abs, round: Math.round, floor: Math.floor, ceil: Math.ceil, fact: factFn };
     const out = [], ops = [];
     let prevTok = null;
     for (const tk of tokens) {
@@ -240,7 +240,10 @@
         '.clk.eq{background:#0f766e;color:#fff;font-size:30px}' +
         '.clsci{display:none}' +
         '.clapp.sci .clsci{display:grid}' +
-        '.clapp.sci .clk{border-radius:22px;aspect-ratio:auto;height:50px;font-size:19px}' +
+        // صف علمي خامس (المعكوسات والمضروب) اتضاف، فارتفاع الزرار قلّ من 50 لـ44 والمسافة بين
+        // الصفوف من 10 لـ7 عشان الشاشة ما تطولش عن اللي كانت عليه قبل الصف الجديد.
+        '.clapp.sci .clrow{margin-bottom:7px}' +
+        '.clapp.sci .clk{border-radius:22px;aspect-ratio:auto;height:44px;font-size:19px}' +
         '.clapp.sci .clsci .clk{background:#1b2233;font-size:17px}' +
         '.clapp.sci .clk.eq{background:#2563eb}' +
         '.clhist{position:absolute;inset:0;background:rgba(0,0,0,.94);z-index:5;display:none;flex-direction:column;padding:14px;direction:rtl}' +
@@ -273,6 +276,9 @@
           '<div class="cldisp" id="clOut"><div class="expr" id="clExpr"></div><div class="val" id="clVal">0</div></div>' +
           row(K('mode', '⟳') + K('mode', 'Rad') + K('sqrt(', '√') + K('abs(', '|x|'), true) +
           row(K('sin(', 'sin') + K('cos(', 'cos') + K('tan(', 'tan') + K('pi', 'π'), true) +
+          // المعكوسات والمضروب: المحلّل بيدعم asin/acos/atan و! أصلاً (وبيتبعوا وضع الدرجات/الراديان)،
+          // كان الناقص الأزرار بس. المضروب بيتلزق بعد رقم أو قوس مقفول (fact في press).
+          row(K('asin(', 'sin⁻¹') + K('acos(', 'cos⁻¹') + K('atan(', 'tan⁻¹') + K('fact', 'x!'), true) +
           row(K('ln(', 'ln') + K('log(', 'log') + K('inv', '1/x') + K('e', 'e'), true) +
           row(K('exp(', 'eˣ') + K('x2', 'x²') + K('^', 'xʸ') + K('sign', '+/-'), true) +
           row(K('C', 'C', 'red') + K('del', '<svg viewBox=\"0 0 24 24\" width=\"26\" height=\"26\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M9.5 5H20a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H9.5L3 12z\"/><path d=\"M12.5 9.5l5 5M17.5 9.5l-5 5\"/></svg>', 'red') + K('%', '%') + K('/', '÷')) +

@@ -22,6 +22,93 @@ const CF_EDIT = (process.env.CF_EDIT_MODELS || '@cf/black-forest-labs/flux-2-kle
 // The browser normally sends a ~500px JPEG, but a failed shrink falls back to the original file,
 // so allow a few MB while still rejecting payloads no edit model could accept anyway.
 const MAX_EDIT_BYTES = 4 * 1024 * 1024;
+// Pixel size of the uploaded picture, read from its own header bytes (never from client claims),
+// so the edit can keep the original aspect ratio instead of forcing a square. Returns
+// { width, height } or null when the header does not carry readable dimensions (the caller then
+// falls back to the old square rather than rejecting a picture round 2 would have accepted).
+// JPEG EXIF orientation 5-8 means the stored pixels are sideways (an un-shrunk phone photo whose
+// browser shrink failed), so width/height swap to the displayed ratio.
+function imageSize(bytes, mime) {
+  try {
+    const b = bytes;
+    const be16 = (o) => (b[o] << 8) | b[o + 1];
+    const be32 = (o) => ((b[o] << 24) | (b[o + 1] << 16) | (b[o + 2] << 8) | b[o + 3]) >>> 0;
+    const le16 = (o) => b[o] | (b[o + 1] << 8);
+    const le24 = (o) => b[o] | (b[o + 1] << 8) | (b[o + 2] << 16);
+    const ok = (w, h) => (w > 0 && h > 0 && w <= 100000 && h <= 100000 ? { width: w, height: h } : null);
+    if (mime === 'image/png') return b.length >= 24 ? ok(be32(16), be32(20)) : null;
+    if (mime === 'image/gif') return b.length >= 10 ? ok(le16(6), le16(8)) : null;
+    if (mime === 'image/webp') {
+      if (b.length < 30) return null;
+      const chunk = b.subarray(12, 16).toString('latin1');
+      if (chunk === 'VP8X') return ok(1 + le24(24), 1 + le24(27));
+      if (chunk === 'VP8L') {
+        if (b[20] !== 0x2f) return null;
+        return ok(1 + (((b[22] & 0x3f) << 8) | b[21]),
+                  1 + (((b[24] & 0x0f) << 10) | (b[23] << 2) | ((b[22] & 0xc0) >> 6)));
+      }
+      if (chunk === 'VP8 ') {
+        if (b[23] !== 0x9d || b[24] !== 0x01 || b[25] !== 0x2a) return null;
+        return ok(le16(26) & 0x3fff, le16(28) & 0x3fff);
+      }
+      return null;
+    }
+    if (mime === 'image/jpeg') {
+      let size = null, orientation = 1, o = 2;
+      while (o + 4 <= b.length) {
+        if (b[o] !== 0xff) break;
+        let marker = b[o + 1];
+        while (marker === 0xff && o + 2 < b.length) { o++; marker = b[o + 1]; } // padding bytes
+        if (marker === 0xd9 || marker === 0xda) break; // EOI / start of scan: header is over
+        if (marker >= 0xd0 && marker <= 0xd8) { o += 2; continue; } // standalone, no length
+        const len = be16(o + 2);
+        if (len < 2 || o + 2 + len > b.length) break;
+        const seg = o + 4, segEnd = o + 2 + len;
+        const isSof = marker >= 0xc0 && marker <= 0xcf && marker !== 0xc4 && marker !== 0xc8 && marker !== 0xcc;
+        if (isSof && seg + 5 <= segEnd) size = ok(be16(seg + 3), be16(seg + 1));
+        if (marker === 0xe1 && seg + 6 <= segEnd && b.subarray(seg, seg + 6).toString('latin1') === 'Exif\0\0') {
+          const t = seg + 6; // TIFF header: byte order, 42, offset of IFD0
+          if (t + 8 <= segEnd) {
+            const le = b[t] === 0x49 && b[t + 1] === 0x49;
+            const u16 = (p) => (le ? le16(p) : be16(p));
+            const u32 = (p) => (le ? (le16(p) | (le16(p + 2) << 16)) >>> 0 : be32(p));
+            const ifd = t + u32(t + 4);
+            if (u16(t + 2) === 42 && ifd + 2 <= segEnd) {
+              const count = u16(ifd);
+              for (let i = 0; i < count; i++) {
+                const e = ifd + 2 + i * 12;
+                if (e + 12 > segEnd) break;
+                if (u16(e) === 0x0112) { orientation = u16(e + 8); break; }
+              }
+            }
+          }
+        }
+        if (size && orientation !== 1) break;
+        o += 2 + len;
+      }
+      if (size && orientation >= 5 && orientation <= 8) return { width: size.height, height: size.width };
+      return size;
+    }
+  } catch (e) { return null; }
+  return null;
+}
+// Output size for a FLUX.2 [klein] edit that keeps the input's aspect ratio. Cloudflare's schema
+// for klein-4b (and the same-shaped klein-9b fallback) takes width/height as integers in
+// 256..1920; FLUX rounds to multiples of 16, so we snap ourselves instead of letting the model
+// distort the ratio. The long side targets 1024 (the old square's side, so the neuron cost never
+// exceeds the old 1024x1024), the short side is lifted to the 256 floor for very wide/tall
+// pictures, and the 1920 ceiling caps ratios beyond about 7.5:1 (those come back slightly less
+// extreme than the original — the model's own limit, still far closer than a square).
+const EDIT_MIN_SIDE = 256, EDIT_MAX_SIDE = 1920, EDIT_LONG_SIDE = 1024, EDIT_STEP = 16;
+function editOutputSize(w, h) {
+  if (!isFinite(w) || !isFinite(h) || w <= 0 || h <= 0) return { width: 1024, height: 1024 };
+  const k = EDIT_LONG_SIDE / Math.max(w, h);
+  let ow = w * k, oh = h * k;
+  const short = Math.min(ow, oh);
+  if (short < EDIT_MIN_SIDE) { const s = EDIT_MIN_SIDE / short; ow *= s; oh *= s; }
+  const snap = (v) => Math.min(EDIT_MAX_SIDE, Math.max(EDIT_MIN_SIDE, Math.round(v / EDIT_STEP) * EDIT_STEP));
+  return { width: snap(ow), height: snap(oh) };
+}
 // Validate an uploaded edit image from its actual bytes, never from the declared data-URL type:
 // a WebP or SVG used to be relabelled image/jpeg and sent on, which failed at the provider as a
 // generic "مش متاح" after quota had been charged. Returns { bytes, mime, ext } or { error } with
@@ -42,10 +129,11 @@ function parseEditImage(imageDataUrl) {
   if (bytes.length > MAX_EDIT_BYTES) return { error: 'الصورة كبيرة أوي للتعديل. جرّب صورة أصغر.' };
   const head = bytes.subarray(0, 16);
   const ascii = (a, b) => head.subarray(a, b).toString('latin1');
-  if (head[0] === 0xff && head[1] === 0xd8 && head[2] === 0xff) return { bytes, mime: 'image/jpeg', ext: 'jpg' };
-  if (head[0] === 0x89 && ascii(1, 4) === 'PNG' && ascii(12, 16) === 'IHDR') return { bytes, mime: 'image/png', ext: 'png' };
-  if (ascii(0, 4) === 'RIFF' && ascii(8, 12) === 'WEBP') return { bytes, mime: 'image/webp', ext: 'webp' };
-  if (ascii(0, 6) === 'GIF87a' || ascii(0, 6) === 'GIF89a') return { bytes, mime: 'image/gif', ext: 'gif' };
+  const sized = (mime, ext) => ({ bytes, mime, ext, ...(imageSize(bytes, mime) || {}) });
+  if (head[0] === 0xff && head[1] === 0xd8 && head[2] === 0xff) return sized('image/jpeg', 'jpg');
+  if (head[0] === 0x89 && ascii(1, 4) === 'PNG' && ascii(12, 16) === 'IHDR') return sized('image/png', 'png');
+  if (ascii(0, 4) === 'RIFF' && ascii(8, 12) === 'WEBP') return sized('image/webp', 'webp');
+  if (ascii(0, 6) === 'GIF87a' || ascii(0, 6) === 'GIF89a') return sized('image/gif', 'gif');
   // Recognisable but unsupported (SVG/XML text, BMP, AVIF, HEIC...): say so instead of mislabelling.
   const text = bytes.subarray(0, 256).toString('utf8').trimStart().toLowerCase();
   if (text.startsWith('<') || ascii(0, 2) === 'BM' || ascii(4, 8) === 'ftyp') {
@@ -76,6 +164,9 @@ function editTimeoutMs(index, left) {
 async function editImage(parsed, promptEn, trace, signal, leftMs) {
   if (!parsed || !parsed.bytes || !CF_TOKEN) return null;
   const { bytes, mime, ext } = parsed;
+  // Keep the picture's own aspect ratio (portrait stays portrait) within klein's 256..1920 sides.
+  const outSize = editOutputSize(parsed.width, parsed.height);
+  trace.push('edit:size:' + outSize.width + 'x' + outSize.height);
   for (let i = 0; i < CF_EDIT.length; i++) {
     const model = CF_EDIT[i];
     if (signal.aborted || leftMs() < 2000) { trace.push('edit:skipped:no-time-or-aborted'); break; }
@@ -86,8 +177,8 @@ async function editImage(parsed, promptEn, trace, signal, leftMs) {
       const fd = new FormData();
       fd.append('prompt', promptEn);
       fd.append('input_image_0', new Blob([bytes], { type: mime }), 'input.' + ext);
-      fd.append('width', '1024');
-      fd.append('height', '1024');
+      fd.append('width', String(outSize.width));
+      fd.append('height', String(outSize.height));
       fd.append('guidance', '4');
       const r = await fetch(`https://api.cloudflare.com/client/v4/accounts/${CF_ACCOUNT}/ai/run/${model}`, {
         method: 'POST',
@@ -100,7 +191,7 @@ async function editImage(parsed, promptEn, trace, signal, leftMs) {
         const buf = Buffer.from(await r.arrayBuffer());
         if (buf.length > 1000) {
           trace.push('edit:' + short + ':ok:' + (Date.now() - t0) + 'ms:' + buf.length);
-          return { data: 'data:' + ct.split(';')[0] + ';base64,' + buf.toString('base64'), provider: model };
+          return { data: 'data:' + ct.split(';')[0] + ';base64,' + buf.toString('base64'), provider: model, width: outSize.width, height: outSize.height };
         }
         trace.push('edit:' + short + ':empty-image:' + buf.length);
         continue; // garbled 200: the fallback may still produce a real picture
@@ -109,7 +200,7 @@ async function editImage(parsed, promptEn, trace, signal, leftMs) {
       const img = j && j.result && (j.result.image || j.result);
       if (r.ok && typeof img === 'string' && img.length > 2000) {
         trace.push('edit:' + short + ':ok:' + (Date.now() - t0) + 'ms:' + img.length);
-        return { data: 'data:image/jpeg;base64,' + img, provider: model };
+        return { data: 'data:image/jpeg;base64,' + img, provider: model, width: outSize.width, height: outSize.height };
       }
       const msg = String((j && j.errors && j.errors[0] && j.errors[0].message) || (j && j.error) || '').slice(0, 90);
       trace.push('edit:' + short + ':' + r.status + (msg ? ':' + msg : ''));
@@ -185,7 +276,7 @@ export default async function handler(req, res) {
   }
   if (wantEdit) {
     const edited = await editImage(parsedEdit, en, trace, signal, leftMs);
-    if (edited && !signal.aborted) return res.json({ data: edited.data, provider: edited.provider, prompt: en, edited: true, ...(req.body?.debug ? { trace } : {}) });
+    if (edited && !signal.aborted) return res.json({ data: edited.data, provider: edited.provider, prompt: en, edited: true, width: edited.width, height: edited.height, ...(req.body?.debug ? { trace } : {}) });
     // Total failure (or the user stopped it): bank a refund credit so this does not cost a unit.
     const refunded = refundQuota(req, res);
     if (signal.aborted) return; // client already gone; nothing to send

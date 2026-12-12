@@ -120,6 +120,8 @@
   .ed-runbtn{background:var(--ed-acc);border:0;color:#fff;padding:9px 16px}
   .ed-runbtn:active{transform:scale(.97)}
   .ed-save svg,.ed-runbtn svg{width:15px;height:15px;display:block;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+  /* زرار التنسيق بنفس شكل الحفظ؛ على الشاشات الضيقة الأيقونة بس عشان الشريط ما يزحمش */
+  @media (max-width:860px){ .ed-fmt span{display:none} .ed-fmt{padding:9px 10px} }
   .ed-ic{background:none;border:0;color:#C9C6D6;padding:7px;cursor:pointer;display:grid;place-items:center;border-radius:9px;font-size:15px;line-height:1}
   .ed-ic:hover{background:rgba(255,255,255,.06)}
   .ed-ic svg{width:17px;height:17px;display:block;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
@@ -614,6 +616,546 @@
     return st.length ? ('في ' + st.length + ' قوس مفتوح مش مقفول') : null;
   }
 
+  // ---- تنسيق الكود محليًا (زر «تنسيق») ----
+  // منسّق بسيط وآمن بيشتغل في المتصفح: بيغيّر المسافات وفواصل الأسطر بس، ومش بيضيف ولا
+  // يشيل أي رمز من الكود. قبل ما الناتج يستبدل الكود بيتحقق منه (نفس الرموز بالترتيب،
+  // وJSON بيتقارن بعد التحليل، وJavaScript لازم يفضل بيتحلّل)، وأي فشل أو لغة مش مدعومة
+  // بيسيب الكود زي ما هو ويرجع رسالة عربية. الأسطر الأصلية عمرها ما بتتلزق في بعض، فمفيش
+  // خطر من حذف فاصلة سطر كانت فاصلة جملتين (ASI في JavaScript).
+  function fmtErr(msg) { const e = new Error(msg); e.isFmtErr = true; return e; }
+  const FMT_UNSUPPORTED = 'التنسيق المحلي بيدعم JavaScript وTypeScript وHTML وCSS وJSON وPython وSQL بس — الكود اتساب زي ما هو.';
+
+  // ماسح لغات الأقواس (JS/TS/CSS): بيقسم الكود لقطع، كل قطعة سطر في الناتج، وبيجمع
+  // الرموز (tokens) للتحقق. النصوص والقوالب والتعليقات والريجكس بتعدي حرفيًا زي ما هي.
+  function fmtScanBrace(code, isCss) {
+    const segs = [], tokens = [];
+    const braceStack = [], bracketStack = [], parenStack = [];
+    let cur = '', curIndent = 0, started = false;
+    let brace = 0, paren = 0;
+    let pendingSpace = false, blankPending = false, lineHas = false;
+    let lastSig = '', prevSeg = '';
+    const splitBrackets = function () { return bracketStack.filter(function (b) { return b.split; }).length; };
+    const inUrl = function () { return parenStack.indexOf(true) >= 0; };
+    function startSeg(text) {
+      if (started) return;
+      started = true; cur = ''; lineHas = true;
+      const firstCh = text.charAt(0);
+      let ind = brace + splitBrackets() + (paren > 0 ? 1 : 0);
+      if (firstCh === ')' && paren > 0) ind--;
+      // سطر بيبدأ بـ. أو ؟ أو : في JS/TS ده تكملة (سلسلة أو ثلاثي)، لكن في CSS دي محددات (.a و:hover)،
+      // و...spread مش سلسلة فمش بياخد مسافة زيادة.
+      else if (!isCss && ((firstCh === '.' && text.charAt(1) !== '.') || firstCh === '?' || firstCh === ':')) ind++;
+      else if (prevSeg && /(?:&&|\|\||\?\?|=>|[+\-*/%=<>!&|^~.])$/.test(prevSeg) && !/(?:\+\+|--)$/.test(prevSeg)) ind++;
+      else if (prevSeg && /,$/.test(prevSeg) && brace === 0 && paren === 0 && splitBrackets() === 0) ind++;
+      curIndent = Math.max(0, Math.min(12, ind));
+      if (blankPending && segs.length) segs.push({ blank: true });
+      blankPending = false;
+    }
+    function append(text) {
+      startSeg(text);
+      if (pendingSpace && cur && !/[([{.]$/.test(cur) && !/^[)\]},;.]/.test(text)) cur += ' ';
+      pendingSpace = false;
+      cur += text;
+    }
+    function endSeg() {
+      if (!started) return;
+      const t = cur.replace(/[ \t]+$/, '');
+      if (t) { segs.push({ text: t, indent: curIndent }); prevSeg = t; }
+      cur = ''; started = false; pendingSpace = false;
+    }
+    function peek(from) {
+      let j = from;
+      while (j < code.length && (code[j] === ' ' || code[j] === '\t' || code[j] === '\r')) j++;
+      return { ch: j < code.length && code[j] !== '\n' ? code[j] : '', at: j };
+    }
+    function wordAt(at) { const m = /^[A-Za-z_$][\w$]*/.exec(code.slice(at)); return m ? m[0] : ''; }
+    function isCommentAt(at) { return code[at] === '/' && (code[at + 1] === '*' || (!isCss && code[at + 1] === '/')); }
+    function consumeString(i, q) {
+      let j = i + 1;
+      while (j < code.length) {
+        const c = code[j];
+        if (c === '\\') { j += 2; continue; }
+        if (c === q) return j + 1;
+        if (c === '\n') break;
+        j++;
+      }
+      throw fmtErr('في نص مش مقفول في الكود — سيبته زي ما هو.');
+    }
+    function consumeTemplate(i) {
+      let j = i + 1;
+      while (j < code.length) {
+        const c = code[j];
+        if (c === '\\') { j += 2; continue; }
+        if (c === '`') return j + 1;
+        if (c === '$' && code[j + 1] === '{') {
+          j += 2;
+          let depth = 1;
+          while (j < code.length && depth > 0) {
+            const d = code[j];
+            if (d === '"' || d === "'") { j = consumeString(j, d); continue; }
+            if (d === '`') { j = consumeTemplate(j); continue; }
+            if (d === '/' && code[j + 1] === '/') { while (j < code.length && code[j] !== '\n') j++; continue; }
+            if (d === '/' && code[j + 1] === '*') { const e = code.indexOf('*/', j + 2); if (e < 0) break; j = e + 2; continue; }
+            if (d === '{') depth++;
+            else if (d === '}') depth--;
+            j++;
+          }
+          if (depth > 0) break;
+          continue;
+        }
+        j++;
+      }
+      throw fmtErr('في قالب نصي (`) مش مقفول في الكود — سيبته زي ما هو.');
+    }
+    function consumeRegex(i) {
+      let j = i + 1, inClass = false;
+      while (j < code.length) {
+        const c = code[j];
+        if (c === '\\') { j += 2; continue; }
+        if (c === '\n') return -1;
+        if (c === '[') inClass = true;
+        else if (c === ']') inClass = false;
+        else if (c === '/' && !inClass) {
+          j++;
+          while (j < code.length && /[a-z]/i.test(code[j])) j++;
+          return j;
+        }
+        j++;
+      }
+      return -1;
+    }
+    const REGEX_AFTER_WORD = { return: 1, typeof: 1, case: 1, in: 1, of: 1, new: 1, delete: 1, void: 1, instanceof: 1, yield: 1, await: 1, else: 1, do: 1 };
+    let i = 0;
+    while (i < code.length) {
+      const c = code[i];
+      if (c === '\n') { endSeg(); if (!lineHas) blankPending = true; lineHas = false; i++; continue; }
+      if (c === ' ' || c === '\t' || c === '\r') { if (started) pendingSpace = true; i++; continue; }
+      if (c === '/' && code[i + 1] === '*') {
+        const e = code.indexOf('*/', i + 2);
+        if (e < 0) throw fmtErr('في تعليق /* مش مقفول في الكود — سيبته زي ما هو.');
+        const text = code.slice(i, e + 2);
+        tokens.push(text); append(text); pendingSpace = true; i = e + 2; continue;
+      }
+      if (!isCss && c === '/' && code[i + 1] === '/') {
+        let e = code.indexOf('\n', i);
+        if (e < 0) e = code.length;
+        const text = code.slice(i, e).replace(/[ \t\r]+$/, '');
+        tokens.push(text); append(text); i = e; continue;
+      }
+      if (c === '"' || c === "'") {
+        const e = consumeString(i, c);
+        const text = code.slice(i, e);
+        tokens.push(text); append(text); lastSig = c; i = e; continue;
+      }
+      if (!isCss && c === '`') {
+        const e = consumeTemplate(i);
+        const text = code.slice(i, e);
+        tokens.push(text); append(text); lastSig = '`'; i = e; continue;
+      }
+      // ريجكس ولا قسمة؟ بيتحسم من اللي قبله، ولو مش مقفول على نفس السطر بنعامله قسمة.
+      if (!isCss && c === '/' && (lastSig === '' || REGEX_AFTER_WORD[lastSig] || '(,=:[!&|?{};+-*%<>^~'.indexOf(lastSig) >= 0)) {
+        const e = consumeRegex(i);
+        if (e > 0) {
+          const text = code.slice(i, e);
+          tokens.push(text); append(text); lastSig = '/'; i = e; continue;
+        }
+      }
+      const wordRe = isCss ? /^(?:--[\w-]+|-?[A-Za-z_][\w-]*|#[A-Za-z_][\w-]*|@[A-Za-z-][\w-]*)/ : /^(?:#[A-Za-z_$][\w$]*|[A-Za-z_$][\w$]*)/;
+      const wm = wordRe.exec(code.slice(i));
+      if (wm) {
+        // if(x)return و)else: مسافة قبل الكلمة المفتاحية لو لازقة في قوس مقفول
+        if (started && /[)\]}"'`]$/.test(cur) && /^(?:return|throw|typeof|new|delete|void|in|of|instanceof|case|do|while|for|if|switch|catch|finally|else|var|let|const|function|class|extends|import|export|from|as|await|yield|break|continue)$/.test(wm[0])) pendingSpace = true;
+        tokens.push(wm[0]); append(wm[0]); lastSig = wm[0]; i += wm[0].length; continue;
+      }
+      const nm = /^(?:\d[\w.]*|\.\d[\w.]*)(?:[eE][+-]?\d+)?%?/.exec(code.slice(i));
+      if (nm && (/\d/.test(c) || (c === '.' && /\d/.test(code[i + 1] || '')))) {
+        tokens.push(nm[0]); append(nm[0]); lastSig = '0'; i += nm[0].length; continue;
+      }
+      if (c === '{') {
+        const isDo = /(?:^|\s)do$/.test(cur);
+        if (started && /[\w$)\]=:?]$/.test(cur)) pendingSpace = true;
+        tokens.push(c); append(c); brace++; braceStack.push({ isDo: isDo }); lastSig = c; i++;
+        const nx = peek(i);
+        if (nx.ch && nx.ch !== '}' && !isCommentAt(nx.at)) endSeg();
+        continue;
+      }
+      if (c === '}') {
+        if (!braceStack.length) throw fmtErr('في قوس } قافل مش مفتوح في الكود — سيبته زي ما هو.');
+        const ctx = braceStack.pop(); brace--;
+        if (started && !/\{$/.test(cur)) endSeg();
+        tokens.push(c); append(c); lastSig = c; i++;
+        const nx = peek(i);
+        if (nx.ch) {
+          const w = wordAt(nx.at);
+          if (w === 'else' || w === 'catch' || w === 'finally' || w === 'from' || w === 'as' || w === 'satisfies' || (w === 'while' && ctx.isDo)) pendingSpace = true;
+          else if (';,).]:([`'.indexOf(nx.ch) >= 0) { /* بيكمّل نفس السطر: }; أو }).then أو } = */ }
+          else if ('=<>!&|?+-*/%'.indexOf(nx.ch) >= 0) pendingSpace = true;
+          else endSeg();
+        }
+        continue;
+      }
+      if (c === '[') {
+        // [ بعد اسم أو قوس مقفول دي فهرسة a[0] مش مصفوفة، فمش بنفصل عندها.
+        const indexLike = isCss || (/[\w$)\]"'`]$/.test(lastSig) && !REGEX_AFTER_WORD[lastSig]);
+        const split = !indexLike;
+        if (started && (/[=:]$/.test(cur) || (split && /[\w$]$/.test(cur)))) pendingSpace = true;
+        tokens.push(c); append(c); bracketStack.push({ split: split }); lastSig = c; i++;
+        if (split) { const nx = peek(i); if (nx.ch && nx.ch !== ']' && !isCommentAt(nx.at)) endSeg(); }
+        continue;
+      }
+      if (c === ']') {
+        if (!bracketStack.length) throw fmtErr('في قوس ] قافل مش مفتوح في الكود — سيبته زي ما هو.');
+        const ctx = bracketStack.pop();
+        if (ctx.split && started && !/\[$/.test(cur)) endSeg();
+        tokens.push(c); append(c); lastSig = c; i++; continue;
+      }
+      if (c === '(') {
+        const urlParen = isCss && String(lastSig).toLowerCase() === 'url';
+        // if ( وfor ( و@media ( بمسافة، ونداء الدالة f( من غير
+        if (started && (/^(?:if|for|while|switch|catch|with)$/.test(lastSig) || (isCss && String(lastSig).charAt(0) === '@'))) pendingSpace = true;
+        tokens.push(c); append(c); paren++; parenStack.push(urlParen); lastSig = c; i++; continue;
+      }
+      if (c === ')') {
+        if (paren <= 0) throw fmtErr('في قوس ) قافل مش مفتوح في الكود — سيبته زي ما هو.');
+        tokens.push(c); append(c); paren--; parenStack.pop(); lastSig = c; i++; continue;
+      }
+      if (c === ';') {
+        tokens.push(c); append(c); lastSig = c; i++;
+        if (paren === 0) { const nx = peek(i); if (!isCommentAt(nx.at)) endSeg(); }
+        else if (!inUrl()) pendingSpace = true;
+        continue;
+      }
+      if (c === ',') {
+        tokens.push(c); append(c); lastSig = c; i++;
+        if (!isCss && paren === 0 && (brace > 0 || splitBrackets() > 0)) { const nx = peek(i); if (!isCommentAt(nx.at)) endSeg(); }
+        else if (!inUrl()) pendingSpace = true;
+        continue;
+      }
+      // مسافة حوالين = بتاعة الإسناد بس (const a = 1)، مش == ولا >= ولا => ولا +=
+      if (c === '=' && started && /[\w$)\]"'`]$/.test(cur) && code[i + 1] !== '=' && code[i + 1] !== '>') pendingSpace = true;
+      tokens.push(c); append(c); lastSig = c; i++;
+      if (c === '=' && code[i] !== '=' && code[i] !== '>' && !/[=<>!+\-*/%&|^]$/.test(cur.slice(0, -1))) pendingSpace = true;
+      // مسافة بعد النقطتين برّه الأقواس بس: جوّه url(http://…) أو f(a?b:c) المسافة تبوّظ أو تزحم.
+      if (c === ':' && paren === 0 && (!isCss || brace > 0)) pendingSpace = true;
+    }
+    endSeg();
+    if (brace > 0 || paren > 0 || bracketStack.length) throw fmtErr('في أقواس مش مقفولة في الكود — سيبته زي ما هو.');
+    return { segs: segs, tokens: tokens };
+  }
+
+  function fmtParseJs(code) {
+    try { new Function(code); return true; } catch (e) { return false; }
+  }
+  function fmtCheckJs(code, out) {
+    if (fmtParseJs(code)) {
+      if (!fmtParseJs(out)) throw fmtErr('التحقق من التنسيق فشل — الكود اتساب زي ما هو.');
+      return;
+    }
+    // كود module (import/export) أو await على المستوى الأعلى مش بيتحلّل كسكريبت عادي:
+    // بنجرّب نسخة محوّلة للفحص بس، والناتج نفسه مش بيتلمس.
+    const wrap = function (src) {
+      const t = src
+        .replace(/import\.meta/g, '({})')
+        .replace(/^\s*import\s+(?:[^'";]*?\s+from\s+)?['"][^'"]*['"];?/gm, '')
+        .replace(/^\s*export\s+(?:\{[^}]*\}|\*)\s*(?:from\s+['"][^'"]*['"])?;?/gm, '')
+        .replace(/^\s*export\s+default\s+/gm, '')
+        .replace(/^\s*export\s+/gm, '');
+      return 'return (async () => {\n' + t + '\n})';
+    };
+    let okIn = false;
+    try { new Function(wrap(code)); okIn = true; } catch (e) {}
+    if (!okIn) throw fmtErr('الكود فيه خطأ في الصياغة — صلّحه الأول، وسيبته زي ما هو.');
+    try { new Function(wrap(out)); } catch (e) { throw fmtErr('التحقق من التنسيق فشل — الكود اتساب زي ما هو.'); }
+  }
+
+  // كشف JSX من الرموز مش من النص الخام: HTML جوّه نص أو قالب (زي '<div>') مش JSX،
+  // والمقارنة a <b> c مش وسم لأن اللي قبل < قيمة. الوسم بيظهر في موضع تعبير بس.
+  function fmtLooksJsx(tokens) {
+    const isWord = function (t) { return /^[A-Za-z_$][\w$]*$/.test(t || ''); };
+    for (let i = 0; i < tokens.length; i++) {
+      if (tokens[i] !== '<') continue;
+      const prev = tokens[i - 1];
+      const exprPos = !prev || ['return', '(', '=', ',', ':', '[', ';', '{', '}', '?', '&', '|', '!', '>'].indexOf(prev) >= 0;
+      if (!exprPos) continue;
+      if (tokens[i + 1] === '>') return true;
+      if (tokens[i + 1] === '/' && isWord(tokens[i + 2]) && tokens[i + 3] === '>') return true;
+      if (isWord(tokens[i + 1]) && (tokens[i + 2] === '>' || tokens[i + 2] === '/' || tokens[i + 2] === '.' ||
+        (isWord(tokens[i + 2]) && tokens[i + 3] === '='))) return true;
+    }
+    return false;
+  }
+
+  function fmtBrace(code, lang, unit) {
+    const isCss = lang === 'css';
+    if (isCss && /url\(\s*data:/i.test(code)) throw fmtErr('فيه رابط data: جوه CSS — التنسيق ممكن يبوّظه، فسيبته زي ما هو.');
+    const scanned = fmtScanBrace(code, isCss);
+    if (!isCss && fmtLooksJsx(scanned.tokens)) {
+      throw fmtErr('شكله كود JSX — التنسيق المحلي مش بيدعمه عشان ما يبوّظش النصوص، فسيبته زي ما هو.');
+    }
+    const lines = [];
+    scanned.segs.forEach(function (s) {
+      if (s.blank) { if (lines.length && lines[lines.length - 1] !== '') lines.push(''); return; }
+      lines.push(' '.repeat(s.indent * unit) + s.text);
+    });
+    while (lines.length && lines[lines.length - 1] === '') lines.pop();
+    const out = lines.join('\n') + '\n';
+    const check = fmtScanBrace(out, isCss);
+    if (JSON.stringify(check.tokens) !== JSON.stringify(scanned.tokens)) throw fmtErr('التحقق من التنسيق فشل — الكود اتساب زي ما هو.');
+    if (lang === 'js') fmtCheckJs(code, out);
+    return out;
+  }
+
+  // HTML: إعادة مسافة بادئة حسب عمق الوسوم بس، من غير فصل أو لزق أسطر. محتوى
+  // pre/textarea/script/style والتعليقات بيعدي حرفيًا عشان المسافات جوّاه ليها معنى.
+  function fmtHtml(code, unit) {
+    const VOID = { area: 1, base: 1, br: 1, col: 1, embed: 1, hr: 1, img: 1, input: 1, link: 1, meta: 1, param: 1, source: 1, track: 1, wbr: 1 };
+    const RAW = { pre: 1, textarea: 1, script: 1, style: 1 };
+    const out = [];
+    let depth = 0, rawTag = '', inComment = false, blankPending = false;
+    const tagRe = /<(\/?)([A-Za-z][\w-]*)((?:[^>"']|"[^"]*"|'[^']*')*?)(\/?)>/g;
+    code.split('\n').forEach(function (rawLine) {
+      const line = rawLine.replace(/\r$/, '');
+      const trimmed = line.trim();
+      if (rawTag) {
+        out.push(line);
+        if (new RegExp('<\\/' + rawTag + '\\s*>', 'i').test(line)) { rawTag = ''; depth = Math.max(0, depth - 1); }
+        return;
+      }
+      if (inComment) {
+        out.push(line);
+        if (line.indexOf('-->') >= 0) inComment = false;
+        return;
+      }
+      if (!trimmed) { if (out.length) blankPending = true; return; }
+      if (blankPending && out.length && out[out.length - 1] !== '') out.push('');
+      blankPending = false;
+      const forCount = trimmed.replace(/<!--[\s\S]*?-->/g, '').replace(/<!--[\s\S]*$/, '');
+      let opens = 0, closes = 0, firstClose = false, seen = false, rawOpen = '', m;
+      tagRe.lastIndex = 0;
+      while ((m = tagRe.exec(forCount)) !== null) {
+        const name = m[2].toLowerCase();
+        if (!seen) { seen = true; firstClose = m[1] === '/'; }
+        if (m[1] === '/') closes++;
+        else if (!VOID[name] && m[4] !== '/') {
+          opens++;
+          if (RAW[name] && !new RegExp('<\\/' + name + '\\s*>', 'i').test(forCount.slice(m.index))) rawOpen = name;
+        }
+      }
+      const ind = Math.max(0, depth - (firstClose ? 1 : 0));
+      out.push(' '.repeat(Math.min(12, ind) * unit) + trimmed);
+      depth = Math.max(0, depth + opens - closes);
+      const co = trimmed.lastIndexOf('<!--');
+      if (co >= 0 && trimmed.indexOf('-->', co + 4) < 0) inComment = true;
+      if (rawOpen) rawTag = rawOpen;
+    });
+    while (out.length && out[out.length - 1] === '') out.pop();
+    while (out.length && out[0] === '') out.shift();
+    const text = out.join('\n') + '\n';
+    const norm = function (s) { return s.split('\n').map(function (l) { return l.trim(); }).filter(Boolean); };
+    if (JSON.stringify(norm(code)) !== JSON.stringify(norm(text))) throw fmtErr('التحقق من التنسيق فشل — الكود اتساب زي ما هو.');
+    return text;
+  }
+
+  // Python: المسافة البادئة جزء من المعنى، فمش بنعيد حسابها. بس بنشيل مسافات آخر السطر،
+  // ونضغط الأسطر الفاضية، ونحوّل التاب لمسافات لو الملف كله تابات (الخلط بينهم خطر).
+  function fmtPython(code, unit) {
+    let i = 0, triple = '', quote = '';
+    const stack = [], pairs = { ')': '(', ']': '[', '}': '{' };
+    while (i < code.length) {
+      const c = code[i];
+      if (triple) {
+        if (c === '\\') { i += 2; continue; }
+        if (code.startsWith(triple, i)) { triple = ''; i += 3; continue; }
+        i++; continue;
+      }
+      if (quote) {
+        if (c === '\\') { i += 2; continue; }
+        if (c === quote) { quote = ''; i++; continue; }
+        if (c === '\n') throw fmtErr('في نص مش مقفول في كود Python — سيبته زي ما هو.');
+        i++; continue;
+      }
+      if (c === '#') { while (i < code.length && code[i] !== '\n') i++; continue; }
+      if (c === '"' || c === "'") {
+        const t3 = code.slice(i, i + 3);
+        if (t3 === c + c + c) { triple = t3; i += 3; continue; }
+        quote = c; i++; continue;
+      }
+      if ('([{'.indexOf(c) >= 0) stack.push(c);
+      else if (pairs[c]) { if (stack.pop() !== pairs[c]) throw fmtErr('في قوس قافل مش مفتوح في كود Python — سيبته زي ما هو.'); }
+      i++;
+    }
+    if (triple || quote) throw fmtErr('في نص مش مقفول في كود Python — سيبته زي ما هو.');
+    if (stack.length) throw fmtErr('في أقواس مش مقفولة في كود Python — سيبته زي ما هو.');
+    const lines = code.split('\n');
+    const anySpaceIndent = lines.some(function (l) { return /^ +\S/.test(l); });
+    const out = [];
+    let inTriple = '', blankPending = false;
+    lines.forEach(function (rawLine) {
+      const line = rawLine.replace(/\r$/, '');
+      if (inTriple) {
+        out.push(line);
+        if (line.indexOf(inTriple) >= 0) inTriple = '';
+        return;
+      }
+      if (!line.trim()) { if (out.length) blankPending = true; return; }
+      if (blankPending && out.length && out[out.length - 1] !== '') out.push('');
+      blankPending = false;
+      let text = line.replace(/[ \t]+$/, '');
+      if (!anySpaceIndent) text = text.replace(/^\t+/, function (t) { return ' '.repeat(t.length * unit); });
+      out.push(text);
+      const t3 = text.match(/'''|"""/g);
+      if (t3 && t3.length % 2 === 1) inTriple = t3[t3.length - 1];
+    });
+    while (out.length && out[out.length - 1] === '') out.pop();
+    const text = out.join('\n') + '\n';
+    const norm = function (s) { return s.split('\n').map(function (l) { return l.trim(); }).filter(Boolean); };
+    if (JSON.stringify(norm(code)) !== JSON.stringify(norm(text))) throw fmtErr('التحقق من التنسيق فشل — الكود اتساب زي ما هو.');
+    return text;
+  }
+
+  // SQL: كلمات مفتاحية كبيرة وكل جملة (SELECT/FROM/WHERE…) على سطر، والنصوص حرفيًا.
+  function fmtSqlTokens(code) {
+    const toks = [];
+    let i = 0, nl = false;
+    while (i < code.length) {
+      const c = code[i];
+      if (c === '\n') { nl = true; i++; continue; }
+      if (c === ' ' || c === '\t' || c === '\r') { i++; continue; }
+      let text = '', type = '';
+      if (c === '-' && code[i + 1] === '-') {
+        let e = code.indexOf('\n', i);
+        if (e < 0) e = code.length;
+        text = code.slice(i, e).replace(/[ \t\r]+$/, ''); type = 'comment'; i = e;
+      } else if (c === '/' && code[i + 1] === '*') {
+        const e = code.indexOf('*/', i + 2);
+        if (e < 0) throw fmtErr('في تعليق /* مش مقفول في SQL — سيبته زي ما هو.');
+        text = code.slice(i, e + 2); type = 'comment'; i = e + 2;
+      } else if (c === "'" || c === '"' || c === '`') {
+        let j = i + 1, closed = false;
+        while (j < code.length) {
+          if (code[j] === c) { if (code[j + 1] === c) { j += 2; continue; } closed = true; j++; break; }
+          j++;
+        }
+        if (!closed) throw fmtErr('في نص مش مقفول في SQL — سيبته زي ما هو.');
+        text = code.slice(i, j); type = 'string'; i = j;
+      } else if (/[A-Za-z_]/.test(c)) {
+        const m = /^[A-Za-z_][\w$]*/.exec(code.slice(i));
+        text = m[0]; type = 'word'; i += m[0].length;
+      } else if (/\d/.test(c)) {
+        const m = /^\d[\w.]*/.exec(code.slice(i));
+        text = m[0]; type = 'number'; i += m[0].length;
+      } else {
+        // عمليات من حرفين بتفضل لازقة: <> لو اتفصلت < > الاستعلام يبوظ
+        const m = /^(?:<=|>=|<>|!=|==|\|\|)/.exec(code.slice(i));
+        text = m ? m[0] : c; type = 'punct'; i += text.length;
+      }
+      toks.push({ text: text, type: type, nl: nl });
+      nl = false;
+    }
+    return toks;
+  }
+  function fmtSql(code, unit) {
+    const KEYWORDS = { select: 1, from: 1, where: 1, group: 1, by: 1, order: 1, having: 1, limit: 1, offset: 1, union: 1, all: 1, intersect: 1, except: 1, join: 1, left: 1, right: 1, inner: 1, outer: 1, cross: 1, full: 1, on: 1, and: 1, or: 1, not: 1, null: 1, is: 1, in: 1, like: 1, between: 1, exists: 1, case: 1, when: 1, then: 1, else: 1, end: 1, as: 1, distinct: 1, insert: 1, into: 1, values: 1, update: 1, set: 1, delete: 1, create: 1, table: 1, primary: 1, foreign: 1, references: 1, check: 1, default: 1, constraint: 1, index: 1, view: 1, drop: 1, alter: 1, add: 1, column: 1, if: 1, asc: 1, desc: 1 };
+    const CLAUSE = { select: 1, from: 1, where: 1, having: 1, limit: 1, offset: 1, union: 1, intersect: 1, except: 1, values: 1, set: 1, insert: 1, update: 1, delete: 1, create: 1, join: 1 };
+    const toks = fmtSqlTokens(code);
+    const segs = [];
+    let cur = '', curIndent = 0, started = false, paren = 0, blankPending = false, prevTok = null;
+    function startSeg(ind) {
+      if (started) return;
+      started = true; cur = '';
+      curIndent = Math.max(0, Math.min(12, ind));
+      if (blankPending && segs.length) segs.push({ blank: true });
+      blankPending = false;
+    }
+    function endSeg() {
+      if (!started) return;
+      if (cur) segs.push({ text: cur, indent: curIndent });
+      cur = ''; started = false;
+    }
+    toks.forEach(function (tok, idx) {
+      const w = tok.type === 'word' ? tok.text.toLowerCase() : '';
+      const next = toks[idx + 1];
+      const nw = next && next.type === 'word' ? next.text.toLowerCase() : '';
+      const prevWord = prevTok && prevTok.type === 'word' ? prevTok.text.toLowerCase() : '';
+      const isClause = (!!CLAUSE[w] && !(w === 'join' && /^(?:left|right|inner|outer|cross|full)$/.test(prevWord))) ||
+        ((w === 'group' || w === 'order') && nw === 'by') ||
+        ((w === 'left' || w === 'right' || w === 'inner' || w === 'outer' || w === 'cross' || w === 'full') && (nw === 'join' || nw === 'outer'));
+      const isCasePart = w === 'when' || w === 'else' || w === 'end';
+      const mergeAcrossLine = w === 'by' || w === 'join' || w === 'outer';
+      if (started && (isClause || isCasePart || (tok.nl && !mergeAcrossLine))) endSeg();
+      if (tok.text === ')') {
+        if (paren <= 0) throw fmtErr('في قوس قافل مش مفتوح في SQL — سيبته زي ما هو.');
+        paren--;
+        startSeg(paren);
+      } else {
+        startSeg(paren + (isClause ? 0 : 1));
+      }
+      const text = KEYWORDS[w] ? w.toUpperCase() : tok.text;
+      let space = false;
+      if (cur && !/[(.]$/.test(cur) && ',;)].'.indexOf(text) < 0) {
+        space = true;
+        // count(*) من غير مسافة، وIN ( وVALUES ( بمسافة
+        if (text === '(' && prevTok && prevTok.type === 'word' && !KEYWORDS[prevTok.text.toLowerCase()]) space = false;
+      }
+      cur += (space ? ' ' : '') + text;
+      prevTok = tok;
+      if (tok.text === '(') paren++;
+      else if (tok.text === ';') { endSeg(); blankPending = true; }
+      else if (tok.text === ',' && paren === 0) endSeg();
+      else if (tok.type === 'comment' && tok.text.indexOf('--') === 0) endSeg();
+    });
+    endSeg();
+    if (paren !== 0) throw fmtErr('في أقواس مش مقفولة في SQL — سيبته زي ما هو.');
+    const lines = [];
+    segs.forEach(function (s) {
+      if (s.blank) { if (lines.length && lines[lines.length - 1] !== '') lines.push(''); return; }
+      lines.push(' '.repeat(s.indent * unit) + s.text);
+    });
+    while (lines.length && lines[lines.length - 1] === '') lines.pop();
+    const out = lines.join('\n') + '\n';
+    const norm = function (list) {
+      return list.map(function (t) { return t.type === 'word' ? t.text.toLowerCase() : t.text; });
+    };
+    if (JSON.stringify(norm(fmtSqlTokens(out))) !== JSON.stringify(norm(toks))) throw fmtErr('التحقق من التنسيق فشل — الكود اتساب زي ما هو.');
+    return out;
+  }
+
+  function fmtJson(code, unit) {
+    let data;
+    try { data = JSON.parse(code); } catch (e) { throw fmtErr('JSON مش سليم — سيبته زي ما هو.'); }
+    const bare = code.replace(/"(?:\\.|[^"\\])*"/g, '""');
+    const nums = bare.match(/-?\d[\d.]*(?:[eE][+-]?\d+)?/g) || [];
+    if (nums.some(function (n) { return /^-?\d{16,}$/.test(n); })) {
+      throw fmtErr('في رقم كبير جدًا في JSON والتنسيق ممكن يغيّر قيمته — سيبته زي ما هو.');
+    }
+    const out = JSON.stringify(data, null, unit) + '\n';
+    const strCount = function (s) { return (s.match(/"(?:\\.|[^"\\])*"/g) || []).length; };
+    if (strCount(code) !== strCount(out)) throw fmtErr('في مفاتيح مكررة في JSON والتنسيق هيشيل منها — سيبته زي ما هو.');
+    if (JSON.stringify(JSON.parse(out)) !== JSON.stringify(data)) throw fmtErr('التحقق من التنسيق فشل — الكود اتساب زي ما هو.');
+    return out;
+  }
+
+  function fmtCode(lang, code, unit) {
+    const src = String(code == null ? '' : code);
+    const indentUnit = unit === 2 ? 2 : 4;
+    if (!src.trim()) return { ok: false, message: 'مفيش كود يتنسّق.' };
+    if (src.length > 500000) return { ok: false, message: 'الكود كبير جدًا على التنسيق المحلي — سيبته زي ما هو.' };
+    try {
+      let text;
+      if (lang === 'js' || lang === 'ts' || lang === 'css') text = fmtBrace(src, lang, indentUnit);
+      else if (lang === 'html') text = fmtHtml(src, indentUnit);
+      else if (lang === 'py') text = fmtPython(src, indentUnit);
+      else if (lang === 'sql') text = fmtSql(src, indentUnit);
+      else if (lang === 'json') text = fmtJson(src, indentUnit);
+      else return { ok: false, message: FMT_UNSUPPORTED };
+      return { ok: true, text: text, changed: text !== src };
+    } catch (e) {
+      return { ok: false, message: (e && e.isFmtErr) ? e.message : 'مش قادر أنسّق الكود ده بأمان — سيبته زي ما هو.' };
+    }
+  }
+  window.__edFormatCode = fmtCode;
+  // ---- نهاية تنسيق الكود ----
+
   function runHtml(code, host) {
     host.innerHTML = '';
     const frame = document.createElement('iframe');
@@ -688,6 +1230,7 @@
       '<span class="ed-savestate" id="edSaveState"></span>' +
       '<span class="ed-idx" id="edIdx" hidden></span>' +
       '<button type="button" class="ed-save" data-a="save"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4.8h11.2L20 8.6V19.2H5z"/><path d="M9 4.8v4.6h6V4.8"/><path d="M9 19.2v-5.6h6v5.6"/></svg>حفظ</button>' +
+      '<button type="button" class="ed-save ed-fmt" data-a="format" aria-label="تنسيق الكود" title="تنسيق الكود (Shift+Alt+F)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h9M8 18h12"/></svg><span>تنسيق</span></button>' +
       '<button type="button" class="ed-runbtn" data-a="run"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5l11 7-11 7z" fill="currentColor" stroke="none"/></svg>شغّل</button>' +
       '<button type="button" class="ed-ic" data-a="more" aria-label="المزيد">⋯</button>' +
       '<button type="button" class="ed-ic ed-mob" data-a="console" aria-label="النتيجة"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4.5" width="18" height="15" rx="2.5"/><path d="M7 10l2.5 2.5L7 15"/><path d="M12.5 15h4"/></svg></button>' +
@@ -791,6 +1334,7 @@
       '<button data-m="vision">افهم صورة → كود</button>' +
       '<button data-m="deps">خريطة التبعيات</button>' +
       '<button data-m="find">بحث واستبدال</button>' +
+      '<button data-m="format">تنسيق الكود</button>' +
       '<button data-m="split">معاينة مقسومة</button>' +
       '<button data-m="prefs">إعدادات المحرر</button>' +
       '<button data-m="zip">تنزيل ZIP</button>' +
@@ -2456,6 +3000,39 @@ function stepInstrument(src, targetLine) {
       root.appendChild(d);
       setTimeout(function () { d.remove(); }, 1600);
     }
+    // زر «تنسيق»: منسّق محلي (fmtCode) بيتحقق من الناتج قبل الاستبدال، فأي فشل أو لغة
+    // مش مدعومة بيسيب الكود زي ما هو. الاستبدال بـreplaceRange عشان التراجع (Ctrl+Z) يفضل شغال،
+    // وموضع المؤشر بيتحسب بعدد الرموز غير المسافات قبله فيفضل عند نفس المكان تقريبًا.
+    function formatCode() {
+      if (!cm || !tabs[active]) { toast('المحرر لسه بيحمّل.'); return; }
+      if (cm.getOption('readOnly')) { toast('الكود مقفول للقراءة — فك القفل الأول عشان تنسّقه.'); return; }
+      const name = String(tabs[active].name || '');
+      const ext = (name.split('.').pop() || '').toLowerCase();
+      const lang = ext === 'json' ? 'json' : (ext === 'jsx' || ext === 'tsx' ? ext : tabs[active].lang);
+      const code = cm.getValue();
+      const res = fmtCode(lang, code, prefs.tab);
+      if (!res.ok) { toast(res.message); return; }
+      if (!res.changed) { toast('الكود متناسق أصلاً.'); return; }
+      const mapOffset = function (pos) {
+        const target = code.slice(0, cm.indexFromPos(pos)).replace(/\s/g, '').length;
+        let count = 0;
+        for (let i = 0; i < res.text.length; i++) {
+          if (count >= target) return i;
+          if (!/\s/.test(res.text[i])) count++;
+        }
+        return res.text.length;
+      };
+      const anchorOff = mapOffset(cm.getCursor('anchor'));
+      const headOff = mapOffset(cm.getCursor('head'));
+      const scroll = cm.getScrollInfo ? cm.getScrollInfo() : null;
+      cm.operation(function () {
+        cm.replaceRange(res.text, { line: 0, ch: 0 }, { line: cm.lastLine(), ch: cm.getLine(cm.lastLine()).length });
+        cm.setSelection(cm.posFromIndex(anchorOff), cm.posFromIndex(headOff));
+      });
+      if (scroll && cm.scrollTo) cm.scrollTo(scroll.left, scroll.top);
+      cm.focus();
+      toast('اتنسّق الكود ✓');
+    }
     (function wireTree() {
       const side = $('#edSide');
       if (side) side.onclick = function (e) { const b = e.target.closest('[data-file]'); if (b) openPath(b.dataset.file); };
@@ -2529,6 +3106,7 @@ function stepInstrument(src, targetLine) {
         if (m === 'prefs') openPrefs();
         if (m === 'ai') aiAsk();
         if (m === 'find') toggleFind(true);
+        if (m === 'format') { formatCode(); return; }
         if (m === 'split') { root.classList.toggle('wide'); if (cm) setTimeout(function () { cm.refresh(); }, 60); }
         if (m === 'console') openConsole();
         if (m === 'clear') { out.innerHTML = ''; updateEmpty(); cons.classList.remove('on'); cons.classList.remove('gfx'); }
@@ -2552,6 +3130,7 @@ function stepInstrument(src, targetLine) {
         say(r && r.ok ? (res.stale ? 'اتحفظ اللي كان موجود، وفيه تعديلات أحدث لسه بتتحفظ تلقائيًا.' : 'اتحفظ ' + (r.saved || tabs.length) + ' ملف في المشروع.') : ((r && r.error) || 'مش قادر أحفظ دلوقتي.'), !(r && r.ok));
         return;
       }
+      if (a === 'format') { formatCode(); return; }
       if (a === 'lang') { langSheet('switch'); return; }
       if (a === 'newtab') { langSheet('new'); return; }
       if (a === 'prefs') { openPrefs(); return; }
@@ -3483,6 +4062,7 @@ function stepInstrument(src, targetLine) {
         const ek = cm.getOption('extraKeys') || {};
         ek['Ctrl-F'] = function () { toggleFind(true); };
         ek['Cmd-F'] = function () { toggleFind(true); };
+        ek['Shift-Alt-F'] = function () { formatCode(); };
         cm.setOption('extraKeys', ek);
       }
     })();

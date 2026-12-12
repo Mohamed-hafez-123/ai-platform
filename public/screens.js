@@ -385,7 +385,8 @@
     c.onclick = function () {
       if (c.getAttribute('aria-busy') === 'true') return;
       c.setAttribute('aria-busy', 'true');
-      setTimeout(function () { c.removeAttribute('aria-busy'); }, 1500);
+      c.classList.add('card-loading');
+      setTimeout(function () { c.removeAttribute('aria-busy'); c.classList.remove('card-loading'); }, 4000);
       try { side(false); } catch (e) {}
       try { useBump(it.t); } catch (e) {}
       // محرر الأكواد بقى ليه صفحة Home وصفحة اختيار لغة: التايل بيفتح الـHome، ومنها

@@ -63,6 +63,18 @@
 
 
   // ── محرر الفيديو ─────────────────────────────────────────────────────────
+  // __ve_pure_start (extracted verbatim by local tests; no DOM, no I/O)
+  // Real export progress: how far the source video has played through the chosen clip, as a
+  // whole percent. Playback speed cancels out (both ends are source seconds), a stalled or
+  // rewound playhead can never push it backwards past 0 or past 100, and a degenerate clip
+  // reports 0 instead of NaN.
+  const veProgressPct = function (currentTime, start, end) {
+    const span = end - start;
+    if (!isFinite(currentTime) || !isFinite(span) || span <= 0) return 0;
+    const pct = Math.floor(((currentTime - start) / span) * 100);
+    return Math.max(0, Math.min(100, pct));
+  };
+  // __ve_pure_end
   reg('videoeditor', 'محرر الفيديو', '🎬', {
     body: function () {
       return '<div class="hint">افتح فيديو، حدّد بدايته ونهايته، اكتب نص يظهر فوقه، اختار مقاس (9:16) للريلز أو (1:1)، وبعدين صدّر المقطع. التصدير بيتم بالمتصفح بصيغة WebM أو MP4 حسب ما المتصفح يدعم.</div>' +
@@ -74,6 +86,7 @@
         '<div class="filerow" style="gap:6px;align-items:center;margin-top:6px"><select id="veRatio" aria-label="مقاس المقطع" style="' + INP + ';max-width:150px"><option value="orig">المقاس الأصلي</option><option value="9:16">9:16 ريلز</option><option value="1:1">1:1 مربع</option><option value="16:9">16:9</option></select>' +
         '<select id="veSpeed" aria-label="سرعة المقطع" style="' + INP + ';max-width:120px"><option value="1">سرعة عادية</option><option value="0.75">أبطأ 0.75×</option><option value="1.5">أسرع 1.5×</option><option value="2">أسرع 2×</option></select></div>' +
         '<div class="filerow" style="margin-top:6px"><button type="button" id="vePreview" class="ghost">معاينة المقطع</button><button type="button" id="veExport" class="genbtn" style="flex:1;min-width:0">تصدير</button></div>' +
+        '<div id="veProgWrap" hidden style="margin-top:8px"><div style="display:flex;gap:8px;align-items:center"><div id="veProgTrack" role="progressbar" aria-label="تقدم التصدير" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" style="flex:1;min-width:0;height:10px;border-radius:999px;background:rgba(255,255,255,.12);overflow:hidden"><div id="veProgBar" style="height:100%;width:0%;border-radius:999px;background:#4da3ff;transition:width .15s linear"></div></div><span id="veProgTxt" class="hint" style="min-width:38px;text-align:center">0%</span><button type="button" id="veCancel" class="ghost">إلغاء التصدير</button></div></div>' +
         '<div class="pbox"><b>الناتج</b><div id="veOut" class="hint">—</div></div>' +
         '<div id="veMsg" class="hint"></div>';
     },
@@ -82,6 +95,11 @@
       if (!f) return;
       const vid = $('#veVid');
       let url = null, recording = false, outUrl = null;
+      // The running export installs its own cancel here; the button is bound once and stays
+      // hidden outside an export, so a stray tap can never cancel a later export by accident.
+      let activeCancel = null;
+      const cancelBtn = $('#veCancel');
+      if (cancelBtn) cancelBtn.onclick = function () { if (activeCancel) activeCancel(); };
       // عقدة صوت واحدة طول عمر العنصر: createMediaElementSource بتتنادى مرة واحدة بس على
       // نفس الـvideo، فإعادة إنشائها في التصدير التاني كانت بتضرب في صمت ويطلع من غير صوت.
       let audioCtx = null, audioDest = null, audioBroken = false;
@@ -190,15 +208,37 @@
         }
         recording = true;
         clearOut();
+        if (stopAt) { vid.removeEventListener('timeupdate', stopAt); stopAt = null; }
+        const previewBtn = $('#vePreview');
         if (btn) { btn.disabled = true; btn.setAttribute('aria-busy', 'true'); }
-        say('#veMsg', 'بيصدّر… سيبه شغال لحد ما يخلص.');
-        let raf = 0, check = 0, rec = null, settled = false;
+        if (previewBtn) previewBtn.disabled = true;
+        if (f) f.disabled = true;
+        say('#veMsg', 'بيصدّر… سيبه شغال لحد ما يخلص، أو دوس «إلغاء التصدير».');
+        let raf = 0, check = 0, rec = null, settled = false, shownPct = -1;
         const speed = Number(val('#veSpeed')) || 1;
-        const reset = function () {
+        const progWrap = $('#veProgWrap'), progBar = $('#veProgBar'), progTxt = $('#veProgTxt'), progTrack = $('#veProgTrack');
+        const showProgress = function (pct) {
+          if (pct <= shownPct) return; // per frame loop: touch the DOM per percent, never go backwards
+          shownPct = pct;
+          if (progBar) progBar.style.width = pct + '%';
+          if (progTxt) progTxt.textContent = pct + '%';
+          if (progTrack) progTrack.setAttribute('aria-valuenow', String(pct));
+        };
+        if (progWrap) progWrap.hidden = false;
+        if (cancelBtn) cancelBtn.hidden = false;
+        showProgress(0);
+        // Back to the idle UI. On success the full bar stays visible at 100% (cancel hidden);
+        // on cancel/failure the whole row disappears again.
+        const reset = function (keepProgress) {
           recording = false;
+          activeCancel = null;
           cancelAnimationFrame(raf);
           if (check) clearInterval(check);
           if (btn) { btn.disabled = false; btn.removeAttribute('aria-busy'); }
+          if (previewBtn) previewBtn.disabled = false;
+          if (f) f.disabled = false;
+          if (cancelBtn) cancelBtn.hidden = true;
+          if (!keepProgress && progWrap) progWrap.hidden = true;
         };
         const fail = function (msg) {
           if (settled) return;
@@ -208,6 +248,18 @@
           clearOut();
           reset();
           say('#veMsg', msg || 'التصدير فشل — جرّب مقطع أقصر أو متصفح تاني.');
+        };
+        // Cancel really stops the export: the recorder is stopped (its onstop sees `settled`
+        // and discards the partial chunks instead of offering a truncated file), playback and
+        // the draw/check loops stop, and every control returns to its idle state.
+        activeCancel = function () {
+          if (settled) return;
+          settled = true;
+          try { if (rec && rec.state !== 'inactive') rec.stop(); } catch (e) {}
+          try { vid.pause(); } catch (e) {}
+          clearOut();
+          reset();
+          say('#veMsg', 'اتلغى التصدير. تقدر تعدّل المقطع وتصدّر تاني وقت ما تحب.');
         };
         try {
           const ratio = val('#veRatio');
@@ -243,7 +295,7 @@
               });
             }
           };
-          const loop = function () { if (!recording || settled) return; drawFrame(); raf = requestAnimationFrame(loop); };
+          const loop = function () { if (!recording || settled) return; drawFrame(); showProgress(Math.min(99, veProgressPct(vid.currentTime, r.s, r.e))); raf = requestAnimationFrame(loop); };
           const stream = cv.captureStream(30);
           const dest = ensureAudio();
           let hasAudio = false;
@@ -276,7 +328,8 @@
                 const b = $('#veDl');
                 if (b) b.onclick = function () { const a = document.createElement('a'); a.href = outUrl; a.download = 'مقطع.' + ext; document.body.append(a); a.click(); setTimeout(function () { a.remove(); }, 1000); };
               }
-              reset();
+              showProgress(100);
+              reset(true);
               say('#veMsg', 'خلص التصدير (' + secs((r.e - r.s) / speed) + ').' + (hasAudio ? '' : ' تنبيه: الملف ده من غير صوت، المتصفح معرفش يلقط صوت الفيديو.'));
             } catch (e) {
               clearOut();
@@ -290,9 +343,11 @@
           loop();
           rec.start(250);
           await vid.play();
+          if (settled) { try { vid.pause(); } catch (e) {} return; } // cancelled while starting
           const deadline = Date.now() + ((r.e - r.s) / speed) * 1000 + 20000;
           check = setInterval(function () {
             if (settled) { clearInterval(check); return; }
+            showProgress(Math.min(99, veProgressPct(vid.currentTime, r.s, r.e)));
             if (vid.currentTime >= r.e || vid.ended) {
               clearInterval(check);
               try { vid.pause(); } catch (e) {}
