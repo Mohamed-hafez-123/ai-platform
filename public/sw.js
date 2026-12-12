@@ -3,7 +3,7 @@
 // with every release — so they are cache-first and never revalidated. Everything else that
 // can change under the same URL (navigation, unversioned HTML/JS/CSS) stays network-first
 // so a new build always wins; cache is only a fallback. API and build.json are never cached.
-const CACHE = 'mansati-20261212v171';
+const CACHE = 'mansati-20261212v172';
 const ASSETS = ['/1-icon-192.png', '/2-icon-512.png', '/5-favicon-32.png', '/manifest.webmanifest'];
 
 self.addEventListener('install', e => {
