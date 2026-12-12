@@ -14,53 +14,195 @@
   const MONO = 'font-family:ui-monospace,Menlo,Consolas,monospace;direction:ltr;text-align:left';
 
   // ============ 1) مساعد حل المسائل ==========================================================
-  function coef(t) {
-    t = String(t).replace(/\*/g, '');
-    if (t === '' || t === '+') return 1;
-    if (t === '-') return -1;
-    const n = Number(t);
-    return isNaN(n) ? 0 : n;
+  // الأرقام العربية المشرقية (٠-٩) والشرقية (۰-۹) والفاصلة العشرية العربية (٫)
+  // بتتحوّل لأرقام إنجليزية قبل أي حساب، فـ ٢x+٣=١١ بتتحل زي 2x+3=11 بالظبط.
+  function normDigits(s) {
+    return String(s)
+      .replace(/[٠-٩]/g, function (c) { return String(c.charCodeAt(0) - 0x660); })
+      .replace(/[۰-۹]/g, function (c) { return String(c.charCodeAt(0) - 0x6f0); })
+      .replace(/[０-９]/g, function (c) { return String(c.charCodeAt(0) - 0xff10); })
+      .replace(/٫/g, '.').replace(/٬/g, '')
+      .replace(/(\d),(\d)/g, '$1.$2');
   }
-  function terms(s) {
-    s = String(s).replace(/\s+/g, '').replace(/×/g, '*').replace(/−/g, '-').replace(/\*\*/g, '^').replace(/\^2/g, '²');
-    return s.replace(/-/g, '+-').split('+').filter(function (x) { return x !== ''; });
+  // صيغة برّه اللي الأداة بتعرف تحلّه: بنقول كده صراحة بدل ما نطلّع إجابة غلط بثقة
+  // (زي «مفيش حل» لمعادلة ليها حل، أو «حلول لا نهائية» لمعادلة مالهاش).
+  function unsupported(why) {
+    return new Error('الصيغة دي مش مدعومة هنا' + (why ? ': ' + why : '') +
+      '. الأداة بتحل معادلات خطية وتربيعية في x بس، والأقواس والكسور اللي مقامها رقم ثابت مسموحة. جرّب تكتبها بصيغة أبسط زي 2x+3=11 أو x/2=3.');
   }
-  function parseQuad(s) {
-    let a = 0, b = 0, c = 0;
-    terms(s).forEach(function (t) {
-      if (t.indexOf('²') >= 0) a += coef(t.replace('x²', '').replace('²', ''));
-      else if (t.indexOf('x') >= 0) b += coef(t.replace('x', ''));
-      else c += Number(t) || 0;
-    });
+  function badSyntax() {
+    return new Error('مش فاهم صيغة المعادلة دي. اكتبها زي 2x+3=11 أو x/2=3 أو 3(x+1)=12.');
+  }
+  // كل طرف بيتمثّل كتعبير تربيعي a·x²+b·x+c، والعمليات عليه بتتحقق من الدرجة:
+  // أي حاجة تعدّي الدرجة التانية أو تقسم على تعبير فيه x بتترفض بدل ما تتخمّن.
+  function poly(a, b, c) {
+    if (!isFinite(a) || !isFinite(b) || !isFinite(c)) throw new Error('الأرقام في المعادلة كبيرة أوي على الأداة دي. جرّب أرقام أصغر.');
     return { a: a, b: b, c: c };
   }
-  function fmt(n) {
-    const r = Math.round(n * 1000000) / 1000000;
-    return String(r);
+  function pDeg(p) { return p.a !== 0 ? 2 : (p.b !== 0 ? 1 : 0); }
+  function pAdd(p, q, sign) { return poly(p.a + sign * q.a, p.b + sign * q.b, p.c + sign * q.c); }
+  function pMul(p, q) {
+    if (pDeg(p) + pDeg(q) > 2) throw unsupported('الدرجة أعلى من التانية');
+    return poly(p.a * q.c + p.b * q.b + p.c * q.a, p.b * q.c + p.c * q.b, p.c * q.c);
   }
-  function solveLinear(left, right) {
-    const L = parseQuad(left), R = parseQuad(right);
-    if (L.a || R.a) throw new Error('المعادلة دي من الدرجة التانية. اكتبها في صيغة ax²+bx+c=0.');
-    const a = L.b - R.b, b = R.c - L.c;
-    const steps = [];
-    steps.push('نجمّع الحدود: ' + fmt(a) + 'x = ' + fmt(b));
-    if (a === 0) {
-      if (b === 0) { steps.push('الطرفين متساويين: أي قيمة لـ x بتحقق المعادلة (حلول لا نهائية).'); return { answer: 'حلول لا نهائية', steps: steps }; }
-      throw new Error('مفيش حل: بعد التجميع بقى ' + fmt(b) + ' = 0 وده مستحيل.');
+  function pDiv(p, q) {
+    if (q.a !== 0 || q.b !== 0) throw unsupported('القسمة على تعبير فيه x (كسور جبرية)');
+    if (q.c === 0) throw new Error('فيه قسمة على صفر في المعادلة، وده غير معرّف. راجع المقام.');
+    return poly(p.a / q.c, p.b / q.c, p.c / q.c);
+  }
+  function tokenize(s) {
+    const SUP = { '⁰': '0', '¹': '1', '²': '2', '³': '3', '⁴': '4', '⁵': '5', '⁶': '6', '⁷': '7', '⁸': '8', '⁹': '9', '⁻': '-' };
+    s = normDigits(s)
+      .replace(/[×✕·]/g, '*').replace(/÷/g, '/').replace(/[−–—]/g, '-')
+      .replace(/[⁰¹²³⁴⁵⁶⁷⁸⁹⁻]+/g, function (m) {
+        return '^' + m.split('').map(function (c) { return SUP[c]; }).join('');
+      })
+      .replace(/س/g, 'x').replace(/X/g, 'x');
+    const toks = [];
+    let i = 0;
+    while (i < s.length) {
+      const ch = s[i];
+      if (/\s/.test(ch)) { i++; continue; }
+      if (/[0-9]/.test(ch) || (ch === '.' && /[0-9]/.test(s[i + 1] || ''))) {
+        const m = s.slice(i).match(/^(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?/);
+        toks.push({ t: 'n', v: Number(m[0]) });
+        i += m[0].length;
+        continue;
+      }
+      if (ch === 'x') { toks.push({ t: 'x' }); i++; continue; }
+      if ('+-*/^()'.indexOf(ch) >= 0) { toks.push({ t: ch }); i++; continue; }
+      if (ch === '|') throw unsupported('القيمة المطلقة |x|');
+      if (ch === '√') throw unsupported('الجذور');
+      if (ch === '<' || ch === '>' || ch === '≤' || ch === '≥') throw unsupported('دي متباينة مش معادلة');
+      if (ch === '%') throw unsupported('النسب المئوية');
+      if (/[A-Za-z\u0370-\u03FF\u0600-\u06FF]/.test(ch)) throw unsupported('فيها رمز أو دالة غير x زي «' + ch + '»');
+      throw badSyntax();
     }
-    const x = b / a;
-    steps.push('نقسم الطرفين على ' + fmt(a) + ': x = ' + fmt(b) + ' ÷ ' + fmt(a));
-    steps.push('النتيجة: x = ' + fmt(x));
-    return { answer: 'x = ' + fmt(x), steps: steps };
+    return toks;
   }
-  function solveQuad(left, right) {
-    const L = parseQuad(left), R = parseQuad(right);
-    const a = L.a - R.a, b = L.b - R.b, c = L.c - R.c;
-    if (a === 0) return solveLinear(left, right);
+  // محلّل نزولي بسيط: جمع/طرح، ضرب/قسمة (وضرب ضمني زي 3(x+1) و2x)، أس، أقواس.
+  function parseSide(s) {
+    const toks = tokenize(s);
+    let i = 0;
+    if (!toks.length) throw badSyntax();
+    const peek = function () { return toks[i]; };
+    function expr() {
+      let p = term();
+      while (peek() && (peek().t === '+' || peek().t === '-')) {
+        const sign = toks[i++].t === '-' ? -1 : 1;
+        p = pAdd(p, term(), sign);
+      }
+      return p;
+    }
+    function term() {
+      let p = factor();
+      for (;;) {
+        const t = peek();
+        if (!t) return p;
+        if (t.t === '*' || t.t === '/') {
+          i++;
+          const q = factor();
+          p = t.t === '*' ? pMul(p, q) : pDiv(p, q);
+        } else if (t.t === 'x' || t.t === '(') {
+          p = pMul(p, factor()); // ضرب ضمني: 2x أو 3(x+1) أو (x+1)(x+2)
+        } else if (t.t === 'n') {
+          // رقم بعد تعبير من غير علامة (x2 أو (x+1)2 أو 2 3) صيغة ملخبطة: بنرفضها
+          // بدل ما نخمّن قصد اللي كتبها.
+          throw new Error('الصيغة ملخبطة: فيه رقم بعد تعبير من غير علامة. اكتب × لو قصدك ضرب، زي (x+1)×2.');
+        } else return p;
+      }
+    }
+    function factor() {
+      const t = peek();
+      if (t && t.t === '+') { i++; return factor(); }
+      if (t && t.t === '-') { i++; const p = factor(); return poly(-p.a, -p.b, -p.c); }
+      return power();
+    }
+    function power() {
+      const base = atom();
+      if (!peek() || peek().t !== '^') return base;
+      i++;
+      let sign = 1;
+      if (peek() && (peek().t === '+' || peek().t === '-')) { if (toks[i++].t === '-') sign = -1; }
+      let v;
+      if (peek() && peek().t === '(') {
+        i++;
+        const e = expr();
+        if (!peek() || peek().t !== ')') throw badSyntax();
+        i++;
+        if (e.a !== 0 || e.b !== 0) throw unsupported('الأس فيه x');
+        v = sign * e.c;
+      } else if (peek() && peek().t === 'n') {
+        v = sign * toks[i++].v;
+      } else if (peek() && peek().t === 'x') {
+        throw unsupported('الأس فيه x');
+      } else throw badSyntax();
+      if (peek() && peek().t === '^') throw unsupported('أسس مركّبة فوق بعض');
+      if (base.a !== 0 || base.b !== 0) {
+        if (v === 1) return base;
+        if (v === 2) return pMul(base, base);
+        if (v === 0) throw unsupported('الأس صفر مع x');
+        if (Number.isInteger(v) && v > 2) throw unsupported('الدرجة أعلى من التانية');
+        throw unsupported('أسس كسرية أو سالبة مع x');
+      }
+      if (base.c === 0 && v <= 0) throw new Error('فيه قسمة على صفر في المعادلة، وده غير معرّف. راجع الأس.');
+      return poly(0, 0, Math.pow(base.c, v));
+    }
+    function atom() {
+      const t = peek();
+      if (!t) throw badSyntax();
+      if (t.t === 'n') { i++; return poly(0, 0, t.v); }
+      if (t.t === 'x') { i++; return poly(0, 1, 0); }
+      if (t.t === '(') {
+        i++;
+        const p = expr();
+        if (!peek() || peek().t !== ')') throw badSyntax();
+        i++;
+        return p;
+      }
+      throw badSyntax();
+    }
+    const p = expr();
+    if (i < toks.length) throw badSyntax();
+    return p;
+  }
+  function fmt(n) {
+    if (!isFinite(n)) return String(n);
+    const r = Math.round(n * 1000000) / 1000000;
+    if (r !== 0) return String(r);
+    if (n === 0) return '0';
+    return String(parseFloat(n.toPrecision(6))); // قيمة صغيرة أوي ما تتقرّبش لصفر
+  }
+  // صفر تقريبي نسبي: بيفرّق بين خطأ تقريب الكسور العشرية (0.1x+0.2x=0.3x)
+  // وبين معامل صغير حقيقي، فما بنقولش «لا نهائية/مفيش حل» بالغلط.
+  function nearZero(v, scale) { return Math.abs(v) <= 1e-13 * scale; }
+  function solvePoly(a, b, c, scale) {
+    // المقياس من معاملات الطرفين الأصلية مش من الباقي بعد التجميع، وإلا باقي
+    // تقريب زي 5e-17 (من 0.1x+0.2x=0.3x) هيبان معامل حقيقي ويطلّع حل وحيد غلط.
+    scale = Math.max(scale || 0, Math.abs(a), Math.abs(b), Math.abs(c));
+    if (scale === 0 || (nearZero(a, scale) && nearZero(b, scale) && nearZero(c, scale))) {
+      return { answer: 'حلول لا نهائية', steps: ['الطرفين متساويين: أي قيمة لـ x بتحقق المعادلة (حلول لا نهائية).'] };
+    }
+    if (nearZero(a, scale)) {
+      // خطية: bx + c = 0
+      const steps = ['نجمّع الحدود: ' + fmt(b) + 'x = ' + fmt(-c)];
+      if (nearZero(b, scale)) throw new Error('مفيش حل: بعد التجميع بقى ' + fmt(c) + ' = 0 وده مستحيل.');
+      const x = -c / b;
+      if (!isFinite(x)) throw new Error('الحل رقم كبير أوي على الأداة دي.');
+      steps.push('نقسم الطرفين على ' + fmt(b) + ': x = ' + fmt(-c) + ' ÷ ' + fmt(b));
+      steps.push('النتيجة: x = ' + fmt(x));
+      return { answer: 'x = ' + fmt(x), steps: steps };
+    }
     const steps = [];
-    steps.push('نكتبها في الصورة: ' + fmt(a) + 'x² + ' + fmt(b) + 'x + ' + fmt(c) + ' = 0');
+    steps.push('نكتبها في الصورة: ' + fmt(a) + 'x² ' + (b < 0 ? '− ' + fmt(-b) : '+ ' + fmt(b)) + 'x ' + (c < 0 ? '− ' + fmt(-c) : '+ ' + fmt(c)) + ' = 0');
     const d = b * b - 4 * a * c;
     steps.push('المميّز Δ = b² − 4ac = (' + fmt(b) + ')² − 4×(' + fmt(a) + ')×(' + fmt(c) + ') = ' + fmt(d));
+    if (nearZero(d, Math.max(b * b, Math.abs(4 * a * c)))) {
+      const r = -b / (2 * a);
+      steps.push('Δ = 0 → حل واحد مكرر.');
+      steps.push('x = −b ÷ 2a = ' + fmt(r));
+      return { answer: 'x = ' + fmt(r) + ' (مكرر)', steps: steps };
+    }
     if (d > 0) {
       const r1 = (-b + Math.sqrt(d)) / (2 * a), r2 = (-b - Math.sqrt(d)) / (2 * a);
       steps.push('Δ > 0 → فيه حلين حقيقيين مختلفين.');
@@ -68,30 +210,26 @@
       steps.push('x₂ = (−b − √Δ) ÷ 2a = ' + fmt(r2));
       return { answer: 'x₁ = ' + fmt(r1) + ' · x₂ = ' + fmt(r2), steps: steps };
     }
-    if (d === 0) {
-      const r = -b / (2 * a);
-      steps.push('Δ = 0 → حل واحد مكرر.');
-      steps.push('x = −b ÷ 2a = ' + fmt(r));
-      return { answer: 'x = ' + fmt(r) + ' (مكرر)', steps: steps };
-    }
-    const re = -b / (2 * a), im = Math.sqrt(-d) / (2 * a);
+    const re = -b / (2 * a), im = Math.abs(Math.sqrt(-d) / (2 * a));
     steps.push('Δ < 0 → مفيش حلول حقيقية، فيه حلين مركّبين.');
     steps.push('x = ' + fmt(re) + ' ± ' + fmt(im) + 'i');
     return { answer: fmt(re) + ' ± ' + fmt(im) + 'i', steps: steps };
   }
   function solveInput(raw) {
-    const s = String(raw).trim();
+    const s = String(raw).trim().replace(/＝/g, '=');
     if (!s) throw new Error('اكتب المعادلة الأول.');
     const parts = s.split('=');
     if (parts.length !== 2) throw new Error('المعادلة لازم يكون فيها = واحدة.');
-    const left = parts[0], right = parts[1];
-    const quad = /x\s*\^?\s*2|²/.test(left + right);
-    return quad ? solveQuad(left, right) : solveLinear(left, right);
+    if (!parts[0].trim() || !parts[1].trim()) throw badSyntax();
+    const L = parseSide(parts[0]), R = parseSide(parts[1]);
+    const scale = Math.max(Math.abs(L.a), Math.abs(L.b), Math.abs(L.c),
+      Math.abs(R.a), Math.abs(R.b), Math.abs(R.c));
+    return solvePoly(L.a - R.a, L.b - R.b, L.c - R.c, scale);
   }
 
   reg('mathsolve', 'مساعد حل المسائل', '🧮', {
     body: function () {
-      return '<div class="hint">بتحل معادلات من الدرجة الأولى والتانية وبتوريك الخطوات. اكتب زي <b>2x+3=11</b> أو <b>x^2-5x+6=0</b>. ده مش برنامج جبر كامل: الكسور والمتعددة الحدود الأعلى واللوغاريتمات مش مدعومة.</div>' +
+      return '<div class="hint">بتحل معادلات من الدرجة الأولى والتانية وبتوريك الخطوات. اكتب زي <b>2x+3=11</b> أو <b>x^2-5x+6=0</b>. الأقواس والكسور اللي مقامها رقم ثابت والأرقام العربية (٢x+٣=١١) مدعومة. الدرجة الأعلى من التانية والجذور واللوغاريتمات والكسور الجبرية مش مدعومة، والأداة هتقولك كده صراحة بدل ما تخمّن إجابة.</div>' +
         '<div class="pbox"><b>المعادلة</b><input id="msIn" style="' + INP + ';' + MONO + '" placeholder="x^2-5x+6=0" /></div>' +
         '<div class="filerow"><button type="button" id="msGo" class="genbtn">حل</button>' +
         '<button type="button" class="ghost" data-ex="2x+3=11">مثال خطّي</button>' +
@@ -111,7 +249,7 @@
             out.innerHTML = '<div style="font-size:15px;font-weight:700;margin-bottom:6px">الإجابة: ' + esc(r.answer) + '</div>' +
               r.steps.map(function (s, i) { return '<div class="hint" style="margin:3px 0">' + (i + 1) + '. ' + esc(s) + '</div>'; }).join('');
           }
-        } catch (e) { say('#msMsg', window.arErr(e, 'مش قادر أحل المسألة دي.')); if (out) out.innerHTML = '<div class="hint">لسه مفيش مسألة.</div>'; }
+        } catch (e) { if (out) out.innerHTML = '<div class="hint">لسه مفيش مسألة.</div>'; say('#msMsg', window.arErr ? window.arErr(e, 'مش قادر أحل المسألة دي.') : ((e && e.message) || 'مش قادر أحل المسألة دي.')); }
       };
       document.querySelectorAll('[data-ex]').forEach(function (b) { b.onclick = function () { const i = $('#msIn'); if (i) i.value = b.getAttribute('data-ex'); go.click(); }; });
     }

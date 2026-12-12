@@ -51,7 +51,7 @@
   };
   // بعض الملفات (tools60.js) بتنادي window.toast، وكانت مش موجودة فكانت الرسائل بتضيع في صمت.
   window.toast = toast;
-  const hub = mk('<section id="hub" class="view" hidden><div class="vhead">' + back + '<b>منصتي الذكية</b><span></span></div><div class="vbody">' +
+  const hub = mk('<section id="hub" class="view" hidden><div class="vhead">' + back + '<b>Nexora</b><span></span></div><div class="vbody">' +
     // كان في شاشتين اسمهم «كل المزايا»: شبكة الست كروت دي، والقايمة الكبيرة اللي في القايمة الجانبية.
     // الشخص مايعرفش هو في أنهي واحدة. دي بقت «مزايا سريعة» والتانية فضلت «كل المزايا».
     '<div class="hintro"><b>مزايا سريعة</b><p>اختر أداة، أو اكتب في المحادثة مباشرة.</p></div>' +
@@ -264,7 +264,7 @@
       const b = await (await fetch(zref.src)).blob();
       const f = new File([b], 'image.jpg', { type: 'image/jpeg' });
       if (navigator.canShare && navigator.canShare({ files: [f] })) await navigator.share({ files: [f] });
-      else if (navigator.share) await navigator.share({ title: 'صورة من منصتي الذكية', text: 'صورة من منصتي الذكية' });
+      else if (navigator.share) await navigator.share({ title: 'صورة من Nexora', text: 'صورة من Nexora' });
       else dlImage(zref.src);
     } catch (e) { if (!(e && e.name === 'AbortError')) dlImage(zref.src); }
   };
@@ -2708,7 +2708,7 @@
   $('#isave').onclick = () => { if (!last) return; const a = document.createElement('a'); a.href = last; a.download = 'image-' + Date.now() + '.jpg'; document.body.append(a); a.click(); a.remove(); };
   $('#ishare').onclick = async () => {
     if (!last) return;
-    try { const b = await (await fetch(last)).blob(); const f = new File([b], 'image.jpg', { type: 'image/jpeg' }); if (navigator.canShare && navigator.canShare({ files: [f] })) await navigator.share({ files: [f] }); else if (navigator.share) await navigator.share({ title: 'صورة من منصتي الذكية', text: $('#ipr').value }); else $('#imsg').textContent = 'المشاركة غير مدعومة على هذا المتصفح، استخدم تحميل.'; } catch {}
+    try { const b = await (await fetch(last)).blob(); const f = new File([b], 'image.jpg', { type: 'image/jpeg' }); if (navigator.canShare && navigator.canShare({ files: [f] })) await navigator.share({ files: [f] }); else if (navigator.share) await navigator.share({ title: 'صورة من Nexora', text: $('#ipr').value }); else $('#imsg').textContent = 'المشاركة غير مدعومة على هذا المتصفح، استخدم تحميل.'; } catch {}
   };
   $('#izoom').onclick = () => { if (last) openZoom(last, null, null); };
 

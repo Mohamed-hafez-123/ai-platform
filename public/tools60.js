@@ -111,19 +111,42 @@
     for (let i = 2; i <= n; i++) r *= i;
     return r;
   };
+  // أخطاء المجال برسالة بتقول السبب، بدل «خطأ» العامة أو ناتج وهمي زي tan(90°) اللي كانت
+  // بتطلع رقم ضخم في وضع الدرجات وهي أصلاً غير معرفة.
+  const tanFn = function (v) {
+    if (degMode) {
+      const m = ((v % 180) + 180) % 180;
+      if (Math.abs(m - 90) < 1e-10) throw new Error('tan غير معرفة عند الزاوية دي');
+    }
+    return Math.tan(degMode ? v * Math.PI / 180 : v);
+  };
+  const sqrtFn = function (v) { if (v < 0) throw new Error('جذر عدد سالب غير معرف'); return Math.sqrt(v); };
+  const logFn = function (f, name) {
+    return function (v) { if (v <= 0) throw new Error(name + ' بياخد رقم أكبر من صفر'); return f(v); };
+  };
+  const arcFn = function (f, name) {
+    return function (v) { if (v < -1 || v > 1) throw new Error(name + ' بياخد رقم من -1 لـ 1'); return invTrig(f)(v); };
+  };
   function evalExpr(src) {
-    const t = String(src).replace(/×/g, '*').replace(/÷/g, '/').replace(/−/g, '-').replace(/٫/g, '.').replace(/(\d+(?:\.\d+)?)\s*!/g, 'fact($1)');
-    const raw = t.match(/\d+\.?\d*|[a-zA-Z]+|\*\*|\S/g) || [];
-    // ضرب ضمني: 2pi و 2(3+4) و (1+1)(2+2) من غير ما يكتب ×
+    const t = ar2en(String(src)).replace(/×/g, '*').replace(/÷/g, '/').replace(/−/g, '-').replace(/٫/g, '.');
+    // الرقم بيشمل الصيغة العلمية (1e5 و 1e+21) والكسر اللي بيبدأ بنقطة (.5). من غير كده
+    // 1e5 كانت بتتقرأ 1×e×5، وإعادة = على ناتج زي 1e21 كانت بتغيّر النتيجة.
+    // الـe لوحدها من غير أرقام بعدها بتفضل ثابت أويلر، فـ 2e معناها 2×e زي ما هي.
+    const raw = t.match(/(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?|[a-zA-Z]+|\*\*|\S/g) || [];
+    const isNum = function (x) { return /^(?:\d|\.\d)/.test(x); };
+    // ضرب ضمني: 2pi و 2(3+4) و (1+1)(2+2) من غير ما يكتب ×. رقمين ورا بعض (1.2.3) غلطة
+    // كتابة مش ضرب، فبتترفض بدل ما تتحسب بصمت.
     const tokens = [];
-    const endsVal = function (x) { return /^\d/.test(x) || x === ')' || x === '%' || x === 'pi' || x === 'e'; };
-    const startsVal = function (x) { return /^\d/.test(x) || x === '(' || /^[a-zA-Z]+$/.test(x); };
+    const endsVal = function (x) { return isNum(x) || x === ')' || x === '%' || x === '!' || x === 'pi' || x === 'e'; };
+    const startsVal = function (x) { return isNum(x) || x === '(' || /^[a-zA-Z]+$/.test(x); };
     for (const x of raw) {
-      if (tokens.length && endsVal(tokens[tokens.length - 1]) && startsVal(x)) tokens.push('*');
+      const prev = tokens[tokens.length - 1];
+      if (prev && isNum(prev) && isNum(x)) throw new Error('رقمين ورا بعض من غير عملية');
+      if (prev && endsVal(prev) && startsVal(x)) tokens.push('*');
       tokens.push(x);
     }
     const prec = { '+': 1, '-': 1, '*': 2, '/': 2, '^': 3, '**': 3, 'u-': 2.5 };
-    const fn1 = { sin: degTrig(Math.sin), cos: degTrig(Math.cos), tan: degTrig(Math.tan), asin: invTrig(Math.asin), acos: invTrig(Math.acos), atan: invTrig(Math.atan), sqrt: Math.sqrt, cbrt: Math.cbrt, exp: Math.exp, log: Math.log10, ln: Math.log, abs: Math.abs, round: Math.round, floor: Math.floor, ceil: Math.ceil, fact: factFn };
+    const fn1 = { sin: degTrig(Math.sin), cos: degTrig(Math.cos), tan: tanFn, asin: arcFn(Math.asin, 'asin'), acos: arcFn(Math.acos, 'acos'), atan: invTrig(Math.atan), sqrt: sqrtFn, cbrt: Math.cbrt, exp: Math.exp, log: logFn(Math.log10, 'log'), ln: logFn(Math.log, 'ln'), abs: Math.abs, round: Math.round, floor: Math.floor, ceil: Math.ceil, fact: factFn };
     const out = [], ops = [];
     let prevTok = null;
     for (const tk of tokens) {
@@ -134,7 +157,13 @@
         prevTok = tk;
         continue;
       }
-      if (/^\d/.test(tk)) out.push(parseFloat(tk));
+      if (isNum(tk)) out.push(parseFloat(tk));
+      else if (tk === '!') {
+        // المضروب عملية لاحقة على اللي قبلها أياً كان: رقم أو قوس مقفول، فـ (2+3)! = 120.
+        // قبل كده كان بيتحول بدالة على الرقم اللي قبله بس، والقوس كان بيترفض.
+        if (prevTok === null || prevTok === '(' || !!prec[prevTok] || !!fn1[prevTok]) throw new Error('المضروب محتاج رقم أو قوس قبله');
+        out.push('fact');
+      }
       else if (tk === 'pi') out.push(Math.PI);
       else if (tk === 'e') out.push(Math.E);
       else if (fn1[tk]) ops.push(tk);
@@ -167,13 +196,20 @@
         if (tk === '+') r = fb ? a + a * b : a + b;
         else if (tk === '-') r = fb ? a - a * b : a - b;
         else if (tk === '*') r = a * b;
-        else if (tk === '/') r = b === 0 ? NaN : a / b;
-        else r = Math.pow(a, b);
+        else if (tk === '/') {
+          if (b === 0) throw new Error('القسمة على صفر غير معرفة');
+          r = a / b;
+        } else {
+          if (a === 0 && b < 0) throw new Error('القسمة على صفر غير معرفة');
+          r = Math.pow(a, b);
+          if (isNaN(r)) throw new Error('الناتج مش رقم حقيقي');
+        }
         put(r, false);
       }
     }
     if (st.length !== 1) throw new Error('مش قادر أفهم التعبير ده');
-    if (!isFinite(st[0])) throw new Error('الناتج مش رقم سليم (قسمة على صفر؟)');
+    if (isNaN(st[0])) throw new Error('الناتج مش رقم حقيقي');
+    if (!isFinite(st[0])) throw new Error('الناتج كبير جداً');
     return st[0];
   }
 
@@ -254,7 +290,13 @@
       const back = $('#clBack'); if (back) back.onclick = function () { const b = document.getElementById('tBack'); if (b) b.click(); };
       const units = $('#clUnits'); if (units) units.onclick = function () { if (window.openToolSafe) window.openToolSafe('units'); else if (window.openTool) window.openTool('units'); };
       let expr = '';
+      // وضع الزوايا بيتحفظ زي السجل، فإعادة فتح الأداة بترجع على نفس الوضع بدل ما ترجع
+      // لراديان في الشكل وتفضل درجات في الحساب (degMode العام مكانش بيتصفّر هنا).
       let deg = false;
+      try { deg = localStorage.getItem('calcDeg') === '1'; } catch (e) {}
+      degMode = deg;
+      // بعد = النتيجة معروضة: رقم جديد بيبدأ تعبير جديد، وعملية بتكمّل على النتيجة.
+      let justEval = false;
       const paint = function (v) {
         const t = String(v == null ? '' : v);
         out.textContent = t || '0';
@@ -276,7 +318,7 @@
           ? h.map(function (x) { return '<div class="row" data-e="' + esc(x.e) + '"><span>' + esc(x.e) + '</span><b>' + esc(x.r) + '</b></div>'; }).join('')
           : '<div class="row"><span>لسه مفيش عمليات.</span><b></b></div>';
         list.querySelectorAll('.row[data-e]').forEach(function (r) {
-          r.onclick = function () { expr = r.dataset.e || ''; paint(expr); box.classList.remove('on'); };
+          r.onclick = function () { expr = r.dataset.e || ''; justEval = false; paint(expr); box.classList.remove('on'); };
         });
         box.classList.add('on');
       };
@@ -284,41 +326,77 @@
       const hbox = $('#clHist'); if (hbox) hbox.onclick = function (e) { if (e.target === hbox) hbox.classList.remove('on'); };
       const run = function () {
         const src = expr.trim();
-        if (!src) { paint('0'); return; }
+        if (!src) { justEval = false; paint('0'); return; }
         try {
           const r = evalExpr(src);
           const shown = disp(r);
-          push(src, shown);
+          if (!justEval) push(src, shown);
+          // الناتج بيتحفظ بدقته الكاملة (ممكن يكون بصيغة 1e+21 والمحلل بيقرأها صح دلوقتي)،
+          // وjustEval بيخلي الرقم اللي جاي يبدأ من جديد بدل ما يلزق في النتيجة.
           expr = String(r);
+          justEval = true;
           paint(shown);
         } catch (e) {
-          paint('خطأ');
+          // سبب الخطأ نفسه، مش «خطأ» بس، والتعبير بيفضل زي ما هو عشان يتصلّح بالحذف.
+          justEval = false;
+          paint('خطأ: ' + ((e && e.message) || 'مش قادر أحسبها'));
         }
       };
       const modeKey = function () {
         const bs = document.querySelectorAll('#clApp .clk[data-k="mode"]');
         if (bs.length > 1) bs[1].textContent = deg ? 'Deg' : 'Rad';
       };
+      const endsWithValue = function () { return /[0-9)%!]$/.test(expr) || /(pi|e)$/.test(expr); };
+      // كتابة عادية: بعد = الرقم أو النقطة أو الدالة أو الثابت بيبدأ تعبير جديد (5 ثم = ثم 4
+      // مش 54)، والعملية بتكمّل على النتيجة زي ما هي.
+      const input = function (k) {
+        if (justEval && (/^[0-9.]$/.test(k) || k === '(' || /\($/.test(k) || k === 'pi' || k === 'e')) expr = '';
+        justEval = false;
+        expr += k;
+        paint(expr);
+      };
       const press = function (k) {
-        if (k === 'C') { expr = ''; paint('0'); return; }
-        if (k === 'del') { expr = expr.slice(0, -1); paint(expr); return; }
+        if (k === 'C') { expr = ''; justEval = false; paint('0'); return; }
+        if (k === 'del') { expr = expr.slice(0, -1); justEval = false; paint(expr); return; }
         if (k === '=') { run(); return; }
-        if (k === 'mode') { deg = !deg; degMode = deg; modeKey(); if (expr.trim()) { try { paint(disp(evalExpr(expr))); } catch (e) {} } return; }
-        if (k === 'x2') { expr += '^2'; paint(expr); return; }
-        if (k === 'sign') { expr = /^-/.test(expr) ? expr.slice(1) : '-' + expr; paint(expr); return; }
-        if (k === 'fact') { expr += '!'; paint(expr); return; }
-        if (k === 'inv') { expr += '1/('; paint(expr); return; }
+        if (k === 'mode') {
+          deg = !deg; degMode = deg; modeKey();
+          try { localStorage.setItem('calcDeg', deg ? '1' : '0'); } catch (e) {}
+          if (expr.trim() && !justEval) { try { paint(disp(evalExpr(expr))); } catch (e) { paint(expr); } }
+          return;
+        }
+        // x² و+/− و1/x بيشتغلوا على التعبير كله بقوس واضح: 2+3 ثم x² بقت (2+3)^2 مش 2+3^2=11،
+        // و+/− بقت -(2+3) مش -2+3. لو التعبير ناقص (آخره عملية) الزرار مش بيعمل حاجة مضللة.
+        if (k === 'x2') { if (endsWithValue()) { expr = '(' + expr + ')^2'; justEval = false; paint(expr); } return; }
+        if (k === 'sign') {
+          if (!endsWithValue()) return;
+          let depth = 0, outer = /^-\(/.test(expr) && expr.slice(-1) === ')';
+          if (outer) {
+            for (let i = 1; i < expr.length; i++) {
+              if (expr[i] === '(') depth++;
+              else if (expr[i] === ')') { depth--; if (depth === 0 && i < expr.length - 1) { outer = false; break; } }
+            }
+          }
+          expr = outer ? expr.slice(2, -1) : '-(' + expr + ')';
+          justEval = false; paint(expr); return;
+        }
+        if (k === 'fact') { if (endsWithValue()) { expr += '!'; justEval = false; paint(expr); } return; }
+        if (k === 'inv') {
+          if (!expr.trim()) { expr = '1/('; justEval = false; paint(expr); }
+          else if (endsWithValue()) { expr = '1/(' + expr + ')'; justEval = false; paint(expr); }
+          return;
+        }
         if (k === 'paren') {
-          // القوس بيتقفل بس لو اللي قبله رقم أو قوس مقفول؛ غير كده بيفتح قوس جديد.
-          // قبل كده كان بيقفل بمجرد وجود قوس مفتوح، فـ 2(3+ كان بيطلع 2(3+)
+          // بعد = القوس بيبدأ تعبير جديد. غير كده القوس بيتقفل بس لو اللي قبله رقم أو قوس
+          // مقفول؛ قبل كده كان بيقفل بمجرد وجود قوس مفتوح، فـ 2(3+ كان بيطلع 2(3+)
+          if (justEval) { input('('); return; }
           const last = expr.slice(-1);
           const o = (expr.match(/\(/g) || []).length, c = (expr.match(/\)/g) || []).length;
-          const val = /[0-9)!]/.test(last) || /(pi|e)$/.test(expr);
+          const val = /[0-9)%!]/.test(last) || /(pi|e)$/.test(expr);
           expr += (o > c && val) ? ')' : '(';
           paint(expr); return;
         }
-        expr += k;
-        paint(expr);
+        input(k);
       };
       document.querySelectorAll('#clApp .clk').forEach(function (b) { b.onclick = function () { press(b.dataset.k); }; });
       const pb = $('#clPadBtn');
@@ -334,11 +412,14 @@
         if (!app.offsetParent) return;
         const t = e.target;
         if (t && /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)) return;
+        if (e.ctrlKey || e.metaKey || e.altKey) return;
         const k = e.key;
-        if (/^[0-9.+\-*/%()^!]$/.test(k)) { expr += k; paint(expr); e.preventDefault(); return; }
+        // نفس سلوك الأزرار بالظبط، وحرف e عشان الصيغة العلمية تتكتب من الكيبورد (1e5).
+        if (/^[0-9.+\-*/%()^!]$/.test(k)) { input(k); e.preventDefault(); return; }
+        if (k === 'e' || k === 'E') { input('e'); e.preventDefault(); return; }
         if (k === 'Enter' || k === '=') { run(); e.preventDefault(); return; }
-        if (k === 'Backspace') { expr = expr.slice(0, -1); paint(expr); e.preventDefault(); return; }
-        if (k === 'Escape') { expr = ''; paint('0'); }
+        if (k === 'Backspace') { expr = expr.slice(0, -1); justEval = false; paint(expr); e.preventDefault(); return; }
+        if (k === 'Escape') { expr = ''; justEval = false; paint('0'); }
       };
       if (window.__calcKeys) { try { document.removeEventListener('keydown', window.__calcKeys); } catch (e) {} }
       window.__calcKeys = keyHandler;
@@ -404,11 +485,13 @@
       if (!go) return;
       go.onclick = function () {
         const P = num(val('#lnP')), r = num(val('#lnR')), n = num(val('#lnN'));
-        if (P === null || r === null || n === null || P <= 0 || n <= 0) { say('#lnMsg', 'اكتب مبلغ ومدة أكبر من صفر.'); return; }
+        const out = $('#lnOut');
+        // النتيجة القديمة بتتخفي مع أي خطأ، عشان ما تفضلش باينة كإنها نتيجة المدخلات الجديدة.
+        if (P === null || r === null || n === null || P <= 0 || n <= 0) { if (out) out.hidden = true; say('#lnMsg', 'اكتب مبلغ ومدة أكبر من صفر.'); return; }
         const i = r / 100 / 12;
         const m = i === 0 ? P / n : P * i / (1 - Math.pow(1 + i, -n));
         const total = m * n;
-        const out = $('#lnOut');
+        if (!isFinite(m) || !isFinite(total)) { if (out) out.hidden = true; say('#lnMsg', 'الأرقام دي بره نطاق الحساب.'); return; }
         if (out) {
           out.hidden = false;
           out.innerHTML = '<div><b>القسط الشهري: ' + esc(fmt(m, 2)) + '</b></div>' +
@@ -434,10 +517,11 @@
       if (!go) return;
       go.onclick = function () {
         const v = dIso(val('#agD'));
-        if (!v) { say('#agMsg', 'اكتب تاريخ الميلاد بصيغة يوم/شهر/سنة، مثال 14/05/2003.'); return; }
+        const out0 = $('#agOut');
+        if (!v) { if (out0) out0.hidden = true; say('#agMsg', 'اكتب تاريخ الميلاد بصيغة يوم/شهر/سنة، مثال 14/05/2003.'); return; }
         const b = new Date(v + 'T00:00:00');
         const now = new Date();
-        if (isNaN(b.getTime()) || b > now) { say('#agMsg', 'التاريخ لازم يكون في الماضي.'); return; }
+        if (isNaN(b.getTime()) || b > now) { if (out0) out0.hidden = true; say('#agMsg', 'التاريخ لازم يكون في الماضي.'); return; }
         // الطريقة القديمة كانت بتطلع «يوم سالب» لما المولد يوم ٣١ والنهارده أول يوم في شهر أقصر:
         // 31 يناير ← 1 مارس كان بيطلع «26 سنة و1 شهر و-2 يوم». بقى بيثبّت عدد الشهور الكاملة
         // الأول (مع تثبيت اليوم لآخر الشهر لو الشهر أقصر) وبعدها يعدّ الأيام الباقية.
@@ -480,8 +564,10 @@
   // ---- 13) محوّل الوحدات ----------------------------------------------------------------------
   // جدول الوحدات كان موجود في الملف من غير شاشة بتستعمله. الحرارة مش ضرب في معامل (نقطة البداية
   // مختلفة)، فبتتحول للكلڤن في النص وبعدين للوحدة التانية.
-  const T_IN = { 'سيلزيوس': function (x) { return x + 273.15; }, 'فهرنهايت': function (x) { return (x - 32) * 5 / 9 + 273.15; }, 'كلڤن': function (x) { return x; } };
-  const T_OUT = { 'سيلزيوس': function (k) { return k - 273.15; }, 'فهرنهايت': function (k) { return (k - 273.15) * 9 / 5 + 32; }, 'كلڤن': function (k) { return k; } };
+  // الاسم لازم يطابق مفتاح جدول الوحدات حرفياً ('كلفن' بالفاء): كان مكتوب 'كلڤن' هنا،
+  // فأي تحويل من أو إلى كلفن كان بيقف عند «اختار الوحدتين».
+  const T_IN = { 'سيلزيوس': function (x) { return x + 273.15; }, 'فهرنهايت': function (x) { return (x - 32) * 5 / 9 + 273.15; }, 'كلفن': function (x) { return x; } };
+  const T_OUT = { 'سيلزيوس': function (k) { return k - 273.15; }, 'فهرنهايت': function (k) { return (k - 273.15) * 9 / 5 + 32; }, 'كلفن': function (k) { return k; } };
   function unFill(selEl, names, keep) {
     if (!selEl) return;
     selEl.innerHTML = '';
@@ -502,10 +588,10 @@
     const set = UNITS[cat] || {};
     let res;
     if (cat === 'حرارة') {
-      if (!T_IN[from] || !T_OUT[to]) { say('#unMsg', 'اختار الوحدتين.'); return; }
+      if (!T_IN[from] || !T_OUT[to]) { out.hidden = true; say('#unMsg', 'اختار الوحدتين.'); return; }
       res = T_OUT[to](T_IN[from](v));
     } else {
-      if (!set[from] || !set[to]) { say('#unMsg', 'اختار الوحدتين.'); return; }
+      if (!set[from] || !set[to]) { out.hidden = true; say('#unMsg', 'اختار الوحدتين.'); return; }
       res = v * set[from] / set[to];
     }
     out.hidden = false;

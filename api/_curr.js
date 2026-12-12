@@ -3,6 +3,9 @@
 // about the inside of a lesson must say so plainly instead of inventing "من الكتاب".
 import { CURRICULUM } from './_currdata.js';
 import { searchBookPages } from './_booktext.js';
+import { isCurriculumQuestion } from './_currhint.js';
+
+export { isCurriculumQuestion };
 
 const norm = s => String(s || '')
   .replace(/[\u064b-\u0652]/g, '')
@@ -10,21 +13,8 @@ const norm = s => String(s || '')
   .replace(/^(وال|بال|كال|فال|لل|ال|و)(?=.{3,})/, '')
   .toLowerCase();
 
-// "امتحان" on its own is a life sentence ("جبت الدرجة النهائية في امتحان الفيزيا"), not a
-// curriculum question: it only counts with a real curriculum anchor next to it.
-const CURRICULUM_HINT = /(منهج|مناهج|كتاب المدرسه|كتاب المدرسة|درس|دروس|وحده|وحدة|وحدات|الترم|ترم|الصف (الاول|الثاني|الثالث|التاني|التالت)|ثانيه ثانوي|تانيه ثانوي|بكالوريا|مراجعه|مراجعة|مقرر)/i;
-// An exam word alone is not an anchor: "الامتحان كان صعب ومش عارف هجيب كام" is a chat message,
-// and "كام" there means "how much", not "how many lessons". The curriculum noun must be present.
-// «كتاب» و«جدول» و«مواصفات» و«محتوى» لوحدهم كانوا بيلقطوا أي سؤال فيهم الكلمة دي:
-// «مين مؤلف كتاب الأيام؟» و«إيه مواصفات آيفون ١٧؟» كانوا بيرجعوا «تحب أساعدك في أنهي مادة؟»
-// بدل الإجابة. الكلمة لازم تبقى معاها حاجة تخص المنهج فعلاً.
-const CURRICULUM_ANCHOR = /(منهج|مناهج|درس|دروس|وحده|وحدة|وحدات|مقرر|فهرس|كتاب المدرسة|كتاب المدرسه|كتاب الوزارة|كتاب الوزاره|كتب الوزارة|كتب الوزاره|كتاب المنهج|كتاب الترم|كتاب الصف|جدول المواصفات|مواصفات المنهج)/i;
 const ASK_WHAT = /(الدرس ده|الوحده دي|فين|كام درس|عدد الدروس|ابدا منين|ابدأ منين|محتوى|مكونات|فهرس)/i;
 
-export const isCurriculumQuestion = text => {
-  const t = String(text || '');
-  return CURRICULUM_HINT.test(t) || CURRICULUM_ANCHOR.test(t);
-};
 
 const SUBJECTS = ['اللغة العربية', 'اللغة الأجنبية الأولى', 'التاريخ المصري', 'البرمجة والذكاء الاصطناعي', 'الكيمياء', 'الثقافة المالية', 'التربية الرياضية'];
 const SUBJECT_ALIASES = [

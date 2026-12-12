@@ -12,7 +12,7 @@
   let S = fresh();
   let ctl = null, stopFlag = false, running = false;
 
-  function fresh() { return { phase: 'input', goal: '', fileName: '', fileText: '', plan: null, steps: [], error: '', usedMs: 0, llm: 0, report: '', sources: [], id: 0 }; }
+  function fresh() { return { phase: 'input', goal: '', fileName: '', fileText: '', plan: null, steps: [], error: '', usedMs: 0, llm: 0, report: '', sources: [], id: 0, quotaHit: false }; }
   const saveHist = () => { try { localStorage.agentTasks = JSON.stringify(hist.slice(0, 15)); } catch {} };
   // A different account on the same device must not see the previous person's agent tasks.
   window.addEventListener('instinct:wipe', () => { hist = []; try { localStorage.removeItem('agentTasks'); } catch (e) {} try { render(); } catch (e) {} });
@@ -20,7 +20,9 @@
   // Send the signed-in user's token: without it the server bills every agent call as a guest
   // (10/day) and tells a signed-in user to create an account he already has.
   // window.apiUrl so the Android app shell (which sets window.API_BASE) reaches the server too.
-  const A = async (u, b, signal) => fetch(window.apiUrl ? window.apiUrl(u) : u, { method: 'POST', headers: { 'Content-Type': 'application/json', ...(window.authHdr ? await window.authHdr() : {}) }, body: JSON.stringify(b), signal }).then(r => r.json());
+  // Keep the HTTP status and the server's quota flag: a 429 { quota: true } must stop the whole
+  // task at once, not fail one step and then hit the same limit on every following step.
+  const A = async (u, b, signal) => { const r = await fetch(window.apiUrl ? window.apiUrl(u) : u, { method: 'POST', headers: { 'Content-Type': 'application/json', ...(window.authHdr ? await window.authHdr() : {}) }, body: JSON.stringify(b), signal }); const j = await r.json().catch(() => ({})); j.__status = r.status; return j; };
 
   // ---- mode switch ----
   function setMode(agent) {
@@ -50,7 +52,7 @@
   // «جارٍ التنفيذ» للأبد مع زرار إيقاف ميّت. شوفناها بتحصل فعلاً على اللايف.
   const mdSafe = t => { try { return (typeof md === 'function') ? md(t) : '<pre>' + E(t) + '</pre>'; } catch (e) { return '<pre>' + E(t) + '</pre>'; } };
   function stepsHTML(showOut) {
-    return '<ol class="ag-steps">' + S.steps.map((s, i) => `<li class="ag-step ${s.status || ''}"><span class="n">${i + 1}</span><div class="b"><div class="t">${E(s.title)}</div><div class="tl">الأداة: ${E(TOOL_LABEL[s.tool] || s.tool)}${s.input && s.tool !== 'report' ? ' · ' + E(s.input) : ''}</div>${s.error ? `<div class="err">${E(s.error)}</div>` : ''}${showOut && s.output && s.tool !== 'report' ? `<details><summary>عرض نتيجة الخطوة</summary><pre>${E(s.output)}</pre></details>` : ''}${s.status === 'failed' && !running ? `<div class="ag-row"><button class="ag-btn" data-a="retry" data-i="${i}">إعادة المحاولة</button>${s.tool !== 'report' ? `<button class="ag-btn" data-a="skip" data-i="${i}">تخطي الخطوة</button>` : ''}</div>` : ''}</div>${s.status ? `<span class="st">${s.status === 'completed' ? (DONE_LABEL[s.tool] || 'اتعمل') : (STATUS[s.status] || '')}</span>` : ''}</li>`).join('') + '</ol>';
+    return '<ol class="ag-steps">' + S.steps.map((s, i) => `<li class="ag-step ${s.status || ''}"><span class="n">${i + 1}</span><div class="b"><div class="t">${E(s.title)}</div><div class="tl">الأداة: ${E(TOOL_LABEL[s.tool] || s.tool)}${s.input && s.tool !== 'report' ? ' · ' + E(s.input) : ''}</div>${s.error ? `<div class="err">${E(s.error)}</div>` : ''}${showOut && s.output && s.tool !== 'report' ? `<details><summary>عرض نتيجة الخطوة</summary><pre>${E(s.output)}</pre></details>` : ''}${s.status === 'failed' && !running && !S.quotaHit ? `<div class="ag-row"><button class="ag-btn" data-a="retry" data-i="${i}">إعادة المحاولة</button>${s.tool !== 'report' ? `<button class="ag-btn" data-a="skip" data-i="${i}">تخطي الخطوة</button>` : ''}</div>` : ''}</div>${s.status ? `<span class="st">${s.status === 'completed' ? (DONE_LABEL[s.tool] || 'اتعمل') : (STATUS[s.status] || '')}</span>` : ''}</li>`).join('') + '</ol>';
   }
   function histHTML() {
     if (!hist.length) return '';
@@ -85,7 +87,7 @@
       h += `<div class="ag-card"><h3>${done ? 'اكتملت المهمة' : p === 'stopped' ? 'المهمة متوقفة' : 'جارٍ التنفيذ'}${p === 'running' ? ` · الخطوة ${Math.min(S.steps.filter(s => s.status === 'completed').length + 1, S.steps.length)} من ${S.steps.length}` : ''}</h3><div class="ag-note" style="margin:0 0 6px">الهدف: ${E(S.goal)}</div>${!running && (p === 'done' || p === 'stopped') ? `<div class="ag-note" style="margin:0 0 8px">${p === 'done' ? 'تم في' : 'توقفت بعد'} ${Math.max(1, Math.round(S.usedMs / 1000))} ثانية · ${S.llm} طلب للنموذج · ${S.doneCount || 0} من ${S.realCount || 0} خطوة اتكملت${p === 'stopped' && S.steps.some(s => s.status === 'failed') ? ' · خطوة فشلت، تقدر تعيدها أو تتخطاها' : ''}</div>` : ''}${stepsHTML(true)}
       ${S.error ? `<div class="ag-warn">${E(S.error)}</div>` : ''}
       ${!running && S.steps.some(s => s.status === 'failed') ? `<div class="ag-warn"><b>خطوات لم تكتمل:</b><br>${S.steps.map((s, i) => s.status === 'failed' ? `• الخطوة ${i + 1}: ${E(s.title)} — ${E(s.error || 'فشلت')}` : '').filter(Boolean).join('<br>')}<br>${S.report ? 'التقرير اتعمل من اللي اتوفر، والخطوات دي مذكورة فيه كغير مكتملة.' : 'المهمة توقفت قبل ما التقرير يتكتب.'}</div>` : ''}
-      <div class="ag-row">${running ? '<button class="ag-btn dng" data-a="stop">⏹ إيقاف</button>' : ''}${p === 'stopped' && !running && !S.steps.some(s => s.status === 'failed') ? '<button class="ag-btn pri" data-a="resume">متابعة</button>' : ''}${!running ? '<button class="ag-btn" data-a="new">مهمة جديدة</button>' : ''}</div></div>`;
+      <div class="ag-row">${running ? '<button class="ag-btn dng" data-a="stop">⏹ إيقاف</button>' : ''}${p === 'stopped' && !running && !S.quotaHit && !S.steps.some(s => s.status === 'failed') ? '<button class="ag-btn pri" data-a="resume">متابعة</button>' : ''}${!running ? '<button class="ag-btn" data-a="new">مهمة جديدة</button>' : ''}</div></div>`;
       if (S.report) {
         h += `<div class="ag-card"><h3>النتيجة النهائية</h3><div class="md">${mdSafe(S.report)}</div>${S.sources.length ? '<div class="sources">' + S.sources.map((s, i) => `<a class="src" target="_blank" rel="noopener" href="${AT(s.url)}">[${i + 1}] ${E(s.title)}</a>`).join('') + '</div>' : '<div class="ag-note">لم تُستخدم مصادر إنترنت في هذه المهمة.</div>'}
         <div class="ag-row"><button class="ag-btn" data-a="copy">نسخ</button><button class="ag-btn" data-a="dlmd">تحميل .md</button><button class="ag-btn" data-a="dlhtml">تحميل .html</button></div></div>`;
@@ -102,12 +104,12 @@
     if (g.length < 5) { S.error = 'اكتب الهدف بتفصيل أكتر (5 حروف على الأقل).'; render(); return; }
     S.goal = g; S.error = ''; S.phase = 'planning'; render();
     try {
-      const pc = new AbortController(); const pt = setTimeout(() => pc.abort(), 40000);
+      const pc = new AbortController(); const pt = setTimeout(() => pc.abort(), 45000); // server plan budget is 38s
       let r;
       try { r = await A('/api/agent', { action: 'plan', goal: g, hasFile: !!S.fileText, fileName: S.fileName }, pc.signal); }
       catch (e) { clearTimeout(pt); S.phase = 'input'; S.error = e.name === 'AbortError' ? 'التحليل خد وقت طويل. جرب تاني أو اكتب الهدف أقصر.' : 'تعذر الاتصال بالخادم، جرب تاني.'; render(); return; }
       clearTimeout(pt);
-      if (!r.ok) { S.phase = 'input'; S.error = r.error || 'تعذر إنشاء الخطة.'; render(); return; }
+      if (!r.ok) { S.phase = 'input'; S.quotaHit = !!r.quota; S.error = r.quota ? ('خلصت الحصة اليومية، فمفيش خطة هتتعمل دلوقتي. ' + (r.error || '')) : (r.error || 'تعذر إنشاء الخطة.'); render(); return; }
       S.plan = r; S.steps = r.steps.map(s => ({ ...s, status: '', output: '', sources: [], error: '' })); S.llm = 1; S.phase = 'approve';
     } catch { S.phase = 'input'; S.error = 'تعذر الاتصال بالخادم، جرب تاني.'; }
     render();
@@ -130,17 +132,24 @@
       s.status = 'running'; s.error = ''; render();
       ctl = new AbortController();
       let stepTimedOut = false;
-      const stepTimer = setTimeout(() => { stepTimedOut = true; try { ctl.abort(); } catch (e) {} }, 45000);
+      const stepTimer = setTimeout(() => { stepTimedOut = true; try { ctl.abort(); } catch (e) {} }, 50000); // server step budget is 45s
       const results = S.steps.slice(0, i).map(x => ({ title: x.title, tool: x.tool, status: x.status, output: x.output, sources: x.sources }));
       try {
         if (isLlm) S.llm++;
         const r = await A('/api/agent', { action: 'step', goal: S.goal, step: { title: s.title, tool: s.tool, input: s.input }, results, fileText: S.fileText }, ctl.signal);
-        if (r.ok) { s.status = 'completed'; s.output = r.output; s.sources = r.sources || []; if (s.tool === 'report') { S.report = r.output; S.sources = r.sources || []; } }
+        if (r.quota || r.__status === 429 && r.quota) {
+          // Daily quota ended mid-task: stop everything now. The step goes back to pending (not
+          // "failed", so no retry/skip buttons), and no further step is sent to hit the limit again.
+          s.status = 'pending'; s.error = ''; S.quotaHit = true; stopFlag = true;
+          if (isLlm && S.llm > 0) S.llm--; // blocked by quota: no model request actually ran
+          S.error = '⏹ وقفت المهمة فورًا عشان الحصة اليومية خلصت. ' + (r.error || r.reply || 'استنى لما الحد يتجدد وابدأ مهمة جديدة.');
+        }
+        else if (r.ok) { s.status = 'completed'; s.output = r.output; s.sources = r.sources || []; if (s.tool === 'report') { S.report = r.output; S.sources = r.sources || []; } }
         // The server answered with a step error (a tool found nothing, a source was down).
         // The step is shown as failed, and the task still continues to the report from what it has.
         else { s.status = 'failed'; s.error = r.error || 'فشلت الخطوة'; }
       } catch (e) {
-        if (stepTimedOut) { s.status = 'failed'; s.error = 'الخطوة خدت أكتر من 45 ثانية. جرب تعيدها، ولو بتتكرر اختصر الهدف أو قسّمه لخطوات أقل.'; stopFlag = true; }
+        if (stepTimedOut) { s.status = 'failed'; s.error = 'الخطوة خدت أكتر من 50 ثانية. جرب تعيدها، ولو بتتكرر اختصر الهدف أو قسّمه لخطوات أقل.'; stopFlag = true; }
         else if (e.name === 'AbortError') { s.status = 'pending'; stopFlag = true; }
         else { s.status = 'failed'; s.error = 'تعذر الاتصال بالخادم. جرب تاني.'; stopFlag = true; }
       } finally { clearTimeout(stepTimer); }

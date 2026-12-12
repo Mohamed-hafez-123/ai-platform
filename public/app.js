@@ -481,8 +481,8 @@ function render() {
 }
 // The daily counter lives in the response headers. The image call used to throw them away, so the
 // number under the composer only moved at the next text message and looked wrong in between.
-const post = async (u, b) => {
-  const r = await fetch(window.apiUrl ? window.apiUrl(u) : u, { method: 'POST', headers: { 'Content-Type': 'application/json', ...(window.authHdr ? await window.authHdr() : {}) }, body: JSON.stringify(b) });
+const post = async (u, b, signal) => {
+  const r = await fetch(window.apiUrl ? window.apiUrl(u) : u, { method: 'POST', signal, headers: { 'Content-Type': 'application/json', ...(window.authHdr ? await window.authHdr() : {}) }, body: JSON.stringify(b) });
   const j = await r.json().catch(() => ({}));
   // A missing header is unknown, not zero: Number(null) is 0, which used to read as "no quota left".
   try { const hl = r.headers.get('X-Usage-Left'), hm = r.headers.get('X-Usage-Limit'); j.__left = hl == null ? NaN : Number(hl); j.__limit = hm == null ? NaN : Number(hm); } catch {}
@@ -605,12 +605,18 @@ async function send(opts) {
     if (useImg || editImg) {
       const body = { prompt: t };
       if (editImg) { try { body.image = await shrinkForEdit(imageData); } catch { body.image = imageData; } }
-      const r = await post('/api/image', body);
+      // The stop button aborts abortCtl: pass its signal so the image request is really cancelled
+      // (server sees the disconnect and cancels provider fetches), not just ignored on arrival.
+      if (abortCtl.signal.aborted) { const e = new Error('stopped'); e.name = 'AbortError'; throw e; }
+      const r = await post('/api/image', body, abortCtl.signal);
+      if (abortCtl.signal.aborted) { const e = new Error('stopped'); e.name = 'AbortError'; throw e; }
       if (window.__setUsage) window.__setUsage(r.__left, r.__limit);
       let good = '';
       if (r.data) {
         good = await new Promise(ok => { const im = new Image(); im.onload = () => { const k = Math.min(1, 640 / Math.max(im.width, im.height)); const c = document.createElement('canvas'); c.width = Math.round(im.width * k); c.height = Math.round(im.height * k); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); ok(c.toDataURL('image/jpeg', 0.78)); }; im.onerror = () => ok(''); im.src = r.data; });
       }
+      // Stopped while the picture was decoding: never paint it after the stop.
+      if (abortCtl.signal.aborted) { const e = new Error('stopped'); e.name = 'AbortError'; throw e; }
       for (const u of (good ? [] : (r.urls || (r.url ? [r.url] : [])))) {
         if (abortCtl.signal.aborted) break;
         good = await new Promise(ok => { const im = new Image(); const tm = setTimeout(() => { im.src = ''; ok(''); }, 45000); im.onload = () => { clearTimeout(tm); ok(u); }; im.onerror = () => { clearTimeout(tm); ok(''); }; im.src = u; });

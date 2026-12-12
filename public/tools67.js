@@ -22,17 +22,32 @@
   const TH = 'text-align:right;padding:8px 10px;background:rgba(139,92,246,.16);white-space:nowrap';
   const TD = 'padding:7px 10px;border-top:1px solid rgba(255,255,255,.07)';
 
+  // الأرقام العربية المشرقية (٠-٩) والشرقية (۰-۹) والفاصلة العشرية العربية (٫)
+  // بتتقبل في المدخلات زي الأرقام الإنجليزية بالظبط: ٦ ساعات و٥ أيام.
+  function numAr(s) {
+    const t = String(s == null ? '' : s).trim()
+      .replace(/[٠-٩]/g, function (c) { return String(c.charCodeAt(0) - 0x660); })
+      .replace(/[۰-۹]/g, function (c) { return String(c.charCodeAt(0) - 0x6f0); })
+      .replace(/٫/g, '.').replace(/٬/g, '')
+      .replace(/(\d),(\d)/g, '$1.$2').replace(/\s+/g, '');
+    return /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)$/.test(t) ? Number(t) : NaN;
+  }
+
   function buildPlan(subjects, perDay, days) {
     const items = subjects.map(function (s) { return { name: s.name, left: s.hours, examIn: s.examIn }; })
       .sort(function (a, b) { return a.examIn - b.examIn; });
     const plan = [];
     const starved = [];
     for (let d = 1; d <= days; d++) {
+      // لو كل المواد خلصت أو امتحانها عدّى، مفيش داعي نكمّل لف على أيام فاضية.
+      if (items.every(function (it) { return it.left <= 0.001 || it.examIn < d || (it.examIn === d && it.examIn !== 1); })) break;
       let cap = perDay;
       const row = [];
       items.forEach(function (it) {
         if (cap <= 0 || it.left <= 0) return;
-        if (it.examIn <= d) return;
+        // المواد بتتذاكر قبل يوم امتحانها، إلا اللي امتحانها بعد يوم واحد:
+        // دي بتتذاكر النهاردة (يوم 1) بحد أقصى ساعات اليوم، بدل ما تطلع صفر ساعة.
+        if (it.examIn <= d && !(it.examIn === 1 && d === 1)) return;
         const take = Math.min(it.left, cap);
         it.left -= take; cap -= take;
         row.push({ name: it.name, hours: Math.round(take * 100) / 100 });
@@ -48,7 +63,7 @@
       return '<div class="hint">اكتب كل مادة في سطر: <b>اسم المادة | عدد الساعات | فاضل كام يوم للامتحان</b>. المخطط بيرتّب الساعات على الأيام، وبيحطّ المواد اللي امتحانها أقرب الأول، وبيقولك لو الساعات مش كفاية.</div>' +
         '<div class="pbox"><b>المواد</b><textarea id="spIn" rows="4" spellcheck="false" style="' + INP + '" placeholder="رياضة | 6 | 5&#10;فيزياء | 4 | 3&#10;عربي | 3 | 7"></textarea></div>' +
         '<div class="filerow" style="gap:8px;align-items:center">' +
-        '<input id="spPer" type="number" min="1" max="16" value="3" style="' + INP + ';max-width:130px" />' +
+        '<input id="spPer" type="text" inputmode="decimal" value="3" aria-label="ساعات المذاكرة في اليوم" style="' + INP + ';max-width:130px" />' +
         '<span class="hint">ساعات المذاكرة في اليوم</span></div>' +
         '<div class="filerow"><button type="button" id="spGo" class="genbtn">اعمل المخطط</button><button type="button" id="spDl" class="ghost">نزّل المخطط</button></div>' +
         '<div class="pbox"><b>المخطط</b><div id="spOut"><div class="hint">لسه مفيش مخطط.</div></div></div>' +
@@ -58,19 +73,30 @@
       const go = $('#spGo');
       if (!go) return;
       let last = null;
+      // أي خطأ بيمسح المخطط القديم من الشاشة ومن زرار التنزيل، عشان ما يفضلش
+      // مخطط قديم باين كأنه نتيجة المدخلات الجديدة الغلط.
+      const clearPlan = function (msg) {
+        last = null;
+        const out = $('#spOut');
+        if (out) out.innerHTML = '<div class="hint">لسه مفيش مخطط.</div>';
+        say('#spMsg', msg);
+      };
       go.onclick = function () {
         say('#spMsg', '');
         const rows = val('#spIn').split('\n').map(function (l) { return l.trim(); }).filter(Boolean);
         const subs = [];
         for (const l of rows) {
-          const p = l.split('|').map(function (x) { return x.trim(); });
-          if (p.length < 3) { say('#spMsg', 'السطر «' + l.slice(0, 20) + '» ناقص. لازم اسم | ساعات | أيام.'); return; }
-          const h = Number(p[1]), d = Number(p[2]);
-          if (!p[0] || isNaN(h) || isNaN(d) || h <= 0 || d <= 0) { say('#spMsg', 'السطر «' + l.slice(0, 20) + '» فيه أرقام غلط.'); return; }
-          subs.push({ name: p[0], hours: h, examIn: Math.round(d) });
+          const p = l.split(/[|｜]/).map(function (x) { return x.trim(); });
+          if (p.length !== 3) { clearPlan('السطر «' + l.slice(0, 20) + '» ناقص. لازم اسم | ساعات | أيام.'); return; }
+          const h = numAr(p[1]), d = numAr(p[2]);
+          if (!p[0] || isNaN(h) || isNaN(d) || h <= 0 || d <= 0) { clearPlan('السطر «' + l.slice(0, 20) + '» فيه أرقام غلط.'); return; }
+          if (h > 10000 || d > 366) { clearPlan('السطر «' + l.slice(0, 20) + '» أرقامه كبيرة أوي. الساعات لحد 10000 والأيام لحد 366.'); return; }
+          subs.push({ name: p[0], hours: h, examIn: Math.max(1, Math.round(d)) });
         }
-        if (!subs.length) { say('#spMsg', 'اكتب مادة واحدة على الأقل.'); return; }
-        const perDay = Math.max(1, Number(val('#spPer')) || 3);
+        if (!subs.length) { clearPlan('اكتب مادة واحدة على الأقل.'); return; }
+        const perRaw = val('#spPer').trim();
+        const perDay = perRaw === '' ? 3 : numAr(perRaw);
+        if (isNaN(perDay) || perDay <= 0 || perDay > 24) { clearPlan('ساعات المذاكرة في اليوم لازم تكون رقم أكبر من صفر ولحد 24.'); return; }
         const days = Math.max.apply(null, subs.map(function (s) { return s.examIn; }));
         const r = buildPlan(subs, perDay, days);
         last = r;
@@ -86,7 +112,7 @@
         html += '<div class="hint" style="margin-top:6px">إجمالي الساعات المخططة: ' + Math.round(total * 100) / 100 + ' على ' + days + ' يوم.</div>';
         if (out) out.innerHTML = html;
         if (r.starved.length) {
-          say('#spMsg', 'تحذير: الساعات مش كفاية لـ ' + r.starved.map(function (s) { return s.name + ' (ناقص ' + s.left + ' ساعة قبل يوم ' + s.examIn + ')'; }).join(' · ') + '.');
+          say('#spMsg', 'تحذير: الساعات مش كفاية لـ ' + r.starved.map(function (s) { return s.name + ' (ناقص ' + s.left + ' ساعة قبل الامتحان اللي بعد ' + s.examIn + ' يوم)'; }).join(' · ') + '.');
         } else {
           say('#spMsg', 'المخطط كافي: كل مادة خلصت قبل امتحانها.');
         }

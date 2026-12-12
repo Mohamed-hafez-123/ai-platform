@@ -1,5 +1,10 @@
-import { rateLimit, quota, ask, cors } from './_lib.js';
+import { rateLimit, quota, refundQuota, disconnectSignal, ask, cors } from './_lib.js';
 export const config = { maxDuration: 60 };
+// Whole-request time budget, safely inside the 60s function limit (quota checks, translation,
+// every provider attempt and the base64 response all share it). Each provider timeout is clamped
+// to whatever is left, so the chain can never run past the platform ceiling into a 504.
+const BUDGET_MS = 52000;
+const sig = (signal, ms) => (typeof AbortSignal.any === 'function' ? AbortSignal.any([signal, AbortSignal.timeout(Math.max(250, ms))]) : AbortSignal.timeout(Math.max(250, ms)));
 const CF_ACCOUNT = process.env.CF_ACCOUNT_ID || '2580262a2e97430cf79e488dbb0d6f77';
 const CF_TOKEN = process.env.CF_API_TOKEN || '';
 // 1) Cloudflare Workers AI (FLUX schnell, free daily allowance) generated on the server.
@@ -15,13 +20,14 @@ const CF_EDIT = (process.env.CF_EDIT_MODELS || '@cf/black-forest-labs/flux-2-kle
 
 // Real image editing: send the user's own photo to FLUX.2 [klein] and return the edited picture.
 // Every model here is tried for real; if none returns bytes we say so instead of faking it.
-async function editImage(imageDataUrl, promptEn, trace) {
+async function editImage(imageDataUrl, promptEn, trace, signal, leftMs) {
   const m = String(imageDataUrl).match(/^data:([^;]+);base64,([\s\S]+)$/);
   if (!m || !CF_TOKEN) return null;
   const mime = m[1] === 'image/png' ? 'image/png' : 'image/jpeg';
   const bytes = Buffer.from(m[2], 'base64');
   if (!bytes.length) return null;
   for (const model of CF_EDIT) {
+    if (signal.aborted || leftMs() < 2000) { trace.push('edit:skipped:no-time-or-aborted'); break; }
     const t0 = Date.now();
     const short = model.split('/').pop();
     try {
@@ -36,7 +42,7 @@ async function editImage(imageDataUrl, promptEn, trace) {
         method: 'POST',
         headers: { Authorization: 'Bearer ' + CF_TOKEN },
         body: fd,
-        signal: AbortSignal.timeout(60000),
+        signal: sig(signal, Math.min(32000, leftMs())),
       });
       const ct = r.headers.get('content-type') || '';
       if (r.ok && ct.startsWith('image/')) {
@@ -58,26 +64,31 @@ async function editImage(imageDataUrl, promptEn, trace) {
 }
 
 export default async function handler(req, res) {
+  const t00 = Date.now();
+  const leftMs = () => BUDGET_MS - (Date.now() - t00);
   if (!cors(req, res)) return;
   if (req.method !== 'POST') return res.status(405).json({ error: 'POST only' });
-  if (!rateLimit(req, res, 15, 600000)) return;
-  if (!(await quota(req, res, 'image'))) return;
   const prompt = String((req.body || {}).prompt || '').trim().slice(0, 400);
-  if (!prompt) return res.status(400).json({ error: 'اكتب وصف الصورة' });
+  // Validate BEFORE charging quota: an empty description used to cost a daily unit.
+  if (!req.body?.probe && !prompt) return res.status(400).json({ error: 'اكتب وصف الصورة' });
+  // Probe auth also before quota/translation: an unauthorized probe must not charge or spend a
+  // model call. An authorized probe still charges (it hits many providers) and skips translation.
+  if (req.body?.probe && (!process.env.PROBE_KEY || String(req.headers['x-probe-key'] || '') !== process.env.PROBE_KEY)) {
+    return res.status(403).json({ ok: false, error: 'غير متاح' });
+  }
+  if (!rateLimit(req, res, 15, 600000)) return;
+  const signal = disconnectSignal(req, res); // stop button / closed tab cancels provider fetches
+  if (!(await quota(req, res, 'image'))) return;
+  if (signal.aborted) { refundQuota(req, res); return; } // stopped while quota was being checked
   const trace = []; let en = prompt;
   const imgIn = String((req.body || {}).image || '');
   const wantEdit = /^data:image\//.test(imgIn);
-  if (/[\u0600-\u06FF]/.test(prompt)) {
-    for (let k = 0; k < 2 && en === prompt; k++) {
-      const t = await ask([{ role: 'system', content: 'Translate the user text into a short, vivid English image-generation prompt. Output only the English prompt, nothing else.' }, { role: 'user', content: prompt }], false, trace, { budgetMs: 12000, maxTokens: 120 });
-      if (t && t.length < 500 && !/[\u0600-\u06FF]/.test(t)) en = t.trim();
-    }
+  if (!req.body?.probe && /[\u0600-\u06FF]/.test(prompt)) {
+    // One capped ask() (was two full provider walks): translation is auxiliary, 3 attempts / 8s.
+    const t = await ask([{ role: 'system', content: 'Translate the user text into a short, vivid English image-generation prompt. Output only the English prompt, nothing else.' }, { role: 'user', content: prompt }], false, trace, { budgetMs: Math.min(8000, Math.max(1000, leftMs() - 20000)), maxTokens: 120, maxAttempts: 3, signal });
+    if (t && t.length < 500 && !/[\u0600-\u06FF]/.test(t)) en = t.trim();
   }
   if (req.body?.probe) {
-    // dev-only diagnostics: spends image quota and reports internal model names
-    if (!process.env.PROBE_KEY || String(req.headers['x-probe-key'] || '') !== process.env.PROBE_KEY) {
-      return res.status(403).json({ ok: false, error: 'غير متاح' });
-    }
     const out = [];
     const b64 = String((req.body || {}).image || '').split(',')[1] || '';
     const bytes = b64 ? Array.from(Buffer.from(b64, 'base64')) : null;
@@ -85,7 +96,7 @@ export default async function handler(req, res) {
     for (const m of models) {
       const t0 = Date.now();
       try {
-        const r = await fetch(`https://api.cloudflare.com/client/v4/accounts/${CF_ACCOUNT}/ai/run/${m}`, { method: 'POST', headers: { Authorization: 'Bearer ' + CF_TOKEN, 'Content-Type': 'application/json' }, body: JSON.stringify({ prompt: 'professional photo, shot on iPhone, natural light', ...(bytes ? { image: bytes, strength: 0.7 } : {}) }), signal: AbortSignal.timeout(30000) });
+        const r = await fetch(`https://api.cloudflare.com/client/v4/accounts/${CF_ACCOUNT}/ai/run/${m}`, { method: 'POST', headers: { Authorization: 'Bearer ' + CF_TOKEN, 'Content-Type': 'application/json' }, body: JSON.stringify({ prompt: 'professional photo, shot on iPhone, natural light', ...(bytes ? { image: bytes, strength: 0.7 } : {}) }), signal: sig(signal, Math.min(15000, leftMs())) });
         const ct = r.headers.get('content-type') || '';
         let note = '';
         if (!ct.startsWith('image/')) { try { const j = await r.json(); note = (j.errors?.[0]?.message || '').slice(0, 70); } catch {} }
@@ -97,7 +108,7 @@ export default async function handler(req, res) {
       const t0 = Date.now();
       try {
         const u = `https://image.pollinations.ai/prompt/${encodeURIComponent('professional photo, shot on iPhone, natural light')}?model=${model}&image=${encodeURIComponent(src)}&nologo=true&width=512&height=512`;
-        const r = await fetch(u, { signal: AbortSignal.timeout(35000) });
+        const r = await fetch(u, { signal: sig(signal, Math.min(15000, leftMs())) });
         const ct = r.headers.get('content-type') || '';
         const buf = Buffer.from(await r.arrayBuffer());
         out.push({ m: 'pollinations:' + model, status: r.status, ct: ct.split(';')[0], bytes: buf.length, ms: Date.now() - t0, head: buf.slice(0, 40).toString('utf8').replace(/\s+/g, ' ').slice(0, 60) });
@@ -106,16 +117,19 @@ export default async function handler(req, res) {
     return res.json({ ok: true, probe: out, cfToken: !!CF_TOKEN });
   }
   if (wantEdit) {
-    const edited = await editImage(imgIn, en, trace);
-    if (edited) return res.json({ data: edited.data, provider: edited.provider, prompt: en, edited: true, ...(req.body?.debug ? { trace } : {}) });
-    return res.status(503).json({ ok: false, edited: false, error: 'تعديل الصور مش متاح دلوقتي. جرب تاني بعد شوية.', ...(req.body?.debug ? { trace } : {}) });
+    const edited = await editImage(imgIn, en, trace, signal, leftMs);
+    if (edited && !signal.aborted) return res.json({ data: edited.data, provider: edited.provider, prompt: en, edited: true, ...(req.body?.debug ? { trace } : {}) });
+    // Total failure (or the user stopped it): bank a refund credit so this does not cost a unit.
+    const refunded = refundQuota(req, res);
+    if (signal.aborted) return; // client already gone; nothing to send
+    return res.status(503).json({ ok: false, edited: false, refunded, error: 'تعديل الصور مش متاح دلوقتي' + (refunded ? '، وماتخصمش من حدك اليومي' : '') + '. جرب تاني بعد شوية.', ...(req.body?.debug ? { trace } : {}) });
   }
-  if (CF_TOKEN) {
+  if (CF_TOKEN && !signal.aborted && leftMs() > 2000) {
     try {
-      const r = await fetch(`https://api.cloudflare.com/client/v4/accounts/${CF_ACCOUNT}/ai/run/@cf/black-forest-labs/flux-1-schnell`, { method: 'POST', headers: { Authorization: 'Bearer ' + CF_TOKEN, 'Content-Type': 'application/json' }, body: JSON.stringify({ prompt: en, steps: 4 }), signal: AbortSignal.timeout(40000) });
+      const r = await fetch(`https://api.cloudflare.com/client/v4/accounts/${CF_ACCOUNT}/ai/run/@cf/black-forest-labs/flux-1-schnell`, { method: 'POST', headers: { Authorization: 'Bearer ' + CF_TOKEN, 'Content-Type': 'application/json' }, body: JSON.stringify({ prompt: en, steps: 4 }), signal: sig(signal, Math.min(25000, leftMs())) });
       const j = await r.json().catch(() => ({}));
       trace.push('cf:' + r.status + (j.errors?.[0]?.message ? ':' + String(j.errors[0].message).slice(0, 80) : ''));
-      if (r.ok && j.result?.image) return res.json({ data: 'data:image/jpeg;base64,' + j.result.image, provider: 'cloudflare', prompt: en });
+      if (r.ok && j.result?.image && !signal.aborted) return res.json({ data: 'data:image/jpeg;base64,' + j.result.image, provider: 'cloudflare', prompt: en });
     } catch (e) { trace.push('cf:err:' + e.name); }
   }
   console.log(JSON.stringify({ action: 'image', cf: false, trace }));
@@ -125,14 +139,15 @@ export default async function handler(req, res) {
   // the bytes only when the response really is an image; otherwise say so in Arabic.
   const cands = [base, base + '&model=turbo', base + '&model=flux'];
   for (const u of cands) {
+    if (signal.aborted || leftMs() < 2000) { trace.push('poll:skipped:no-time-or-aborted'); break; }
     const t0 = Date.now();
     try {
-      const r = await fetch(u, { signal: AbortSignal.timeout(20000) });
+      const r = await fetch(u, { signal: sig(signal, Math.min(12000, leftMs())) });
       const ct = (r.headers.get('content-type') || '').split(';')[0].trim();
       const buf = Buffer.from(await r.arrayBuffer());
       trace.push('poll:' + r.status + ':' + ct + ':' + buf.length + ':' + (Date.now() - t0) + 'ms');
       const isImage = ct.startsWith('image/') && buf.length > 2500;
-      if (r.ok && isImage) return res.json({ data: 'data:' + ct + ';base64,' + buf.toString('base64'), provider: 'pollinations', prompt: en, ...(req.body?.debug ? { trace } : {}) });
+      if (r.ok && isImage && !signal.aborted) return res.json({ data: 'data:' + ct + ';base64,' + buf.toString('base64'), provider: 'pollinations', prompt: en, ...(req.body?.debug ? { trace } : {}) });
     } catch (e) { trace.push('poll:err:' + e.name); }
   }
   // Second keyless provider: a0.dev's image endpoint returns a real image and needs no key or card.
@@ -145,17 +160,22 @@ export default async function handler(req, res) {
     `https://api.a0.dev/assets/image?text=${q}&aspect=4:3`,
   ];
   for (const u of alt) {
+    if (signal.aborted || leftMs() < 2000) { trace.push('a0:skipped:no-time-or-aborted'); break; }
     const t0 = Date.now();
     try {
-      const r = await fetch(u, { signal: AbortSignal.timeout(15000), redirect: 'follow' });
+      const r = await fetch(u, { signal: sig(signal, Math.min(10000, leftMs())), redirect: 'follow' });
       const ct = (r.headers.get('content-type') || '').split(';')[0].trim();
       const buf = Buffer.from(await r.arrayBuffer());
       trace.push('a0:' + r.status + ':' + ct + ':' + buf.length + ':' + (Date.now() - t0) + 'ms');
-      if (r.ok && ct.startsWith('image/') && buf.length > 2500) {
+      if (r.ok && ct.startsWith('image/') && buf.length > 2500 && !signal.aborted) {
         return res.json({ data: 'data:' + ct + ';base64,' + buf.toString('base64'), provider: 'a0', prompt: en, ...(req.body?.debug ? { trace } : {}) });
       }
     } catch (e) { trace.push('a0:err:' + e.name); }
   }
-  console.log(JSON.stringify({ action: 'image', cf: false, pollinations: 'no-image', a0: 'no-image', trace }));
-  return res.status(503).json({ ok: false, error: 'مولّد الصور مش متاح دلوقتي (كل المزوّدين المجانيين رفضوا الطلب). جرّب تاني بعد دقيقة.', retry: true, ...(req.body?.debug ? { trace } : {}) });
+  console.log(JSON.stringify({ action: 'image', cf: false, pollinations: 'no-image', a0: 'no-image', ms: Date.now() - t00, trace }));
+  // Every provider failed (or the user stopped it): the charge is refunded as a credit (see
+  // refundQuota in _lib.js) instead of costing a daily unit for no picture.
+  const refunded = refundQuota(req, res);
+  if (signal.aborted) return; // client already gone; nothing to send
+  return res.status(503).json({ ok: false, refunded, error: 'مولّد الصور مش متاح دلوقتي (كل المزوّدين المجانيين رفضوا الطلب)' + (refunded ? '، وماتخصمش من حدك اليومي' : '') + '. جرّب تاني بعد دقيقة.', retry: true, ...(req.body?.debug ? { trace } : {}) });
 }

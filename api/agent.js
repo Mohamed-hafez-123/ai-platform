@@ -1,4 +1,4 @@
-import { ask, askTools, searchRich, rateLimit, quota, pickChunks, cors } from './_lib.js';
+import { ask, askTools, searchRich, rateLimit, quota, pickChunks, cors, disconnectSignal } from './_lib.js';
 import { runSearch } from './_search.js';
 export const config = { maxDuration: 60, api: { bodyParser: { sizeLimit: '4mb' } } };
 
@@ -48,7 +48,10 @@ const sanitizeTitle = (tool, title) => {
 const mergeUnsupported = (goal, list) => [...new Set([...(Array.isArray(list) ? list : []), ...cannotDo(goal)])].slice(0, 5);
 
 const MAX_STEPS = 5; // including the final report
-const BUDGET_MS = 42000;
+// Server budgets, matched on the client (public/agent.js): plan <= 38s (client waits 45s),
+// one step <= 45s (client waits 50s), both inside the 60s function limit including quota checks.
+const PLAN_BUDGET_MS = 38000;
+const BUDGET_MS = 45000;
 
 const log = o => console.log(JSON.stringify({ agent: true, ...o }));
 const clip = (s, n) => String(s || '').slice(0, n);
@@ -82,14 +85,14 @@ function context(results, sources) {
 
 const SYS = 'أنت وكيل ذكاء اصطناعي داخل منصة. اكتب بالعربية الواضحة. اعتمد فقط على الهدف ونتائج الخطوات السابقة والملف المرفق. لا تخترع معلومات أو مصادر أو روابط، ولا تدّعي أنك نفذت شيئًا غير موجود في نتائج الخطوات. إذا كانت معلومة غير متوفرة قل ذلك صراحة. اكتب التقرير دائمًا من النتائج المتاحة. لو النتائج ناقصة أو مش مغطية جزء من الهدف، اكتب التقرير باللي موجود وحط في الآخر سطر واضح باللي المصادر مش مغطيته. ممنوع تسأل سؤال توضيحي بدل ما تكتب، وممنوع تخترع معلومة مش في المصادر.';
 
-async function plan(body) {
+async function plan(body, signal, leftMs) {
   const { goal = '', hasFile = false, fileName = '' } = body;
   const allowed = Object.keys(TOOLS).filter(t => t !== 'report' && (t !== 'analyze_file' || hasFile));
   // 1) Try native tool-calling. If the model returns real tool calls, they become the plan steps; otherwise fall through to the JSON-plan flow below.
   try {
     const ntrace = [];
     const defs = allowed.map(t => ({ type: 'function', function: { name: t, description: TOOLS[t].label + (t === 'search' ? ' - input: short keyword query (2-5 words)' : ''), parameters: { type: 'object', properties: { title: { type: 'string', description: 'Arabic short title' }, input: { type: 'string', description: 'details or query' } }, required: ['title', 'input'] } } }));
-    const calls = await askTools([{ role: 'system', content: 'You are the planning module of an AI agent. Call the tools needed for the user goal, in order (at most ' + (MAX_STEPS - 1) + '). Use search before analyze. Do not call tools for things the agent cannot do (sending emails, running code, browsing arbitrary sites). The title must describe the TOOL, never the goal: write_code writes code as text in the chat, so never say "create a file" or "run it".' }, { role: 'user', content: clip(goal, 1500) }], defs, ntrace, 25000);
+    const calls = await askTools([{ role: 'system', content: 'You are the planning module of an AI agent. Call the tools needed for the user goal, in order (at most ' + (MAX_STEPS - 1) + '). Use search before analyze. Do not call tools for things the agent cannot do (sending emails, running code, browsing arbitrary sites). The title must describe the TOOL, never the goal: write_code writes code as text in the chat, so never say "create a file" or "run it".' }, { role: 'user', content: clip(goal, 1500) }], defs, ntrace, Math.min(15000, Math.max(1000, leftMs() - 15000)), { maxAttempts: 2, signal });
     const nsteps = (calls || []).filter(c => allowed.includes(c.name)).slice(0, MAX_STEPS - 1).map(c => ({ title: sanitizeTitle(c.name, c.args?.title), tool: c.name, input: clip(c.args?.input, 200) }));
     log({ action: 'plan-native', ok: nsteps.length > 0, trace: ntrace });
     if (nsteps.length) {
@@ -104,7 +107,7 @@ Rules: at most ${MAX_STEPS - 1} steps (a final report step is added automaticall
 The agent CANNOT send emails/messages, publish, edit or delete the user's files, browse arbitrary websites, or run code. If the goal needs those, list them in "unsupported" and plan only what is possible.`;
   const trace = [];
   const t0 = Date.now();
-  const text = await ask([{ role: 'system', content: sys }, { role: 'user', content: clip(goal, 1500) }], false, trace, { budgetMs: BUDGET_MS, maxTokens: 900 });
+  const text = signal.aborted ? null : await ask([{ role: 'system', content: sys }, { role: 'user', content: clip(goal, 1500) }], false, trace, { budgetMs: Math.max(1000, leftMs()), maxTokens: 900, maxAttempts: 3, signal });
   const j = text ? parseJSON(text) : null;
   let steps = [];
   let fallback = false;
@@ -125,7 +128,7 @@ The agent CANNOT send emails/messages, publish, edit or delete the user's files,
   return { ok: true, summary: clip(j?.summary, 200) || (fallback ? 'خطة افتراضية (لم أستطع تحليل رد النموذج بدقة).' : ''), steps, external, unsupported, fallback, llmRequests: 1 + steps.filter(s => TOOLS[s.tool].llm).length };
 }
 
-async function runStep(body) {
+async function runStep(body, signal, leftMs) {
   const { goal = '', step = {}, results = [], fileText = '' } = body;
   const tool = TOOLS[step.tool] ? step.tool : null;
   if (!tool) return { ok: false, error: 'أداة غير معروفة', status: 400 };
@@ -149,9 +152,10 @@ async function runStep(body) {
       const q = await ask([
         { role: 'system', content: 'أنت مساعد بحث. حوّل الهدف إلى استعلامات بحث قصيرة وفعّالة على ويكيبيديا. أعد 3 استعلامات فقط، كل استعلام في سطر، بدون ترقيم وبدون شرح. استخدم اللغة الأنسب للمصادر: الإنجليزية للمواضيع العلمية والتقنية، والعربية للمواضيع المحلية.' },
         { role: 'user', content: 'الهدف: ' + clip(goal, 400) + '\nالمطلوب في هذه الخطوة: ' + raw }
-      ], false, trace, { budgetMs: BUDGET_MS, maxTokens: 160 });
+      ], false, trace, { budgetMs: Math.min(12000, Math.max(1000, leftMs() - 10000)), maxTokens: 160, maxAttempts: 3, signal });
       gen = String(q || '').split('\n').map(l => l.replace(/^[\s\-*\d.)#]+/, '').trim()).filter(l => l.length >= 3 && l.length <= 80).slice(0, 3);
     } catch (e) {}
+    if (signal.aborted) return done({ ok: false, error: 'المهمة اتوقفت.', stopped: true });
     const r = await runSearch({ goal, raw, gen, searchRich, clip, log });
     return done(r);
   }
@@ -171,13 +175,10 @@ async function runStep(body) {
   } else {
     user = `الهدف العام: ${clip(goal, 800)}\nالمطلوب في هذه الخطوة: ${clip(step.title, 80)} - ${clip(step.input, 300)}\n\nنتائج الخطوات السابقة:\n${context(prior, srcs)}`;
   }
-  // A provider that answers "busy" for a second is not a failed task: try again before giving up,
-  // and say so in the trace so the step explains itself.
-  let text = '';
-  for (let attempt = 0; attempt < 3 && !text; attempt++) {
-    if (attempt) { trace.push('retry:' + attempt); await new Promise(r => setTimeout(r, attempt * 900)); }
-    text = await ask([{ role: 'system', content: SYS }, { role: 'user', content: user }], false, trace, { budgetMs: BUDGET_MS, maxTokens: tool === 'report' ? 2200 : 1400 });
-  }
+  // One capped ask() per step (at most 5 provider attempts, 429 breaker inside). This used to
+  // retry the whole provider walk 3 times, so one step could hit providers ~39 times.
+  const text = signal.aborted ? '' : await ask([{ role: 'system', content: SYS }, { role: 'user', content: user }], false, trace, { budgetMs: Math.max(1000, leftMs()), maxTokens: tool === 'report' ? 2200 : 1400, maxAttempts: 5, signal });
+  if (signal.aborted) return done({ ok: false, error: 'المهمة اتوقفت.', stopped: true });
   if (!text) return done({ ok: false, error: 'الخدمة مشغولة دلوقتي. جرب إعادة المحاولة بعد دقيقة.' });
   // A report must not cite a source number that does not exist: keep only citations with a real source.
   const out = tool === 'report' ? honestReport(keepCitations(text, srcs.length)) : text;
@@ -185,19 +186,29 @@ async function runStep(body) {
 }
 
 export default async function handler(req, res) {
+  const t00 = Date.now();
   if (!cors(req, res)) return;
   if (req.method !== 'POST') return res.status(405).json({ error: 'POST only' });
   const body = req.body || {};
-  // A plan or a step with nothing to work on must not cost a model request.
+  // Validate BEFORE charging quota: an empty goal, an unknown tool or a bad action used to cost a
+  // daily unit (quota ran first, the 400 came after).
   const action = String(body.action || '');
   if (action === 'plan' && !String(body.goal || '').trim()) return res.status(400).json({ ok: false, error: 'اكتب المهمة الأول' });
-  if (action === 'step' && !String((body.step && body.step.tool) || '').trim()) return res.status(400).json({ ok: false, error: 'bad action' });
+  if (action === 'step' && !TOOLS[String((body.step && body.step.tool) || '')]) return res.status(400).json({ ok: false, error: 'bad action' });
+  if (action !== 'plan' && action !== 'step') return res.status(400).json({ ok: false, error: 'bad action' });
   if (!rateLimit(req, res, 40, 600000)) return;
+  // Quota exhaustion answers 429 { quota: true, error: <Arabic> } from quota(); the client stops
+  // the whole task on that flag instead of failing one step and hitting the limit again.
+  const signal = disconnectSignal(req, res); // stop button cancels provider fetches server-side
   if (!(await quota(req, res, 'agent'))) return;
+  if (signal.aborted) return; // stopped while quota was being checked: no provider work starts
+  const budget = action === 'plan' ? PLAN_BUDGET_MS : BUDGET_MS;
+  const leftMs = () => budget - (Date.now() - t00);
   try {
-    if (body.action === 'plan') return res.json(await plan(body));
-    if (body.action === 'step') { const r = await runStep(body); return res.status(r.status || 200).json(r); }
-    return res.status(400).json({ ok: false, error: 'bad action' });
+    if (action === 'plan') { const r = await plan(body, signal, leftMs); if (signal.aborted) return; return res.json(r); }
+    const r = await runStep(body, signal, leftMs);
+    if (signal.aborted) return;
+    return res.status(r.status || 200).json(r);
   } catch (e) {
     log({ action: body.action, ok: false, err: String(e?.message || e).slice(0, 100) });
     return res.json({ ok: false, error: 'حصل خطأ غير متوقع في الخادم.' });

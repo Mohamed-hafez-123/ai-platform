@@ -4,7 +4,7 @@ import { searchPages } from './_search.js';
 import { stylePrompt } from './_style.js';
 import { exchangeRate } from './_fx.js';
 import { needsSearch, wantsSources, cleanAnswer, EMPTY_ANSWER, topicTerms, topicKey } from './_intent.js';
-import { curriculumContext } from './_curr.js';
+import { isCurriculumQuestion } from './_currhint.js';
 import { kbSearch, kbIngest, englishTopic, newsSearch } from './_kb.js';
 
 // The relevance check lives in this file so the API never depends on an export that might not be
@@ -567,7 +567,11 @@ export default async function handler(req, res) {
   // Curriculum questions are answered from the official structure index, with the book-text caveat.
   // A tool screen sends its own full instruction: the school-book context is for a student's question
   // and hijacked the README generator, which came back with a page of a textbook.
-  const curr = tool ? null : curriculumContext(lastQ);
+  // _curr.js drags in the curriculum index and ~2.3MB of book pages; load it only when the
+  // message is actually about the curriculum, not on every cold start.
+  const curr = (!tool && isCurriculumQuestion(lastQ))
+    ? (await import('./_curr.js')).curriculumContext(lastQ)
+    : null;
   try { if (debug) trace.push('curr:' + (curr ? (curr.hits || 0) + 'hits:' + ((String(curr.system || '').includes('مقتطفات') ? 'pages' : 'nopages')) : 'none')); } catch {}
   if (curr && curr.ask && !fileText) {
     // Missing grade/subject/lesson: ask for it instead of guessing a curriculum.
@@ -695,12 +699,12 @@ export default async function handler(req, res) {
       pend = pend.slice(cut);
       emitGuarded(out, !!last);
     };
-    let full = await askStream(msgs, hasImage, trace, v => flushCites(v, false), ac.signal, { route: doSearch ? 'research' : '' });
+    let full = await askStream(msgs, hasImage, trace, v => flushCites(v, false), ac.signal, { route: doSearch ? 'research' : '', maxAttempts: 3 });
     if (full) flushCites('', true);
     if (!sentHead && head) { sentHead = true; push(cleanAnswer(head)); }
     // Some vision providers cannot stream: retry the same request without streaming before giving up.
     if (!full) {
-      const alt = await ask(msgs, hasImage, trace, { route: doSearch ? 'research' : '' });
+      const alt = await ask(msgs, hasImage, trace, { route: doSearch ? 'research' : '', maxAttempts: 2 });
       // If part of the first answer already reached the bubble, tell the client to clear it: pushing
       // the retry on top of the half-written text showed the reply twice and cut mid-word.
       if (alt) { if (shown) { w({ t: 'r' }); shown = ''; } full = dropSourceBlock(stripCites(alt, maxCite)); push(sentHead ? full : cleanAnswer(full)); }

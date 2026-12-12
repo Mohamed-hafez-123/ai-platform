@@ -25,20 +25,57 @@ export const wantsArabic = messages => { const u = [...messages].reverse().find(
 export const stripForeign = t => t.replace(FOREIGN_G, '').replace(/[ \t]{2,}/g, ' ').replace(/ ([،.؟!:])/g, '$1');
 export const BUSY_MSG = 'الخدمة مشغولة دلوقتي بسبب ضغط الاستخدام. جرب تاني بعد دقيقة.';
 
-async function call(url, key, model, messages, trace, maxTokens = 1500) {
+// ---- Provider attempt cap + 429 circuit breaker ----
+// One ask()/askStream()/askTools() call used to walk the whole provider list (13+ fetches, and
+// callers that fell back or retried multiplied that). Now at most MAX_ATTEMPTS real fetches happen
+// per call, in the original priority order; a provider that answers 429 is skipped for a short
+// cooldown (same request and the next ones on this warm instance) and a skipped provider does not
+// eat an attempt, so the cap still reaches later providers when an early one is rate-limited.
+const clampNum = (v, d, lo, hi) => { const n = Number(v); return Number.isFinite(n) && n > 0 ? Math.min(hi, Math.max(lo, Math.round(n))) : d; };
+export const MAX_ATTEMPTS = clampNum(process.env.PROVIDER_MAX_ATTEMPTS, 5, 1, 5);
+const COOLDOWN_MS = clampNum(process.env.PROVIDER_429_COOLDOWN_MS, 60000, 1000, 300000);
+const BREAKER = new Map(); // provider family -> epoch ms until which it is skipped
+export const __resetProviderBreaker = () => BREAKER.clear(); // local tests only
+const provOf = url => { try { return new URL(url).host; } catch { return String(url); } };
+const breakerOpen = prov => (BREAKER.get(prov) || 0) > Date.now();
+function tripBreaker(prov, retryAfterSec) {
+  const wait = Number.isFinite(retryAfterSec) && retryAfterSec > 0 ? Math.min(300000, Math.max(COOLDOWN_MS, retryAfterSec * 1000)) : COOLDOWN_MS;
+  BREAKER.set(prov, Date.now() + wait);
+  if (BREAKER.size > 64) for (const [k, v] of BREAKER) if (v <= Date.now()) BREAKER.delete(k);
+}
+const retryAfterOf = r => { const s = Number(r?.headers?.get?.('retry-after')); return Number.isFinite(s) ? s : NaN; };
+// Combine a caller abort signal (client pressed stop / overall deadline) with a per-attempt timeout.
+function attemptSignal(signal, timeoutMs) {
+  const to = AbortSignal.timeout(Math.max(250, timeoutMs));
+  if (!signal) return to;
+  if (typeof AbortSignal.any === 'function') return AbortSignal.any([signal, to]);
+  const ctl = new AbortController();
+  const onAbort = () => ctl.abort(signal.reason);
+  if (signal.aborted) ctl.abort(signal.reason); else signal.addEventListener('abort', onAbort, { once: true });
+  to.addEventListener('abort', () => ctl.abort(to.reason), { once: true });
+  return ctl.signal;
+}
+const provError = (status, retryAfterSec) => { const e = new Error('provider failed'); e.status = status; e.retryAfterSec = retryAfterSec; return e; };
+
+async function call(url, key, model, messages, trace, maxTokens = 1500, opts = {}) {
   const t0 = Date.now();
   try {
     const r = await fetch(url, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', ...(key ? { Authorization: 'Bearer ' + key } : {}) },
       body: JSON.stringify({ model, messages, max_tokens: maxTokens }),
-      signal: AbortSignal.timeout(url === CF_URL ? 20000 : 14000),
+      signal: attemptSignal(opts.signal, opts.timeoutMs || (url === CF_URL ? 20000 : 14000)),
     });
     const j = await r.json().catch(() => ({}));
     const text = j.choices?.[0]?.message?.content;
     const bad = !text || /api key|budget|rate limit|quota|insufficient|edit.*key|enter\.pollinations/i.test(text.slice(0, 300)) && text.length < 600;
     trace.push(`${model}:${r.status}${bad ? ':bad' : ':ok'}:${Date.now() - t0}ms${!r.ok ? ':' + String(j.error?.message || j.error || '').slice(0, 80) : ''}`);
-    if (!r.ok || bad) throw new Error('provider failed');
+    if (!r.ok || bad) {
+      // Some free providers answer 200 with a rate-limit sentence as the "reply": that is a 429
+      // for breaker purposes, otherwise the next models of the same provider get hit immediately.
+      const rateText = bad && text && /rate limit|quota|insufficient|budget/i.test(text.slice(0, 300));
+      throw provError(r.ok && rateText ? 429 : r.status, retryAfterOf(r));
+    }
     return text;
   } catch (e) {
     if (!trace.at(-1)?.startsWith(model)) trace.push(`${model}:err:${e.name}`);
@@ -50,7 +87,7 @@ async function call(url, key, model, messages, trace, maxTokens = 1500) {
 // Gemini's OpenAI-compatible endpoint rejected image requests with 400 for every model, so images
 // never reached a provider. Use Gemini's own API shape (inline_data) for vision; it is the one
 // format the models accept directly.
-async function geminiVision(messages, model, trace, maxTokens = 1200) {
+async function geminiVision(messages, model, trace, maxTokens = 1200, opts = {}) {
   const t0 = Date.now();
   try {
     const sys = messages.filter(m => m.role === 'system').map(m => (typeof m.content === 'string' ? m.content : '')).join('\n').slice(0, 4000);
@@ -70,13 +107,13 @@ async function geminiVision(messages, model, trace, maxTokens = 1200) {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'x-goog-api-key': GEMINI_KEY },
       body: JSON.stringify({ contents: [{ role: 'user', parts }], ...(sys ? { systemInstruction: { parts: [{ text: sys }] } } : {}), generationConfig: { maxOutputTokens: maxTokens, temperature: 0.6 } }),
-      signal: AbortSignal.timeout(20000),
+      signal: attemptSignal(opts.signal, opts.timeoutMs || 20000),
     });
     const j = await r.json().catch(() => ({}));
     const text = (j.candidates?.[0]?.content?.parts || []).map(p => p.text || '').join('').trim();
     const msg = j.error?.message || '';
     trace.push(`${model}(native):${r.status}${text ? ':ok' : ':bad'}:${Date.now() - t0}ms${msg ? ':' + String(msg).slice(0, 80) : ''}`);
-    if (!r.ok || !text) throw new Error('vision failed');
+    if (!r.ok || !text) throw provError(r.status, retryAfterOf(r));
     return text;
   } catch (e) {
     if (!trace.at(-1)?.includes(model)) trace.push(`${model}(native):err:${e.name}`);
@@ -122,19 +159,32 @@ export const lastFinish = () => LAST_FINISH;
 export async function ask(messages, hasImage = false, trace = [], opts = {}) {
   LAST_FINISH = '';
   const tries = []; const t0 = Date.now(); const mt = opts.maxTokens || 1500;
-  if (hasImage && GEMINI_KEY) for (const m of GEMINI_MODELS) tries.push(() => geminiVision(messages, m.trim(), trace, 1200));
-  if (GEMINI_KEY) for (const m of GEMINI_MODELS) tries.push(() => call(GEMINI_URL, GEMINI_KEY, m.trim(), messages, trace, mt));
-  if (GROQ_KEY) for (const m of (hasImage ? GROQ_VISION : GROQ_TEXT)) tries.push(() => call(GROQ_URL, GROQ_KEY, m.trim(), messages, trace, mt));
+  // Per-attempt timeout is clamped to whatever is left of the caller's budget, so one slow
+  // provider cannot push the whole request past the caller's deadline / the function limit.
+  const left = () => (opts.budgetMs ? opts.budgetMs - (Date.now() - t0) : Infinity);
+  const attemptOpts = base => ({ signal: opts.signal, timeoutMs: Math.max(250, Math.min(base, left())) });
+  if (hasImage && GEMINI_KEY) for (const m of GEMINI_MODELS) tries.push([provOf(GEMINI_URL), () => geminiVision(messages, m.trim(), trace, 1200, attemptOpts(20000))]);
+  // With an image the Gemini OpenAI-compatible endpoint 400s for every model (see geminiVision),
+  // so re-trying the same models there only burns attempts; native above is the Gemini chance.
+  if (GEMINI_KEY && !hasImage) for (const m of GEMINI_MODELS) tries.push([provOf(GEMINI_URL), () => call(GEMINI_URL, GEMINI_KEY, m.trim(), messages, trace, mt, attemptOpts(14000))]);
+  if (GROQ_KEY) for (const m of (hasImage ? GROQ_VISION : GROQ_TEXT)) tries.push([provOf(GROQ_URL), () => call(GROQ_URL, GROQ_KEY, m.trim(), messages, trace, mt, attemptOpts(14000))]);
   const route = opts.route || routeFor(messages, hasImage);
   if (route !== 'general') trace.push('route:' + route);
-  if (hasImage && CF_KEY) for (const m of CF_VISION) tries.push(() => call(CF_URL, CF_KEY, m.trim(), messages, trace, mt));
-  if (OR_KEY) for (const m of orList(route, hasImage)) tries.push(() => call(OR_URL, OR_KEY, m.trim(), messages, trace, mt));
-  if (CF_KEY && !hasImage) for (const m of CF_TEXT) tries.push(() => call(CF_URL, CF_KEY, m.trim(), messages, trace, mt));
-  if (process.env.USE_POLLINATIONS === '1' && POLL_KEY && !hasImage) tries.push(() => call(POLL_URL, POLL_KEY, 'openai', messages, trace, mt));
+  if (hasImage && CF_KEY) for (const m of CF_VISION) tries.push([provOf(CF_URL), () => call(CF_URL, CF_KEY, m.trim(), messages, trace, mt, attemptOpts(20000))]);
+  if (OR_KEY) for (const m of orList(route, hasImage)) tries.push([provOf(OR_URL), () => call(OR_URL, OR_KEY, m.trim(), messages, trace, mt, attemptOpts(14000))]);
+  if (CF_KEY && !hasImage) for (const m of CF_TEXT) tries.push([provOf(CF_URL), () => call(CF_URL, CF_KEY, m.trim(), messages, trace, mt, attemptOpts(20000))]);
+  if (process.env.USE_POLLINATIONS === '1' && POLL_KEY && !hasImage) tries.push([provOf(POLL_URL), () => call(POLL_URL, POLL_KEY, 'openai', messages, trace, mt, attemptOpts(14000))]);
   const ar = wantsArabic(messages); let dirty = null;
-  for (const t of tries) {
-    if (opts.budgetMs && Date.now() - t0 > opts.budgetMs) break;
-    try { const r = await t(); if (ar && FOREIGN.test(r)) { trace.push('foreign-script:retry'); if (!dirty) dirty = r; continue; } return r; } catch {}
+  const cap = clampNum(opts.maxAttempts, MAX_ATTEMPTS, 1, MAX_ATTEMPTS);
+  let attempts = 0;
+  for (const [prov, t] of tries) {
+    if (opts.signal?.aborted) { trace.push('aborted'); break; }
+    if (left() <= 0) { trace.push('budget-exhausted'); break; }
+    if (breakerOpen(prov)) { trace.push('breaker-skip:' + prov); continue; }
+    if (attempts >= cap) { trace.push('attempt-cap:' + cap); break; }
+    attempts++;
+    try { const r = await t(); if (ar && FOREIGN.test(r)) { trace.push('foreign-script:retry'); if (!dirty) dirty = r; continue; } return r; }
+    catch (e) { if (e?.status === 429) { tripBreaker(prov, e.retryAfterSec); trace.push('breaker-trip:' + prov); } }
   }
   return dirty ? stripForeign(dirty) : null;
 }
@@ -242,21 +292,62 @@ function quotaBlock(res, msg, left) {
 }
 // Verify a Supabase access token against the auth server, cached per token so a burst of messages
 // costs one check. Returns 'ok', 'bad' (the server rejected it) or 'unknown' (could not ask).
-const TOK_CACHE = new Map();   // token -> { verdict, until }
+const TOK_CACHE = new Map();   // token -> { verdict, uid, until }
 async function verifyToken(token) {
   const now = Date.now();
   const hit = TOK_CACHE.get(token);
-  if (hit && hit.until > now) return hit.verdict;
-  let verdict = 'unknown';
+  if (hit && hit.until > now) return hit;
+  let verdict = 'unknown', uid = '';
   try {
     const r = await fetch(SB_URL + '/auth/v1/user', { headers: { apikey: SB_ANON, Authorization: 'Bearer ' + token }, signal: AbortSignal.timeout(3000) });
-    if (r.ok) { const u = await r.json().catch(() => null); verdict = u && u.id ? 'ok' : 'bad'; }
+    if (r.ok) { const u = await r.json().catch(() => null); verdict = u && u.id ? 'ok' : 'bad'; uid = u?.id ? String(u.id) : ''; }
     else if (r.status === 401 || r.status === 403) verdict = 'bad';
   } catch {}
   if (TOK_CACHE.size > 500) TOK_CACHE.clear();
-  TOK_CACHE.set(token, { verdict, until: now + (verdict === 'ok' ? 300000 : 60000) });
-  return verdict;
+  const out = { verdict, uid, until: now + (verdict === 'ok' ? 300000 : 60000) };
+  TOK_CACHE.set(token, out);
+  return out;
 }
+// ---- Refund credit (closest safe alternative to decrementing Supabase) ----
+// The Supabase side only exposes increment RPCs (bump_user/bump_usage/bump_global); there is no
+// decrement/refund function in the codebase, and inventing one would just 404 live. A real refund
+// needs a new SECURITY DEFINER RPC in the database (owner decision, outside this code). Until then
+// a request that was charged but produced nothing (e.g. every image provider failed) earns a
+// one-request credit on this warm instance: the caller's next request inside 10 minutes (same UTC
+// day) does not bump their own counter again, so fail+retry costs them one unit total. The global
+// and guest-IP breakers still run on the retry (the providers really are hit again, and a credit
+// must never bypass those breakers). Limits, honestly: a cold start / a different instance loses
+// the credit, and at most
+// 5 credits per caller per day are granted so an outage cannot become free unlimited retries.
+const CREDITS = new Map(); // creditKey -> { n, left, limit, day, exp }
+const CREDIT_GRANTS = new Map(); // creditKey -> { day, n }
+const creditDay = () => new Date().toISOString().slice(0, 10);
+function grantCredit(q) {
+  // No verified identity (auth check could not run) -> no safely-keyed credit to bank.
+  if (!q || q.refunded || !(q.left >= 0) || !q.creditKey || q.creditKey.startsWith(':')) return false;
+  const day = creditDay();
+  const g = CREDIT_GRANTS.get(q.creditKey);
+  const granted = g && g.day === day ? g.n : 0;
+  if (granted >= 5) return false;
+  CREDIT_GRANTS.set(q.creditKey, { day, n: granted + 1 });
+  const c = CREDITS.get(q.creditKey);
+  const cur = c && c.day === day && c.exp > Date.now() ? c : { n: 0, day };
+  cur.n = Math.min(1, cur.n + 1); cur.left = q.left; cur.limit = q.limit; cur.day = day; cur.exp = Date.now() + 600000;
+  CREDITS.set(q.creditKey, cur);
+  if (CREDITS.size > 2000) for (const [k, v] of CREDITS) if (v.exp <= Date.now()) CREDITS.delete(k);
+  q.refunded = true;
+  return true;
+}
+// Call after quota() charged this request but the work produced nothing for the user. Restores the
+// visible X-Usage-Left and banks the credit described above. Returns true when a credit was banked.
+export function refundQuota(req, res) {
+  const q = req?.__quota;
+  if (!grantCredit(q)) return false;
+  try { if (res && !res.headersSent) res.setHeader('X-Usage-Left', String(Math.min(q.limit, q.left + 1))); } catch {}
+  console.log(JSON.stringify({ quota: 'refund-credit', kind: q.kind, at: new Date().toISOString() }));
+  return true;
+}
+export const __clearQuotaCredits = () => { CREDITS.clear(); CREDIT_GRANTS.clear(); }; // local tests only
 export async function quota(req, res, kind = 'chat') {
   try {
     const raw = String(req.headers.authorization || '');
@@ -265,13 +356,26 @@ export async function quota(req, res, kind = 'chat') {
     // it. A rejected token gets the guest limit; a check that could not run (network) keeps the old
     // behaviour instead of punishing a real user for our outage.
     const shapeOk = token.split('.').length === 3;
-    const verified = shapeOk ? await verifyToken(token) : 'bad';
-    const signed = shapeOk && verified !== 'bad';
+    const verified = shapeOk ? await verifyToken(token) : { verdict: 'bad', uid: '' };
+    const signed = shapeOk && verified.verdict !== 'bad';
     const ip = String(req.headers['x-forwarded-for'] || req.socket?.remoteAddress || 'x').split(',')[0].trim();
     const dev = String(req.headers['x-device'] || '').trim().slice(0, 64);
     const devOk = /^[A-Za-z0-9_-]{8,64}$/.test(dev);
     const key = signed ? '' : (devOk ? 'dev:' + dev : 'ip:' + ip);
     const limit = signed ? (kind === 'kb' ? DAILY.kb : DAILY.user) : DAILY.guest;
+    // A banked refund credit (see grantCredit) funds this request: it was already counted once
+    // when the original request was charged, so no counter is bumped again. Signed-in callers are
+    // keyed by their verified uid; when the auth check could not run we cannot key a credit safely,
+    // so none is spent. The kb counter never spends a main-counter credit or vice versa.
+    const creditKey = (signed ? (verified.uid ? 'u:' + verified.uid : '') : key) + ':' + (signed && kind === 'kb' ? 'kb' : 'main');
+    let creditLeft = null;
+    if (!creditKey.startsWith(':')) {
+      const c = CREDITS.get(creditKey);
+      if (c && c.n > 0 && c.day === creditDay() && c.exp > Date.now()) {
+        c.n -= 1; if (!c.n) CREDITS.delete(creditKey);
+        creditLeft = Math.max(0, c.left);
+      }
+    }
     // The guest counters and the shared breaker are closed to the public key on purpose (anon can
     // no longer call bump_usage/bump_global). The server counts them with the service key instead;
     // a signed-in user's own counter still runs under their own token.
@@ -287,7 +391,12 @@ export async function quota(req, res, kind = 'chat') {
     // A signed-in user is counted on the new per-user table, keyed by auth.uid() inside the function,
     // so the number can only ever be their own. Guests keep the device/IP counter.
     let mine;
-    if (signed) {
+    if (creditLeft !== null) {
+      // Refund credit spent: own counter is not bumped again (see grantCredit). The guest-IP and
+      // global breakers below still run, so a credit can never bypass them.
+      mine = { ok: true, v: limit - creditLeft };
+      res.setHeader('X-Quota-Credit', '1');
+    } else if (signed) {
       // One counter per account: chat, agent steps and images all draw from the same daily number,
       // so the number the app shows is the number that actually applies. The knowledge base keeps
       // its own, higher ceiling.
@@ -307,6 +416,9 @@ export async function quota(req, res, kind = 'chat') {
     const n = mine.v;
     res.setHeader('X-Usage-Limit', String(limit));
     res.setHeader('X-Usage-Left', String(Math.max(0, limit - n)));
+    // Remember the charge so refundQuota() can bank a credit if the work produces nothing.
+    // left < 0 (already over the limit) never earns a credit: that would bypass the limit itself.
+    req.__quota = { creditKey, kind, left: limit - n, limit, fromCredit: creditLeft !== null, refunded: false };
     const noun = nounFor(limit);
     if (n > limit) return quotaBlock(res, signed
       ? `خلص حدك اليومي (${limit} ${noun} على حسابك). بيرجع يتجدد الساعة ${resetText()} بتوقيت القاهرة.`
@@ -314,12 +426,12 @@ export async function quota(req, res, kind = 'chat') {
     // Guest abuse backstop: same counter table, keyed by IP, generous ceiling.
     if (!signed) {
       const back = await rpc('bump_usage', { p_key: 'ipb:' + ip });
-      if (typeof back.v === 'number' && back.v > DAILY.guestIp) return quotaBlock(res, `عدد كبير من الرسائل طالع من نفس الشبكة النهاردة. جرب تاني الساعة ${resetText()} بتوقيت القاهرة، أو اعمل حساب مجاني وكمّل.`, 0);
+      if (typeof back.v === 'number' && back.v > DAILY.guestIp) { grantCredit(req.__quota); return quotaBlock(res, `عدد كبير من الرسائل طالع من نفس الشبكة النهاردة. جرب تاني الساعة ${resetText()} بتوقيت القاهرة، أو اعمل حساب مجاني وكمّل.`, Math.min(limit, limit - n + 1)); }
     }
     // Global breaker: last resort only, and only after the caller passed their own limit.
     const glob = await call(svcHeaders || headers, 'bump_global', {});
     if (typeof glob.v === 'number') {
-      if (glob.v > DAILY.global) return quotaBlock(res, `الخدمة وصلت لحدها اليومي المجاني كله (حماية للمنصة من الاستهلاك الزايد). بيرجع يشتغل الساعة ${resetText()} بتوقيت القاهرة.`, 0);
+      if (glob.v > DAILY.global) { grantCredit(req.__quota); return quotaBlock(res, `الخدمة وصلت لحدها اليومي المجاني كله (حماية للمنصة من الاستهلاك الزايد). بيرجع يشتغل الساعة ${resetText()} بتوقيت القاهرة.`, Math.min(limit, limit - n + 1)); }
       return true;
     }
     // The shared counter could not be read. Cost safety wins over availability: keep serving only
@@ -339,6 +451,18 @@ export async function quota(req, res, kind = 'chat') {
     res.status(503).json({ ok: false, busy: true, error: 'الخدمة مشغولة دلوقتي، جرب تاني بعد لحظات.', reply: 'الخدمة مشغولة دلوقتي، جرب تاني بعد لحظات.' });
     return false;
   }
+}
+
+// AbortSignal that fires when the client goes away (stop button / closed tab) before the response
+// finished, so provider fetches can be cancelled instead of running to completion for nobody.
+// Limit: this only works while the platform keeps the function alive after disconnect and reports
+// the close; a provider that already received the request may still count it on its side.
+export function disconnectSignal(req, res) {
+  const ctl = new AbortController();
+  const onClose = () => { if (!res.writableEnded) ctl.abort(new Error('client disconnected')); };
+  try { res.on('close', onClose); } catch {}
+  try { req.on?.('aborted', onClose); } catch {}
+  return ctl.signal;
 }
 
 // ---- CORS for the Android app shell ----
@@ -374,15 +498,29 @@ export async function askStream(messages, hasImage, trace, onDelta, signal, opts
   if (CF_KEY && !hasImage) for (const m of CF_TEXT) provs.push([CF_URL, CF_KEY, m.trim()]);
   const arab = wantsArabic(messages);
   const t00 = Date.now();
+  const budgetMs = opts.budgetMs || 40000;
+  const cap = clampNum(opts.maxAttempts, MAX_ATTEMPTS, 1, MAX_ATTEMPTS);
+  let attempts = 0;
   for (const [url, key, model] of provs) {
-    if (signal?.aborted || Date.now() - t00 > 40000) break;
-    const t0 = Date.now(); let full = '', sent = 0, st = 0;
+    if (signal?.aborted) break;
+    if (Date.now() - t00 > budgetMs) { trace.push('budget-exhausted'); break; }
+    const prov = provOf(url);
+    if (breakerOpen(prov)) { trace.push('breaker-skip:' + prov); continue; }
+    if (attempts >= cap) { trace.push('attempt-cap:' + cap); break; }
+    attempts++;
+    const t0 = Date.now(); let full = '', sent = 0, st = 0, rateText = false;
     try {
-      const ctl = new AbortController(); const to = setTimeout(() => ctl.abort(), 20000);
-      signal?.addEventListener('abort', () => ctl.abort());
+      // Per-attempt timeout clamped to the remaining budget; caller signal (stop button) included.
+      const ctl = new AbortController(); const to = setTimeout(() => ctl.abort(), Math.max(250, Math.min(20000, budgetMs - (Date.now() - t00))));
+      const onAbort = () => ctl.abort();
+      if (signal?.aborted) ctl.abort(); else signal?.addEventListener('abort', onAbort, { once: true });
       const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + key }, body: JSON.stringify({ model, messages, max_tokens: 1800, stream: true }), signal: ctl.signal });
       st = r.status;
-      if (!r.ok || !r.body) { trace.push(`${model}:${st}:fail:${Date.now() - t0}ms`); clearTimeout(to); continue; }
+      if (!r.ok || !r.body) {
+        trace.push(`${model}:${st}:fail:${Date.now() - t0}ms`); clearTimeout(to);
+        if (st === 429) { tripBreaker(prov, retryAfterOf(r)); trace.push('breaker-trip:' + prov); }
+        continue;
+      }
       const rd = r.body.getReader(); const dec = new TextDecoder(); let buf = '';
       outer: while (true) {
         const { done, value } = await rd.read(); if (done) break;
@@ -398,13 +536,14 @@ export async function askStream(messages, hasImage, trace, onDelta, signal, opts
           const c = j.choices?.[0]?.delta?.content; if (!c) continue;
           full += c;
           if (arab && FOREIGN.test(c)) { full = full.slice(0, full.length - c.length) + stripForeign(c); }
-          if (full.length >= 40 || sent) { if (!sent && BAD.test(full.slice(0, 300))) { full = ''; break outer; } onDelta(full.slice(sent)); sent = full.length; }
+          if (full.length >= 40 || sent) { if (!sent && BAD.test(full.slice(0, 300))) { rateText = /rate limit|quota|insufficient|budget/i.test(full.slice(0, 300)); full = ''; break outer; } onDelta(full.slice(sent)); sent = full.length; }
         }
       }
       clearTimeout(to);
-      if (!sent && full) { if (BAD.test(full.slice(0, 300)) && full.length < 600) full = ''; else { onDelta(full); sent = full.length; } }
+      if (!sent && full) { if (BAD.test(full.slice(0, 300)) && full.length < 600) { rateText = /rate limit|quota|insufficient|budget/i.test(full.slice(0, 300)); full = ''; } else { onDelta(full); sent = full.length; } }
       if (full && sent) { trace.push(`${model}:${st}:ok:${Date.now() - t0}ms`); return full; }
       trace.push(`${model}:${st}:empty:${Date.now() - t0}ms`);
+      if (rateText) { tripBreaker(prov); trace.push('breaker-trip:' + prov); }
     } catch (e) { trace.push(`${model}:err:${e.name}`); if (sent) return full; }
   }
   return null;
@@ -461,16 +600,23 @@ export async function searchBetter(q0) {
 }
 
 // Native tool-calling attempt (OpenAI "tools" format). Returns [{name, args}] or null when no provider produced tool calls.
-export async function askTools(messages, tools, trace = [], budgetMs = 30000) {
+export async function askTools(messages, tools, trace = [], budgetMs = 30000, opts = {}) {
   const provs = [];
   if (OR_KEY) for (const m of OR_TEXT) provs.push([OR_URL, OR_KEY, m.trim()]);
   if (CF_KEY) for (const m of CF_TEXT) provs.push([CF_URL, CF_KEY, m.trim()]);
   const t00 = Date.now();
+  const cap = clampNum(opts.maxAttempts, MAX_ATTEMPTS, 1, MAX_ATTEMPTS);
+  let attempts = 0;
   for (const [url, key, model] of provs) {
-    if (Date.now() - t00 > budgetMs) break;
+    if (opts.signal?.aborted) { trace.push('aborted'); break; }
+    if (Date.now() - t00 > budgetMs) { trace.push('budget-exhausted'); break; }
+    const prov = provOf(url);
+    if (breakerOpen(prov)) { trace.push('breaker-skip:' + prov); continue; }
+    if (attempts >= cap) { trace.push('attempt-cap:' + cap); break; }
+    attempts++;
     const t0 = Date.now();
     try {
-      const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + key }, body: JSON.stringify({ model, messages, tools, tool_choice: 'auto', max_tokens: 900 }), signal: AbortSignal.timeout(14000) });
+      const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + key }, body: JSON.stringify({ model, messages, tools, tool_choice: 'auto', max_tokens: 900 }), signal: attemptSignal(opts.signal, Math.max(250, Math.min(14000, budgetMs - (Date.now() - t00)))) });
       const j = await r.json().catch(() => null);
       const tc = j?.choices?.[0]?.message?.tool_calls;
       if (r.ok && Array.isArray(tc) && tc.length) {
@@ -478,6 +624,7 @@ export async function askTools(messages, tools, trace = [], budgetMs = 30000) {
         if (calls.length) { trace.push(`${model}:tools:ok:${Date.now() - t0}ms`); return calls; }
       }
       trace.push(`${model}:${r.status}:${r.ok ? 'no-tool-calls' : 'fail'}:${Date.now() - t0}ms`);
+      if (r.status === 429) { tripBreaker(prov, retryAfterOf(r)); trace.push('breaker-trip:' + prov); }
     } catch (e) { trace.push(`${model}:err:${e.name}`); }
   }
   return null;

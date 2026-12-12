@@ -1430,7 +1430,7 @@ export default async function handler(req, res) {
     } else {
       bodyHtml = '<h1>تفاصيل العنصر</h1>\n<section class="card"><p>الوصف الكامل للعنصر هنا.</p><table><tbody><tr><td>الحالة</td><td>متاح</td></tr><tr><td>التاريخ</td><td>—</td></tr></tbody></table><a class="btn" href="./list.html">رجوع للقائمة</a></section>\n';
     }
-    const page = head + bodyHtml + '</main>\n<footer>اتعمل بـمنصتي الذكية</footer>\n</body>\n</html>\n';
+    const page = head + bodyHtml + '</main>\n<footer>اتعمل بـNexora</footer>\n</body>\n</html>\n';
     const path = 'pages/' + kind + '.html';
     const w3 = await rest('builder_files?on_conflict=project_id,path', {
       method: 'POST',
@@ -1965,9 +1965,9 @@ export default async function handler(req, res) {
       + '<meta name="viewport" content="width=device-width, initial-scale=1">\n<title>تسجيل الدخول</title>\n'
       + '<style>' + CSS + '</style>\n</head>\n<body>\n<main class="card">\n<h1>تسجيل الدخول</h1>\n'
       + '<div id="msg" class="msg"></div>\n' + formBlock + extraBlock + '\n'
-      + '<p class="note">الدخول على نفس قاعدة منصتي الذكية — الحساب واحد على المنصة وكل التطبيقات.</p>\n'
+      + '<p class="note">الدخول على نفس قاعدة Nexora — الحساب واحد على المنصة وكل التطبيقات.</p>\n'
       + '</main>\n<script src="' + LIB + '"></script>\n<script src="./auth.js"></script>\n</body>\n</html>\n';
-    const js = '// دخول حقيقي على قاعدة منصتي الذكية (Supabase Auth) — نفس المشروع، بدون أي مفتاح سري.\n'
+    const js = '// دخول حقيقي على قاعدة Nexora (Supabase Auth) — نفس المشروع، بدون أي مفتاح سري.\n'
       + '// المفتاح اللي تحت عام بالتصميم وبيتحط في الواجهة؛ الحماية الفعلية بتيجي من RLS على جداولك.\n'
       + 'const SB_URL = "' + SB_URL + '";\n'
       + 'const SB_KEY = "' + SB_KEY + '";\n'
@@ -2037,7 +2037,7 @@ export default async function handler(req, res) {
       + '## الملفات\n- `auth/login.html` — صفحة الدخول.\n- `auth/auth.js` — كود الدخول (Supabase Auth حقيقي).\n'
       + '- `auth/account.html` — صفحة بتتأكد إن فيه جلسة دخول، وبتعرض الإيميل وفيها خروج.\n\n'
       + '## إيه اللي شغال فعلًا\n'
-      + '- الدخول بيروح على نفس مشروع قاعدة منصتي الذكية (Supabase)، بنفس الحسابات. مفيش مشروع ولا مفتاح جديد.\n'
+      + '- الدخول بيروح على نفس مشروع قاعدة Nexora (Supabase)، بنفس الحسابات. مفيش مشروع ولا مفتاح جديد.\n'
       + '- الجلسة بتتخزن في المتصفح، و`account.html` بتقراها من القاعدة.\n\n'
       + '## حاجات لازم تعرفها\n'
       + '1. **الحسابات مشتركة**: أي حد بيدخل هنا بيبقى مستخدم في نفس المشروع اللي عليه المنصة. مفيش عزل بين التطبيقات على مستوى الحساب.\n'
@@ -2242,7 +2242,7 @@ export default async function handler(req, res) {
     const tr = await gh('/repos/' + repo + '/git/trees', { method: 'POST', body: baseTree ? { base_tree: baseTree, tree } : { tree } });
     const tj = await tr.json().catch(() => null);
     if (!tr.ok || !tj || !tj.sha) return res.status(400).json({ ok: false, error: 'مش قادر أبني شجرة الملفات على GitHub' });
-    const commitBody = { message: String(body.message || 'منصتي الذكية: تحديث ملفات المشروع').slice(0, 200), tree: tj.sha };
+    const commitBody = { message: String(body.message || 'Nexora: تحديث ملفات المشروع').slice(0, 200), tree: tj.sha };
     if (parentSha) commitBody.parents = [parentSha];
     const cc = await gh('/repos/' + repo + '/git/commits', { method: 'POST', body: commitBody });
     const ccj = await cc.json().catch(() => null);

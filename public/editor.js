@@ -506,10 +506,20 @@
     } catch (e) {}
   }
 
-  // تشغيل JS في iframe معزول، والتقاط console عبر postMessage
-  function runJs(code, out) {
+  // تشغيل JS في iframe معزول، والتقاط console عبر postMessage.
+  // opts.onDone(reason): بتتنادى مرة واحدة لما التنفيذ المتزامن يخلص ('done' من جوّه الـiframe)
+  // أو لما نوقف الإطار بعد مهلة الاستماع وهو لسه شغال ('timeout'). من غيرها كود من غير طباعة
+  // (const x = 1;) مكانش بيبعت أي حاجة، فزرار التشغيل يفضل معطّل «بيشتغل…» لحد مؤقّت الأمان
+  // (٥ دقايق). opts.onLate(): ناتج وصل بعد انتهاء التنفيذ (setTimeout/Promise) عشان الحالة تتحدّث.
+  // الاستماع بيفضل مفتوح دقيقتين بعد البدء عشان الناتج المتأخر ما يضيعش (كان بيضيع بعد ١٢ ثانية)،
+  // وأي تشغيلة جديدة بتلغي استماع اللي قبلها عشان ناتجها المتأخر ما يتلخبطش مع ناتج الجديدة.
+  let jsRunCleanup = null;
+  function runJs(code, out, opts) {
     // ممنوع نفضّي الناتج هنا: اللي بينادي (زرار التشغيل أو runTs) بيفضّي قبلها،
     // والتفريغ هنا كان بيمسح سطر «اتترجم لـJavaScript» قبل ما المستخدم يشوفه.
+    if (jsRunCleanup) { try { jsRunCleanup(); } catch (e0) {} jsRunCleanup = null; }
+    const onDone = opts && typeof opts.onDone === 'function' ? opts.onDone : null;
+    const onLate = opts && typeof opts.onLate === 'function' ? opts.onLate : null;
     const frame = document.createElement('iframe');
     frame.setAttribute('sandbox', 'allow-scripts');
     frame.style.display = 'none';
@@ -520,11 +530,45 @@
       'var send=function(k,a){try{parent.postMessage({ed:' + JSON.stringify(id) + ',k:k,t:Array.prototype.map.call(a,function(x){try{return (typeof x==="object"&&x!==null)?JSON.stringify(x):String(x)}catch(e){return String(x)}}).join(" ")}, "*")}catch(e){}};' +
       'console.log=function(){send("log",arguments)};console.error=function(){send("error",arguments)};console.warn=console.log;console.info=console.log;' +
       'window.onerror=function(m,src,l){send("error",[m+(l?(" (سطر "+l+")"):"")])};' +
+      'window.onunhandledrejection=function(e){var r=e&&e.reason;send("error",[(r&&r.message)?r.message:String(r)])};' +
       'try{' + safe + '}catch(e){var __st=(e&&e.stack)||"";var __m=__st.match(/:(\\d+):(\\d+)/);send("error",[((e&&e.message)?e.message:String(e))+(__m?(" (سطر "+__m[1]+")"):"")])}' +
+      // إشارة انتهاء التنفيذ المتزامن — بتتبعت حتى لو مفيش أي طباعة أو حصل خطأ واتمسك فوق.
+      // الشغل غير المتزامن (setTimeout/Promise) ممكن يطبع بعدها، والاستماع برّه بيضل مفتوح له.
+      'send("done",[]);' +
       '<\/script>';
-    frame.srcdoc = html;
+    let doneFired = false, cleaned = false, lines = 0;
+    const lateT = setTimeout(function () {
+      const wasDone = doneFired;
+      cleanup();
+      // الإطار اتشال وهو لسه بينفّذ (حلقة طويلة/لا نهائية غالبًا): دي نهاية التشغيلة فعلًا،
+      // فلازم الزرار يرجع هنا بدل ما يستنى مؤقّت الأمان. لو كان خلّص أصلًا مفيش نداء تاني.
+      if (!wasDone) fireDone('timeout');
+    }, 120000);
+    function cleanup() {
+      if (cleaned) return;
+      cleaned = true;
+      clearTimeout(lateT);
+      window.removeEventListener('message', onMsg);
+      try { frame.remove(); } catch (e) {}
+      if (jsRunCleanup === cleanup) jsRunCleanup = null;
+    }
+    function fireDone(reason) {
+      if (doneFired) return;
+      doneFired = true;
+      if (onDone) { try { onDone(reason); } catch (e) {} }
+    }
     function onMsg(ev) {
       if (!ev.data || ev.data.ed !== id) return;
+      if (ev.data.k === 'done') { fireDone('done'); return; }
+      // سقف لعدد سطور الناتج: setInterval سريع كان هيغرّق الصفحة بآلاف السطور طول مهلة الاستماع.
+      if (++lines > 1000) {
+        const d0 = document.createElement('div');
+        d0.className = 'out';
+        d0.textContent = '… وقفنا عرض الناتج بعد ١٠٠٠ سطر.';
+        out.appendChild(d0);
+        cleanup();
+        return;
+      }
       const d = document.createElement('div');
       // لازم كل سطر ياخد كلاس .out أو .err: تبويب «النتيجة» بيخفي أي div من غير الكلاسين دول
       // (شوف قاعدة .ed-console[data-v="terminal"] .ed-con-out>div:not(.out):not(.err)) — من غيرها
@@ -532,13 +576,14 @@
       d.className = (ev.data.k === 'error') ? 'err' : 'out';
       d.textContent = (ev.data.k === 'error' ? '✖ ' : '') + ev.data.t;
       out.appendChild(d);
-      if (ev.data.k === 'error') { const ln2 = errLineOf(ev.data.t); if (ln2) markErrLine(ln2); }
       // أخطاء JS بتيجي من الـiframe مش من say()، فبنعلّم السطر هنا كمان — جوّه try عشان
       // أي مشكلة في التمييز ما تمنعش ظهور الخطأ نفسه (ده اللي حصل مرة وخلّى الشاشة فاضية).
       if (ev.data.k === 'error') { try { const ln2 = errLineOf(ev.data.t); if (ln2) markErrLine(ln2); } catch (e2) {} }
+      if (doneFired && onLate) { try { onLate(); } catch (e3) {} }
     }
+    jsRunCleanup = cleanup;
     window.addEventListener('message', onMsg);
-    setTimeout(function () { window.removeEventListener('message', onMsg); try { frame.remove(); } catch (e) {} }, 12000);
+    frame.srcdoc = html;
   }
 
   function jsSyntaxError(code) {
@@ -631,7 +676,7 @@
       '<div class="ed-mtop">' +
       '<button type="button" class="ed-mic" data-a="more" aria-label="القايمة"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>' +
       '<span class="ed-mlogo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 7 4 12l4.5 5"/><path d="M15.5 7 20 12l-4.5 5"/><path d="M13.6 5.5 10.4 18.5"/></svg></span>' +
-      '<span class="ed-mbrand"><b>منصتي</b><i>الذكية</i></span>' +
+      '<span class="ed-mbrand"><b>Nex</b><i>ora</i></span>' +
       '<span class="sp"></span>' +
       '<span class="ed-idx m" id="edIdxM" hidden></span>' +
       '<span class="ed-save-m" id="edSaveM" hidden></span>' +
@@ -885,6 +930,13 @@
         : 'مفيش نقاط توقف — الكليك على رقم السطر بيضيف واحدة.');
     });
     let autoT = null, pushT = null, saving = false;
+    // عدّاد تعديلات: بيزيد مع كل تعديل حقيقي (autosave). الحفظ بياخد لقطة من الرقم قبل ما يبعت،
+    // ولو الرقم اتغيّر وهو مستني السيرفر يبقى اللي اتحفظ أقدم من اللي على الشاشة — ماينفعش
+    // نقول «محفوظ» ولا نمسح dirty، ولازم حفظ تاني يطلع بالتعديلات الأحدث.
+    let editRev = 0;
+    // كل الحفظات (تلقائي ويدوي) بتتسلسل على سلسلة واحدة: حفظتين في نفس الوقت كان ممكن
+    // الأقدم فيهم يوصل السيرفر آخر واحد فيرجّع المحتوى لورا من غير ما حد يحس.
+    let saveChain = Promise.resolve();
     function rowsOf() {
       if (cm) tabs[active].content = cm.getValue();
       return tabs.map(function (t) { return { path: t.name, content: t.content }; });
@@ -911,24 +963,49 @@
         sm.className = 'ed-save-m';
       }
     }
-    async function pushNow() {
-      if (!save || !ED_DIRTY || saving) return;
-      saving = true;
-      try {
-        const r = await save(rowsOf());
-        if (r && r.ok) {
+    function schedulePush(ms) {
+      clearTimeout(pushT);
+      pushT = setTimeout(pushNow, ms == null ? 1500 : ms);
+    }
+    function queueSave(job) {
+      const run = saveChain.then(job, job);
+      saveChain = run.then(function () {}, function () {});
+      return run;
+    }
+    // محاولة حفظ واحدة. اللقطة (rowsOf) ورقم التعديل بيتاخدوا لحظة التنفيذ مش لحظة الطلب،
+    // فالحفظ اللي استنى في الطابور بيبعت أحدث محتوى. stale معناها حصل تعديل أثناء الانتظار
+    // على السيرفر: الحالة بتفضل «مش محفوظ» وبيتجدول حفظ تاني — حتى لو مؤقّت الكتابة كان
+    // ضرب أثناء الحفظ واترفض عشان saving، فمفيش تعديل بيضيع في صمت.
+    async function saveOnce() {
+      const rev = editRev;
+      let r = null;
+      try { r = await save(rowsOf()); } catch (e) { r = null; }
+      const stale = editRev !== rev;
+      if (r && r.ok) {
+        if (!stale) {
           markDirty(false);
           // الشجرة لازم تطابق السيرفر بعد أي حفظ: ملف جديد كان بيظهر في التبويبات وبس
           // لحد ما الصفحة تتعمل لها reload.
           try { paintTree(); } catch (e2) {}
           try { window.dispatchEvent(new Event('ed:files')); } catch (e2) {}
           try { if (window.__edFilesChanged) { window.__edFilesChanged(); document.documentElement.dataset.edfiles = String((window.__edFileCount || 0)); console.log('EDFILES', window.__edFileCount); } } catch (e2) {}
+        } else {
+          markDirty(true);
+          schedulePush();
         }
-        else { const st = $('#edSaveState'); if (st) { st.className = 'ed-savestate bad'; st.textContent = 'الحفظ فشل'; } }
-      } catch (e) {
+      } else {
         const st = $('#edSaveState'); if (st) { st.className = 'ed-savestate bad'; st.textContent = 'الحفظ فشل'; }
+        if (stale) schedulePush();
       }
-      saving = false;
+      return { r: r, ok: !!(r && r.ok), stale: stale };
+    }
+    async function pushNow() {
+      if (!save || !ED_DIRTY || saving) return;
+      saving = true;
+      try {
+        // فحص dirty بيتعاد لحظة التنفيذ: حفظ يدوي ممكن يكون خلّص كل حاجة واحنا في الطابور.
+        await queueSave(function () { return ED_DIRTY ? saveOnce() : null; });
+      } finally { saving = false; }
     }
     // تبديل التبويبات بيعمل setValue، والـchange كان بيعدّه تعديل من المستخدم فالملف يتعلّم
     // «مش محفوظ» وتظهر تحذيرات خروج كدّابة لمجرد إنه فتح ملف تاني. العلم ده بيوقف العدّ.
@@ -936,10 +1013,11 @@
     function autosave() {
       if (cmSwap) { if (cm) tabs[active].content = cm.getValue(); return; }
       if (cm) tabs[active].content = cm.getValue();
+      editRev++;
       verPush('auto');
       markDirty(true);
       clearTimeout(autoT); autoT = setTimeout(writeDraft, 250);
-      if (save) { clearTimeout(pushT); pushT = setTimeout(pushNow, 1500); }
+      if (save) schedulePush();
       idxSchedule();
     }
 
@@ -2394,10 +2472,13 @@ function stepInstrument(src, targetLine) {
         if (m === 'save') {
           if (!save) { openConsole(); say('افتح المشروع الأول من «مشاريعي» عشان أحفظ الملفات فيه.', true); return; }
           if (cm) tabs[active].content = cm.getValue();
-          const r = await save(tabs.map(function (t) { return { path: t.name, content: t.content }; }));
+          // نفس مسار الحفظ التلقائي (طابور + عدّاد تعديلات): لو كتب أثناء الحفظ مانقولش
+          // «اتحفظ» على الكل، والحالة بتفضل «مش محفوظ» لحد ما الحفظ التالي يخلص.
+          const res = await queueSave(saveOnce);
+          const r = res.r;
           if (r && r.ok) verPush('manual');
           openConsole();
-          say(r && r.ok ? 'اتحفظ ' + (r.saved || tabs.length) + ' ملف في المشروع.' : ((r && r.error) || 'مش قادر أحفظ دلوقتي.'), !(r && r.ok));
+          say(r && r.ok ? (res.stale ? 'اتحفظ اللي كان موجود، وفيه تعديلات أحدث لسه بتتحفظ تلقائيًا.' : 'اتحفظ ' + (r.saved || tabs.length) + ' ملف في المشروع.') : ((r && r.error) || 'مش قادر أحفظ دلوقتي.'), !(r && r.ok));
         }
         if (m === 'zip') {
           if (cm) tabs[active].content = cm.getValue();
@@ -2430,10 +2511,11 @@ function stepInstrument(src, targetLine) {
         $('#edMenu').classList.remove('on');
         if (!save) { openConsole(); say('افتح المشروع الأول من «مشاريعي» عشان أحفظ الملفات فيه.', true); return; }
         if (cm) tabs[active].content = cm.getValue();
-        const r = await save(tabs.map(function (t2) { return { path: t2.name, content: t2.content }; }));
+        const res = await queueSave(saveOnce);
+        const r = res.r;
         if (r && r.ok) verPush('manual');
         openConsole();
-        say(r && r.ok ? 'اتحفظ ' + (r.saved || tabs.length) + ' ملف في المشروع.' : ((r && r.error) || 'مش قادر أحفظ دلوقتي.'), !(r && r.ok));
+        say(r && r.ok ? (res.stale ? 'اتحفظ اللي كان موجود، وفيه تعديلات أحدث لسه بتتحفظ تلقائيًا.' : 'اتحفظ ' + (r.saved || tabs.length) + ' ملف في المشروع.') : ((r && r.error) || 'مش قادر أحفظ دلوقتي.'), !(r && r.ok));
         return;
       }
       if (a === 'lang') { langSheet('switch'); return; }
@@ -2480,7 +2562,7 @@ function stepInstrument(src, targetLine) {
         return;
       }
       if (a === 'mshare') {
-        const txt = out.textContent.trim() || 'نتيجة من محرر منصتي الذكية';
+        const txt = out.textContent.trim() || 'نتيجة من محرر Nexora';
         try {
           if (navigator.share) { await navigator.share({ title: 'نتيجة ' + tabs[active].name, text: txt }); return; }
         } catch (e) {}
@@ -2511,6 +2593,9 @@ function stepInstrument(src, targetLine) {
         try { console.log('RUNCLICK', (tabs[active] && tabs[active].name) || '?'); } catch (e0) {}
         RUN_T0 = Date.now();
         beginRun();
+        // أي تشغيلة جديدة بتلغي استماع ناتج JS المتأخر من اللي قبلها، عشان سطورها
+        // ما تظهرش جوّه ناتج التشغيلة دي (مهما كانت لغتها).
+        if (jsRunCleanup) { try { jsRunCleanup(); } catch (e0) {} }
         // handedOff معناها إن الفرع ده سلّم التشغيل لمحرك غير متزامن، وهو اللي هيقفل. أي فرع تاني
         // (معاينة، رجوع بدري، استثناء) بيتقفل في finally.
         let handedOff = false;
@@ -2522,20 +2607,22 @@ function stepInstrument(src, targetLine) {
           root.dataset.turtle = '';
         } catch (e) {}
         const code = cm.getValue();
-        // لو الكود بيطلب إدخال: نجمع الإجابات الأول في صندوق جوه شاشة النتيجة بدل window.prompt.
-        if (!allowRunNow) {
-          const needIn = codeInputPrompts(code);
-          if (needIn.length) { openInputForm(needIn); return; }
-        }
-        allowRunNow = false;
-        // سطح الرسم بيتفتح لما الكود يستورد turtle بس؛ غير كده النتيجة صفحة نص عادية.
-        try { root.dataset.wantgfx = /(^|[^\w.])import\s+turtle\b|from\s+turtle\b/.test(code) ? '1' : ''; cons.classList.toggle('gfx', root.dataset.wantgfx === '1'); } catch (e) {}
         // اللغة بتيجي من امتداد الملف المفتوح، مش من آخر اختيار في قائمة اللغات: ده اللي كان
         // بيخلي app.js يتنفذ على محرك PHP. القائمة بتحدد نوع الملف الجديد بس.
+        // بتتحدد قبل فحص الإدخال عشان نموذج input() يظهر لـPython بس — كان بيظهر لأي لغة
+        // فيها «input(» حتى لو تعليق أو كود JavaScript.
         const EXT_LANG = { js: 'js', mjs: 'js', cjs: 'js', jsx: 'js', ts: 'ts', tsx: 'ts', py: 'py', c: 'c', cpp: 'cpp', cc: 'cpp', cxx: 'cpp', h: 'cpp', hpp: 'cpp', java: 'java', cs: 'cs', php: 'php', html: 'html', htm: 'html', css: 'css', sql: 'sql' };
         const _nm = String((tabs[active] && tabs[active].name) || '');
         const _ext = (_nm.split('.').pop() || '').toLowerCase();
         const lang = EXT_LANG[_ext] || tabs[active].lang;
+        // لو الكود بيطلب إدخال: نجمع الإجابات الأول في صندوق جوه شاشة النتيجة بدل window.prompt.
+        if (!allowRunNow && lang === 'py') {
+          const needIn = codeInputPrompts(code);
+          if (needIn.length) { openInputForm(needIn); return; }
+        }
+        allowRunNow = false;
+        // سطح الرسم بيتفتح لما كود Python يستورد turtle بس؛ غير كده النتيجة صفحة نص عادية.
+        try { root.dataset.wantgfx = (lang === 'py' && /(^|[^\w.])import\s+turtle\b|from\s+turtle\b/.test(code)) ? '1' : ''; cons.classList.toggle('gfx', root.dataset.wantgfx === '1'); } catch (e) {}
         openConsole();
         out.innerHTML = '';
         setView('terminal');
@@ -2551,7 +2638,21 @@ function stepInstrument(src, targetLine) {
           if (se) { say('✖ خطأ في الصياغة (SyntaxError): ' + se, true); return; }
           say('▶ تشغيل ' + tabs[active].name + ' · ' + (NAMES[lang] || lang) + ' ...');
           handedOff = true;
-          runJs(code, out);
+          // إشارة الانتهاء من الـiframe هي اللي بتفك الزرار — مش ظهور ناتج. كود من غير
+          // طباعة كان بيعلّق الزرار «بيشتغل…» لحد مؤقّت الأمان (٥ دقايق).
+          runJs(code, out, {
+            onDone: function (reason) {
+              const hasErr = !!out.querySelector('.err');
+              const hasOut = Array.prototype.some.call(out.querySelectorAll('.out'), function (d) { return !/^▶/.test(String(d.textContent || '').trim()); });
+              if (reason === 'timeout') {
+                if (!hasErr) note('⏱ التشغيل طول أكتر من دقيقتين فوقفناه — لو فيه حلقة ما بتخلصش راجع شرط الوقوف.');
+              } else if (!hasErr && !hasOut) {
+                note('✓ الكود اشتغل تمام — مفيش ناتج مطبوع.');
+              }
+              endRun();
+            },
+            onLate: function () { updateEmpty(); }
+          });
           return;
         }
         if (lang === 'css') {
@@ -2638,12 +2739,24 @@ function stepInstrument(src, targetLine) {
           js = String(B.transform(code, { presets: [['typescript', { allExtensions: true, isTSX: false }]], filename: 'main.ts', sourceType: 'script' }).code || '');
         } catch (e) {
           say('✖ خطأ في TypeScript: ' + window.arErr(e), true);
+          endRun();
           return;
         }
-        if (!js.trim()) { say('مفيش كود يتنفّذ.', true); return; }
-        runJs(js, out);
-        note('✓ اتشال منه الأنواع واتنفّذ. ملاحظة: ده تحويل مش فحص أنواع — مفيش تحذير لو النوع غلط.');
-      } catch (e) { say('✖ ' + window.arErr(e), true); }
+        if (!js.trim()) { say('مفيش كود يتنفّذ.', true); endRun(); return; }
+        // رسالة «اتنفّذ» بتتقال لما إشارة الانتهاء توصل من الـiframe، مش قبل التنفيذ:
+        // قبل كده كانت بتظهر وبتفك الزرار فورًا حتى لو الكود لسه شغال أو من غير ناتج.
+        runJs(js, out, {
+          onDone: function (reason) {
+            if (reason === 'timeout') {
+              if (!out.querySelector('.err')) note('⏱ التشغيل طول أكتر من دقيقتين فوقفناه — لو فيه حلقة ما بتخلصش راجع شرط الوقوف.');
+            } else {
+              note('✓ اتشال منه الأنواع واتنفّذ. ملاحظة: ده تحويل مش فحص أنواع — مفيش تحذير لو النوع غلط.');
+            }
+            endRun();
+          },
+          onLate: function () { updateEmpty(); }
+        });
+      } catch (e) { say('✖ ' + window.arErr(e), true); endRun(); }
     }
 
     // C/C++/Java/C#/PHP: بتتنفّذ على Wandbox (مجاني، من غير مفتاح) عن طريق سيرفر المنصة،
@@ -2993,13 +3106,162 @@ function stepInstrument(src, targetLine) {
     let inQueue = [];
     let inForm = null;
     let allowRunNow = false;
+    // بنخفي التعليقات والنصوص من كود Python (بنفس الطول، عشان المواضع ما تتغيّرش) قبل ما
+    // ندوّر على input(: «# input(» أو print("input(") مش طلب إدخال. تعبيرات الـf-string
+    // بتفضل باينة لأنها كود حقيقي: f"{input()}" طلب إدخال فعلًا.
+    function maskPyNonCode(code) {
+      const s = String(code || '');
+      const out = s.split('');
+      const blank = function (a, b) { for (let k = a; k < b && k < out.length; k++) if (out[k] !== '\n') out[k] = ' '; };
+      let i = 0;
+      while (i < s.length) {
+        const c = s[i];
+        if (c === '#') { let j = i; while (j < s.length && s[j] !== '\n') j++; blank(i, j); i = j; continue; }
+        let q = -1, prefix = '';
+        if (c === '"' || c === "'") q = i;
+        else if (/[rbfuRBFU]/.test(c) && (i === 0 || !/\w/.test(s[i - 1]))) {
+          let j = i;
+          while (j < s.length && /[rbfuRBFU]/.test(s[j]) && j - i < 3) j++;
+          if (s[j] === '"' || s[j] === "'") { q = j; prefix = s.slice(i, j).toLowerCase(); }
+        }
+        if (q < 0) { i++; continue; }
+        const quote = s[q];
+        const triple = s.substr(q, 3) === quote + quote + quote;
+        const openLen = triple ? 3 : 1;
+        let j = q + openLen;
+        if (prefix.indexOf('f') < 0) {
+          while (j < s.length) {
+            if (s[j] === '\\') { j += 2; continue; }
+            if (triple && s.substr(j, 3) === quote + quote + quote) { j += 3; break; }
+            if (!triple && s[j] === quote) { j++; break; }
+            if (!triple && s[j] === '\n') break;
+            j++;
+          }
+          blank(i, Math.min(j, s.length));
+          i = j;
+          continue;
+        }
+        // f-string: الجزء النصي بيتمسح وتعبيرات { } بتفضل، والنصوص جوّه التعبير بتتمسح كمان.
+        blank(i, q + openLen);
+        let depth = 0;
+        while (j < s.length) {
+          const ch = s[j];
+          if (depth === 0) {
+            if (ch === '\\' && prefix.indexOf('r') < 0) { blank(j, j + 2); j += 2; continue; }
+            if (triple && s.substr(j, 3) === quote + quote + quote) { blank(j, j + 3); j += 3; break; }
+            if (!triple && ch === quote) { blank(j, j + 1); j++; break; }
+            if (!triple && ch === '\n') break;
+            if (ch === '{' && s[j + 1] === '{') { blank(j, j + 2); j += 2; continue; }
+            if (ch === '}' && s[j + 1] === '}') { blank(j, j + 2); j += 2; continue; }
+            if (ch === '{') { depth = 1; blank(j, j + 1); j++; continue; }
+            blank(j, j + 1); j++;
+          } else {
+            if (ch === '"' || ch === "'") {
+              const tr = s.substr(j, 3) === ch + ch + ch;
+              let k = j + (tr ? 3 : 1);
+              while (k < s.length) {
+                if (s[k] === '\\') { k += 2; continue; }
+                if (tr && s.substr(k, 3) === ch + ch + ch) { k += 3; break; }
+                if (!tr && s[k] === ch) { k++; break; }
+                if (!tr && s[k] === '\n') break;
+                k++;
+              }
+              blank(j, Math.min(k, s.length)); j = k; continue;
+            }
+            if (ch === '{') depth++;
+            else if (ch === '}') { depth--; if (depth === 0) blank(j, j + 1); }
+            j++;
+          }
+        }
+        i = j;
+      }
+      return out.join('');
+    }
+    // عدد مرات تنفيذ حلقة واحدة لو معروف من الكود نفسه: range بأرقام ثابتة أو قائمة حرفية.
+    // while أو التكرار على متغير عدد مراته مش معروف قبل التشغيل — بنرجّع null واللي بينادي
+    // بيقرر عدد معقول، والباقي بيقع على window.prompt الاحتياطي وقت التشغيل.
+    function pyLoopCount(header) {
+      const h = String(header || '');
+      if (/^\s*while\b/.test(h)) return null;
+      const rm = h.match(/\bin\s+range\s*\(([^()]*)\)/);
+      if (rm) {
+        const parts = rm[1].split(',').map(function (x) { return x.trim(); });
+        if (!parts.length || parts.length > 3 || parts.some(function (x) { return !/^[+-]?\d[\d_]*$/.test(x); })) return null;
+        const nums = parts.map(function (x) { return parseInt(x.replace(/_/g, ''), 10); });
+        const a = nums.length === 1 ? 0 : nums[0];
+        const b = nums.length === 1 ? nums[0] : nums[1];
+        const step = nums.length === 3 ? nums[2] : 1;
+        if (!step) return null;
+        const n = step > 0 ? Math.ceil((b - a) / step) : Math.ceil((a - b) / (-step));
+        return Math.max(0, n);
+      }
+      const lm = h.match(/\bin\s*([\[({])([\s\S]*)$/);
+      if (lm) {
+        const body = lm[2].replace(/[\])}]\s*$/, '').trim();
+        if (!body) return 0;
+        let depth = 0, count = 1;
+        for (let k = 0; k < body.length; k++) {
+          const ch = body[k];
+          if (ch === '[' || ch === '(' || ch === '{') depth++;
+          else if (ch === ']' || ch === ')' || ch === '}') depth--;
+          else if (ch === ',' && depth === 0) count++;
+        }
+        if (/,\s*$/.test(body)) count--;
+        return count;
+      }
+      return null;
+    }
+    // input() جوّه حلقة كانت بتتسأل مرة واحدة بس وباقي المرات تقع على window.prompt
+    // (اللي بيتمنع في متصفحات موبايل كتير). بنحسب التكرار من الإزاحة: الحلقات اللي
+    // input جوّه جسمها فعلًا، وعدد مرات كل واحدة لو معروف، وإلا ٣ مرات كتقدير معقول.
+    // سقف ٢٠ مرة للمكان الواحد عشان range(1000) ما يفتحش ألف سؤال قبل التشغيل.
+    function pyInputRepeat(lines, lineIdx, colInLine) {
+      const indentOf = function (line) {
+        let col = 0;
+        for (let k = 0; k < line.length; k++) {
+          if (line[k] === ' ') col++;
+          else if (line[k] === '\t') col += 8 - (col % 8);
+          else break;
+        }
+        return col;
+      };
+      let repeat = 1;
+      const apply = function (header) {
+        const n = pyLoopCount(header);
+        repeat *= (n == null ? 3 : n);
+      };
+      // حلقة على نفس السطر: for i in range(3): x = input()
+      const before = String(lines[lineIdx] || '').slice(0, colInLine);
+      if (/^\s*(for|while)\b/.test(before) && before.indexOf(':') >= 0) {
+        apply(before.slice(0, before.lastIndexOf(':')));
+      }
+      let limit = indentOf(String(lines[lineIdx] || ''));
+      for (let L = lineIdx - 1; L >= 0 && repeat > 0; L--) {
+        const line = String(lines[L] || '');
+        if (!line.trim()) continue;
+        const ind = indentOf(line);
+        if (ind >= limit) continue;
+        if (/^\s*(for|while)\b/.test(line)) apply(line.replace(/:\s*$/, ''));
+        limit = ind;
+        if (ind === 0) break;
+      }
+      return Math.min(repeat, 20);
+    }
+    // Python بس — اللي بينادي بيقيّد باللغة. بترجّع عناوين الأسئلة بترتيب التنفيذ المتوقع،
+    // وسقف إجمالي ٣٠ سؤال؛ أي input زيادة عن كده بيقع على الاحتياطي وقت التشغيل.
     function codeInputPrompts(code) {
+      const src = String(code || '');
+      const masked = maskPyNonCode(src);
+      const lines = masked.split('\n');
       const found = [];
       const re = /(^|[^\w.])input\s*\(/g;
       let m;
-      while ((m = re.exec(code))) {
-        const rest = code.slice(m.index + m[0].length);
-        const lit = rest.match(/^\s*(?:'''([\s\S]*?)'''|"""([\s\S]*?)"""|'([^'\\\n]*)'|"([^"\\\n]*)")/);
+      while ((m = re.exec(masked)) && found.length < 30) {
+        const pos = m.index + m[0].indexOf('input');
+        // def input(): تعريف دالة مش طلب إدخال.
+        if (/\bdef\s+$/.test(masked.slice(Math.max(0, pos - 12), pos))) continue;
+        const rest = src.slice(m.index + m[0].length);
+        const lit = rest.match(/^\s*[rbfuRBFU]{0,2}(?:'''([\s\S]*?)'''|"""([\s\S]*?)"""|'([^'\\\n]*)'|"([^"\\\n]*)")/);
         let label = '';
         if (lit) {
           if (lit[1] !== undefined) label = lit[1];
@@ -3007,7 +3269,13 @@ function stepInstrument(src, targetLine) {
           else if (lit[3] !== undefined) label = lit[3];
           else if (lit[4] !== undefined) label = lit[4];
         }
-        found.push(String(label || ''));
+        const upto = masked.slice(0, pos);
+        const lineIdx = upto.split('\n').length - 1;
+        const colInLine = pos - (upto.lastIndexOf('\n') + 1);
+        const repeat = pyInputRepeat(lines, lineIdx, colInLine);
+        for (let k = 0; k < repeat && found.length < 30; k++) {
+          found.push(repeat > 1 ? ((label || 'إدخال') + ' (' + (k + 1) + '/' + repeat + ')') : String(label || ''));
+        }
       }
       return found;
     }
