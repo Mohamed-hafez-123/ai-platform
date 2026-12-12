@@ -12,7 +12,7 @@
   // ================= محرّك SQL صغير ==========================================================
   function lit(t) {
     t = String(t).trim();
-    if (/^'.*'$/.test(t) || /^".*"$/.test(t)) return t.slice(1, -1);
+    if (/^'.*'$/.test(t) || /^".*"$/.test(t)) return t.slice(1, -1).replace(/''/g, "'");
     if (/^null$/i.test(t)) return null;
     if (/^-?\d+(\.\d+)?$/.test(t)) return Number(t);
     if (/^true$/i.test(t)) return true;
@@ -44,8 +44,16 @@
   function evalTerm(row, t) {
     t = String(t).trim();
     if (/^\(.*\)$/.test(t)) return evalWhere(row, t.slice(1, -1));
-    let m = /^([A-Za-z_]\w*)\s+(not\s+)?like\s+(.+)$/i.exec(t);
-    if (m) { const r = like(row[m[1]], lit(m[3])); return m[2] ? !r : r; }
+    let m = /^([A-Za-z_]\w*)\s+is\s+(not\s+)?null$/i.exec(t);
+    if (m) {
+      if (!(m[1] in row)) throw new Error('مفيش عمود اسمه ' + m[1] + ' في الجدول ده');
+      return m[2] ? row[m[1]] != null : row[m[1]] == null;
+    }
+    m = /^([A-Za-z_]\w*)\s+(not\s+)?like\s+(.+)$/i.exec(t);
+    if (m) {
+      if (!(m[1] in row)) throw new Error('مفيش عمود اسمه ' + m[1] + ' في الجدول ده');
+      const r = like(row[m[1]], lit(m[3])); return m[2] ? !r : r;
+    }
     m = /^([A-Za-z_]\w*)\s*(>=|<=|<>|!=|=|>|<)\s*(.+)$/.exec(t);
     if (!m) throw new Error('شرط غير مفهوم: ' + t);
     if (!(m[1] in row)) throw new Error('مفيش عمود اسمه ' + m[1] + ' في الجدول ده');
@@ -88,7 +96,12 @@
     const cl = {}; const re = /\b(where|group\s+by|order\s+by|limit)\b/gi; let mm; const marks = [];
     while ((mm = re.exec(rest))) marks.push({ k: mm[1].toLowerCase().replace(/\s+/g, ' '), i: mm.index, e: re.lastIndex });
     marks.forEach(function (mk, idx) { cl[mk.k] = rest.slice(mk.e, idx + 1 < marks.length ? marks[idx + 1].i : rest.length).trim(); });
-    if (cl.where) rows = rows.filter(function (r) { return evalWhere(r, cl.where); });
+    if (cl.where) {
+      // فحص أعمدة الشرط على صف تجريبي، عشان جدول فاضي ما يعدّيش شرط بعمود مش موجود بصمت.
+      const probe = {}; t.cols.forEach(function (c) { probe[c] = null; });
+      evalWhere(probe, cl.where);
+      rows = rows.filter(function (r) { return evalWhere(r, cl.where); });
+    }
     const items = splitTop(colsStr);
     const star = items.length === 1 && items[0] === '*';
     function parseItem(it) {
@@ -108,18 +121,28 @@
     } else {
       const parsed = items.map(parseItem);
       cols = parsed.map(function (p) { return p.name; });
+      // عمود مش موجود كان بيطلع 0/فاضي بصمت (خصوصًا مع التجميعات وعلى جدول فاضي).
+      parsed.forEach(function (p) {
+        if (p.col !== '*' && t.cols.indexOf(p.col) < 0) throw new Error('مفيش عمود اسمه ' + p.col + ' في الجدول ده');
+      });
       const hasAgg = parsed.some(function (p) { return p.agg; });
       if (cl['group by'] || hasAgg) {
         const gcol = cl['group by'] ? cl['group by'].trim() : null;
+        if (gcol && t.cols.indexOf(gcol) < 0) throw new Error('مفيش عمود اسمه ' + gcol + ' في الجدول ده');
+        parsed.forEach(function (p) {
+          if (!p.agg && p.col !== gcol) throw new Error('العمود ' + p.col + ' لازم يكون في GROUP BY أو جوه دالة تجميع زي COUNT وSUM');
+        });
         const groups = {}; const order = [];
         rows.forEach(function (r) {
-          const key = gcol ? String(r[gcol]) : '__all';
+          const key = gcol ? JSON.stringify(r[gcol] === undefined ? null : r[gcol]) : '__all';
           if (!groups[key]) { groups[key] = []; order.push(key); }
           groups[key].push(r);
         });
+        // تجميع من غير GROUP BY على صفر صفوف بيرجع سطر واحد (COUNT = 0) مش صفر سطور.
+        if (!gcol && !order.length) { groups.__all = []; order.push('__all'); }
         outRows = order.map(function (k) {
           const g = groups[k];
-          return parsed.map(function (p) { return p.agg ? aggValue(p.agg, p.col, g) : g[0][p.col]; });
+          return parsed.map(function (p) { return p.agg ? aggValue(p.agg, p.col, g) : (g.length ? g[0][p.col] : null); });
         });
       } else {
         outRows = rows.map(function (r) {
@@ -146,18 +169,25 @@
         return dir === 'desc' ? -r : r;
       });
     }
-    if (cl.limit) outRows = outRows.slice(0, parseInt(cl.limit, 10) || 0);
+    if (cl.limit) {
+      if (!/^\d+$/.test(cl.limit)) throw new Error('LIMIT لازم يكون عدد صحيح مش سالب');
+      outRows = outRows.slice(0, parseInt(cl.limit, 10));
+    }
     return { cols: cols, rows: outRows, count: outRows.length };
   }
-  function createTable(db, name, body) {
+  function createTable(db, name, body, ifNotExists) {
     const key = String(name).toLowerCase();
-    if (db[key]) throw new Error('الجدول ' + name + ' موجود بالفعل');
+    if (db[key]) {
+      if (ifNotExists) return 'الجدول ' + name + ' موجود أصلًا، فما اتعملش من جديد';
+      throw new Error('الجدول ' + name + ' موجود بالفعل');
+    }
     const cols = splitTop(body).map(function (def) {
       const m = /^([A-Za-z_]\w*)\s+([A-Za-z]+(?:\([^)]*\))?)/.exec(def.trim());
       if (!m) throw new Error('تعريف عمود غير مفهوم: ' + def);
       return m[1];
     });
     if (!cols.length) throw new Error('الجدول لازم يكون فيه عمود واحد على الأقل');
+    if (new Set(cols).size !== cols.length) throw new Error('فيه عمود مكرر في تعريف الجدول');
     db[key] = { cols: cols, rows: [] };
     return 'اتعمل جدول ' + name + ' بـ ' + cols.length + ' عمود';
   }
@@ -168,6 +198,8 @@
     const vals = splitTop(valsStr).map(lit);
     let cols = t.cols;
     if (colsStr) cols = splitTop(colsStr);
+    if (vals.length !== cols.length) throw new Error('عدد القيم (' + vals.length + ') مش قد عدد الأعمدة (' + cols.length + ')');
+    if (new Set(cols).size !== cols.length) throw new Error('فيه عمود مكرر في قايمة الأعمدة');
     const row = {};
     t.cols.forEach(function (c) { row[c] = null; });
     cols.forEach(function (c, i) {
@@ -182,18 +214,32 @@
     const t = db[key];
     if (!t) throw new Error('مفيش جدول اسمه ' + name);
     const before = t.rows.length;
+    if (where) {
+      const probe = {}; t.cols.forEach(function (c) { probe[c] = null; });
+      evalWhere(probe, where);
+    }
     t.rows = where ? t.rows.filter(function (r) { return !evalWhere(r, where); }) : [];
     return before - t.rows.length;
   }
   function runSql(db, sql) {
-    const stmts = String(sql).split(';').map(function (s) { return s.trim(); }).filter(Boolean);
+    // فاصلة منقوطة جوه نص مقتبس ('أ;ب') مش فاصل جمل.
+    const stmts = [];
+    let cur = '', inQ = false;
+    const src = String(sql);
+    for (let i = 0; i < src.length; i++) {
+      const c = src[i];
+      if (c === "'") { if (inQ && src[i + 1] === "'") { cur += "''"; i++; continue; } inQ = !inQ; cur += c; continue; }
+      if (c === ';' && !inQ) { if (cur.trim()) stmts.push(cur.trim()); cur = ''; continue; }
+      cur += c;
+    }
+    if (cur.trim()) stmts.push(cur.trim());
     if (!stmts.length) throw new Error('اكتب استعلام الأول');
     const results = [];
     stmts.forEach(function (s) {
       let m = /^select\s+([\s\S]+?)\s+from\s+([A-Za-z_]\w*)([\s\S]*)$/i.exec(s);
       if (m) { results.push(doSelect(db, m[1], m[2], m[3])); return; }
-      m = /^create\s+table\s+(?:if\s+not\s+exists\s+)?([A-Za-z_]\w*)\s*\(([\s\S]+)\)$/i.exec(s);
-      if (m) { results.push({ msg: createTable(db, m[1], m[2]) }); return; }
+      m = /^create\s+table\s+(if\s+not\s+exists\s+)?([A-Za-z_]\w*)\s*\(([\s\S]+)\)$/i.exec(s);
+      if (m) { results.push({ msg: createTable(db, m[2], m[3], !!m[1]) }); return; }
       m = /^insert\s+into\s+([A-Za-z_]\w*)\s*(?:\(([^)]*)\))?\s*values\s*\(([\s\S]+)\)$/i.exec(s);
       if (m) { results.push({ msg: insertRow(db, m[1], m[2], m[3]) }); return; }
       m = /^delete\s+from\s+([A-Za-z_]\w*)(?:\s+where\s+([\s\S]+))?$/i.exec(s);
@@ -312,15 +358,25 @@
           if (last.res) renderRes(last.res, true);
         }
       } catch (e) {}
+      let atBusy = false;
       go.onclick = async function () {
+        if (atBusy) return;
         const url = val('#atU').trim();
-        if (!url) { say('#atMsg', 'اكتب عنوان الأول.'); return; }
-        if (!/^https?:\/\//i.test(url)) { say('#atMsg', 'العنوان لازم يبدأ بـ http:// أو https://'); return; }
+        const clearOut = function (msg) {
+          const o = $('#atOut'); if (o) o.innerHTML = '<div class="hint">لسه مفيش طلب.</div>';
+          say('#atMsg', msg);
+        };
+        if (!url) { clearOut('اكتب عنوان الأول.'); return; }
+        if (!/^https?:\/\//i.test(url)) { clearOut('العنوان لازم يبدأ بـ http:// أو https://'); return; }
         let headers = {};
         const rawH = val('#atH').trim();
-        if (rawH) { try { headers = JSON.parse(rawH); } catch (e) { say('#atMsg', 'الهيدرز لازم تكون JSON صحيح.'); return; } }
+        if (rawH) {
+          try { headers = JSON.parse(rawH); } catch (e) { clearOut('الهيدرز لازم تكون JSON صحيح.'); return; }
+          if (!headers || typeof headers !== 'object' || Array.isArray(headers)) { clearOut('الهيدرز لازم تكون كائن JSON زي {"Accept":"application/json"}.'); return; }
+        }
         const method = val('#atM') || 'GET';
         const body = val('#atB').trim();
+        atBusy = true; go.disabled = true;
         const out = $('#atOut');
         if (out) out.innerHTML = '<div class="hint">بيتبعت...</div>';
         const ctrl = new AbortController();
@@ -349,7 +405,7 @@
           say('#atMsg', cors
             ? 'المتصفح منع الطلب: العنوان ده مش بيسمح للصفحات تبعته (CORS) أو الشبكة قافلة. جرّب عنوان من الأمثلة اللي تحت، أو جرّبه من سيرفر.'
             : window.arErr(e, 'الطلب فشل — جرّب تاني.'));
-        }
+        } finally { atBusy = false; go.disabled = false; }
       };
       const clr = $('#atClr');
       if (clr) clr.onclick = function () { say('#atOut', ''); say('#atMsg', ''); const o = $('#atOut'); if (o) o.innerHTML = '<div class="hint">لسه مفيش طلب.</div>'; try { localStorage.removeItem(AKEY); } catch (e) {} };
@@ -385,10 +441,15 @@
         if (!/^https?:\/\//i.test(u)) u = 'https://' + u;
         return u;
       };
+      const clearWrap = function (msg) {
+        const wrap = $('#wvWrap');
+        if (wrap) wrap.innerHTML = '<div class="hint">اكتب عنوان واضغط اعرض.</div>';
+        say('#wvMsg', msg);
+      };
       go.onclick = function () {
         const u = norm();
-        if (!u) { say('#wvMsg', 'اكتب عنوان الموقع.'); return; }
-        try { new URL(u); } catch (e) { say('#wvMsg', 'العنوان مش صحيح.'); return; }
+        if (!u) { clearWrap('اكتب عنوان الموقع.'); return; }
+        try { new URL(u); } catch (e) { clearWrap('العنوان مش صحيح.'); return; }
         const w = parseInt(val('#wvW'), 10) || 1280;
         const wrap = $('#wvWrap');
         if (!wrap) return;
@@ -405,6 +466,7 @@
       if (op) op.onclick = function () {
         const u = norm();
         if (!u) { say('#wvMsg', 'اكتب عنوان الموقع.'); return; }
+        try { new URL(u); } catch (e) { say('#wvMsg', 'العنوان مش صحيح.'); return; }
         window.open(u, '_blank', 'noopener');
       };
     }

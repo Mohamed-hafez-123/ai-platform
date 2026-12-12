@@ -79,8 +79,15 @@
   }
   window.addEventListener('resize', fitHist);
   { const l0 = $('#list'); if (l0 && window.MutationObserver) new MutationObserver(() => requestAnimationFrame(fitHist)).observe(l0, { childList: true }); }
-  act('#drAgent', () => { close(); if (window.__agentOpen) { try { window.__agentOpen(); return; } catch (e) {} } if (window.toastLite) toastLite('الوكيل مش متاح دلوقتي — جرّب تحدّث الصفحة.'); });
-  act('#drImg', () => { if (window.showView) { close(); showView('img'); return; } close(); if (!$('#img').classList.contains('on')) $('#img').click(); $('#q').placeholder = 'صف الصورة التي تريد إنشاءها...'; $('#q').focus(); });
+  // الشاشات الكسولة (الوكيل/الصور) أول فتح ليها بيستنى ملفها ينزل والشاشة ثابتة، فالدوسة
+  // بتتكرر. لو الفتح طول عن لحظة بنقول إننا بنجهّزه بدل السكوت.
+  const slowOpen = (r, msg) => {
+    if (!r || typeof r.then !== 'function') return;
+    const t = setTimeout(() => { try { slowNotice(msg); } catch (e) {} }, 700);
+    r.then(() => clearTimeout(t), () => clearTimeout(t));
+  };
+  act('#drAgent', () => { close(); if (window.__agentOpen) { try { slowOpen(window.__agentOpen(), 'بنجهّز الوكيل… ثانية واحدة'); return; } catch (e) {} } if (window.toastLite) toastLite('الوكيل مش متاح دلوقتي — جرّب تحدّث الصفحة.'); });
+  act('#drImg', () => { if (window.showView) { close(); slowOpen(showView('img'), 'بنجهّز شاشة الصور… ثانية واحدة'); return; } close(); if (!$('#img').classList.contains('on')) $('#img').click(); $('#q').placeholder = 'صف الصورة التي تريد إنشاءها...'; $('#q').focus(); });
   act('#drWeb', () => { close(); if (!$('#web').classList.contains('on')) $('#web').click(); $('#q').focus(); });
   // «تحليل ملف» كان بيدوس على input ملف مخفي: لو المتصفح منع الدوسة البرمجية، أو المستخدم مش عارف
   // إن اللي فتح ده ويندو اختيار ملف، الشاشة مش بتتغيّر خالص. دلوقتي بيفتح لوحة «ملخص الملفات» نفسها
@@ -89,7 +96,28 @@
   // false في صمت: الدُرج بيقفل والصفحة بتفضل زي ما هي، فالزرار يبان ميت من غير أي كلمة. كل زرار
   // بيفتح أداة بقى بيمر من هنا: محاولة، ومحاولة تانية بعد تفريغ الكاش، وبعدها كلمة للمستخدم
   // وبديل حقيقي بدل السكوت.
+  // أول فتح لأداة بيستنى تحميل حزمة الأدوات (ويمكن شاشة الأدوات نفسها) والشاشة ما بتتغيّرش
+  // خالص في الوقت ده، فالمستخدم بيدوس تاني وتالت. كل دوسة زيادة كانت بتحجز فتحة تانية
+  // لنفس الأداة: الجسم بيتبني ويتربط من الأول كذا مرة ورا بعض أول ما التحميل يخلص.
+  // دلوقتي الفتحة اللي شغالة هي اللي بتكمل، والدوسات الزيادة بترجع لنفس الوعد، ولو
+  // الانتظار طول عن لحظة بنقول إننا بنجهّزها (رسالة ما بتلقطش اللمس).
+  const toolOpening = {};
+  function slowNotice(msg) {
+    let n = document.getElementById('noticeBox');
+    if (!n) {
+      n = document.createElement('div');
+      n.id = 'noticeBox';
+      n.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);bottom:86px;z-index:9999;max-width:min(92vw,420px);padding:10px 14px;border-radius:14px;background:#1b1b22;border:1px solid #33333d;color:#fff;font-size:14px;line-height:1.5;text-align:center;box-shadow:0 8px 24px rgba(0,0,0,.35);pointer-events:none';
+      document.body.appendChild(n);
+    }
+    n.textContent = msg;
+    n.hidden = false;
+    clearTimeout(n._t);
+    n._t = setTimeout(function () { n.hidden = true; }, 2600);
+  }
+  window.__slowNotice = slowNotice;
   function openToolSafe(id, fallback) {
+    if (toolOpening[id]) return toolOpening[id];
     const attempt = () => {
       if (!window.openTool) return Promise.resolve(false);
       try {
@@ -98,15 +126,20 @@
         return Promise.resolve(r !== false);
       } catch (e) { return Promise.resolve(false); }
     };
-    attempt().then(ok => {
+    const slow = setTimeout(() => { try { slowNotice('بنجهّز الأداة… ثانية واحدة'); } catch (e) {} }, 700);
+    const p = attempt().then(ok => {
       if (ok) return true;
       try { window.__toolsScript = null; window.__toolsLoaded = false; } catch (e) {}
       return attempt();
     }).then(ok => {
-      if (ok) return;
-      if (typeof fallback === 'function') { try { fallback(); return; } catch (e) {} }
+      if (ok) return true;
+      if (typeof fallback === 'function') { try { fallback(); return false; } catch (e) {} }
       try { if (window.toastLite) window.toastLite('الأداة مش راضية تفتح دلوقتي — جرّب تاني بعد لحظة.'); } catch (e) {}
-    }).catch(() => {});
+      return false;
+    }).catch(() => false);
+    toolOpening[id] = p;
+    p.then(() => { clearTimeout(slow); if (toolOpening[id] === p) delete toolOpening[id]; });
+    return p;
   }
   window.openToolSafe = openToolSafe;
   act('#drFile', () => {
@@ -289,7 +322,7 @@
     if (!noticeEl) {
       noticeEl = document.createElement('div');
       noticeEl.id = 'noticeBox';
-      noticeEl.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);bottom:86px;z-index:9999;max-width:min(92vw,420px);padding:10px 14px;border-radius:14px;background:#1b1b22;border:1px solid #33333d;color:#fff;font-size:14px;line-height:1.5;text-align:center;box-shadow:0 8px 24px rgba(0,0,0,.35)';
+      noticeEl.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);bottom:86px;z-index:9999;max-width:min(92vw,420px);padding:10px 14px;border-radius:14px;background:#1b1b22;border:1px solid #33333d;color:#fff;font-size:14px;line-height:1.5;text-align:center;box-shadow:0 8px 24px rgba(0,0,0,.35);pointer-events:none';
       document.body.appendChild(noticeEl);
     }
     noticeEl.textContent = msg;

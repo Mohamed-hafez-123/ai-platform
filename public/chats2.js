@@ -80,13 +80,15 @@
       try {
         const el2 = document.createElement('div');
         el2.id = 'undoDel'; el2.setAttribute('role', 'status');
-        el2.style.cssText = 'position:fixed;left:12px;right:12px;bottom:calc(86px + env(safe-area-inset-bottom));z-index:2147483000;background:#221a3a;color:#EDE9FE;border:1px solid rgba(167,139,250,.45);border-radius:12px;padding:10px 12px;font:14px/1.6 system-ui,sans-serif;direction:rtl;display:flex;align-items:center;gap:10px;justify-content:space-between;box-shadow:0 10px 28px rgba(0,0,0,.45)';
+        // الشريط نفسه ما يلقطش اللمس (كان بيغطي عرض الشاشة ٧ ثواني فوق أزرار تحت)،
+        // زرار «تراجع» بس هو اللي بيستقبل.
+        el2.style.cssText = 'position:fixed;left:12px;right:12px;bottom:calc(86px + env(safe-area-inset-bottom));z-index:2147483000;background:#221a3a;color:#EDE9FE;border:1px solid rgba(167,139,250,.45);border-radius:12px;padding:10px 12px;font:14px/1.6 system-ui,sans-serif;direction:rtl;display:flex;align-items:center;gap:10px;justify-content:space-between;box-shadow:0 10px 28px rgba(0,0,0,.45);pointer-events:none';
         const sp = document.createElement('span');
         sp.textContent = 'اتحذفت «' + String(c.title || 'محادثة').slice(0, 28) + '»';
         sp.style.cssText = 'overflow:hidden;text-overflow:ellipsis;white-space:nowrap';
         const ub = document.createElement('button');
         ub.type = 'button'; ub.textContent = 'تراجع';
-        ub.style.cssText = 'background:#7c5cff;color:#fff;border:0;border-radius:9px;padding:6px 14px;font:inherit;font-weight:600;cursor:pointer;flex:0 0 auto';
+        ub.style.cssText = 'background:#7c5cff;color:#fff;border:0;border-radius:9px;padding:6px 14px;font:inherit;font-weight:600;cursor:pointer;flex:0 0 auto;pointer-events:auto';
         ub.onclick = () => {
           try {
             if (window.unmarkChatDeleted) window.unmarkChatDeleted(c.id);

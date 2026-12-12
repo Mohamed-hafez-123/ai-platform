@@ -396,3 +396,49 @@ html{--kb:0px}
 .allpill .pill-go{width:8px!important;min-width:8px!important}
 .allrows{gap:6px!important}
 .allpill .pill-tx b,.allpill b{font-size:12px!important;white-space:normal!important;overflow-wrap:normal!important}
+
+/* ===== استجابة اللمس (من غير أي تغيير في الشكل) =====
+   شكوى: الضغط على حاجات جوه الأدوات بيحتاج دوسات كتير. القواعد دي ما بتحركش ولا
+   بتكبّر أي عنصر مرئي: بتمنع تأخير/خطف اللمسة، وبتخلي الطبقات المخفية أو الزخرفية
+   ما تلقطش اللمس، وبتوسّع منطقة لمس أزرار صغيرة معزولة بمساحة غير مرئية. */
+/* مفيش تأخير نقرة ولا زوم بالدوسة المزدوجة على عناصر التحكم، ومفيش قائمة
+   «تحديد/نسخ» بتطلع مع الضغطة الطويلة على زرار. السكرول نفسه يفضل شغال
+   (manipulation = pan-x pan-y من غير double-tap-zoom). */
+button,a,label,select,.item,.dr-item,.allpill,.chip,.mi,.htab,[role="button"]{
+  touch-action:manipulation;
+  -webkit-touch-callout:none;
+}
+button,label,.item,.dr-item,.allpill,.chip,.mi,.htab{
+  -webkit-user-select:none;user-select:none;
+}
+/* طبقات مخفية/بتتقفل/زخرفية: ما تلقطش لمس.
+   - ورقة «المزيد» وهي بتتقفل (180ms) كانت لاقطة الشاشة كلها وهي شفافة تقريبًا.
+   - الدُرج وهو بيقفل: visibility بتفضل visible طول الأنيميشن، فكان بيلقط
+     دوسات على يمين الشاشة وهو ماشي. أول ما يقفل، اللمس يعدّي فورًا.
+   - رسايل التنبيه العائمة وشريط البيت الزخرفي مش أزرار. */
+.sheet-wrap:not(.on){pointer-events:none}
+@media(max-width:1024px){aside:not(.open){pointer-events:none}}
+#scrim:not(.show){pointer-events:none}
+#noticeBox,.homebar{pointer-events:none}
+#undoDel{pointer-events:none}
+#undoDel button{pointer-events:auto}
+/* سكرول الشاشات الداخلية ما يسرّبش الحركة للصفحة اللي وراها (pull-to-refresh
+   أو سكرول الشات) لما توصل لآخر القائمة وتكمل سحب. */
+.vbody,.allscroll,.dr-menu,.sheet-body,#scroll,.modal-box,#side.hist #list{
+  overscroll-behavior:contain;
+}
+/* أزرار صغيرة معزولة (30-38px): منطقة لمس 44px بمساحة غير مرئية حوالينها،
+   من غير ما حجمها أو مكانها المرئي يتغيّر، ومن غير ما تزحم زرار جنبها. */
+.sheet-x,.dr-x,#findBar button{position:relative}
+.sheet-x::after,.dr-x::after,#findBar button::after{
+  content:"";position:absolute;inset:-7px;
+}
+.dr-ico{position:relative}
+.dr-ico::after{content:"";position:absolute;inset:-6px -3px}
+.htab,.modesbar button,.follow button,.vplayer button,.edkeys button{position:relative}
+.htab::after,.modesbar button::after,.follow button::after,
+.vplayer button::after,.edkeys button::after{
+  content:"";position:absolute;inset:-5px 0;
+}
+.hr-all{position:relative}
+.hr-all::after{content:"";position:absolute;inset:-10px -4px}

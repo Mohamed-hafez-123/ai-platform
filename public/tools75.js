@@ -65,7 +65,7 @@
   // ── محرر الفيديو ─────────────────────────────────────────────────────────
   reg('videoeditor', 'محرر الفيديو', '🎬', {
     body: function () {
-      return '<div class="hint">افتح فيديو، حدّد بدايته ونهايته، اكتب نص يظهر فوقه، اختار مقاس (9:16) للريلز أو (1:1)، وبعدين صدّر المقطع. التصدير بيتم بالمتصفح بصيغة WebM.</div>' +
+      return '<div class="hint">افتح فيديو، حدّد بدايته ونهايته، اكتب نص يظهر فوقه، اختار مقاس (9:16) للريلز أو (1:1)، وبعدين صدّر المقطع. التصدير بيتم بالمتصفح بصيغة WebM أو MP4 حسب ما المتصفح يدعم.</div>' +
         '<div class="filerow"><input type="file" id="veFile" accept="video/*" /></div>' +
         '<div class="pbox"><video id="veVid" controls playsinline style="width:100%;border-radius:12px;background:#000"></video>' +
         '<div id="veInfo" class="hint">لسه مفيش فيديو.</div></div>' +
@@ -81,18 +81,66 @@
       const f = $('#veFile');
       if (!f) return;
       const vid = $('#veVid');
-      let url = null, recording = false;
+      let url = null, recording = false, outUrl = null;
+      // عقدة صوت واحدة طول عمر العنصر: createMediaElementSource بتتنادى مرة واحدة بس على
+      // نفس الـvideo، فإعادة إنشائها في التصدير التاني كانت بتضرب في صمت ويطلع من غير صوت.
+      let audioCtx = null, audioDest = null, audioBroken = false;
+      const ensureAudio = function () {
+        if (audioDest) {
+          if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume().catch(function () {});
+          return audioDest;
+        }
+        if (audioBroken) return null;
+        try {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          if (!AC) { audioBroken = true; return null; }
+          audioCtx = new AC();
+          const src = audioCtx.createMediaElementSource(vid);
+          audioDest = audioCtx.createMediaStreamDestination();
+          src.connect(audioDest);
+          src.connect(audioCtx.destination);
+          if (audioCtx.state === 'suspended') audioCtx.resume().catch(function () {});
+          return audioDest;
+        } catch (e) { audioBroken = true; return null; }
+      };
+      const numAr = function (v) {
+        const t = String(v == null ? '' : v).trim()
+          .replace(/[\u0660-\u0669]/g, function (x) { return String(x.charCodeAt(0) - 0x660); })
+          .replace(/[\u06F0-\u06F9]/g, function (x) { return String(x.charCodeAt(0) - 0x6f0); })
+          .replace(/٫/g, '.');
+        const n = Number(t);
+        return t !== '' && isFinite(n) ? n : null;
+      };
+      const clearOut = function () {
+        if (outUrl) { URL.revokeObjectURL(outUrl); outUrl = null; }
+        const out = $('#veOut'); if (out) out.innerHTML = '—';
+      };
+      const CODEC_MSG = 'المتصفح مش قادر يشغّل ترميز الفيديو ده (ممكن يكون HEVC/H.265 أو صيغة مش مدعومة هنا). حوّله لـMP4 بترميز H.264 أو WebM وجرّب تاني.';
       const info = function () {
         if (!vid || !vid.duration) return;
         say('#veInfo', secs(vid.duration) + ' · ' + vid.videoWidth + '×' + vid.videoHeight);
       };
+      if (vid) vid.onerror = function () {
+        clearOut();
+        say('#veInfo', 'لسه مفيش فيديو.');
+        say('#veMsg', CODEC_MSG);
+      };
       f.onchange = function () {
         const file = f.files && f.files[0];
         if (!file) return;
+        clearOut();
+        say('#veInfo', 'لسه مفيش فيديو.');
+        say('#veMsg', 'بيفتح الفيديو…');
         if (url) URL.revokeObjectURL(url);
         url = URL.createObjectURL(file);
         vid.src = url;
         vid.onloadedmetadata = function () {
+          if (!isFinite(vid.duration) || vid.duration <= 0 || !vid.videoWidth || !vid.videoHeight) {
+            clearOut();
+            say('#veInfo', 'لسه مفيش فيديو.');
+            say('#veMsg', CODEC_MSG);
+            return;
+          }
           info();
           $('#veStart').value = '0';
           $('#veEnd').value = String(Math.round(vid.duration * 10) / 10);
@@ -100,106 +148,164 @@
         };
       };
       const range = function () {
-        const s = Math.max(0, Number(val('#veStart')) || 0);
-        const e = Math.min(vid.duration || 0, Number(val('#veEnd')) || 0);
+        const dur = isFinite(vid.duration) ? vid.duration : 0;
+        const sv = numAr(val('#veStart')), ev = numAr(val('#veEnd'));
+        const s = Math.max(0, sv === null ? 0 : sv);
+        const e = Math.min(dur, ev === null ? 0 : ev);
         return { s: s, e: e };
       };
+      let stopAt = null;
       $('#vePreview').onclick = function () {
         if (!vid.src) { say('#veMsg', 'افتح فيديو الأول.'); return; }
-        const r = range();
-        vid.currentTime = r.s;
-        vid.playbackRate = Number(val('#veSpeed')) || 1;
-        vid.play();
-        const stopAt = function () { if (vid.currentTime >= r.e) { vid.pause(); vid.removeEventListener('timeupdate', stopAt); } };
-        vid.addEventListener('timeupdate', stopAt);
-      };
-      $('#veExport').onclick = async function () {
-        if (!vid.src) { say('#veMsg', 'افتح فيديو الأول.'); return; }
-        if (recording) return;
+        if (!vid.videoWidth) { say('#veMsg', CODEC_MSG); return; }
         const r = range();
         if (r.e - r.s < 0.2) { say('#veMsg', 'اختار مقطع أطول من 0.2 ثانية.'); return; }
-        if (!window.MediaRecorder || !vid.captureStream && !vid.mozCaptureStream) { say('#veMsg', 'المتصفح ده مش بيدعم تصدير الفيديو.'); return; }
-        recording = true;
-        say('#veMsg', 'بيصدّر… سيبه شغال لحد ما يخلص.');
-        const ratio = val('#veRatio');
-        const vw = vid.videoWidth || 720, vh = vid.videoHeight || 1280;
-        let W = vw, H = vh;
-        if (ratio === '9:16') { W = 720; H = 1280; }
-        else if (ratio === '1:1') { W = 720; H = 720; }
-        else if (ratio === '16:9') { W = 1280; H = 720; }
-        const cv = document.createElement('canvas');
-        cv.width = W; cv.height = H;
-        const cx = cv.getContext('2d');
-        const text = val('#veText').trim();
-        const drawFrame = function () {
-          cx.fillStyle = '#000';
-          cx.fillRect(0, 0, W, H);
-          const scale = Math.max(W / vw, H / vh);
-          const dw = vw * scale, dh = vh * scale;
-          cx.drawImage(vid, (W - dw) / 2, (H - dh) / 2, dw, dh);
-          if (text) {
-            const size = Math.round(W * 0.055);
-            cx.font = 'bold ' + size + 'px system-ui, sans-serif';
-            cx.textAlign = 'center';
-            cx.direction = 'rtl';
-            const lines = String(text).split('\n').slice(0, 3);
-            lines.forEach(function (line, i) {
-              const y = H - size * 1.6 * (lines.length - i);
-              cx.fillStyle = 'rgba(0,0,0,.55)';
-              const w = cx.measureText(line).width;
-              cx.fillRect(W / 2 - w / 2 - 12, y - size, w + 24, size * 1.45);
-              cx.fillStyle = '#fff';
-              cx.fillText(line, W / 2, y + 4);
-            });
-          }
-        };
-        let raf = 0;
-        const loop = function () { if (!recording) return; drawFrame(); raf = requestAnimationFrame(loop); };
-        const stream = cv.captureStream(30);
-        try {
-          const ac = new (window.AudioContext || window.webkitAudioContext)();
-          const src = ac.createMediaElementSource(vid);
-          const dest = ac.createMediaStreamDestination();
-          src.connect(dest);
-          src.connect(ac.destination);
-          dest.stream.getAudioTracks().forEach(function (t) { stream.addTrack(t); });
-        } catch (e) {}
-        let mime = '';
-        ['video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm'].forEach(function (m) {
-          if (!mime && MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(m)) mime = m;
-        });
-        const chunks = [];
-        const rec = mime ? new MediaRecorder(stream, { mimeType: mime }) : new MediaRecorder(stream);
-        rec.ondataavailable = function (ev) { if (ev.data && ev.data.size) chunks.push(ev.data); };
-        rec.onstop = function () {
-          recording = false;
-          cancelAnimationFrame(raf);
-          const blob = new Blob(chunks, { type: 'video/webm' });
-          const u = URL.createObjectURL(blob);
-          const out = $('#veOut');
-          if (out) {
-            out.innerHTML = '<video controls src="' + u + '" style="width:100%;border-radius:12px;margin-bottom:6px"></video>' +
-              '<button type="button" id="veDl" class="ghost">نزّل WebM</button> ' +
-              '<span class="hint">' + Math.max(1, Math.round(blob.size / 1024)) + ' ك.ب</span>';
-            const b = $('#veDl');
-            if (b) b.onclick = function () { const a = document.createElement('a'); a.href = u; a.download = 'مقطع.webm'; document.body.append(a); a.click(); setTimeout(function () { a.remove(); }, 1000); };
-          }
-          say('#veMsg', 'خلص التصدير (' + secs(r.e - r.s) + ').');
-        };
+        ensureAudio();
+        if (stopAt) vid.removeEventListener('timeupdate', stopAt);
         vid.currentTime = r.s;
         vid.playbackRate = Number(val('#veSpeed')) || 1;
-        vid.muted = false;
-        loop();
-        rec.start();
-        await vid.play().catch(function () {});
-        const check = setInterval(function () {
-          if (vid.currentTime >= r.e || vid.ended) {
-            clearInterval(check);
-            vid.pause();
-            try { rec.stop(); } catch (e) {}
+        stopAt = function () { if (vid.currentTime >= r.e) { vid.pause(); vid.removeEventListener('timeupdate', stopAt); stopAt = null; } };
+        vid.addEventListener('timeupdate', stopAt);
+        const pr = vid.play();
+        if (pr && pr.catch) pr.catch(function () { say('#veMsg', CODEC_MSG); });
+      };
+      // الامتداد من نوع الملف اللي المتصفح أنتجه فعلًا: WebM في كروم، وMP4 في سفاري.
+      const extOf = function (mime) {
+        const m = String(mime || '').toLowerCase();
+        if (m.indexOf('mp4') >= 0) return 'mp4';
+        if (m.indexOf('quicktime') >= 0) return 'mov';
+        return 'webm';
+      };
+      $('#veExport').onclick = async function () {
+        const btn = $('#veExport');
+        if (recording) return;
+        if (!vid.src) { clearOut(); say('#veMsg', 'افتح فيديو الأول.'); return; }
+        if (!vid.videoWidth || !isFinite(vid.duration)) { clearOut(); say('#veMsg', CODEC_MSG); return; }
+        const r = range();
+        if (r.e - r.s < 0.2) { clearOut(); say('#veMsg', 'اختار مقطع أطول من 0.2 ثانية.'); return; }
+        if (!window.MediaRecorder || typeof HTMLCanvasElement === 'undefined' || !document.createElement('canvas').captureStream) {
+          clearOut();
+          say('#veMsg', 'المتصفح ده مش بيدعم تصدير الفيديو.');
+          return;
+        }
+        recording = true;
+        clearOut();
+        if (btn) { btn.disabled = true; btn.setAttribute('aria-busy', 'true'); }
+        say('#veMsg', 'بيصدّر… سيبه شغال لحد ما يخلص.');
+        let raf = 0, check = 0, rec = null, settled = false;
+        const speed = Number(val('#veSpeed')) || 1;
+        const reset = function () {
+          recording = false;
+          cancelAnimationFrame(raf);
+          if (check) clearInterval(check);
+          if (btn) { btn.disabled = false; btn.removeAttribute('aria-busy'); }
+        };
+        const fail = function (msg) {
+          if (settled) return;
+          settled = true;
+          try { if (rec && rec.state !== 'inactive') rec.stop(); } catch (e) {}
+          try { vid.pause(); } catch (e) {}
+          clearOut();
+          reset();
+          say('#veMsg', msg || 'التصدير فشل — جرّب مقطع أقصر أو متصفح تاني.');
+        };
+        try {
+          const ratio = val('#veRatio');
+          const vw = vid.videoWidth || 720, vh = vid.videoHeight || 1280;
+          let W = vw, H = vh;
+          if (ratio === '9:16') { W = 720; H = 1280; }
+          else if (ratio === '1:1') { W = 720; H = 720; }
+          else if (ratio === '16:9') { W = 1280; H = 720; }
+          const cv = document.createElement('canvas');
+          cv.width = W; cv.height = H;
+          const cx = cv.getContext('2d');
+          if (!cx) throw new Error('canvas');
+          const text = val('#veText').trim();
+          const drawFrame = function () {
+            cx.fillStyle = '#000';
+            cx.fillRect(0, 0, W, H);
+            const scale = Math.max(W / vw, H / vh);
+            const dw = vw * scale, dh = vh * scale;
+            cx.drawImage(vid, (W - dw) / 2, (H - dh) / 2, dw, dh);
+            if (text) {
+              const size = Math.round(W * 0.055);
+              cx.font = 'bold ' + size + 'px system-ui, sans-serif';
+              cx.textAlign = 'center';
+              cx.direction = 'rtl';
+              const lines = String(text).split('\n').slice(0, 3);
+              lines.forEach(function (line, i) {
+                const y = H - size * 1.6 * (lines.length - i);
+                cx.fillStyle = 'rgba(0,0,0,.55)';
+                const w = cx.measureText(line).width;
+                cx.fillRect(W / 2 - w / 2 - 12, y - size, w + 24, size * 1.45);
+                cx.fillStyle = '#fff';
+                cx.fillText(line, W / 2, y + 4);
+              });
+            }
+          };
+          const loop = function () { if (!recording || settled) return; drawFrame(); raf = requestAnimationFrame(loop); };
+          const stream = cv.captureStream(30);
+          const dest = ensureAudio();
+          let hasAudio = false;
+          if (dest) {
+            dest.stream.getAudioTracks().forEach(function (t) { stream.addTrack(t); hasAudio = true; });
           }
-        }, 120);
-        window.__veCheck = check;
+          let mime = '';
+          ['video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm',
+           'video/mp4;codecs=avc1.42E01E,mp4a.40.2', 'video/mp4'].forEach(function (m) {
+            if (!mime && MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(m)) mime = m;
+          });
+          const chunks = [];
+          rec = mime ? new MediaRecorder(stream, { mimeType: mime }) : new MediaRecorder(stream);
+          rec.ondataavailable = function (ev) { if (ev.data && ev.data.size) chunks.push(ev.data); };
+          rec.onerror = function () { fail('التصدير وقف بخطأ من المتصفح — جرّب مقطع أقصر.'); };
+          rec.onstop = function () {
+            if (settled) return;
+            settled = true;
+            try {
+              const type = rec.mimeType || mime || 'video/webm';
+              const ext = extOf(type);
+              const blob = new Blob(chunks, { type: type });
+              if (!blob.size) { clearOut(); reset(); say('#veMsg', 'التصدير طلع فاضي — جرّب تاني أو مقطع أطول.'); return; }
+              outUrl = URL.createObjectURL(blob);
+              const out = $('#veOut');
+              if (out) {
+                out.innerHTML = '<video controls src="' + outUrl + '" style="width:100%;border-radius:12px;margin-bottom:6px"></video>' +
+                  '<button type="button" id="veDl" class="ghost">نزّل ' + ext.toUpperCase() + '</button> ' +
+                  '<span class="hint">' + Math.max(1, Math.round(blob.size / 1024)) + ' ك.ب</span>';
+                const b = $('#veDl');
+                if (b) b.onclick = function () { const a = document.createElement('a'); a.href = outUrl; a.download = 'مقطع.' + ext; document.body.append(a); a.click(); setTimeout(function () { a.remove(); }, 1000); };
+              }
+              reset();
+              say('#veMsg', 'خلص التصدير (' + secs((r.e - r.s) / speed) + ').' + (hasAudio ? '' : ' تنبيه: الملف ده من غير صوت، المتصفح معرفش يلقط صوت الفيديو.'));
+            } catch (e) {
+              clearOut();
+              reset();
+              say('#veMsg', 'التصدير فشل — جرّب مقطع أقصر أو متصفح تاني.');
+            }
+          };
+          vid.currentTime = r.s;
+          vid.playbackRate = speed;
+          vid.muted = false;
+          loop();
+          rec.start(250);
+          await vid.play();
+          const deadline = Date.now() + ((r.e - r.s) / speed) * 1000 + 20000;
+          check = setInterval(function () {
+            if (settled) { clearInterval(check); return; }
+            if (vid.currentTime >= r.e || vid.ended) {
+              clearInterval(check);
+              try { vid.pause(); } catch (e) {}
+              try { if (rec.state !== 'inactive') rec.stop(); } catch (e) { fail(); }
+              return;
+            }
+            if (Date.now() > deadline || (vid.paused && !vid.ended)) {
+              fail('التصدير علّق لأن الفيديو وقف — جرّب تاني وسيب الشاشة مفتوحة لحد ما يخلص.');
+            }
+          }, 120);
+        } catch (e) {
+          fail('التصدير فشل — ' + CODEC_MSG);
+        }
       };
     }
   });
@@ -271,7 +377,9 @@
         try { rec.stop(); } catch (e) {}
       };
       $('#stCopy').onclick = async function () {
-        try { await navigator.clipboard.writeText(val('#stText')); say('#stMsg', 'اتنسخ.'); } catch (e) { say('#stMsg', 'تعذر النسخ.'); }
+        const t = val('#stText').trim();
+        if (!t) { say('#stMsg', 'مفيش نص تنسخه لسه.'); return; }
+        try { await navigator.clipboard.writeText(t); say('#stMsg', 'اتنسخ.'); } catch (e) { say('#stMsg', 'تعذر النسخ.'); }
       };
       $('#stTxt').onclick = function () {
         const t = val('#stText').trim();
@@ -283,7 +391,7 @@
         if (!t) { say('#stMsg', 'مفيش نص تنزّله.'); return; }
         const sents = t.split(/(?<=[.!؟?])\s+/).map(function (x) { return x.trim(); }).filter(Boolean);
         const pad = (n) => String(n).padStart(2, '0');
-        const tm = (s) => pad(Math.floor(s / 3600)) + ':' + pad(Math.floor(s % 3600 / 60)) + ':' + pad(Math.floor(s % 60)) + ',' + String(Math.round((s % 1) * 1000)).padStart(3, '0');
+        const tm = (s) => { const ms = Math.max(0, Math.round(s * 1000)); return pad(Math.floor(ms / 3600000)) + ':' + pad(Math.floor(ms % 3600000 / 60000)) + ':' + pad(Math.floor(ms % 60000 / 1000)) + ',' + String(ms % 1000).padStart(3, '0'); };
         let at = 0;
         const body = sents.map(function (s, i) {
           const dur = Math.max(1.5, Math.min(6, s.split(/\s+/).length / 2.5));

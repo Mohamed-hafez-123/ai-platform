@@ -1,5 +1,5 @@
 // deploy retry marker
-import { ask, askStream, searchBetter, searchRich, BUSY_MSG, SYSTEM_PROMPT, rateLimit, quota, pickChunks, cors, lastFinish } from './_lib.js';
+import { ask, askStream, searchBetter, searchRich, BUSY_MSG, SYSTEM_PROMPT, rateLimit, quota, refundQuota, pickChunks, cors, lastFinish, compressHistory } from './_lib.js';
 import { searchPages } from './_search.js';
 import { stylePrompt } from './_style.js';
 import { exchangeRate } from './_fx.js';
@@ -201,6 +201,7 @@ function preferTech(q, docs) {
 const relevantOnly = (q, docs) => { const ts = relTerms(q); if (!ts.length) return docs || []; return (docs || []).filter(d => { const hay = normW(d.title || '') + ' ' + normW(String(d.text || d.body || '').slice(0, 400)); return ts.some(t => hasTerm(hay, t)); }); };
 // ٦٠ ثانية كانت أقل من زمن التوليد الفعلي للأدوات الطويلة (الـQA استنى ٦٥ وشاف 504).\n// builder.js شغال بـ١٢٠ على نفس الباقة، فبنرفعها لنفس الرقم.\nexport const config = { maxDuration: 120, api: { bodyParser: { sizeLimit: '4mb' } } };
 export default async function handler(req, res) {
+  const T0 = Date.now();
   if (!cors(req, res)) return;
   if (req.method !== 'POST') return res.status(405).json({ error: 'POST only' });
   // جسم الطلب المكسور كان بيرجع 400 من غير أي كلام، فالشاشة تفضل ساكتة. بقى ليها رسالة زي أي خطأ تاني.
@@ -297,6 +298,13 @@ export default async function handler(req, res) {
   const srcOnly = !!prevUserQ && SRC_ONLY.test(lastQ);
   const searchAsk = srcOnly ? prevUserQ : lastQ;
   const doSearch = !!(msgs.length && !smallTalk(searchAsk) && !tool && searchAllowed && (srcOnly || needsSearch(lastQ)));
+  // One overall deadline for the whole request, inside the 120s function ceiling:
+  // search, curriculum and every provider attempt draw from the same budget instead
+  // of each starting a fresh clock (stream 40s + a second full chain used to stack).
+  // Long work (tools, research, images) keeps a longer budget than plain chat.
+  const TOTAL_MS = (tool || doSearch || image) ? 100000 : 80000;
+  const leftMs = () => TOTAL_MS - (Date.now() - T0);
+  const modelBudget = () => Math.max(1000, leftMs() - 3000); // reserve for writing the reply out
   if (doSearch) {
     searched = true;
     // الأدوات بتحط تعليمة تنسيق في آخر السؤال («جاوب باختصار… واذكر رقم المصدر [1] [2]»)، وكانت
@@ -311,7 +319,7 @@ export default async function handler(req, res) {
     hits = []; let newsHits = [];
     // سقف زمني لخطوة البحث كلها: كل نداء شبكة جوه البحث بياخد وقت، والرد ماينفعش يفضل معلّق
     // على مصدر بطيء. ٧ ثواني للبحث كله، وكل خطوة بتاخد من الفاضي بس.
-    const SEARCH_BUDGET = 7000;
+    const SEARCH_BUDGET = Math.max(0, Math.min(7000, leftMs() - 45000));
     const t0 = Date.now();
     const left = () => SEARCH_BUDGET - (Date.now() - t0);
     const capped = (p, ms) => Promise.race([p, new Promise(r => { const t = setTimeout(() => r(null), Math.max(0, Math.min(ms, left()))); if (t.unref) t.unref(); })]);
@@ -486,7 +494,7 @@ export default async function handler(req, res) {
           // reply ends up with no sources at all. Retry the encyclopaedia entity search and keep a
           // page whose title carries the question's own Latin name.
           try {
-            const pages = (await searchPages({ goal: q, raw: q, searchRich })).pages || [];
+            const pages = ((await capped(searchPages({ goal: q, raw: q, searchRich }), 2500)) || {}).pages || [];
             // «Node.js» is two words to the index: split on dots so the title «Node.js» matches.
             const latin = [...new Set((q.match(/[A-Za-z][A-Za-z0-9.+#-]{1,}/g) || [])
               .flatMap(t => t.toLowerCase().split(/[.+#-]+/)).filter(t => t.length >= 2))];
@@ -527,7 +535,7 @@ export default async function handler(req, res) {
     // A live rate question gets a real rate from a free table, not an article about the dollar.
     let rateLine = '';
     if (wantsNumber) {
-      const fx = await exchangeRate(lastQ);
+      const fx = await capped(exchangeRate(lastQ), 3000);
       if (fx && fx.ok) {
         const when = fx.updated ? ' (آخر تحديث للمصدر: ' + fx.updated + ')' : '';
         rateLine = 'سعر الصرف الحقيقي المتاح دلوقتي: 1 ' + fx.baseName + ' = ' + Number(fx.rate.toFixed(4)) + ' ' + fx.targetName + when + '. استخدم الرقم ده بالظبط واذكر وقت التحديث، ومتقربوش بطريقتك.';
@@ -574,6 +582,7 @@ export default async function handler(req, res) {
     : null;
   try { if (debug) trace.push('curr:' + (curr ? (curr.hits || 0) + 'hits:' + ((String(curr.system || '').includes('مقتطفات') ? 'pages' : 'nopages')) : 'none')); } catch {}
   if (curr && curr.ask && !fileText) {
+    refundQuota(req, res); // no model call happens on this path, so it must not cost a unit
     // Missing grade/subject/lesson: ask for it instead of guessing a curriculum.
     if (stream) {
       res.setHeader('Content-Type', 'application/x-ndjson; charset=utf-8'); res.setHeader('Cache-Control', 'no-cache, no-transform');
@@ -632,6 +641,14 @@ export default async function handler(req, res) {
   // تبان مصدر وهي مش موجودة.
   if (!doSearch && !sources.length) msgs = [{ role: 'system', content: 'مفيش بحث في الرسالة دي. ممنوع تقول إنك بحثت أو ذكرت مصادر أو لينكات أو أرقام استشهاد [n]، وممنوع جملة زي «بحسب المصدر الرسمي». لو محتاج معلومة حديثة قول إنك مش متأكد وممكن تكون قديمة.' }, ...msgs];
   if (egy) msgs = [{ role: 'system', content: 'المستخدم بيتكلم مصري. ارد بالعامية المصرية الطبيعية. ممنوع الفصحى: ممنوع «ألف مبروك حصولك»، ممنوع «أتمنى لك دوام التوفيق»، ممنوع «يعكس تعبك وجهدك». قولها زي ما صاحبك هيقولها: «مبروك يا بطل! جامد والله، استمر».' }, ...msgs];
+  // Cap the history that actually reaches the providers (was up to 20 x 8000 chars
+  // per attempt). System blocks (evidence/file/curriculum) stay untouched; the
+  // newest message stays whole. The visible conversation is not changed.
+  msgs = compressHistory(msgs, { maxChars: 18000, maxMsgs: 20 });
+  try { if (debug) trace.push('ctx:' + msgs.reduce((n, m) => n + (typeof m.content === 'string' ? m.content.length : 0), 0)); } catch {}
+  // Simple-question routing is vetoed whenever extra context rides along: a short
+  // question about an attached file / the curriculum / search evidence is not simple.
+  const simpleOpt = (!tool && !fileText && !curr && !sources.length && !image) ? {} : { simple: false };
   const hasImage = !!image && /^data:image\//.test(image);
   if (hasImage && msgs.length) {
     const last = msgs[msgs.length - 1];
@@ -657,13 +674,13 @@ export default async function handler(req, res) {
     // تخمين الموديل. بنستنى الرد كامل عشان نمسح أي استشهاد أو جملة «بحسب المصدر الرسمي» قبل
     // ما تترسم في الفقاعة، بدل ما نحاول نشيلها بعد ما المستخدم شافها.
     if (searched && !sources.length) {
-      let alt = await ask(msgs, hasImage, trace, { route: 'research' });
+      let alt = await ask(msgs, hasImage, trace, { route: 'research', budgetMs: modelBudget(), maxAttempts: 3, simple: false });
       let body = dropSourceBlock(stripClaims(stripCites(alt || '', 0))).trim();
       // أي فقرة أولى بتتكلم عن البحث/المصادر بدل الإجابة بتتشال، لأن سطرنا فوق بيقولها صح.
       const paras = body.split(/\n{2,}/);
       while (paras.length > 1 && /(مصادر|المصادر|بحث|البحث|استشهاد)/.test(paras[0])) paras.shift();
       body = paras.join('\n\n').trim();
-      if (!body) w({ t: 'err', v: hasImage ? 'تحليل الصور مش متاح دلوقتي. جرب بعد دقيقة.' : BUSY_MSG });
+      if (!body) { refundQuota(req, res); w({ t: 'err', v: hasImage ? 'تحليل الصور مش متاح دلوقتي. جرب بعد دقيقة.' : BUSY_MSG }); }
       else w({ t: 'd', v: NO_SRC_LINE + '\n\n' + body });
       w({ t: 'end', sources: [], sourcesAll: [] });
       if (debug) w({ t: 'trace', v: trace });
@@ -699,17 +716,21 @@ export default async function handler(req, res) {
       pend = pend.slice(cut);
       emitGuarded(out, !!last);
     };
-    let full = await askStream(msgs, hasImage, trace, v => flushCites(v, false), ac.signal, { route: doSearch ? 'research' : '', maxAttempts: 3 });
+    let streamEmitted = false;
+    let full = await askStream(msgs, hasImage, trace, v => { streamEmitted = true; flushCites(v, false); }, ac.signal, { route: doSearch ? 'research' : '', maxAttempts: 3, budgetMs: modelBudget(), ...simpleOpt });
     if (full) flushCites('', true);
     if (!sentHead && head) { sentHead = true; push(cleanAnswer(head)); }
-    // Some vision providers cannot stream: retry the same request without streaming before giving up.
-    if (!full) {
-      const alt = await ask(msgs, hasImage, trace, { route: doSearch ? 'research' : '', maxAttempts: 2 });
+    // Some vision providers cannot stream: retry without streaming only when nothing
+    // was emitted yet. Once text reached the bubble, a second provider chain would
+    // burn a whole new request to replace an answer already on screen.
+    if (!full && !streamEmitted && leftMs() > 8000) {
+      const alt = await ask(msgs, hasImage, trace, { route: doSearch ? 'research' : '', maxAttempts: 2, budgetMs: modelBudget(), ...simpleOpt });
       // If part of the first answer already reached the bubble, tell the client to clear it: pushing
       // the retry on top of the half-written text showed the reply twice and cut mid-word.
       if (alt) { if (shown) { w({ t: 'r' }); shown = ''; } full = dropSourceBlock(stripCites(alt, maxCite)); push(sentHead ? full : cleanAnswer(full)); }
     }
-    if (!full) w({ t: 'err', v: hasImage ? 'تحليل الصور مش متاح دلوقتي. جرب بعد دقيقة.' : BUSY_MSG });
+    if (!full && shown.trim()) full = shown; // partial answer already on screen counts, no error on top of it
+    if (!full) { refundQuota(req, res); w({ t: 'err', v: hasImage ? 'تحليل الصور مش متاح دلوقتي. جرب بعد دقيقة.' : BUSY_MSG }); }
     else if (!shown.trim()) w({ t: 'd', v: EMPTY_ANSWER });   // the whole answer was a search-status line
     // sources = what the answer cited; sourcesAll = what the search verified. A small model forgets
     // to cite often, and then a user who asked for sources saw an empty panel.
@@ -727,8 +748,8 @@ export default async function handler(req, res) {
     return res.end();
   }
   try {
-  const reply = await ask(msgs, hasImage, trace, { route: doSearch ? 'research' : '' });
-  if (!reply) return res.json({ reply: hasImage ? 'تحليل الصور مش متاح دلوقتي. جرب بعد دقيقة.' : BUSY_MSG, sources: sources.map(({ extract, ...r }) => r), busy: true, ...(debug ? { trace } : {}) });
+  const reply = await ask(msgs, hasImage, trace, { route: doSearch ? 'research' : '', budgetMs: modelBudget(), ...simpleOpt });
+  if (!reply) { refundQuota(req, res); return res.json({ reply: hasImage ? 'تحليل الصور مش متاح دلوقتي. جرب بعد دقيقة.' : BUSY_MSG, sources: sources.map(({ extract, ...r }) => r), busy: true, ...(debug ? { trace } : {}) }); }
   // Guard against invented citation numbers: a [7] with six sources is a wrong reference, so drop it.
   const maxCite = sources.length;
   // Handles grouped citations like [1, 3, 4] too: a single-number regex let those through unchecked.
@@ -769,7 +790,7 @@ export default async function handler(req, res) {
   // برسالة «مش لاقي حاجة حديثة» على مسار الرد العادي.
   if ((searched || sources.length) && !hasSubstance(safe)) {
     try {
-      const fix = await ask([...msgs, { role: 'system', content: 'الرد اللي فات طلع فاضي أو مجرد عناوين. اكتب دلوقتي إجابة كاملة من سطرين على الأقل من الأدلة اللي عندك، أو قول بصراحة إن البحث مجابش إجابة قابلة للاستخدام.' }], hasImage, trace, { route: 'research' });
+      const fix = leftMs() > 12000 ? await ask([...msgs, { role: 'system', content: 'الرد اللي فات طلع فاضي أو مجرد عناوين. اكتب دلوقتي إجابة كاملة من سطرين على الأقل من الأدلة اللي عندك، أو قول بصراحة إن البحث مجابش إجابة قابلة للاستخدام.' }], hasImage, trace, { route: 'research', budgetMs: modelBudget(), maxAttempts: 2, simple: false }) : null;
       const fixed = stripMeta(guardLatest(pruneWeakCites(dropSourceBlock(cleanAnswer(stripCites(String(fix || ''), maxCite))), sources, searchAsk), hits));
       if (hasSubstance(fixed)) { safe = fixed; try { trace.push('repaired'); } catch (e) {} }
     } catch (e) { try { trace.push('repair-fail'); } catch (e2) {} }

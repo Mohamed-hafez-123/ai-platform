@@ -2,7 +2,9 @@
 // every range input in every tool, old and new: platform track, purple handle.
 (function () {
   const css = [
-    'input[type="range"]{-webkit-appearance:none;appearance:none;width:100%;height:6px;border-radius:8px;',
+    // touch-action:pan-y — السحب الأفقي على المقبض يوصل للسلايدر نفسه بدل ما المتصفح
+    // يخطف الحركة لسكرول الصفحة ويلغي السحبة في نصها، والسكرول الرأسي يفضل شغال.
+    'input[type="range"]{-webkit-appearance:none;appearance:none;width:100%;height:6px;border-radius:8px;touch-action:pan-y;',
     'outline:none;margin:10px 0;accent-color:#a78bfa;background:linear-gradient(90deg,#7c3aed,#a78bfa);',
     'box-shadow:inset 0 0 0 1px rgba(255,255,255,.08)}',
     'input[type="range"]::-webkit-slider-runnable-track{height:6px;border-radius:8px;background:transparent}',

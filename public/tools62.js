@@ -95,19 +95,27 @@
         } catch (e) {}
       };
       const start = $('#tmStart'), pause = $('#tmPause'), reset = $('#tmReset'), minIn = $('#tmMin');
-      if (minIn) minIn.oninput = function () { if (!id) { left = Math.max(1, Number(minIn.value) || 25) * 60; show(); } };
+      const minsOf = function () { const n = num(val('#tmMin')); return (n === null || n < 1 || n > 180) ? null : n; };
+      if (minIn) minIn.oninput = function () { if (!id) { const m = minsOf(); if (m !== null) { left = Math.round(m * 60); show(); } } };
+      let endAt = 0;
       const tick = function () {
-        left--;
+        left = endAt ? Math.round((endAt - Date.now()) / 1000) : left - 1;
+        if (left <= 0) { left = 0; show(); stop(); say('#tmMsg', 'خلص الوقت ✅'); beep(); return; }
         show();
-        if (left <= 0) { stop(); say('#tmMsg', 'خلص الوقت ✅'); beep(); }
       };
       const run = function () {
         if (id) return;
-        id = setInterval(tick, 1000);
+        endAt = Date.now() + left * 1000;
+        id = setInterval(tick, 250);
         saveState();
       };
       if (start) start.onclick = function () {
         if (id) return;
+        if (left <= 0) {
+          const m = minsOf();
+          if (m === null) { say('#tmMsg', 'اكتب الدقائق من 1 لـ180.'); return; }
+          left = Math.round(m * 60); show();
+        }
         say('#tmMsg', 'شغال...');
         run();
       };
@@ -127,7 +135,7 @@
         }
       } catch (e) {}
       if (pause) pause.onclick = function () { stop(); say('#tmMsg', 'متوقف مؤقتًا.'); };
-      if (reset) reset.onclick = function () { stop(); left = Math.max(1, Number(val('#tmMin')) || 25) * 60; show(); say('#tmMsg', ''); };
+      if (reset) reset.onclick = function () { const m = minsOf(); if (m === null) { say('#tmMsg', 'اكتب الدقائق من 1 لـ180.'); return; } stop(); left = Math.round(m * 60); show(); say('#tmMsg', ''); };
       show();
     }
   });
@@ -146,10 +154,12 @@
       if (!go) return;
       go.onclick = function () {
         const a = dIso(val('#dtA')), bb = dIso(val('#dtB'));
-        if (!a || !bb) { say('#dtMsg', 'اكتب التاريخين بصيغة يوم/شهر/سنة، مثال 14/05/2003.'); return; }
+        const out0 = $('#dtOut');
+        if (!a || !bb) { if (out0) out0.hidden = true; say('#dtMsg', 'اكتب التاريخين بصيغة يوم/شهر/سنة، مثال 14/05/2003.'); return; }
         const d1 = new Date(a + 'T00:00:00'), d2 = new Date(bb + 'T00:00:00');
-        if (isNaN(d1) || isNaN(d2)) { say('#dtMsg', 'تاريخ غلط.'); return; }
+        if (isNaN(d1) || isNaN(d2)) { if (out0) out0.hidden = true; say('#dtMsg', 'تاريخ غلط.'); return; }
         const days = Math.round((d2 - d1) / 86400000);
+        if (Math.abs(days) > 36600) { if (out0) out0.hidden = true; say('#dtMsg', 'المدى كبير أوي على الحاسبة دي (أكتر من ١٠٠ سنة).'); return; }
         // «من 1 ديسمبر لـ1 ديسمبر» كان بيقول 0 يوم ويعدّ يوم عمل واحد. مفيش مدى = مفيش أيام عمل.
         let work = 0;
         const step = days >= 0 ? 1 : -1;
@@ -183,7 +193,7 @@
       if (!go) return;
       go.onclick = function () {
         const v = dIso(val('#hjIn'));
-        if (!v) { say('#hjMsg', 'اكتب تاريخ بصيغة يوم/شهر/سنة، مثال 14/05/2003.'); return; }
+        if (!v) { const o0 = $('#hjOut'); if (o0) o0.hidden = true; say('#hjMsg', 'اكتب تاريخ بصيغة يوم/شهر/سنة، مثال 14/05/2003.'); return; }
         const d = new Date(v + 'T12:00:00');
         try {
           const h = new Intl.DateTimeFormat('ar-SA-u-ca-islamic-umalqura', { dateStyle: 'full' }).format(d);
@@ -191,7 +201,7 @@
           const out = $('#hjOut');
           if (out) { out.hidden = false; out.innerHTML = '<div><b>' + esc(h) + '</b></div><div class="hint">' + esc(g) + '</div>' + (window.dmy ? '<div class="hint">الميلادي: ' + esc(window.dmy(v)) + '</div>' : ''); }
           say('#hjMsg', '');
-        } catch (e) { say('#hjMsg', 'المتصفح ده مش بيدعم التقويم الهجري.'); }
+        } catch (e) { const o1 = $('#hjOut'); if (o1) o1.hidden = true; say('#hjMsg', 'المتصفح ده مش بيدعم التقويم الهجري.'); }
       };
     }
   });
@@ -210,9 +220,9 @@
       if (!go) return;
       go.onclick = function () {
         const w = num(val('#bmW')), h = num(val('#bmH'));
-        if (!w || !h || w <= 0 || h <= 0) { say('#bmMsg', 'اكتب وزن وطول صحيحين.'); return; }
-        // مدخلات مستحيلة (10 سم طول) كانت بتطلع نتيجة واثقة من غير تحذير.
         const o0 = $('#bmOut');
+        if (!w || !h || w <= 0 || h <= 0) { if (o0) o0.hidden = true; say('#bmMsg', 'اكتب وزن وطول صحيحين.'); return; }
+        // مدخلات مستحيلة (10 سم طول) كانت بتطلع نتيجة واثقة من غير تحذير.
         if (w < 2 || w > 500) { if (o0) o0.hidden = true; say('#bmMsg', 'الوزن لازم يكون بين 2 و500 كجم.'); return; }
         if (h < 50 || h > 250) { if (o0) o0.hidden = true; say('#bmMsg', 'الطول لازم يكون بين 50 و250 سم.'); return; }
         const m = h / 100;

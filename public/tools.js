@@ -202,7 +202,10 @@
         if (typeof window.qrcode !== 'function') {
           const load = window.loadQr ? window.loadQr() : Promise.reject(new Error('qr'));
           say('#qrMsg', 'بنجهّز المولّد…');
-          load.then(function () { go.click(); }, function () {
+          go.disabled = true;
+          load.then(function () { go.disabled = false; go.click(); }, function () {
+            go.disabled = false;
+            box.hidden = true;
             say('#qrMsg', 'المولّد مش راضي يتحمّل — اتأكد من النت وجرّب تاني.');
           });
           return;
@@ -492,7 +495,7 @@
         const inp = document.querySelector('#agRsTopic');
         const topic = inp ? String(inp.value || '').trim() : '';
         const out = document.querySelector('#ago-research');
-        if (topic.length < 3) { say('#agm-research', 'اكتب موضوع البحث الأول.'); return; }
+        if (topic.length < 3) { if (out) out.innerHTML = ''; say('#agm-research', 'اكتب موضوع البحث الأول.'); return; }
         rsBtn.disabled = true;
         say('#agm-research', 'بيدوّر…');
         const q = 'اعمل موجز بحث منظّم عن: ' + topic + '\nابدأ بالموجز مباشرة من غير ترحيب ولا مقدمة، بعناوين قصيرة. اذكر [1] [2] جوه الكلام لكل مصدر تستخدمه. ممنوع تمامًا تذكر أي جهة أو نسبة أو رقم منسوب لمصدر لو مفيش لينك حقيقي، ولو مفيش مصادر حقيقية متكتبش قسم مصادر خالص.';
@@ -524,6 +527,7 @@
             }).join('') + '</div>' : '');
           say('#agm-research', srcs.length ? 'خلص — ' + srcs.length + ' مصدر.' : 'خلص.');
         } catch (e) {
+          if (out) out.innerHTML = '';
           say('#agm-research', window.arErr ? window.arErr(e) : 'مش قادر أدوّر دلوقتي.');
         } finally { rsBtn.disabled = false; }
       };
@@ -607,7 +611,7 @@
 
         const apply = async function () {
           const pid = pidNow();
-          if (!pid) return;
+          if (!pid) { if (msg) msg.textContent = 'افتح مشروع الأول من «مشاريعي».'; return; }
           scanBtn.disabled = true;
           if (msg) msg.textContent = 'بينفّذ التغييرات اللي وافقت عليها...';
           let r;
@@ -641,7 +645,14 @@
     bind: function () {
       const b = $('#edOpenBtn');
       if (!b) return;
+      let opening = false;
       b.onclick = async function () {
+        if (opening) return;
+        opening = true;
+        b.disabled = true;
+        try { await openEditorNow(); } finally { opening = false; b.disabled = false; }
+      };
+      const openEditorNow = async function () {
         if (!window.editorOpen && window.loadEditor) { say('#edOpenMsg', 'بفتح المحرر...'); try { await window.loadEditor(); } catch (e) {} }
         if (!window.editorOpen) { say('#edOpenMsg', 'المحرر مش متحمّل. حدّث الصفحة وجرب.'); return; }
         let pid = null;
@@ -699,19 +710,23 @@
       if (!go) return;
       go.onclick = async function () {
         let pid = null; try { pid = localStorage.projLast || null; } catch (e) {}
-        if (!pid) { say('#tsMsg', 'افتح مشروع الأول من «مشاريعي».'); return; }
+        const out = $('#tsOut');
+        if (!pid) { if (out) out.innerHTML = ''; say('#tsMsg', 'افتح مشروع الأول من «مشاريعي».'); return; }
         go.disabled = true; say('#tsMsg', 'بختبر...');
-        const out = $('#tsOut'); out.innerHTML = '';
+        out.innerHTML = '';
         const res = [];
-        const r = await api({ action: 'get', id: pid });
+        let r;
+        try { r = await api({ action: 'get', id: pid }); }
+        catch (e) { go.disabled = false; say('#tsMsg', 'مش قادر أوصل للسيرفر — جرّب تاني.'); return; }
         if (!r.body || !r.body.ok) { go.disabled = false; say('#tsMsg', (r.body && r.body.error) || 'مش قادر أجيب الملفات.'); return; }
         const files = (r.body.files || []).filter((f) => !String(f.path).endsWith('/'));
         if (!files.length) { go.disabled = false; say('#tsMsg', 'المشروع مفيهوش ملفات تختبرها.'); return; }
         const paths = new Set(files.map((f) => f.path));
         const contents = {};
         for (const f of files) {
-          const one = await api({ action: 'readFile', id: pid, path: f.path });
-          contents[f.path] = (one.body && one.body.ok) ? String(one.body.content || '') : '';
+          let one = null;
+          try { one = await api({ action: 'readFile', id: pid, path: f.path }); } catch (e) { one = null; }
+          contents[f.path] = (one && one.body && one.body.ok) ? String(one.body.content || '') : '';
         }
         files.forEach(function (f) {
           const code = contents[f.path];
@@ -737,11 +752,14 @@
             else if (localRefs(code).length) res.push({ ok: true, file: name, what: 'كل الملفات اللي بيشاور عليها موجودة' });
           }
         });
-        const pv = await api({ action: 'preview', id: pid });
+        let pv;
+        try { pv = await api({ action: 'preview', id: pid }); }
+        catch (e) { pv = { body: { ok: false, error: 'مش قادر أبني المعاينة دلوقتي' } }; }
         res.push(pv.body && pv.body.ok
           ? { ok: true, file: 'المعاينة', what: 'بتتبني من ' + pv.body.entry + ' (' + pv.body.files + ' ملف)' }
           : { ok: false, file: 'المعاينة', what: (pv.body && pv.body.error) || 'مش بتتبني' });
         const pass = res.filter((x) => x.ok).length, fail = res.length - pass;
+        go.disabled = false;
         say('#tsMsg', pass + ' نجح · ' + fail + ' فشل');
         logEvent('test', 'اتشغّلت الاختبارات: ' + pass + ' نجح · ' + fail + ' فشل');
         out.appendChild(mk('<div class="facts"><div>' + (fail ? '⚠️ فيه ' + fail + ' مشكلة محتاجة تتصلح' : '✅ كل الاختبارات نجحت') + '</div></div>'));
@@ -813,10 +831,30 @@
     const ti = scr.querySelector('#tIc');
     if (ti) { ti.textContent = ''; ti.setAttribute('data-ic', EMOJI_IC[title[1]] || 'sparkle'); }
     const body = scr.querySelector('#tBody');
-    body.innerHTML = t.body();
-    if (window.fillIcons) window.fillIcons(scr);
-    if (t.bind) { try { t.bind(); } catch (e) {} }
+    try {
+      body.innerHTML = t.body();
+    } catch (e) {
+      try { console.error('[tool body]', id, e); } catch (e2) {}
+      body.innerHTML = '<div class="hint">الأداة دي مش راضية تفتح دلوقتي — ارجع وجرّب تاني بعد لحظة.</div>';
+      if (window.showView) window.showView('tool');
+      return true;
+    }
+    // الشاشة تظهر قبل الربط: الربط بيقيس أبعاد ويركّز خانات، وعلى شاشة مخفية المقاسات
+    // صفر والتركيز بيضيع، فأول نقرات كانت بتضيع. الربط نفسه متزامن، فمفيش نقرة بتلحق
+    // توصل قبل ما يخلص.
     if (window.showView) window.showView('tool');
+    try { if (window.fillIcons) window.fillIcons(scr); } catch (e) {}
+    if (t.bind) {
+      try { t.bind(); }
+      catch (e) {
+        // خطأ الربط كان بيتبلع: الأداة تفتح وشكلها سليم وكل أزرارها ميتة من غير كلمة.
+        try { console.error('[tool bind]', id, e); } catch (e2) {}
+        const warn = document.createElement('div');
+        warn.className = 'hint';
+        warn.textContent = 'حصلت مشكلة في تجهيز الأداة دي، فممكن أزرار ما تستجيبش. ارجع وافتحها تاني، ولو فضلت كده حدّث الصفحة.';
+        body.insertBefore(warn, body.firstChild);
+      }
+    }
     const s = scr.querySelector('.vbody'); if (s) s.scrollTop = 0;
     return true;
   };

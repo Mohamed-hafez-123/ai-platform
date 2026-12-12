@@ -32,10 +32,17 @@
     return { r: parseInt(m[2], 10) - 1, c: c - 1 };
   }
   const raw = (id) => String(G.cells[id] == null ? '' : G.cells[id]);
+  // أخطاء الصيغ بتظهر في الخلية نفسها (#خطأ / #دائري) وبتتنقل لأي خلية معتمدة عليها،
+  // بدل ما تتحول لصفر صامت يبان كأنه نتيجة صح (مرجع دائري كان بيطلع 0، و=1e5 كانت بتطلع 1).
+  const ERR = '#خطأ', CIRC = '#دائري';
+  const isErr = (v) => v === ERR || v === CIRC;
+  const ar2en = (t) => String(t).replace(/[\u0660-\u0669]/g, (d) => String(d.charCodeAt(0) - 0x660))
+    .replace(/[\u06F0-\u06F9]/g, (d) => String(d.charCodeAt(0) - 0x6f0)).replace(/٫/g, '.').replace(/٬/g, '');
   function fmt(v) {
     if (v === '' || v == null) return '';
     if (typeof v === 'number') {
-      if (!isFinite(v)) return '#خطأ';
+      if (!isFinite(v)) return ERR;
+      if (Math.abs(v) >= 1e307) return String(v);
       const r = Math.round(v * 100) / 100;
       return String(r);
     }
@@ -47,13 +54,16 @@
   function valOf(id, stack) {
     if (Object.prototype.hasOwnProperty.call(CACHE, id)) return CACHE[id];
     stack = stack || [];
-    if (stack.indexOf(id) >= 0) return '#دائري';
+    if (stack.indexOf(id) >= 0) return CIRC;
     const t = raw(id).trim();
     let out;
     if (!t) out = '';
     else if (t.charAt(0) !== '=') {
-      const clean = t.replace(/,/g, '');
-      out = (/^-?\d+(\.\d+)?$/.test(clean) ? Number(clean) : t);
+      const clean = ar2en(t).replace(/,/g, '');
+      if (/^[+-]?(\d+(\.\d*)?|\.\d+)([eE][+-]?\d+)?$/.test(clean)) {
+        const n = Number(clean);
+        out = isFinite(n) ? n : ERR;
+      } else out = t;
     } else out = evalExpr(t.slice(1), stack.concat([id]));
     CACHE[id] = out;
     return out;
@@ -67,65 +77,101 @@
       if (ch === ',' && depth === 0) { out.push(cur); cur = ''; continue; }
       cur += ch;
     }
-    if (cur !== '') out.push(cur);
+    out.push(cur);
     return out;
   }
+  // مرجع بره حدود الشبكة الممكنة (أكتر من 26 عمود أو 200 صف، أو صف صفر) خطأ صريح،
+  // مش خلية فاضية قيمتها صفر.
+  function refOk(p) { return !!p && p.r >= 0 && p.r < 200 && p.c >= 0 && p.c < 26; }
   function rangeIds(a, b) {
     const A = parseRef(a), B = parseRef(b);
-    if (!A || !B) return [];
+    if (!refOk(A) || !refOk(B)) return null;
     const ids = [];
     for (let r = Math.min(A.r, B.r); r <= Math.max(A.r, B.r); r++)
       for (let c = Math.min(A.c, B.c); c <= Math.max(A.c, B.c); c++) ids.push(colName(c) + (r + 1));
     return ids;
   }
   function fn(name, argstr, stack) {
+    if (['SUM', 'AVG', 'AVERAGE', 'COUNT', 'MIN', 'MAX'].indexOf(name) < 0) return ERR;
     const nums = [];
-    splitArgs(argstr).forEach(function (a) {
-      a = String(a).trim();
-      if (!a) return;
+    const args = splitArgs(argstr);
+    for (let ai = 0; ai < args.length; ai++) {
+      const a = String(args[ai]).trim();
+      if (!a) return ERR;
       const rm = /^([A-Za-z]+)(\d+):([A-Za-z]+)(\d+)$/.exec(a);
+      const single = /^([A-Za-z]+)(\d+)$/.exec(a);
       if (rm) {
-        rangeIds(rm[1] + rm[2], rm[3] + rm[4]).forEach(function (id) {
-          const v = valOf(id, stack);
+        const ids = rangeIds(rm[1] + rm[2], rm[3] + rm[4]);
+        if (!ids) return ERR;
+        for (let k = 0; k < ids.length; k++) {
+          const v = valOf(ids[k], stack);
+          if (isErr(v)) return v;
           if (typeof v === 'number' && isFinite(v)) nums.push(v);
-        });
+        }
+      } else if (single) {
+        if (!refOk(parseRef(a))) return ERR;
+        const v = valOf(single[1].toUpperCase() + single[2], stack);
+        if (isErr(v)) return v;
+        if (typeof v === 'number' && isFinite(v)) nums.push(v);
       } else {
         const v = evalExpr(a, stack);
+        if (isErr(v)) return v;
         if (typeof v === 'number' && isFinite(v)) nums.push(v);
+        else return ERR;
       }
-    });
+    }
     if (name === 'COUNT') return nums.length;
-    if (!nums.length) return 0;
-    if (name === 'SUM') return nums.reduce(function (x, y) { return x + y; }, 0);
-    if (name === 'AVG' || name === 'AVERAGE') return nums.reduce(function (x, y) { return x + y; }, 0) / nums.length;
+    if (name === 'SUM') {
+      const sum = nums.reduce(function (x, y) { return x + y; }, 0);
+      return isFinite(sum) ? sum : ERR;
+    }
+    // متوسط/أقل/أكبر من غير أي رقم مش صفر: دي عملية على فراغ، فبتظهر خطأ.
+    if (!nums.length) return ERR;
+    if (name === 'AVG' || name === 'AVERAGE') {
+      let mean = 0;
+      nums.forEach(function (x, i) { mean += (x - mean) / (i + 1); });
+      return isFinite(mean) ? mean : ERR;
+    }
     if (name === 'MIN') return Math.min.apply(null, nums);
     if (name === 'MAX') return Math.max.apply(null, nums);
-    return '#خطأ';
+    return ERR;
   }
   function evalExpr(src, stack) {
-    const s = String(src).replace(/\s+/g, '');
+    const s = ar2en(src).replace(/×/g, '*').replace(/÷/g, '/').replace(/[−–]/g, '-');
     let i = 0;
-    const peek = () => s.charAt(i);
+    const peek = () => { while (s.charAt(i) === ' ' || s.charAt(i) === '\t') i++; return s.charAt(i); };
+    const bin = function (v, op, r) {
+      if (isErr(v)) return v;
+      if (isErr(r)) return r;
+      if (typeof v !== 'number' || typeof r !== 'number') return ERR;
+      const out = op === '+' ? v + r : op === '-' ? v - r : op === '*' ? v * r : (r === 0 ? NaN : v / r);
+      return isFinite(out) ? out : ERR;
+    };
     function expr() {
       let v = term();
-      while (peek() === '+' || peek() === '-') { const op = s.charAt(i++); const r = term(); v = op === '+' ? v + r : v - r; }
+      while (peek() === '+' || peek() === '-') { const op = s.charAt(i++); v = bin(v, op, term()); }
       return v;
     }
     function term() {
       let v = factor();
-      while (peek() === '*' || peek() === '/') { const op = s.charAt(i++); const r = factor(); v = op === '*' ? v * r : (r === 0 ? NaN : v / r); }
+      while (peek() === '*' || peek() === '/') { const op = s.charAt(i++); v = bin(v, op, factor()); }
       return v;
     }
     function factor() {
-      if (peek() === '-') { i++; return -factor(); }
-      if (peek() === '+') { i++; return factor(); }
-      if (peek() === '(') { i++; const v = expr(); if (peek() === ')') i++; return v; }
+      const ch = peek();
+      if (ch === '-' || ch === '+') { i++; const v = factor(); return isErr(v) ? v : (typeof v === 'number' ? (ch === '-' ? -v : v) : ERR); }
+      if (ch === '(') {
+        i++; const v = expr();
+        if (peek() !== ')') return ERR;
+        i++; return v;
+      }
       const rest = s.slice(i);
       const mf = /^([A-Za-z]+)\(/.exec(rest);
       if (mf) {
         const start = i + mf[0].length - 1;
         let depth = 0, j = start;
         for (; j < s.length; j++) { if (s.charAt(j) === '(') depth++; else if (s.charAt(j) === ')') { depth--; if (depth === 0) break; } }
+        if (j >= s.length) { i = s.length; return ERR; }
         const argstr = s.slice(start + 1, j);
         i = j + 1;
         return fn(mf[1].toUpperCase(), argstr, stack);
@@ -133,18 +179,26 @@
       const m = /^([A-Za-z]+)(\d+)/.exec(rest);
       if (m) {
         i += m[0].length;
-        const v = valOf(m[1].toUpperCase() + m[2], stack);
-        if (typeof v === 'number') return v;
-        return 0;
+        const id = m[1].toUpperCase() + m[2];
+        if (!refOk(parseRef(id))) return ERR;
+        const v = valOf(id, stack);
+        if (typeof v === 'number' || isErr(v)) return v;
+        if (v === '') return 0;
+        return ERR;
       }
-      const mn = /^\d+(\.\d+)?/.exec(rest);
-      if (mn) { i += mn[0].length; return Number(mn[0]); }
+      const mn = /^(\d+(\.\d*)?|\.\d+)([eE][+-]?\d+)?/.exec(rest);
+      if (mn) {
+        i += mn[0].length;
+        const n = Number(mn[0]);
+        return isFinite(n) ? n : ERR;
+      }
       i = s.length;
-      return NaN;
+      return ERR;
     }
     const out = expr();
-    if (typeof out !== 'number' || !isFinite(out)) return '#خطأ';
-    return out;
+    if (peek() !== '') return ERR;
+    if (isErr(out)) return out;
+    return (typeof out === 'number' && isFinite(out)) ? out : ERR;
   }
   function recalc() {
     CACHE = {};
@@ -223,10 +277,30 @@
 
   // ---- الشاشة ----
   function refOf(r, c) { return colName(c) + (r + 1); }
+  let builtShape = '';
   function paintGrid() {
     const box = $('#ssGrid');
     if (!box) return;
     recalc();
+    // نفس أبعاد الشبكة: حدّث النصوص والتحديد في مكانهم بدل إعادة بناء الجدول كله
+    // مع كل نقرة خلية (على ٢٠٠×٢٦ إعادة البناء كانت بتعلّق اللمس).
+    const shape = G.rows + 'x' + G.cols;
+    if (builtShape === shape && box.querySelector('td[data-cell]')) {
+      box.querySelectorAll('td[data-cell]').forEach(function (td) {
+        const id = td.getAttribute('data-cell');
+        const v = CACHE[id];
+        const isNum = typeof v === 'number' && isFinite(v);
+        td.className = (id === sel ? 'on ' : '') + (isNum ? 'num' : '');
+        const t = shown(id);
+        if (td.textContent !== t) td.textContent = t;
+      });
+      const rf0 = $('#ssRef');
+      if (rf0) rf0.textContent = sel;
+      const inp0 = $('#ssInput');
+      if (inp0 && document.activeElement !== inp0) inp0.value = raw(sel);
+      return;
+    }
+    builtShape = shape;
     let html = '<table class="ssgrid"><thead><tr><th></th>';
     for (let c = 0; c < G.cols; c++) html += '<th>' + colName(c) + '</th>';
     html += '</tr></thead><tbody>';

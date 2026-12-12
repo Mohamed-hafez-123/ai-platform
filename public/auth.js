@@ -57,6 +57,7 @@
     q('#delGo').onclick = async () => {
       const m = q('#delMsg'), go = q('#delGo'); go.disabled = true; m.style.color = ''; m.textContent = 'جارٍ الحذف...';
       try {
+        await ensureSb();
         const sess = (await sb.auth.getSession()).data.session;
         if (!sess) { m.style.color = '#ef6c6c'; m.textContent = 'الجلسة انتهت، سجّل دخول وجرّب تاني.'; return; }
         const r = await fetch(window.apiUrl ? window.apiUrl('/api/delete-account') : '/api/delete-account', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + sess.access_token }, body: '{}' });
@@ -113,22 +114,32 @@
       return;
     }
     msg(''); modal.hidden = false; if (window.side) try { side(false); } catch {}
+    // أول نقرة دخول بتحمّل مكتبة Supabase لو لسه ما اتحمّلتش في الخمول (111 كيلو مش لازم
+    // تنزل مع أول رسم لزائر ممكن ما يسجّلش أصلاً). المودال بيفتح فورًا والتحميل في الخلفية.
+    ensureSb().catch(() => {});
   };
   $('#auClose').onclick = () => modal.hidden = true;
   modal.onclick = e => { if (e.target === modal) modal.hidden = true; };
   const creds = () => ({ email: $('#auEmail').value.trim(), password: $('#auPass').value });
   $('#auIn').onclick = async () => {
     const c = creds(); if (!c.email || !c.password) return msg('اكتب البريد وكلمة المرور.', 1);
-    msg('جارٍ الدخول...'); const { error } = await sb.auth.signInWithPassword(c);
+    msg('جارٍ الدخول...');
+    try { await ensureSb(); } catch (e) { return msg('تعذر تحميل تسجيل الدخول. اتأكد من النت وجرّب تاني.', 1); }
+    const { error } = await sb.auth.signInWithPassword(c);
     if (error) msg(arErr(error), 1); else { modal.hidden = true; }
   };
   $('#auUp').onclick = async () => {
     const c = creds(); if (!c.email || !c.password) return msg('اكتب البريد وكلمة المرور.', 1);
-    msg('جارٍ إنشاء الحساب...'); const { data, error } = await sb.auth.signUp(c);
+    msg('جارٍ إنشاء الحساب...');
+    try { await ensureSb(); } catch (e) { return msg('تعذر تحميل تسجيل الدخول. اتأكد من النت وجرّب تاني.', 1); }
+    const { data, error } = await sb.auth.signUp(c);
     if (error) return msg(arErr(error), 1);
     if (data.session) modal.hidden = true; else msg('تم إنشاء الحساب. افتح رسالة التأكيد على بريدك ثم ادخل.');
   };
-  $('#auGh').onclick = () => sb.auth.signInWithOAuth({ provider: 'github', options: { redirectTo: location.origin + '/' } });
+  $('#auGh').onclick = async () => {
+    try { await ensureSb(); } catch (e) { return msg('تعذر تحميل تسجيل الدخول. اتأكد من النت وجرّب تاني.', 1); }
+    sb.auth.signInWithOAuth({ provider: 'github', options: { redirectTo: location.origin + '/' } });
+  };
   if (GOOGLE_ON) $('#auGg').onclick = async () => {
     // A disabled provider or a blocked popup used to leave the button looking dead: say what happened.
     // Google asks for email and password whenever its own session is missing, which is normal inside
@@ -137,6 +148,7 @@
     const standalone = (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true;
     msg(standalone ? 'هنتحول لجوجل. لو طلب منك الإيميل والباسورد ده طبيعي: التطبيق المثبّت مش بيشارك جلسة جوجل. سجّل دخولك وهترجع هنا تلقائيًا.' : 'جارٍ التحويل إلى Google...');
     try {
+      await ensureSb();
       const { error } = await sb.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: location.origin + '/' } });
       if (error) msg('تعذر فتح تسجيل الدخول بجوجل: ' + (error.message || 'جرب تاني.'), 1);
     } catch (e) { msg('تعذر فتح تسجيل الدخول بجوجل. جرب تاني.', 1); }
@@ -284,8 +296,53 @@
     s.onload = ok; s.onerror = fail; document.head.append(s);
   };
   const CDN = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js';
-  load('vendor/supabase.js?v=2.45.4', boot, () => load(CDN, boot, () => {
-    btn.textContent = '👤 الدخول غير متاح الآن'; btn.disabled = true;
-    if (accRow) accRow.textContent = '👤 الدخول غير متاح دلوقتي';
-  }));
+  // مكتبة Supabase (~111 كيلو) مبقتش تنزل مع أول رسم: بتنزل فورًا بس لو فيه جلسة محفوظة
+  // أو رجوع من OAuth (كود في الرابط) عشان استعادة الجلسة ما تتأخرش، وغير كده في الخمول
+  // أو أول نقرة على زرار الدخول. وعد واحد مشترك: أي حد ينادي ensureSb بيستنى نفس التحميل.
+  // بنبص على أسماء مفاتيح localStorage بس، مش قيمها: مفتاح الجلسة شكله sb-...-auth-token.
+  const hasSavedSession = () => {
+    try {
+      if (/[?&#](code|access_token|error|error_description)=/.test(location.search + location.hash)) return true;
+      for (let i = 0; i < localStorage.length; i++) {
+        const k = localStorage.key(i);
+        if (k && /^sb-.+-auth-token$/.test(k)) return true;
+      }
+    } catch (e) {}
+    return false;
+  };
+  let sbPromise = null;
+  function ensureSb() {
+    if (sb) return Promise.resolve(sb);
+    if (sbPromise) return sbPromise;
+    const attempt = src => new Promise((res, rej) => load(src, () => window.supabase ? res() : rej(new Error(src)), rej));
+    sbPromise = attempt('vendor/supabase.js?v=2.45.4')
+      .catch(() => attempt(CDN))
+      .then(() => { boot(); if (!sb) throw new Error('sb'); return sb; })
+      .catch(e => {
+        // فشل التحميل مش بيقفل الدخول لآخر الجلسة زي زمان: بنصفّر الوعد عشان النقرة
+        // الجاية تعيد المحاولة، والزرار بيفضل شغال وبيقول إن الدخول غير متاح دلوقتي.
+        sbPromise = null;
+        if (!user) {
+          btn.textContent = '👤 الدخول غير متاح الآن';
+          if (accRow) accRow.textContent = '👤 الدخول غير متاح دلوقتي';
+        }
+        throw e;
+      });
+    return sbPromise;
+  }
+  // authHdr موجودة من قبل ما المكتبة تنزل: لو فيه جلسة محفوظة بنستنى التحميل عشان أول
+  // رسالة تتحسب على الحساب مش كضيف، ولو مفيش جلسة بنرجع فاضي من غير ما نحمّل حاجة.
+  // boot() بيستبدلها بنسخته بعد التحميل، ونفس النتيجة.
+  window.authHdr = async () => {
+    if (!sb && !hasSavedSession()) return {};
+    try {
+      await ensureSb();
+      const { data } = await sb.auth.getSession();
+      const t = data && data.session && data.session.access_token;
+      return t ? { Authorization: 'Bearer ' + t } : {};
+    } catch (e) { return {}; }
+  };
+  if (hasSavedSession()) ensureSb().catch(() => {});
+  else if (window.requestIdleCallback) requestIdleCallback(() => ensureSb().catch(() => {}), { timeout: 4000 });
+  else setTimeout(() => ensureSb().catch(() => {}), 2500);
 })();

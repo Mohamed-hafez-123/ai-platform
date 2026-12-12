@@ -38,26 +38,31 @@
       const reader = res.body.getReader();
       const dec = new TextDecoder();
       let buf = '', acc = '';
+      let streamErr = '';
+      const handleLine = function (line) {
+        const t = String(line || '').trim();
+        if (!t) return;
+        try {
+          const o = JSON.parse(t);
+          if (o.t === 'd' && o.v) { acc += o.v; gotFirst = true; if (out) out.textContent = acc; }
+          if (o.t === 'r') { acc = ''; if (out) out.textContent = ''; }
+          if ((o.t === 'error' || o.t === 'err') && o.v) streamErr = String(o.v);
+        } catch (e) {}
+      };
       while (true) {
         const r = await reader.read();
         if (r.done) break;
         buf += dec.decode(r.value, { stream: true });
         const lines = buf.split('\n');
         buf = lines.pop();
-        for (const line of lines) {
-          const t = line.trim();
-          if (!t) continue;
-          try {
-            const o = JSON.parse(t);
-            if (o.t === 'd' && o.v) { acc += o.v; gotFirst = true; if (out) out.textContent = acc; }
-            if ((o.t === 'error' || o.t === 'err') && o.v && msg) msg.textContent = o.v;
-          } catch (e) {}
-        }
+        lines.forEach(handleLine);
       }
-      if (!acc) throw new Error('مفيش نتيجة');
+      buf += dec.decode();
+      handleLine(buf);
+      if (!acc) throw new Error(streamErr || 'مفيش نتيجة');
       return acc;
     } catch (e) {
-      if (out) out.textContent = '';
+      if (out) out.textContent = 'لسه مفيش نتيجة.';
       // جملة «على النسخة المنشورة بيشتغل، ومحليًا محتاج السيرفر» اتشالت: كلام مطوّرين في وش المستخدم،
       // وبيدّيه إحساس إن الأداة شغالة في مكان تاني. التفاصيل بتتكتب في الكونسول بس.
       try { console.warn('[ai] request failed:', e); } catch (e2) {}
@@ -99,15 +104,34 @@
   function aiBind(id, mode) {
     const go = $('#' + id + 'Go');
     if (!go) return;
-    go.onclick = function () {
+    const resultOf = function () {
+      const o = $('#' + id + 'Out');
+      const t = o ? String(o.textContent || '').trim() : '';
+      return (t && t !== 'لسه مفيش نتيجة.' && t.indexOf('بيتكتب') !== 0) ? t : '';
+    };
+    go.onclick = async function () {
+      if (go._aiBusy) return;
       const t = val('#' + id + 'In');
-      if (!t.trim()) { say('#' + id + 'Msg', 'اكتب النص الأول.'); return; }
-      aiRun(mode, t, '#' + id + 'Out', '#' + id + 'Msg');
+      if (!t.trim()) {
+        const o = $('#' + id + 'Out'); if (o) o.textContent = 'لسه مفيش نتيجة.';
+        say('#' + id + 'Msg', 'اكتب النص الأول.'); return;
+      }
+      go._aiBusy = true; go.disabled = true;
+      try { await aiRun(mode, t, '#' + id + 'Out', '#' + id + 'Msg'); }
+      finally { go._aiBusy = false; go.disabled = false; }
     };
     const cp = $('#' + id + 'Copy');
-    if (cp) cp.onclick = async function () { const o = $('#' + id + 'Out'); say('#' + id + 'Msg', (await copy(o ? o.textContent : '')) ? 'اتنسخت.' : 'مش قادر أنسخ.'); };
+    if (cp) cp.onclick = async function () {
+      const t = resultOf();
+      if (!t) { say('#' + id + 'Msg', 'مفيش نتيجة تنسخها لسه.'); return; }
+      say('#' + id + 'Msg', (await copy(t)) ? 'اتنسخت.' : 'مش قادر أنسخ.');
+    };
     const us = $('#' + id + 'Use');
-    if (us) us.onclick = function () { const o = $('#' + id + 'Out'), i = $('#' + id + 'In'); if (o && i && o.textContent) { i.value = o.textContent; say('#' + id + 'Msg', 'النتيجة بقت في خانة النص.'); } };
+    if (us) us.onclick = function () {
+      const t = resultOf(), i = $('#' + id + 'In');
+      if (!t) { say('#' + id + 'Msg', 'مفيش نتيجة تحطها مكان النص لسه.'); return; }
+      if (i) { i.value = t; say('#' + id + 'Msg', 'النتيجة بقت في خانة النص.'); }
+    };
   }
 
   reg('writingassistant', 'مساعد الكتابة', '✍', {
@@ -156,14 +180,30 @@
         const ta = $('#swIn');
         if (ta) ta.value = 'في ' + p + '، كان ' + h + ' بيعيش يومه عادي. وفي صباح واحد اكتشف إن ' + pr + '. قرر إنه مايسكتش، وبدأ يدوّر على حل. ';
       };
+      let swBusy = false;
       go.onclick = async function () {
+        if (swBusy) return;
         const t = val('#swIn');
-        if (!t.trim()) { say('#swMsg', 'اكتب بداية القصة الأول.'); return; }
-        const r = await aiRun('story', t, '#swOut', '#swMsg');
-        if (r) { last = r; say('#swMsg', 'التكملة جاهزة. تقدر تنزّلها أو تنسخها.'); }
+        if (!t.trim()) {
+          last = '';
+          const o = $('#swOut'); if (o) o.textContent = 'لسه مفيش تكملة.';
+          say('#swMsg', 'اكتب بداية القصة الأول.'); return;
+        }
+        swBusy = true; go.disabled = true;
+        let r = '';
+        try { r = await aiRun('story', t, '#swOut', '#swMsg'); }
+        finally { swBusy = false; go.disabled = false; }
+        last = r || '';
+        if (r) say('#swMsg', 'التكملة جاهزة. تقدر تنزّلها أو تنسخها.');
       };
-      $('#swCopy').onclick = async function () { const o = $('#swOut'); say('#swMsg', (await copy(o ? o.textContent : '')) ? 'اتنسخت.' : 'مش قادر أنسخ.'); };
-      $('#swDl').onclick = function () { const o = $('#swOut'); dl('story.txt', (val('#swIn') || '') + '\n\n' + (o ? o.textContent : '')); };
+      $('#swCopy').onclick = async function () {
+        if (!last) { say('#swMsg', 'مفيش تكملة تنسخها لسه.'); return; }
+        say('#swMsg', (await copy(last)) ? 'اتنسخت.' : 'مش قادر أنسخ.');
+      };
+      $('#swDl').onclick = function () {
+        if (!last) { say('#swMsg', 'كمّل القصة الأول عشان تنزّلها.'); return; }
+        dl('story.txt', (val('#swIn') || '') + '\n\n' + last);
+      };
     }
   });
 

@@ -70,6 +70,12 @@
   async function run(m) {
     const k = m.task; if (running[k.id]) return;
     running[k.id] = true; k.phase = 'running'; k.error = '';
+    // أي خطأ بره حلقة الخطوات (رسم/حفظ) كان بيعلّق running=true للأبد: أزرار إعادة
+    // المحاولة والمتابعة تختفي وrun() بترجع فورًا، فالمهمة ميتة لحد إعادة الدخول.
+    try { return await runSteps(m, k); }
+    finally { running[k.id] = false; delete ctls[k.id]; }
+  }
+  async function runSteps(m, k) {
     k.steps.forEach(s => { if (s.status === '' || s.status === 'running') s.status = 'pending'; });
     render(); const t0 = Date.now(), base = k.usedMs; let stop = false;
     for (let i = 0; i < k.steps.length; i++) {

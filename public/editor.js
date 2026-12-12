@@ -592,8 +592,22 @@
   function bracketHint(code) {
     const pairs = { ')': '(', ']': '[', '}': '{' };
     const st = [];
-    for (let i = 0; i < code.length; i++) {
-      const c = code[i];
+    const src = String(code || '');
+    let quote = '', lineComment = false, blockComment = false;
+    for (let i = 0; i < src.length; i++) {
+      const c = src[i], n = src[i + 1] || '';
+      if (lineComment) { if (c === '\n') lineComment = false; continue; }
+      if (blockComment) { if (c === '*' && n === '/') { blockComment = false; i++; } continue; }
+      if (quote) {
+        if (c === '\\') { i++; continue; }
+        if (c === quote) quote = '';
+        else if (c === '\n' && quote !== '`') quote = '';
+        continue;
+      }
+      if (c === '/' && n === '/') { lineComment = true; i++; continue; }
+      if (c === '/' && n === '*') { blockComment = true; i++; continue; }
+      if (c === '#') { lineComment = true; continue; }
+      if (c === '"' || c === "'" || c === '`') { quote = c; continue; }
       if (c === '(' || c === '[' || c === '{') st.push(c);
       else if (pairs[c]) { if (st.pop() !== pairs[c]) return 'في قوس قافل مش مفتوح: ' + c; }
     }
@@ -623,20 +637,26 @@
     }
     const rd = r.body.getReader(), dec = new TextDecoder();
     let buf = '', full = '', err = '';
+    const handle = function (line) {
+      const t = String(line || '').trim();
+      if (!t) return;
+      let o = null; try { o = JSON.parse(t); } catch (e) { return; }
+      if (o.t === 'd') { full += o.v; if (onText) onText(full); }
+      else if (o.t === 'r') { full = ''; if (onText) onText(''); }
+      else if (o.t === 'err') err = o.v;
+    };
     for (;;) {
       const step = await rd.read();
       if (step.done) break;
       buf += dec.decode(step.value, { stream: true });
       let i;
       while ((i = buf.indexOf('\n')) >= 0) {
-        const line = buf.slice(0, i).trim(); buf = buf.slice(i + 1);
-        if (!line) continue;
-        let o = null; try { o = JSON.parse(line); } catch (e) { continue; }
-        if (o.t === 'd') { full += o.v; if (onText) onText(full); }
-        else if (o.t === 'r') { full = ''; if (onText) onText(''); }
-        else if (o.t === 'err') err = o.v;
+        handle(buf.slice(0, i));
+        buf = buf.slice(i + 1);
       }
     }
+    buf += dec.decode();
+    handle(buf);
     if (!full.trim() && err) throw new Error(err);
     return { reply: full.trim() };
   }
@@ -1927,18 +1947,24 @@ function stepInstrument(src, targetLine) {
         'try{send("done",[__n])}catch(e){}' +
         '<\/script>';
       frame.srcdoc = html;
+      let finished = false, lines = 0;
+      const finish = function (payload) {
+        if (finished) return;
+        finished = true;
+        window.removeEventListener('message', onMsg);
+        try { frame.remove(); } catch (e) {}
+        if (done) done(payload);
+      };
       function onMsg(ev) {
         if (!ev.data || ev.data.ed !== id) return;
-        if (ev.data.k === 'stop') {
-          window.removeEventListener('message', onMsg);
-          try { frame.remove(); } catch (e) {}
-          if (done) done(ev.data);
-          return;
-        }
-        if (ev.data.k === 'done') {
-          window.removeEventListener('message', onMsg);
-          try { frame.remove(); } catch (e) {}
-          if (done) done({ done: true, n: Number(ev.data.t) || 0 });
+        if (ev.data.k === 'stop') { finish(ev.data); return; }
+        if (ev.data.k === 'done') { finish({ done: true, n: Number(ev.data.t) || 0 }); return; }
+        if (++lines > 1000) {
+          const d0 = document.createElement('div');
+          d0.className = 'out';
+          d0.textContent = '… وقفنا عرض الناتج بعد ١٠٠٠ سطر.';
+          out.appendChild(d0);
+          finish({ done: true, n: 0 });
           return;
         }
         const d = document.createElement('div');
@@ -1947,7 +1973,7 @@ function stepInstrument(src, targetLine) {
         out.appendChild(d);
       }
       window.addEventListener('message', onMsg);
-      setTimeout(function () { window.removeEventListener('message', onMsg); try { frame.remove(); } catch (e) {} }, 35000);
+      setTimeout(function () { finish({ timeout: true }); }, 35000);
     }
     function runStep() {
       if (!tabs.length) return;
@@ -1976,6 +2002,14 @@ function stepInstrument(src, targetLine) {
         ' · كل وقفة بتعيد تشغيل البرنامج من الأول (أي fetch أو كتابة ملف هتتكرر)');
       say(useBp ? ('▶ بجري لحد أول نقطة توقف (' + bpList + ') ...') : (stopLine ? ('▶ بجري لحد السطر ' + stopLine + ' ...') : ('▶ الخطوة رقم ' + stopCount + ' ...')));
       runJsStep(ins.code, out, { stopLine: stopLine, stopCount: stopCount, bps: bps }, function (d) {
+        if (d && d.timeout) {
+          stepState.count = 0; stepState.code = '';
+          const tRow = document.createElement('div');
+          tRow.className = 'err';
+          tRow.textContent = '⏱ التشغيل خطوة بخطوة طول أكتر من ٣٥ ثانية فوقفناه — غالبًا حلقة ما بتخلصش، راجع شرط الوقوف.';
+          out.appendChild(tRow);
+          return;
+        }
         if (d && d.done) {
           stepState.count = 0; stepState.code = '';
           const doneRow = document.createElement('div');
@@ -2432,7 +2466,7 @@ function stepInstrument(src, targetLine) {
       if (show) $('#edF1').focus();
     }
 
-    root.addEventListener('click', async function (e) {
+    const edClick = async function (e) {
       const t = e.target.closest('[data-a],[data-k],[data-m],[data-v]');
       if (!t) return;
       const a = t.getAttribute('data-a');
@@ -2711,6 +2745,14 @@ function stepInstrument(src, targetLine) {
           if (!handedOff) endRun();
         }
       }
+    };
+    root.addEventListener('click', function (e) {
+      // أي استثناء في فرع من فروع النقر كان بيضيع في الكونسول والزرار يبان ميت.
+      Promise.resolve(edClick(e)).catch(function (err) {
+        try { console.error('[editor click]', err); } catch (e2) {}
+        try { openConsole(); say('حصلت مشكلة في تنفيذ الأمر ده — جرّب تاني، ولو فضلت كده اقفل المحرر وافتحه.', true); } catch (e3) {}
+        try { endRun(); } catch (e4) {}
+      });
     });
 
     // TypeScript: بنشيل الأنواع ونشغّل الناتج في نفس الـiframe المعزول بتاع JS.
@@ -3469,7 +3511,8 @@ function stepInstrument(src, targetLine) {
       paintTree();
     }
     // لو الجهاز اتلفّ (تابلت أفقي/طولي) الرسم بينتقل للمكان الصح لوحده.
-    window.addEventListener('resize', function () {
+    if (window.__edResize) { try { window.removeEventListener('resize', window.__edResize); } catch (e) {} }
+    window.__edResize = function () {
       if (!root.isConnected) return;
       const tp = root.querySelector('#edTurtle');
       if (tp) {
@@ -3478,7 +3521,8 @@ function stepInstrument(src, targetLine) {
         if (want && tp.parentNode !== want) { if (wide) want.insertBefore(tp, want.firstChild); else want.insertBefore(tp, out); }
       }
       if (cm) setTimeout(function () { cm.refresh(); }, 80);
-    });
+    };
+    window.addEventListener('resize', window.__edResize);
     if (cm) setTimeout(function () { cm.refresh(); }, 50);
     return { close: function () { root.remove(); ED_DIRTY = false; if (ED_FLUSH === root.__edFlush) ED_FLUSH = null; }, addTab: addTab };
   };

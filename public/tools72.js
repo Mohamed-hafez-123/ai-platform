@@ -38,7 +38,7 @@
       // One playback path only: the player in the page is the thing that makes the sound. A second
       // detached Audio() object would either double up or leave the visible player stuck at 0:00.
       const player = $('#tsAudio');
-      let queue = [], idx = 0, parts = [], stopped = false;
+      let queue = [], idx = 0, parts = [], partsText = '', stopped = false, gen = 0;
       const chunk = function (t) {
         const out = [];
         String(t).split(/\n+/).forEach(function (line) {
@@ -63,37 +63,39 @@
       };
       const stopAll = function (userHit) {
         const was = !!((player && !player.paused && !player.ended) || (window.speechSynthesis && speechSynthesis.speaking));
+        gen++;
         stopped = true;
         if (player) { try { player.pause(); } catch (e) {} }
         try { if (window.speechSynthesis) speechSynthesis.cancel(); } catch (e) {}
         // الزرار اللي مبيقولش حاجة لما مفيش صوت شغال بيبان كأنه مش شغال.
         say('#tsMsg', userHit ? (was ? 'وقفت الصوت.' : 'مفيش صوت شغال دلوقتي.') : '');
       };
-      const speakBrowser = function (text, lang) {
+      const speakBrowser = function (text, lang, myGen) {
         if (player) player.style.display = 'none';
         if (!window.speechSynthesis) { say('#tsMsg', 'مفيش صوت متاح في المتصفح ده — جرّب على اللايف بعد النشر.'); return; }
         const u = new SpeechSynthesisUtterance(text);
         u.lang = lang === 'ar' ? 'ar-EG' : lang;
         const v = (speechSynthesis.getVoices() || []).filter(function (x) { return x.lang && x.lang.toLowerCase().indexOf(u.lang.slice(0, 2)) === 0; })[0];
         if (v) u.voice = v;
-        u.onend = function () { next(); };
-        u.onerror = function () { next(); };
+        u.onend = function () { if (myGen === gen) next(); };
+        u.onerror = function () { if (myGen === gen) next(); };
         speechSynthesis.speak(u);
       };
       const next = function () {
         if (stopped || idx >= queue.length) { say('#tsMsg', stopped ? '' : 'خلص الصوت.'); return; }
+        const myGen = gen;
         const text = queue[idx++];
         const lang = val('#tsLang') || 'ar';
         const src = '/api/tts?t=' + encodeURIComponent(text) + '&lang=' + encodeURIComponent(lang);
-        if (!player) { speakBrowser(text, lang); return; }
+        if (!player) { speakBrowser(text, lang, myGen); return; }
         let fell = false;
         const fallBack = function () {
-          if (fell) return;
+          if (fell || myGen !== gen) return;
           fell = true;
           say('#tsMsg', 'صوت السيرفر مش متاح دلوقتي — بيشتغل بصوت المتصفح.');
-          speakBrowser(text, lang);
+          speakBrowser(text, lang, myGen);
         };
-        player.onended = function () { next(); };
+        player.onended = function () { if (myGen === gen) next(); };
         player.onerror = function () { fallBack(); };
         player.style.display = 'block';
         player.src = src;
@@ -102,9 +104,19 @@
       };
       play.onclick = function () {
         const t = val('#tsText').trim();
-        if (!t) { say('#tsMsg', 'اكتب نص الأول.'); return; }
+        if (!t) {
+          gen++; stopped = true; queue = []; idx = 0; parts = []; partsText = '';
+          if (player) { try { player.pause(); } catch (e) {} player.style.display = 'none'; }
+          try { if (window.speechSynthesis) speechSynthesis.cancel(); } catch (e) {}
+          paint();
+          say('#tsMsg', 'اكتب نص الأول.'); return;
+        }
+        gen++;
         stopped = false;
+        try { if (window.speechSynthesis) speechSynthesis.cancel(); } catch (e) {}
+        if (player) { try { player.pause(); } catch (e) {} }
         parts = chunk(t);
+        partsText = t;
         queue = parts.slice();
         idx = 0;
         paint();
@@ -114,6 +126,7 @@
       $('#tsStop').onclick = stopAll;
       $('#tsDl').onclick = async function () {
         if (!parts.length) { say('#tsMsg', 'اسمَع النص الأول عشان يتولّد الصوت.'); return; }
+        if (val('#tsText').trim() !== partsText) { say('#tsMsg', 'النص اتغيّر بعد ما سمعته — اسمَعه تاني عشان التنزيل يبقى للنص الحالي.'); return; }
         const lang = val('#tsLang') || 'ar';
         say('#tsMsg', 'بينزّل ' + parts.length + ' ملف…');
         for (let i = 0; i < parts.length; i++) {
@@ -137,7 +150,7 @@
 
   // ── مولّد SRT ────────────────────────────────────────────────────────────
   const pad = (n, w) => String(n).padStart(w || 2, '0');
-  const srtTime = (s) => { s = Math.max(0, s); return pad(Math.floor(s / 3600)) + ':' + pad(Math.floor(s % 3600 / 60)) + ':' + pad(Math.floor(s % 60)) + ',' + pad(Math.round((s - Math.floor(s)) * 1000), 3); };
+  const srtTime = (s) => { const ms = Math.max(0, Math.round(s * 1000)); return pad(Math.floor(ms / 3600000)) + ':' + pad(Math.floor(ms % 3600000 / 60000)) + ':' + pad(Math.floor(ms % 60000 / 1000)) + ',' + pad(ms % 1000, 3); };
   const vttTime = (s) => srtTime(s).replace(',', '.');
   const parseStart = (t) => {
     const p = String(t || '0:0:0').split(':').map(Number);

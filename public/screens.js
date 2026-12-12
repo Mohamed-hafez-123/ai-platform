@@ -381,7 +381,11 @@
     go.className = 'pill-go';
     go.textContent = '‹';
     c.appendChild(ic); c.appendChild(tx); c.appendChild(go);
+    if (it.tool) c.setAttribute('data-tool', it.tool);
     c.onclick = function () {
+      if (c.getAttribute('aria-busy') === 'true') return;
+      c.setAttribute('aria-busy', 'true');
+      setTimeout(function () { c.removeAttribute('aria-busy'); }, 1500);
       try { side(false); } catch (e) {}
       try { useBump(it.t); } catch (e) {}
       // محرر الأكواد بقى ليه صفحة Home وصفحة اختيار لغة: التايل بيفتح الـHome، ومنها
@@ -537,7 +541,7 @@
   window.openAllFeatures = function () { allRender(); view('all'); };
 
   window.showView = view;
-  document.querySelectorAll('.vback').forEach(b => b.onclick = () => {
+  document.querySelectorAll('.vback:not(#tBack)').forEach(b => b.onclick = () => {
     // From a project's detail page, back goes to the projects list, not all the way to chat.
     if (b.closest('#projDetScr')) return view('proj');
     view('chat');
@@ -2675,23 +2679,36 @@
     if (!on) { b.classList.add('on'); style = b.dataset.s; } else style = '';
   });
   let last = '';
+  // No separate stop button on this screen: while a generation runs, the same button becomes the
+  // stop control (same place, same style), and its signal really cancels the request — the server
+  // sees the disconnect and cancels provider fetches, like the chat stop button already did.
+  let igenCtl = null;
   $('#igen').onclick = async () => {
+    if (igenCtl) { try { igenCtl.abort(); } catch (e) {} return; }
     const p = $('#ipr').value.trim(); if (!p) { $('#imsg').textContent = 'اكتب وصف الصورة أولًا.'; return; }
-    const btn = $('#igen'); btn.disabled = true; btn.textContent = '⏳ جارٍ الإنشاء...'; $('#imsg').textContent = ''; $('#ires').hidden = true;
+    const btn = $('#igen'); const ctl = new AbortController(); igenCtl = ctl;
+    btn.disabled = false; btn.textContent = '⏹ إيقاف الإنشاء'; $('#imsg').textContent = '⏳ جارٍ الإنشاء...'; $('#ires').hidden = true;
     try {
-      const r = await post('/api/image', { prompt: style ? p + ', ' + style : p });
+      const r = await post('/api/image', { prompt: style ? p + ', ' + style : p }, ctl.signal);
+      if (ctl.signal.aborted) { const e = new Error('stopped'); e.name = 'AbortError'; throw e; }
       if (window.__setUsage) window.__setUsage(r.__left, r.__limit);
       let out = '';
       if (r.data) out = await new Promise(ok => { const im = new Image(); im.onload = () => { const k = Math.min(1, 640 / Math.max(im.width, im.height)); const c = document.createElement('canvas'); c.width = Math.round(im.width * k); c.height = Math.round(im.height * k); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); ok(c.toDataURL('image/jpeg', 0.8)); }; im.onerror = () => ok(''); im.src = r.data; });
       // Server fell back to browser-loaded URLs (free image quota used up): try each until one really loads.
+      if (ctl.signal.aborted) { const e = new Error('stopped'); e.name = 'AbortError'; throw e; }
       if (!out) for (const u of (r.urls || (r.url ? [r.url] : []))) {
+        if (ctl.signal.aborted) break;
         out = await new Promise(ok => { const im = new Image(); const tm = setTimeout(() => { im.src = ''; ok(''); }, 45000); im.onload = () => { clearTimeout(tm); ok(u); }; im.onerror = () => { clearTimeout(tm); ok(''); }; im.src = u; });
         if (out) break;
       }
+      if (ctl.signal.aborted) { const e = new Error('stopped'); e.name = 'AbortError'; throw e; }
       if (!out) throw new Error(r.error || 'x');
-      last = out; $('#iout').src = out; $('#ires').hidden = false;
+      last = out; $('#iout').src = out; $('#ires').hidden = false; $('#imsg').textContent = '';
       if (cur) { cur.msgs.push({ role: 'user', content: p }, { role: 'assistant', img: out }); if (cur.title === 'محادثة جديدة') cur.title = p.slice(0, 40); save(); render(); }
     } catch (e) {
+      if (ctl.signal.aborted || (e && e.name === 'AbortError')) {
+        $('#imsg').textContent = '⏹ اتوقف إنشاء الصورة.';
+      } else {
       // A refused or rate-limited request is an error, not a picture: say it in Arabic and offer a
       // retry right there instead of leaving the user with nothing.
       const msg = (e && e.message && /[\u0600-\u06ff]/.test(e.message)) ? e.message : 'تعذر توليد الصورة دلوقتي. جرّب تاني بعد دقيقة.';
@@ -2702,7 +2719,9 @@
       const r2 = document.createElement('button'); r2.type = 'button'; r2.className = 'retrybtn'; r2.textContent = '↻ جرّب تاني';
       r2.onclick = () => { $('#imsg').textContent = ''; $('#igen').click(); };
       $('#imsg').append(t, r2);
+      }
     }
+    igenCtl = null;
     btn.disabled = false; btn.textContent = '✨ إنشاء الصورة';
   };
   $('#isave').onclick = () => { if (!last) return; const a = document.createElement('a'); a.href = last; a.download = 'image-' + Date.now() + '.jpg'; document.body.append(a); a.click(); a.remove(); };

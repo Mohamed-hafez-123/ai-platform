@@ -487,7 +487,7 @@
         const P = num(val('#lnP')), r = num(val('#lnR')), n = num(val('#lnN'));
         const out = $('#lnOut');
         // النتيجة القديمة بتتخفي مع أي خطأ، عشان ما تفضلش باينة كإنها نتيجة المدخلات الجديدة.
-        if (P === null || r === null || n === null || P <= 0 || n <= 0) { if (out) out.hidden = true; say('#lnMsg', 'اكتب مبلغ ومدة أكبر من صفر.'); return; }
+        if (P === null || r === null || n === null || P <= 0 || n <= 0 || r < 0 || n !== Math.floor(n)) { if (out) out.hidden = true; say('#lnMsg', 'اكتب مبلغ ومدة (شهور كاملة) أكبر من صفر، وفايدة مش سالبة.'); return; }
         const i = r / 100 / 12;
         const m = i === 0 ? P / n : P * i / (1 - Math.pow(1 + i, -n));
         const total = m * n;
@@ -594,6 +594,8 @@
       if (!set[from] || !set[to]) { out.hidden = true; say('#unMsg', 'اختار الوحدتين.'); return; }
       res = v * set[from] / set[to];
     }
+    if (cat === 'حرارة' && T_IN[from](v) < 0) { out.hidden = true; say('#unMsg', 'الحرارة دي أقل من الصفر المطلق، وده مستحيل فيزيائيًا.'); return; }
+    if (!isFinite(res)) { out.hidden = true; say('#unMsg', 'الناتج بره نطاق الحساب.'); return; }
     out.hidden = false;
     // الحرارة مش ليها معامل ثابت (نقطة البداية مختلفة)، فسطر «١ وحدة = كام» مش صحيح ليها ومش بيتعرض.
     out.innerHTML = '<div><b>' + fmt(v) + ' ' + esc(from) + ' = ' + fmt(res, 6) + ' ' + esc(to) + '</b></div>' +

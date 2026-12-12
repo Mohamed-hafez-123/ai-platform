@@ -567,6 +567,32 @@ window.__setUsage = (left, limit) => {
   lockComposer(left <= 0, left <= 0 ? 'خلص حدك النهاردة (' + limit + ' طلب). بيتجدد 2 صباحًا بتوقيت القاهرة.' : '');
 };
 
+// What actually goes to /api/chat: the server only ever reads the last 20 messages,
+// so sending the whole conversation was pure upload weight on long chats. Send the
+// last 20 with a total character cap (newest message whole, older ones head+tail).
+// The visible conversation itself is untouched.
+function chatPayloadMessages(msgs) {
+  const list = (msgs || []).filter(x => !x.img && x.content && !x.failed && !/^⏹ تم الإيقاف\.?$/.test(String(x.content).trim())).slice(-20);
+  const caps = [8000, 4000, 3000, 2500, 2000, 1500, 1200, 1000];
+  let remaining = 20000;
+  const kept = new Array(list.length).fill(null);
+  for (let rank = 0, i = list.length - 1; i >= 0; i--, rank++) {
+    const alloc = Math.min(caps[rank] || 700, remaining);
+    if (alloc < 250 && rank >= 3) break;
+    if (alloc <= 0) break;
+    let c = String(list[i].content);
+    if (c.length > alloc) {
+      const marker = '\n[…]\n';
+      const room = Math.max(0, alloc - marker.length);
+      const head = Math.ceil(room * 0.65);
+      c = c.slice(0, head) + marker + c.slice(c.length - (room - head));
+    }
+    kept[i] = { role: list[i].role, content: c };
+    remaining -= c.length;
+  }
+  return kept.filter(Boolean);
+}
+
 async function send(opts) {
   let t = $('#q').value.trim();
   // An image or a document on its own is a valid message: "sometimes it doesn't send" was partly
@@ -637,7 +663,7 @@ async function send(opts) {
       // الشات لازم يبقى عارف مشاريع المستخدم: بنبعت ملخّص صغير (اسم + حالة) مع كل سؤال.
       let projBrief = [];
       try { if (window.projBrief) projBrief = await window.projBrief(); } catch (e) { projBrief = []; }
-      const res = await fetch(window.apiUrl ? window.apiUrl('/api/chat') : '/api/chat', { method: 'POST', signal: abortCtl.signal, headers: { 'Content-Type': 'application/json', ...(window.authHdr ? await window.authHdr() : {}) }, body: JSON.stringify({ messages: chatAtSend.msgs.filter(x => !x.img && x.content && !x.failed && !/^⏹ تم الإيقاف\.?$/.test(String(x.content).trim())).map(({ role, content }) => ({ role, content })), useSearch: webOn, fileText: doc ? doc.text : '', image: att ? att.data : '', stream: true, memory: memEnabled() ? memGet() : [], projects: projBrief, ...(window.chatExtra ? window.chatExtra() : {}) }) });
+      const res = await fetch(window.apiUrl ? window.apiUrl('/api/chat') : '/api/chat', { method: 'POST', signal: abortCtl.signal, headers: { 'Content-Type': 'application/json', ...(window.authHdr ? await window.authHdr() : {}) }, body: JSON.stringify({ messages: chatPayloadMessages(chatAtSend.msgs), useSearch: webOn, fileText: doc ? doc.text : '', image: att ? att.data : '', stream: true, memory: memEnabled() ? memGet() : [], projects: projBrief, ...(window.chatExtra ? window.chatExtra() : {}) }) });
       // Accepted: the message owns the image now, so the composer draft is cleared (and only if it
       // is still the same image the user picked).
       userMsg.state = 'sent';
@@ -898,7 +924,7 @@ function toastLite(msg) {
     var d = document.createElement('div');
     d.id = 'tlite';
     d.setAttribute('role', 'status');
-    d.style.cssText = 'position:fixed;left:12px;right:12px;bottom:calc(86px + env(safe-area-inset-bottom));z-index:2147483000;background:#221a3a;color:#EDE9FE;border:1px solid rgba(167,139,250,.45);border-radius:12px;padding:11px 14px;font:14px/1.6 system-ui,sans-serif;direction:rtl;box-shadow:0 10px 28px rgba(0,0,0,.45)';
+    d.style.cssText = 'pointer-events:none;position:fixed;left:12px;right:12px;bottom:calc(86px + env(safe-area-inset-bottom));z-index:2147483000;background:#221a3a;color:#EDE9FE;border:1px solid rgba(167,139,250,.45);border-radius:12px;padding:11px 14px;font:14px/1.6 system-ui,sans-serif;direction:rtl;box-shadow:0 10px 28px rgba(0,0,0,.45)';
     d.textContent = msg;
     document.body.appendChild(d);
     setTimeout(function () { if (d.parentNode) d.remove(); }, 4500);
@@ -930,7 +956,7 @@ window.__retryImage = function (prompt) {
       b.id = 'netbar';
       b.setAttribute('role', 'status');
       b.textContent = 'مفيش نت — الرسائل مش هتوصل لحد ما الاتصال يرجع.';
-      b.style.cssText = 'position:fixed;top:0;left:0;right:0;z-index:2147483001;background:#7f1d1d;color:#fff;font:13px/1.5 system-ui,sans-serif;text-align:center;padding:7px 10px;direction:rtl';
+      b.style.cssText = 'pointer-events:none;position:fixed;top:0;left:0;right:0;z-index:2147483001;background:#7f1d1d;color:#fff;font:13px/1.5 system-ui,sans-serif;text-align:center;padding:7px 10px;direction:rtl';
       document.body.appendChild(b);
     } catch (e) {}
   }

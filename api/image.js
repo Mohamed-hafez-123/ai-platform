@@ -18,15 +18,66 @@ const CF_TOKEN = process.env.CF_API_TOKEN || '';
 // downscales before sending.
 const CF_EDIT = (process.env.CF_EDIT_MODELS || '@cf/black-forest-labs/flux-2-klein-4b,@cf/black-forest-labs/flux-2-klein-9b').split(',');
 
+// __pure_helpers_start (extracted verbatim by local tests; no I/O, no secrets)
+// The browser normally sends a ~500px JPEG, but a failed shrink falls back to the original file,
+// so allow a few MB while still rejecting payloads no edit model could accept anyway.
+const MAX_EDIT_BYTES = 4 * 1024 * 1024;
+// Validate an uploaded edit image from its actual bytes, never from the declared data-URL type:
+// a WebP or SVG used to be relabelled image/jpeg and sent on, which failed at the provider as a
+// generic "مش متاح" after quota had been charged. Returns { bytes, mime, ext } or { error } with
+// a clear Arabic reason. SVG is rejected outright: it is XML text, not a raster the model edits.
+function parseEditImage(imageDataUrl) {
+  const m = String(imageDataUrl || '').match(/^data:([^;,]+);base64,([\s\S]*)$/);
+  if (!m) return { error: 'الصورة غير صالحة أو تالفة. جرّب صورة تانية.' };
+  const b64 = m[2].replace(/\s+/g, '');
+  // Reject oversize before scanning or decoding the whole payload.
+  if (Math.floor(b64.length * 3 / 4) > MAX_EDIT_BYTES) return { error: 'الصورة كبيرة أوي للتعديل. جرّب صورة أصغر.' };
+  // Buffer.from(..., 'base64') silently skips junk characters, so check the alphabet and padding
+  // ourselves: corrupt base64 must be a validation error, not a provider failure.
+  if (!b64 || b64.length % 4 === 1 || !/^[A-Za-z0-9+/]+={0,2}$/.test(b64) || (b64.includes('=') && b64.length % 4 !== 0)) {
+    return { error: 'الصورة غير صالحة أو تالفة. جرّب صورة تانية.' };
+  }
+  const bytes = Buffer.from(b64, 'base64');
+  if (bytes.length < 32) return { error: 'الصورة غير صالحة أو تالفة. جرّب صورة تانية.' };
+  if (bytes.length > MAX_EDIT_BYTES) return { error: 'الصورة كبيرة أوي للتعديل. جرّب صورة أصغر.' };
+  const head = bytes.subarray(0, 16);
+  const ascii = (a, b) => head.subarray(a, b).toString('latin1');
+  if (head[0] === 0xff && head[1] === 0xd8 && head[2] === 0xff) return { bytes, mime: 'image/jpeg', ext: 'jpg' };
+  if (head[0] === 0x89 && ascii(1, 4) === 'PNG' && ascii(12, 16) === 'IHDR') return { bytes, mime: 'image/png', ext: 'png' };
+  if (ascii(0, 4) === 'RIFF' && ascii(8, 12) === 'WEBP') return { bytes, mime: 'image/webp', ext: 'webp' };
+  if (ascii(0, 6) === 'GIF87a' || ascii(0, 6) === 'GIF89a') return { bytes, mime: 'image/gif', ext: 'gif' };
+  // Recognisable but unsupported (SVG/XML text, BMP, AVIF, HEIC...): say so instead of mislabelling.
+  const text = bytes.subarray(0, 256).toString('utf8').trimStart().toLowerCase();
+  if (text.startsWith('<') || ascii(0, 2) === 'BM' || ascii(4, 8) === 'ftyp') {
+    return { error: 'صيغة الصورة دي مش مدعومة للتعديل. جرّب صورة JPG أو PNG.' };
+  }
+  return { error: 'الصورة غير صالحة أو تالفة. جرّب صورة تانية.' };
+}
+// Whether a failed edit attempt earns a try on the next (much more expensive) model. Daily-quota
+// exhaustion, auth and validation failures will fail identically on klein-9b while burning its
+// tiny daily allowance, so they stop the chain. Timeouts, network errors, 5xx and empty/garbled
+// 200s are model-side and may succeed on the fallback.
+function classifyEditFailure(status, message) {
+  const msg = String(message || '');
+  if (/quota|neuron|daily|allocation|used up|exhaust|limit exceeded|rate.?limit.*(day|daily)/i.test(msg)) return 'stop';
+  if (status === 400 || status === 401 || status === 402 || status === 403 || status === 404 ||
+      status === 405 || status === 413 || status === 415 || status === 422) return 'stop';
+  return 'retry'; // 408, transient 429, 5xx, and 200-without-an-image
+}
+// Shorter per-model ceilings than the old flat 32s: a hung first model used to leave the fallback
+// starved inside the 52s budget. The fallback gets less because it only runs after a failure.
+function editTimeoutMs(index, left) {
+  return Math.min(index === 0 ? 22000 : 16000, left);
+}
+// __pure_helpers_end
+
 // Real image editing: send the user's own photo to FLUX.2 [klein] and return the edited picture.
-// Every model here is tried for real; if none returns bytes we say so instead of faking it.
-async function editImage(imageDataUrl, promptEn, trace, signal, leftMs) {
-  const m = String(imageDataUrl).match(/^data:([^;]+);base64,([\s\S]+)$/);
-  if (!m || !CF_TOKEN) return null;
-  const mime = m[1] === 'image/png' ? 'image/png' : 'image/jpeg';
-  const bytes = Buffer.from(m[2], 'base64');
-  if (!bytes.length) return null;
-  for (const model of CF_EDIT) {
+// `parsed` comes from parseEditImage (already validated, true mime/ext from the bytes).
+async function editImage(parsed, promptEn, trace, signal, leftMs) {
+  if (!parsed || !parsed.bytes || !CF_TOKEN) return null;
+  const { bytes, mime, ext } = parsed;
+  for (let i = 0; i < CF_EDIT.length; i++) {
+    const model = CF_EDIT[i];
     if (signal.aborted || leftMs() < 2000) { trace.push('edit:skipped:no-time-or-aborted'); break; }
     const t0 = Date.now();
     const short = model.split('/').pop();
@@ -34,7 +85,7 @@ async function editImage(imageDataUrl, promptEn, trace, signal, leftMs) {
       // klein wants multipart: the instruction in `prompt`, the picture in `input_image_0`.
       const fd = new FormData();
       fd.append('prompt', promptEn);
-      fd.append('input_image_0', new Blob([bytes], { type: mime }), mime === 'image/png' ? 'input.png' : 'input.jpg');
+      fd.append('input_image_0', new Blob([bytes], { type: mime }), 'input.' + ext);
       fd.append('width', '1024');
       fd.append('height', '1024');
       fd.append('guidance', '4');
@@ -42,13 +93,17 @@ async function editImage(imageDataUrl, promptEn, trace, signal, leftMs) {
         method: 'POST',
         headers: { Authorization: 'Bearer ' + CF_TOKEN },
         body: fd,
-        signal: sig(signal, Math.min(32000, leftMs())),
+        signal: sig(signal, editTimeoutMs(i, leftMs())),
       });
       const ct = r.headers.get('content-type') || '';
       if (r.ok && ct.startsWith('image/')) {
         const buf = Buffer.from(await r.arrayBuffer());
-        trace.push('edit:' + short + ':ok:' + (Date.now() - t0) + 'ms:' + buf.length);
-        return { data: 'data:' + ct.split(';')[0] + ';base64,' + buf.toString('base64'), provider: model };
+        if (buf.length > 1000) {
+          trace.push('edit:' + short + ':ok:' + (Date.now() - t0) + 'ms:' + buf.length);
+          return { data: 'data:' + ct.split(';')[0] + ';base64,' + buf.toString('base64'), provider: model };
+        }
+        trace.push('edit:' + short + ':empty-image:' + buf.length);
+        continue; // garbled 200: the fallback may still produce a real picture
       }
       const j = await r.json().catch(() => null);
       const img = j && j.result && (j.result.image || j.result);
@@ -58,7 +113,12 @@ async function editImage(imageDataUrl, promptEn, trace, signal, leftMs) {
       }
       const msg = String((j && j.errors && j.errors[0] && j.errors[0].message) || (j && j.error) || '').slice(0, 90);
       trace.push('edit:' + short + ':' + r.status + (msg ? ':' + msg : ''));
-    } catch (e) { trace.push('edit:' + short + ':err:' + e.name); }
+      if (classifyEditFailure(r.status, msg) === 'stop') { trace.push('edit:no-fallback:' + r.status); break; }
+    } catch (e) {
+      trace.push('edit:' + short + ':err:' + e.name);
+      if (signal.aborted) break; // user stopped: never start the expensive model
+      // Timeout / network error: retryable on the fallback.
+    }
   }
   return null;
 }
@@ -76,13 +136,20 @@ export default async function handler(req, res) {
   if (req.body?.probe && (!process.env.PROBE_KEY || String(req.headers['x-probe-key'] || '') !== process.env.PROBE_KEY)) {
     return res.status(403).json({ ok: false, error: 'غير متاح' });
   }
+  // Validate the uploaded edit image BEFORE rate limit, quota and translation: a corrupt or
+  // unsupported picture is the user's input error, so it must cost no daily unit and no model call.
+  const imgIn = String((req.body || {}).image || '');
+  const wantEdit = /^data:image\//.test(imgIn);
+  let parsedEdit = null;
+  if (wantEdit && !req.body?.probe) {
+    parsedEdit = parseEditImage(imgIn);
+    if (parsedEdit.error) return res.status(400).json({ ok: false, edited: false, invalidImage: true, error: parsedEdit.error });
+  }
   if (!rateLimit(req, res, 15, 600000)) return;
   const signal = disconnectSignal(req, res); // stop button / closed tab cancels provider fetches
   if (!(await quota(req, res, 'image'))) return;
   if (signal.aborted) { refundQuota(req, res); return; } // stopped while quota was being checked
   const trace = []; let en = prompt;
-  const imgIn = String((req.body || {}).image || '');
-  const wantEdit = /^data:image\//.test(imgIn);
   if (!req.body?.probe && /[\u0600-\u06FF]/.test(prompt)) {
     // One capped ask() (was two full provider walks): translation is auxiliary, 3 attempts / 8s.
     const t = await ask([{ role: 'system', content: 'Translate the user text into a short, vivid English image-generation prompt. Output only the English prompt, nothing else.' }, { role: 'user', content: prompt }], false, trace, { budgetMs: Math.min(8000, Math.max(1000, leftMs() - 20000)), maxTokens: 120, maxAttempts: 3, signal });
@@ -117,7 +184,7 @@ export default async function handler(req, res) {
     return res.json({ ok: true, probe: out, cfToken: !!CF_TOKEN });
   }
   if (wantEdit) {
-    const edited = await editImage(imgIn, en, trace, signal, leftMs);
+    const edited = await editImage(parsedEdit, en, trace, signal, leftMs);
     if (edited && !signal.aborted) return res.json({ data: edited.data, provider: edited.provider, prompt: en, edited: true, ...(req.body?.debug ? { trace } : {}) });
     // Total failure (or the user stopped it): bank a refund credit so this does not cost a unit.
     const refunded = refundQuota(req, res);
@@ -126,7 +193,7 @@ export default async function handler(req, res) {
   }
   if (CF_TOKEN && !signal.aborted && leftMs() > 2000) {
     try {
-      const r = await fetch(`https://api.cloudflare.com/client/v4/accounts/${CF_ACCOUNT}/ai/run/@cf/black-forest-labs/flux-1-schnell`, { method: 'POST', headers: { Authorization: 'Bearer ' + CF_TOKEN, 'Content-Type': 'application/json' }, body: JSON.stringify({ prompt: en, steps: 4 }), signal: sig(signal, Math.min(25000, leftMs())) });
+      const r = await fetch(`https://api.cloudflare.com/client/v4/accounts/${CF_ACCOUNT}/ai/run/@cf/black-forest-labs/flux-1-schnell`, { method: 'POST', headers: { Authorization: 'Bearer ' + CF_TOKEN, 'Content-Type': 'application/json' }, body: JSON.stringify({ prompt: en, steps: 4 }), signal: sig(signal, Math.min(18000, leftMs())) });
       const j = await r.json().catch(() => ({}));
       trace.push('cf:' + r.status + (j.errors?.[0]?.message ? ':' + String(j.errors[0].message).slice(0, 80) : ''));
       if (r.ok && j.result?.image && !signal.aborted) return res.json({ data: 'data:image/jpeg;base64,' + j.result.image, provider: 'cloudflare', prompt: en });
@@ -142,7 +209,7 @@ export default async function handler(req, res) {
     if (signal.aborted || leftMs() < 2000) { trace.push('poll:skipped:no-time-or-aborted'); break; }
     const t0 = Date.now();
     try {
-      const r = await fetch(u, { signal: sig(signal, Math.min(12000, leftMs())) });
+      const r = await fetch(u, { signal: sig(signal, Math.min(10000, leftMs())) });
       const ct = (r.headers.get('content-type') || '').split(';')[0].trim();
       const buf = Buffer.from(await r.arrayBuffer());
       trace.push('poll:' + r.status + ':' + ct + ':' + buf.length + ':' + (Date.now() - t0) + 'ms');
@@ -163,7 +230,7 @@ export default async function handler(req, res) {
     if (signal.aborted || leftMs() < 2000) { trace.push('a0:skipped:no-time-or-aborted'); break; }
     const t0 = Date.now();
     try {
-      const r = await fetch(u, { signal: sig(signal, Math.min(10000, leftMs())), redirect: 'follow' });
+      const r = await fetch(u, { signal: sig(signal, Math.min(8000, leftMs())), redirect: 'follow' });
       const ct = (r.headers.get('content-type') || '').split(';')[0].trim();
       const buf = Buffer.from(await r.arrayBuffer());
       trace.push('a0:' + r.status + ':' + ct + ':' + buf.length + ':' + (Date.now() - t0) + 'ms');

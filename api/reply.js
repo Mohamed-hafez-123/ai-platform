@@ -2,7 +2,7 @@
 // step by step, easier, continue, follow-up suggestions, a chat summary, tasks out of an answer,
 // and memory candidates. A separate endpoint from /api/chat on purpose: this work is optional, so a
 // failure here must never touch normal chat.
-import { ask, askStream, BUSY_MSG, SYSTEM_PROMPT, rateLimit, quota, cors } from './_lib.js';
+import { ask, askStream, BUSY_MSG, SYSTEM_PROMPT, rateLimit, quota, refundQuota, cors, compressHistory } from './_lib.js';
 import { stylePrompt } from './_style.js';
 import { cleanAnswer, EMPTY_ANSWER } from './_intent.js';
 
@@ -71,12 +71,19 @@ async function runCode(lang, code, stdin) {
 }
 
 export default async function handler(req, res) {
+  const T0 = Date.now();
   if (!cors(req, res)) return;
   if (req.method !== 'POST') return res.status(405).json({ error: 'POST only' });
   if (!rateLimit(req, res, 40, 600000)) return;
-  // Rewrite/summarise/suggest are secondary actions on a reply that was already paid for when the
-  // user sent the message. Charging them again made one message cost four credits (the reply plus
-  // the automatic suggestion plus two rewrites), so they are rate-limited but not counted.
+  // These actions consume real provider quota, so they are counted now — but at half
+  // weight (a charged action banks a credit the next reply action spends; see quota()
+  // in _lib.js), because the original reply was already paid for. The one exception is
+  // 'suggest': it fires automatically after every answer, so charging it would double
+  // the price of every message for something the user did not ask for. It stays
+  // not charged to the user's slice, but counted by the global breaker and tightly
+  // capped (small token ceiling, few attempts, short budget).
+  const leftMs = () => 50000 - (Date.now() - T0); // inside the 60s function ceiling
+  const modelBudget = () => Math.max(1000, leftMs() - 3000);
 
   const b = req.body || {};
   // مسار تشغيل الأكواد من المحرر — مستقل تمامًا عن أفعال الإجابة، وأي فشل فيه مش بيلمسها.
@@ -100,9 +107,9 @@ export default async function handler(req, res) {
   if (!question && !answer && mode !== 'summarize' && mode !== 'recap' && mode !== 'suggest') {
     return res.status(400).json({ ok: false, error: 'مفيش نص' });
   }
-  const history = (Array.isArray(b.history) ? b.history : []).slice(-10)
+  const history = compressHistory((Array.isArray(b.history) ? b.history : []).slice(-10)
     .map(m => ({ role: m && m.role === 'assistant' ? 'assistant' : 'user', content: clip(m && m.content) }))
-    .filter(m => m.content);
+    .filter(m => m.content), { maxChars: 12000, maxMsgs: 10 });
 
   const parts = [SYSTEM_PROMPT, rule, RULES];
   const style = stylePrompt({ persona: b.persona, style: b.style, mode: b.mode === 'learn' ? 'learn' : (b.focus ? 'focus' : ''), userText: String(b.question || '') });
@@ -137,6 +144,16 @@ export default async function handler(req, res) {
   const userWithCaps = caps.length ? user + '\n\n[قيد إجباري على شكل الرد: ' + caps.join(' · ') + ']' : user;
   const msgs = [{ role: 'system', content: parts.join('\n\n') }, { role: 'user', content: userWithCaps }];
   const trace = [];
+  // Output ceilings per mode: suggestions/tasks/memory are short lists, a rewrite is
+  // bounded by the text it rewrites. The old flat 1800-token stream ceiling paid for
+  // room these actions never use.
+  const LIGHT = { suggest: 220, tasks: 300, memory: 300, shorten: 700, recap: 500 };
+  const maxTokens = LIGHT[mode] || 1500;
+  const light = mode === 'suggest' || mode === 'tasks' || mode === 'memory';
+  if (mode === 'suggest') {
+    if (!(await quota(req, res, 'reply', { globalOnly: true }))) return;
+  } else if (!(await quota(req, res, 'reply', { creditScope: 'reply', creditCap: 30 }))) return;
+  const bankCredit = ok => { try { if (mode !== 'suggest' && (!req.__quota?.fromCredit || !ok)) refundQuota(req, res); } catch {} };
 
   res.setHeader('Content-Type', 'application/x-ndjson; charset=utf-8');
   res.setHeader('Cache-Control', 'no-cache, no-transform');
@@ -159,24 +176,28 @@ export default async function handler(req, res) {
   let full = '';
   if (mode === 'continue') {
     const strict = user + '\n\nمهم: الكلام اللي فوق اتقال خلاص. ممنوع تكرار أي فكرة أو مثال أو كلمة مفتاحية منه. اكتب معلومات جديدة بس. لو مفيش جديد فعلاً، اكتب سطر واحد: «الإجابة كده خلصت — تحب أضيف حاجة معينة؟»';
-    const first = await ask(msgs, false, trace) || '';
+    const first = await ask(msgs, false, trace, { budgetMs: Math.max(1000, modelBudget() - 12000), maxAttempts: 3, maxTokens, simple: false }) || '';
     let best = first, score = contOverlap(first, answer);
-    if (first && score > 0.25) {
-      const retry = await ask([{ role: 'system', content: parts.join('\n\n') }, { role: 'user', content: strict }], false, trace) || '';
+    if (first && score > 0.25 && leftMs() > 10000) {
+      const retry = await ask([{ role: 'system', content: parts.join('\n\n') }, { role: 'user', content: strict }], false, trace, { budgetMs: modelBudget(), maxAttempts: 2, maxTokens, simple: false }) || '';
       if (retry && contOverlap(retry, answer) < score) { best = retry; score = contOverlap(retry, answer); }
     }
     full = best;
     if (full) { sentHead = true; push(cleanAnswer(full)); }
     if (b.debug) w({ t: 'repeat', v: Math.round(score * 100) });
   } else {
-    full = await askStream(msgs, false, trace, emit, ac.signal, { route: 'general' });
-    if (!full) {
-      const alt = await ask(msgs, false, trace);
+    let streamEmitted = false;
+    full = await askStream(msgs, false, trace, v => { streamEmitted = true; emit(v); }, ac.signal, { route: 'general', budgetMs: modelBudget(), maxAttempts: 3, maxTokens, ...(light ? { simple: true } : { simple: false }) });
+    // No second provider chain once text was emitted (same rule as chat).
+    if (!full && !streamEmitted && leftMs() > 8000) {
+      const alt = await ask(msgs, false, trace, { budgetMs: modelBudget(), maxAttempts: 2, maxTokens, ...(light ? { simple: true } : { simple: false }) });
       if (alt) { full = alt; push(sentHead ? alt : cleanAnswer(alt)); sentHead = true; }
     }
+    if (!full && shown.trim()) full = shown;
   }
   // البادئة المحتجزة (أقل من ٦٠ حرف) ما تندفعش غير لما نعرف إن الرد كمّل: قبل كده لو الستريم
   // اتقطع بعد كلمتين، المستخدم كان بيشوف «The user» في خانة النتيجة كأنها ترجمة كاملة.
+  bankCredit(!!full);
   if (!full) { w({ t: 'err', v: BUSY_MSG }); return res.end(); }
   if (!sentHead && head) { sentHead = true; push(cleanAnswer(head)); }
   if (!shown.trim()) w({ t: 'd', v: EMPTY_ANSWER });

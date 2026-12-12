@@ -33,16 +33,28 @@
       const run = $('#pgRun');
       if (!run) return;
       let runId = 0;
+      let frame = null;
+      const clearBtn = $('#pgClear');
+      if (clearBtn) clearBtn.onclick = function () {
+        runId++;
+        frame = null;
+        const wrap = $('#pgWrap'); if (wrap) wrap.innerHTML = '';
+        say('#pgLog', 'جاهز.');
+        say('#pgMsg', '');
+      };
       run.onclick = function () {
         const html = val('#pgHtml'), css = val('#pgCss'), js = val('#pgJs');
-        const doc = '<!doctype html><meta charset="utf-8"><style>body{font-family:system-ui,Tahoma,sans-serif;padding:14px;margin:0}' + css + '</style>' + html +
-          '<script>(function(){var send=function(t){try{parent.postMessage({__pg:1,text:String(t)},"*")}catch(e){}};' +
-          '["log","warn","error"].forEach(function(k){var o=console[k];console[k]=function(){send(k+": "+Array.prototype.slice.call(arguments).join(" "));o.apply(console,arguments)}});' +
-          'window.onerror=function(m){send("error: "+m)};try{' + js + '}catch(e){send("error: "+e.message)}})();<\/script>';
+        const myId = runId + 1;
+        const doc = '<!doctype html><meta charset="utf-8"><style>body{font-family:system-ui,Tahoma,sans-serif;padding:14px;margin:0}' + css.replace(/<\/style/gi, '<\\/style') + '</style>' + html +
+          '<script>(function(){var send=function(t){try{parent.postMessage({__pg:' + myId + ',text:String(t)},"*")}catch(e){}};' +
+          'var fmt=function(x){try{return (typeof x==="object"&&x!==null)?JSON.stringify(x):String(x)}catch(e){return String(x)}};' +
+          '["log","warn","error"].forEach(function(k){var o=console[k];console[k]=function(){send(k+": "+Array.prototype.map.call(arguments,fmt).join(" "));o.apply(console,arguments)}});' +
+          'window.onerror=function(m){send("error: "+m)};try{' + js.replace(/<\/script/gi, '<\\/script') + '}catch(e){send("error: "+e.message)}})();<\/script>';
         const wrap = $('#pgWrap');
         if (!wrap) return;
         const myRun = ++runId;
         const f = document.createElement('iframe');
+        frame = f;
         f.srcdoc = doc;
         f.style.cssText = 'width:100%;height:240px;border:0;background:#fff';
         f.setAttribute('sandbox', 'allow-scripts');
@@ -55,12 +67,17 @@
           if (myRun === runId && lg && lg.textContent === 'بيشتغل...') lg.textContent = 'مفيش أخطاء — الكود اشتغل';
         }, 1500);
       };
-      window.addEventListener('message', function (e) {
+      // رسائل التشغيلة القديمة (أو أي إطار تاني) ما تدخلش كونسول التشغيلة الحالية،
+      // والمستمع نفسه ما بيتراكمش مع كل فتح للأداة.
+      if (window.__pgMsg) { try { window.removeEventListener('message', window.__pgMsg); } catch (e) {} }
+      window.__pgMsg = function (e) {
         const d = e.data || {};
-        if (!d.__pg) return;
+        if (!d.__pg || d.__pg !== runId) return;
+        if (frame && e.source && e.source !== frame.contentWindow) return;
         const log = $('#pgLog');
         if (log) log.textContent = (log.textContent === 'جاهز.' || log.textContent === 'بيشتغل...' ? '' : log.textContent + '\n') + d.text;
-      });
+      };
+      window.addEventListener('message', window.__pgMsg);
     },
   });
 
@@ -222,7 +239,7 @@
       gitDraw();
       add.onclick = function () {
         const msg = val('#gvMsg') || ('كوميت ' + (gitState.commits.length + 1));
-        const br = val('#gvBranch') || 'main';
+        const br = val('#gvBranch').trim().replace(/\s+/g, '-') || 'main';
         gitState.branches[br] = gitState.commits.length;
         gitState.commits.push({ msg: msg, branch: br });
         gitSave();

@@ -142,18 +142,28 @@
         'إيه آخر التطورات أو الأخبار خلال آخر سنة؟',
         'إيه التوصيات أو الخطوات العملية اللي تتفيد بيها؟'
       ];
+      const clearResearch = function () {
+        plan = []; brief = ''; sources = [];
+        const pl = $('#rsPlan'); if (pl) pl.innerHTML = 'اكتب الموضوع واضغط «خطة البحث».';
+        const o = $('#rsOut'); if (o) o.innerHTML = 'لسه مفيش نتيجة.';
+        const sb = $('#rsSrc');
+        if (sb) { sb.innerHTML = '—'; const sect = sb.closest ? sb.closest('.pbox') : null; if (sect) sect.style.display = ''; }
+      };
       const buildPlan = function () {
         const t = val('#rsTopic').trim();
-        if (!t) { say('#rsMsg', 'اكتب الموضوع الأول.'); return; }
+        if (!t) { clearResearch(); say('#rsMsg', 'اكتب الموضوع الأول.'); return; }
         plan = QUESTIONS.map(function (q, i) { return (i + 1) + '. ' + q.replace('الموضوع', '«' + t + '»'); });
         $('#rsPlan').innerHTML = plan.map(function (p) { return '<div style="margin:4px 0;font-size:12.5px">' + esc(p) + '</div>'; }).join('');
         say('#rsMsg', 'الخطة جاهزة (' + plan.length + ' أسئلة).');
       };
       $('#rsPlanBtn').onclick = buildPlan;
+      let rsBusy = false;
       go.onclick = async function () {
+        if (rsBusy) return;
         const t = val('#rsTopic').trim();
-        if (!t) { say('#rsMsg', 'اكتب الموضوع الأول.'); return; }
+        if (!t) { clearResearch(); say('#rsMsg', 'اكتب الموضوع الأول.'); return; }
         if (!plan.length) buildPlan();
+        rsBusy = true; go.disabled = true;
         say('#rsMsg', 'بيدوّر…');
         const q = 'اعمل موجز بحث منظّم عن: ' + t + '\nغطّي النقاط دي بإيجاز:\n' + plan.join('\n') + '\nاكتب بالعربي، بعناوين قصيرة. ممنوع تمامًا تذكر أي جهة (وزارة/بنك/مجلس/هيئة/مركز/جامعة/مؤسسة/أكاديمية) أو أي نسبة أو رقم منسوب لمصدر لو مفيش لينك حقيقي في المصادر، وممنوع توعد بأرقام أو مصادر مش موجودة. واذكر [1] [2] جوه الكلام لكل مصدر تستخدمه.';
         try {
@@ -167,10 +177,15 @@
           $('#rsOut').innerHTML = '<div style="white-space:pre-wrap;font-size:13px;line-height:1.8">' + mdLite(brief) + '</div>';
           say('#rsMsg', paintSources('#rsSrc', r));
         } catch (e) {
+          // الموجز والمصادر القدام بيتمسحوا مع الخطأ بدل ما يفضلوا باينين كأنهم نتيجة البحث ده.
+          brief = ''; sources = [];
+          const o2 = $('#rsOut'); if (o2) o2.innerHTML = 'لسه مفيش نتيجة.';
+          const sb2 = $('#rsSrc');
+          if (sb2) { sb2.innerHTML = '—'; const sect2 = sb2.closest ? sb2.closest('.pbox') : null; if (sect2) sect2.style.display = 'none'; }
           // السبب الحقيقي (حد يومي/خدمة مشغولة) بيظهر زي ما هو بدل ما نقول «جرّب تاني».
           const m = String(window.arErr(e) || '');
           say('#rsMsg', /^HTTP\s*\d/.test(m) || !m ? LIVE : m);
-        }
+        } finally { rsBusy = false; go.disabled = false; }
       };
       $('#rsDl').onclick = function () {
         if (!brief) { say('#rsMsg', 'اعمل بحث الأول.'); return; }
@@ -208,9 +223,17 @@
           b.onclick = function () { $('#wrQ').value = hist[Number(b.getAttribute('data-wq'))]; };
         });
       };
+      let wrBusy = false;
       go.onclick = async function () {
+        if (wrBusy) return;
         const q = val('#wrQ').trim();
-        if (!q) { say('#wrMsg', 'اكتب سؤال الأول.'); return; }
+        if (!q) {
+          say('#wrOut', '—');
+          const sb0 = $('#wrSrc');
+          if (sb0) { sb0.innerHTML = '—'; const sect0 = sb0.closest ? sb0.closest('.pbox') : null; if (sect0) sect0.style.display = 'none'; }
+          say('#wrMsg', 'اكتب سؤال الأول.'); return;
+        }
+        wrBusy = true; go.disabled = true;
         say('#wrMsg', 'بيدوّر…');
         say('#wrOut', '…');
         try {
@@ -227,9 +250,11 @@
           say('#wrMsg', msg);
         } catch (e) {
           say('#wrOut', '—');
+          const sb3 = $('#wrSrc');
+          if (sb3) { sb3.innerHTML = '—'; const sect3 = sb3.closest ? sb3.closest('.pbox') : null; if (sect3) sect3.style.display = 'none'; }
           const m = String(window.arErr(e) || '');
           say('#wrMsg', /^HTTP\s*\d/.test(m) || !m ? LIVE : m);
-        }
+        } finally { wrBusy = false; go.disabled = false; }
       };
       paintHist();
     }
@@ -254,56 +279,123 @@
       const go = $('#daGo');
       if (!go) return;
       let report = '';
+      // محلّل CSV حقيقي: الحقل المقتبس ممكن يكون جواه فاصلة أو سطر جديد أو علامة تنصيص
+      // مضاعفة ("")، فالتقسيم على السطور ثم الفواصل كان بيبوّظ أي ملف فيه اسم زي «أحمد, محمد».
       const parse = function (raw) {
-        const lines = String(raw).split(/\r?\n/).filter(function (l) { return l.trim(); });
-        if (!lines.length) return null;
-        const d = [',', ';', '\t'].map(function (x) { return [x, lines[0].split(x).length]; }).sort(function (a, b) { return b[1] - a[1]; })[0][0];
-        const rows = lines.map(function (l) { return l.split(d).map(function (c) { return c.trim().replace(/^"|"$/g, ''); }); });
-        return { rows: rows, delim: d };
+        const text = String(raw == null ? '' : raw).replace(/^\uFEFF/, '');
+        if (!text.trim()) return null;
+        // الفاصل بيتحدد من أول سجل، والفواصل اللي جوه علامات تنصيص مش بتتحسب.
+        const counts = { ',': 0, ';': 0, '\t': 0 };
+        let q0 = false;
+        for (let i = 0; i < text.length; i++) {
+          const c = text[i];
+          if (c === '"') { if (q0 && text[i + 1] === '"') i++; else q0 = !q0; continue; }
+          if (q0) continue;
+          if (c === '\n') break;
+          if (c === ',' || c === ';' || c === '\t') counts[c]++;
+        }
+        const d = [',', ';', '\t'].sort(function (a, b) { return counts[b] - counts[a]; })[0];
+        const rows = [];
+        let row = [], cur = '', inQ = false, quoted = false, afterQ = false, touched = false;
+        const pushField = function () { row.push(quoted ? cur : cur.trim()); cur = ''; quoted = false; afterQ = false; };
+        const pushRow = function () { pushField(); rows.push(row); row = []; touched = false; };
+        for (let i = 0; i < text.length; i++) {
+          const c = text[i];
+          if (inQ) {
+            if (c === '"' && text[i + 1] === '"') { cur += '"'; i++; }
+            else if (c === '"') { inQ = false; afterQ = true; }
+            else cur += c;
+            continue;
+          }
+          if (c === '"' && !quoted && cur.trim() === '') { inQ = true; quoted = true; cur = ''; touched = true; continue; }
+          if (c === d) { pushField(); touched = true; continue; }
+          if (c === '\r' || c === '\n') {
+            if (c === '\r' && text[i + 1] === '\n') i++;
+            pushRow();
+            continue;
+          }
+          if (afterQ && (c === ' ' || c === '\t')) continue;
+          cur += c; touched = true;
+        }
+        if (touched || cur !== '' || row.length || quoted) pushRow();
+        const clean = rows.filter(function (r) { return !(r.length === 1 && r[0] === ''); });
+        if (!clean.length) return null;
+        return { rows: clean, delim: d, unclosed: inQ };
       };
-      const isNumCell = function (v) { return v !== '' && isFinite(Number(String(v).replace(/[,\s]/g, ''))); };
+      const ar2en = function (t) {
+        return String(t).replace(/[\u0660-\u0669]/g, function (x) { return String(x.charCodeAt(0) - 0x660); })
+          .replace(/[\u06F0-\u06F9]/g, function (x) { return String(x.charCodeAt(0) - 0x6f0); })
+          .replace(/٫/g, '.').replace(/٬/g, '');
+      };
+      // Infinity وNaN مش أرقام للتحليل: بيتعاملوا كقيم غير رقمية وبيتعدّوا في «اتجاهل» بدل
+      // ما يطلعوا كنتيجة. والفاصلة العشرية في ملفات ; بتتقرأ عشري مش آلاف.
+      const num = function (v, delim) {
+        let t = ar2en(v == null ? '' : v).trim().replace(/\s+/g, '');
+        if (t === '') return null;
+        if (delim !== ',' && /^[+-]?\d+,\d+$/.test(t)) t = t.replace(',', '.');
+        else t = t.replace(/,/g, '');
+        if (!/^[+-]?(\d+(\.\d*)?|\.\d+)([eE][+-]?\d+)?$/.test(t)) return null;
+        const n = Number(t);
+        return isFinite(n) ? n : null;
+      };
+      const isNumCell = function (v, delim) { return num(v, delim) !== null; };
       // عنوان ولا داتا؟ عنوان = كل خلايا السطر الأول نص، وفيه عمود تحته أرقام كلها، ومفيش خلية من
       // السطر الأول بتتكرر تحته في نفس العمود. غير كده بيفضل «مفيش عنوان» عشان ما نبلعش أول سطر بيانات.
-      const looksHeader = function (rows) {
+      const looksHeader = function (rows, delim) {
         if (!rows || rows.length < 2) return false;
         const first = rows[0];
-        if (!first.length || first.some(function (v) { return v === '' || isNumCell(v); })) return false;
+        if (!first.length || first.some(function (v) { return v === '' || isNumCell(v, delim); })) return false;
         const dup = first.some(function (v, i) { return rows.slice(1).some(function (r) { return (r[i] || '') === v; }); });
         if (dup) return false;
         return first.some(function (_, i) {
           const below = rows.slice(1).map(function (r) { return r[i] || ''; }).filter(Boolean);
-          return below.length > 0 && below.every(isNumCell);
+          return below.length > 0 && below.every(function (v) { return isNumCell(v, delim); });
         });
       };
-      const num = function (s) { const n = Number(String(s).replace(/[,\s]/g, '')); return isFinite(n) && String(s).trim() !== '' ? n : null; };
+      // أي خطأ بيمسح التحليل القديم (ملخص وجدول ورسم وملف التنزيل) بدل ما يفضل باين
+      // كأنه نتيجة البيانات الجديدة.
+      const clearAnalysis = function (msg) {
+        report = '';
+        const sum = $('#daSum'); if (sum) sum.innerHTML = 'لسه مفيش تحليل.';
+        const tb = $('#daTable'); if (tb) tb.innerHTML = '—';
+        const cv = $('#daChart');
+        if (cv && cv.getContext) { try { cv.getContext('2d').clearRect(0, 0, cv.width, cv.height); } catch (e) {} }
+        say('#daMsg', msg);
+      };
       const analyze = function () {
         const p = parse(val('#daText'));
-        if (!p || !p.rows.length) { say('#daMsg', 'الصق بيانات فيها سطر واحد على الأقل.'); return; }
+        if (!p || !p.rows.length) { clearAnalysis('الصق بيانات فيها سطر واحد على الأقل.'); return; }
         const cb = $('#daHead');
         const hasHead = !!(cb && cb.checked);
         // أسماء الأعمدة تتبع الخيار: لو مفيش عنوان بنسمّيها «عمود 1، عمود 2» وكل سطر يبقى صف بيانات،
         // وعدد الصفوف في الملخص هو نفسه عدد الصفوف اللي بتتعرض تحت — مفيش تناقض في نفس الشاشة.
-        p.head = hasHead ? p.rows[0] : p.rows[0].map(function (_, i) { return 'عمود ' + (i + 1); });
+        // عرض الجدول من أوسع سطر: أعمدة زيادة في سطور البيانات مكانتش بتتحسب ولا بتتعرض.
+        const width = Math.max.apply(null, p.rows.map(function (r) { return r.length; }));
+        p.head = [];
+        for (let i = 0; i < width; i++) p.head.push(hasHead && p.rows[0][i] ? p.rows[0][i] : 'عمود ' + (i + 1));
         p.body = hasHead ? p.rows.slice(1) : p.rows;
-        if (!p.body.length) { say('#daMsg', 'محتاج سطر بيانات واحد على الأقل بعد سطر العنوان.'); return; }
+        if (!p.body.length) { clearAnalysis('محتاج سطر بيانات واحد على الأقل بعد سطر العنوان.'); return; }
         const cols = p.head.map(function (h, i) {
           const vals = p.body.map(function (r) { return r[i] == null ? '' : r[i]; });
-          const nums = vals.map(num).filter(function (n) { return n !== null; });
+          const nums = vals.map(function (v) { return num(v, p.delim); }).filter(function (n) { return n !== null; });
+          const ignored = vals.filter(function (v) { return String(v).trim() !== '' && num(v, p.delim) === null; }).length;
           const isNum = nums.length >= Math.max(2, Math.floor(vals.length * 0.6));
           if (isNum) {
             const sum = nums.reduce(function (a, b) { return a + b; }, 0);
-            return { name: h || ('عمود ' + (i + 1)), kind: 'num', n: nums.length, sum: sum, mean: sum / nums.length, min: Math.min.apply(null, nums), max: Math.max.apply(null, nums) };
+            let mean = 0;
+            nums.forEach(function (x, k) { mean += (x - mean) / (k + 1); });
+            return { name: h || ('عمود ' + (i + 1)), kind: 'num', n: nums.length, ignored: ignored, sum: sum, mean: mean, min: Math.min.apply(null, nums), max: Math.max.apply(null, nums) };
           }
           const uniq = {};
           vals.forEach(function (v) { if (v) uniq[v] = (uniq[v] || 0) + 1; });
           const top = Object.keys(uniq).sort(function (a, b) { return uniq[b] - uniq[a]; })[0] || '';
           return { name: h || ('عمود ' + (i + 1)), kind: 'txt', n: vals.filter(Boolean).length, uniq: Object.keys(uniq).length, top: top, topCount: uniq[top] || 0 };
         });
-        const f = function (n) { return Math.round(n * 100) / 100; };
+        const f = function (n) { if (!isFinite(n)) return 'أكبر من نطاق الحساب'; return Math.abs(n) >= 1e300 ? String(n) : Math.round(n * 100) / 100; };
         report = 'عدد الصفوف: ' + p.body.length + ' · الأعمدة: ' + p.head.length + '\n' +
           cols.map(function (c) {
             return c.kind === 'num'
-              ? '• ' + c.name + ': متوسط ' + f(c.mean) + ' · أقل ' + f(c.min) + ' · أكتر ' + f(c.max) + ' · مجموع ' + f(c.sum) + ' (' + c.n + ' قيمة)'
+              ? '• ' + c.name + ': متوسط ' + f(c.mean) + ' · أقل ' + f(c.min) + ' · أكتر ' + f(c.max) + ' · مجموع ' + f(c.sum) + ' (' + c.n + ' قيمة' + (c.ignored ? ' · اتجاهل ' + c.ignored + ' قيمة غير رقمية' : '') + ')'
               : '• ' + c.name + ': ' + c.uniq + ' قيمة مختلفة · الأكثر «' + c.top + '» (' + c.topCount + ' قيمة)';
           }).join('\n');
         $('#daSum').innerHTML = '<div style="white-space:pre-wrap;font-size:12.5px;line-height:1.9">' + esc(report) + '</div>';
@@ -325,32 +417,41 @@
             ctx.font = '16px system-ui';
             ctx.fillText('مفيش عمود أرقام ترسمه', cv.width - 20, 60);
           } else {
-            const vals = p.body.slice(0, 24).map(function (r) { return num(r[ci]); }).filter(function (n) { return n !== null; });
-            const max = Math.max.apply(null, vals) || 1;
+            const vals = p.body.map(function (r) { return num(r[ci], p.delim); }).filter(function (n) { return n !== null; }).slice(0, 24);
+            const hi = Math.max.apply(null, vals.concat([0]));
+            const lo = Math.min.apply(null, vals.concat([0]));
+            const span = (hi - lo) || 1;
+            const top = 34, bottom = cv.height - 24;
+            const yOf = function (v) { return bottom - ((v - lo) / span) * (bottom - top); };
             const w = Math.floor((cv.width - 20) / Math.max(1, vals.length));
             vals.forEach(function (v, i) {
-              const h = Math.round((v / max) * (cv.height - 64));
-              const g = ctx.createLinearGradient(0, cv.height - 24 - h, 0, cv.height - 24);
+              const y1 = yOf(Math.max(v, 0)), y2 = yOf(Math.min(v, 0));
+              const g = ctx.createLinearGradient(0, y1, 0, y2);
               g.addColorStop(0, '#a78bfa'); g.addColorStop(1, '#7c3aed');
               ctx.fillStyle = g;
-              ctx.fillRect(10 + i * w, cv.height - 24 - h, Math.max(3, w - 4), h);
+              ctx.fillRect(10 + i * w, y1, Math.max(3, w - 4), Math.max(1, y2 - y1));
             });
             ctx.fillStyle = 'rgba(255,255,255,.65)';
             ctx.font = '13px system-ui';
-            ctx.fillText(cols[ci].name + ' — أعلى قيمة ' + max, cv.width - 10, 20);
+            ctx.fillText(cols[ci].name + ' — أعلى قيمة ' + f(Math.max.apply(null, vals)), cv.width - 10, 20);
           }
         }
-        say('#daMsg', 'خلص التحليل.' + (hasHead ? '' : ' (مفيش سطر عنوان — الأعمدة اتسمّت عمود 1، عمود 2… علّم الخيار لو السطر الأول عنوان.)'));
+        say('#daMsg', 'خلص التحليل.' + (p.unclosed ? ' تنبيه: فيه علامة تنصيص مش مقفولة في البيانات، فآخر حقل اتقرأ لحد آخر النص.' : '') + (hasHead ? '' : ' (مفيش سطر عنوان — الأعمدة اتسمّت عمود 1، عمود 2… علّم الخيار لو السطر الأول عنوان.)'));
       };
       go.onclick = analyze;
       // الخيار بيتظبط لوحده على أي مدخل جديد، والمستخدم يقدر يغيّره ويشوف النتيجة على طول.
       const autoHead = function () {
         const p = parse(val('#daText'));
         const cb = $('#daHead');
-        if (cb && p && p.rows.length) cb.checked = looksHeader(p.rows);
+        if (cb && p && p.rows.length) cb.checked = looksHeader(p.rows, p.delim);
       };
       const ta = $('#daText');
-      if (ta) ta.addEventListener('input', autoHead);
+      let daTimer = 0;
+      if (ta) ta.addEventListener('input', function () {
+        // فحص العنوان بيحلّل النص كله؛ على ملف كبير ده كان بيعلّق الكتابة مع كل حرف.
+        if (ta.value.length > 20000) { clearTimeout(daTimer); daTimer = setTimeout(autoHead, 300); }
+        else autoHead();
+      });
       const hcb = $('#daHead');
       if (hcb) hcb.addEventListener('change', function () { if (val('#daText').trim()) analyze(); });
       $('#daFile').onchange = function () {
@@ -358,7 +459,7 @@
         if (!file) return;
         const fr = new FileReader();
         fr.onload = function () { $('#daText').value = String(fr.result || ''); autoHead(); analyze(); };
-        fr.onerror = function () { say('#daMsg', 'تعذر قراءة الملف.'); };
+        fr.onerror = function () { clearAnalysis('تعذر قراءة الملف.'); };
         fr.readAsText(file);
       };
       $('#daDl').onclick = function () {
@@ -394,6 +495,9 @@
         // المهمة هي الخانة الوحيدة المطلوبة. قبل كده لو الطالب سابها فاضية كان البرومبت يتطبع
         // وفيه «[اكتب المهمة]» كأنه جاهز — الأداة كانت بتقول إنها عملت الشغل وهي ما عملتهوش.
         if (!task) {
+          cur = '';
+          const po = $('#psOut'); if (po) po.innerHTML = '—';
+          const psc = $('#psScore'); if (psc) psc.innerHTML = '—';
           say('#psMsg', 'المهمة فاضية — اكتب المهمة الأول. الباقي اختياري بس بيقوّي البرومبت.');
           try { const t = $('#psTask'); t.style.borderColor = '#f87171'; t.focus(); } catch (e) {}
           return;
@@ -445,8 +549,8 @@
         paintList();
         say('#psMsg', 'اتحفظ في قوالبي.');
       };
-      $('#psCopy').onclick = async function () { if (cur && await copy(cur)) say('#psMsg', 'اتنسخ.'); };
-      $('#psDl').onclick = function () { if (cur) dl('prompt.txt', cur); };
+      $('#psCopy').onclick = async function () { if (!cur) { say('#psMsg', 'ابني البرومبت الأول.'); return; } say('#psMsg', (await copy(cur)) ? 'اتنسخ.' : 'مش قادر أنسخ.'); };
+      $('#psDl').onclick = function () { if (cur) dl('prompt.txt', cur); else say('#psMsg', 'ابني البرومبت الأول.'); };
       paintList();
     }
   });
@@ -481,11 +585,17 @@
       };
       const STOP = ('في من على عن إلى الى مع هذا هذه ذلك التي الذي اللي كان كانت يكون هو هي هم أنا أنت نحن كل بعض غير بين حتى أو او ثم لكن كما قد لقد ما لا لم لن إن ان أن قد و لكن أيضا أيضاً حيث عند منذ خلال بعد قبل فوق تحت أي اي هو وهي the of and to in a is are was were be for on with as by at it this that from or an not').split(/\s+/);
       const norm = function (w) { return String(w).replace(/[\u064b-\u0652]/g, '').replace(/[^\p{L}\p{N}]/gu, '').toLowerCase(); };
+      const clearSummary = function (msg) {
+        out = '';
+        const fo = $('#fsOut'); if (fo) fo.innerHTML = '—';
+        say('#fsStat', '—');
+        say('#fsMsg', msg);
+      };
       const summarize = function () {
         const text = val('#fsText').trim();
-        if (text.length < 80) { say('#fsMsg', 'النص قصير — محتاج ٨٠ حرف على الأقل.'); return; }
+        if (text.length < 80) { clearSummary('النص قصير — محتاج ٨٠ حرف على الأقل.'); return; }
         const sents = text.split(/(?<=[.!؟?])\s+|\n+/).map(function (s) { return s.trim(); }).filter(function (s) { return s.length > 25; });
-        if (sents.length < 2) { say('#fsMsg', 'مقدرتش أقسّم النص لجمل كفاية.'); return; }
+        if (sents.length < 2) { clearSummary('مقدرتش أقسّم النص لجمل كفاية.'); return; }
         const freq = {};
         text.split(/\s+/).forEach(function (w) {
           const n = norm(w);
@@ -534,13 +644,13 @@
             const j = await post('/api/extract', { name: file.name, data: b64 });
             // لو الاستخراج رجع فاضي، لازم نقول كده بصراحة بدل ما نقول «النص قصير» ونلبّس الغلط للمستخدم.
             const ex = String((j && j.text) || '');
-            if (ex.trim().length < 20) { say('#fsMsg', 'مش قادر أطلع نص من الملف ده دلوقتي. جرّب TXT أو MD، أو الصق النص بنفسك.'); return; }
+            if (ex.trim().length < 20) { clearSummary('مش قادر أطلع نص من الملف ده دلوقتي. جرّب TXT أو MD، أو الصق النص بنفسك.'); return; }
             $('#fsText').value = ex;
             fitBox();
             summarize();
           }
         } catch (e) {
-          say('#fsMsg', (/\.(pdf|docx)$/i.test(file.name) ? LIVE + ' ' : '') + window.arErr(e));
+          clearSummary((/\.(pdf|docx)$/i.test(file.name) ? LIVE + ' ' : '') + window.arErr(e));
         }
       };
       $('#fsDl').onclick = function () { if (out) dl('ملخص.txt', out); else say('#fsMsg', 'لخّص نص الأول.'); };

@@ -175,7 +175,7 @@
   }
   // صفر تقريبي نسبي: بيفرّق بين خطأ تقريب الكسور العشرية (0.1x+0.2x=0.3x)
   // وبين معامل صغير حقيقي، فما بنقولش «لا نهائية/مفيش حل» بالغلط.
-  function nearZero(v, scale) { return Math.abs(v) <= 1e-13 * scale; }
+  function nearZero(v, scale) { return Math.abs(v) <= 4 * Number.EPSILON * scale; }
   function solvePoly(a, b, c, scale) {
     // المقياس من معاملات الطرفين الأصلية مش من الباقي بعد التجميع، وإلا باقي
     // تقريب زي 5e-17 (من 0.1x+0.2x=0.3x) هيبان معامل حقيقي ويطلّع حل وحيد غلط.
@@ -196,6 +196,7 @@
     const steps = [];
     steps.push('نكتبها في الصورة: ' + fmt(a) + 'x² ' + (b < 0 ? '− ' + fmt(-b) : '+ ' + fmt(b)) + 'x ' + (c < 0 ? '− ' + fmt(-c) : '+ ' + fmt(c)) + ' = 0');
     const d = b * b - 4 * a * c;
+    if (!isFinite(d)) throw new Error('الأرقام في المعادلة كبيرة أوي على الأداة دي. جرّب أرقام أصغر.');
     steps.push('المميّز Δ = b² − 4ac = (' + fmt(b) + ')² − 4×(' + fmt(a) + ')×(' + fmt(c) + ') = ' + fmt(d));
     if (nearZero(d, Math.max(b * b, Math.abs(4 * a * c)))) {
       const r = -b / (2 * a);
@@ -204,13 +205,18 @@
       return { answer: 'x = ' + fmt(r) + ' (مكرر)', steps: steps };
     }
     if (d > 0) {
-      const r1 = (-b + Math.sqrt(d)) / (2 * a), r2 = (-b - Math.sqrt(d)) / (2 * a);
+      // الصيغة المستقرة: الطرح المباشر كان بيضيّع الجذر الصغير لما b كبيرة (x²+10¹⁴x+1
+      // كان جذرها الصغير بيطلع صفر بدل -10⁻¹⁴).
+      const q = -0.5 * (b + (b >= 0 ? Math.sqrt(d) : -Math.sqrt(d)));
+      const r1 = q / a, r2 = q !== 0 ? c / q : (-b - Math.sqrt(d)) / (2 * a);
+      if (!isFinite(r1) || !isFinite(r2)) throw new Error('الحل رقم كبير أوي على الأداة دي.');
       steps.push('Δ > 0 → فيه حلين حقيقيين مختلفين.');
       steps.push('x₁ = (−b + √Δ) ÷ 2a = ' + fmt(r1));
       steps.push('x₂ = (−b − √Δ) ÷ 2a = ' + fmt(r2));
       return { answer: 'x₁ = ' + fmt(r1) + ' · x₂ = ' + fmt(r2), steps: steps };
     }
     const re = -b / (2 * a), im = Math.abs(Math.sqrt(-d) / (2 * a));
+    if (!isFinite(re) || !isFinite(im)) throw new Error('الحل رقم كبير أوي على الأداة دي.');
     steps.push('Δ < 0 → مفيش حلول حقيقية، فيه حلين مركّبين.');
     steps.push('x = ' + fmt(re) + ' ± ' + fmt(im) + 'i');
     return { answer: fmt(re) + ' ± ' + fmt(im) + 'i', steps: steps };
@@ -312,6 +318,7 @@
       if (!inp) return;
       const paint = function () {
         const o = $('#eqOut'); if (!o) return;
+        say('#eqMsg', '');
         const html = renderMath(inp.value);
         o.innerHTML = html === null
           ? '<div class="hint" style="font-size:13.5px;line-height:1.7">الصيغة دي فيها حاجة الأداة مش قادرة ترسمها. جرّب صيغة أبسط، أو اضغط «انسخ LaTeX» وكمّلها في محرر تاني.</div>'
@@ -357,10 +364,13 @@
     const out = [];
     arr.forEach(function (it) {
       if (!it || !it.q || !Array.isArray(it.opts)) return;
-      const opts = it.opts.map(function (o) { return String(o == null ? '' : o).trim(); }).filter(Boolean).slice(0, 4);
+      const rawOpts = it.opts.slice(0, 4).map(function (o) { return String(o == null ? '' : o).trim(); });
+      const k0 = parseInt(it.k, 10);
+      if (!(k0 >= 0 && k0 < rawOpts.length) || !rawOpts[k0]) return;
+      const opts = [], remap = {};
+      rawOpts.forEach(function (o, i) { if (o) { remap[i] = opts.length; opts.push(o); } });
       if (opts.length < 2) return;
-      let k = parseInt(it.k, 10); if (!(k >= 0 && k < opts.length)) k = 0;
-      out.push({ q: String(it.q).trim().slice(0, 400), opts: opts, k: k });
+      out.push({ q: String(it.q).trim().slice(0, 400), opts: opts, k: remap[k0] });
     });
     return out;
   }
@@ -422,7 +432,8 @@
         if (opts.filter(Boolean).length < 2) { say('#qzMsg', 'لازم اختيارين على الأقل.'); return; }
         const k = parseInt(val('#qzK'), 10) || 0;
         if (!opts[k]) { say('#qzMsg', 'الاختيار اللي مختاره كإجابة صح فاضي.'); return; }
-        qs.push({ q: q, opts: opts.filter(Boolean), k: Math.min(k, opts.filter(Boolean).length - 1) });
+        const kept = opts.map(function (o, i) { return { o: o, i: i }; }).filter(function (x) { return x.o; });
+        qs.push({ q: q, opts: kept.map(function (x) { return x.o; }), k: kept.findIndex(function (x) { return x.i === k; }) });
         qzSave(qs); paint();
         ['#qzQ', '#qzA', '#qzB', '#qzC', '#qzD'].forEach(function (s) { const e = $(s); if (e) e.value = ''; });
         say('#qzMsg', 'اتضاف السؤال. عندك ' + qs.length + '.');
@@ -492,13 +503,15 @@
       };
       const wipe = $('#qzWipe');
       if (wipe) wipe.onclick = function () { qs = []; qzSave(qs); paint(); const r = $('#qzRun'); if (r) r.hidden = true; say('#qzMsg', 'اتمسحت كل الأسئلة.'); };
+      let runQs = [];
       const start = $('#qzStart');
       if (start) start.onclick = function () {
-        if (!qs.length) { say('#qzMsg', 'ضيف أسئلة الأول.'); return; }
+        if (!qs.length) { const r0 = $('#qzRun'); if (r0) r0.hidden = true; runQs = []; say('#qzMsg', 'ضيف أسئلة الأول.'); return; }
         const run = $('#qzRun'), body = $('#qzBody');
         if (!run || !body) return;
+        runQs = qs.slice();
         run.hidden = false;
-        body.innerHTML = qs.map(function (q, i) {
+        body.innerHTML = runQs.map(function (q, i) {
           return '<div style="margin:10px 0"><b>' + (i + 1) + '. ' + esc(q.q) + '</b>' +
             q.opts.map(function (o, j) { return '<label style="display:block;margin:3px 0"><input type="radio" name="qz' + i + '" value="' + j + '" /> ' + esc(o) + '</label>'; }).join('') + '</div>';
         }).join('');
@@ -506,14 +519,15 @@
       };
       const grade = $('#qzGrade');
       if (grade) grade.onclick = function () {
+        const list = runQs.length ? runQs : qs;
         let right = 0, answered = 0;
-        qs.forEach(function (q, i) {
+        list.forEach(function (q, i) {
           const sel = document.querySelector('input[name="qz' + i + '"]:checked');
           if (sel) answered++;
           if (sel && Number(sel.value) === q.k) right++;
         });
-        const pct = qs.length ? Math.round((right / qs.length) * 100) : 0;
-        say('#qzScore', 'نتيجتك: ' + right + ' من ' + qs.length + ' (' + pct + '%) · جاوبت على ' + answered + ' سؤال.');
+        const pct = list.length ? Math.round((right / list.length) * 100) : 0;
+        say('#qzScore', 'نتيجتك: ' + right + ' من ' + list.length + ' (' + pct + '%) · جاوبت على ' + answered + ' سؤال.');
       };
       paint();
     }

@@ -1,4 +1,4 @@
-import { ask, askTools, searchRich, rateLimit, quota, pickChunks, cors, disconnectSignal } from './_lib.js';
+import { ask, askTools, searchRich, rateLimit, quota, refundQuota, pickChunks, cors, disconnectSignal } from './_lib.js';
 import { runSearch } from './_search.js';
 export const config = { maxDuration: 60, api: { bodyParser: { sizeLimit: '4mb' } } };
 
@@ -152,7 +152,7 @@ async function runStep(body, signal, leftMs) {
       const q = await ask([
         { role: 'system', content: 'أنت مساعد بحث. حوّل الهدف إلى استعلامات بحث قصيرة وفعّالة على ويكيبيديا. أعد 3 استعلامات فقط، كل استعلام في سطر، بدون ترقيم وبدون شرح. استخدم اللغة الأنسب للمصادر: الإنجليزية للمواضيع العلمية والتقنية، والعربية للمواضيع المحلية.' },
         { role: 'user', content: 'الهدف: ' + clip(goal, 400) + '\nالمطلوب في هذه الخطوة: ' + raw }
-      ], false, trace, { budgetMs: Math.min(12000, Math.max(1000, leftMs() - 10000)), maxTokens: 160, maxAttempts: 3, signal });
+      ], false, trace, { budgetMs: Math.min(12000, Math.max(1000, leftMs() - 10000)), maxTokens: 160, maxAttempts: 3, signal, simple: true });
       gen = String(q || '').split('\n').map(l => l.replace(/^[\s\-*\d.)#]+/, '').trim()).filter(l => l.length >= 3 && l.length <= 80).slice(0, 3);
     } catch (e) {}
     if (signal.aborted) return done({ ok: false, error: 'المهمة اتوقفت.', stopped: true });
@@ -200,13 +200,22 @@ export default async function handler(req, res) {
   // Quota exhaustion answers 429 { quota: true, error: <Arabic> } from quota(); the client stops
   // the whole task on that flag instead of failing one step and hitting the limit again.
   const signal = disconnectSignal(req, res); // stop button cancels provider fetches server-side
-  if (!(await quota(req, res, 'agent'))) return;
+  // Half weight for agent work: the counter is integer-only, so a charged plan/step
+  // banks a credit that the next agent call spends (see quota() in _lib.js). A task
+  // of plan + 5 steps costs about 3 daily units instead of 6, the credit can only be
+  // spent on agent calls, and the global breaker still counts every request. The
+  // approval screen's "model requests" number stays exactly as it was.
+  if (!(await quota(req, res, 'agent', { creditScope: 'agent', creditCap: 30 }))) return;
   if (signal.aborted) return; // stopped while quota was being checked: no provider work starts
   const budget = action === 'plan' ? PLAN_BUDGET_MS : BUDGET_MS;
   const leftMs = () => budget - (Date.now() - t00);
+  // Bank the half-weight credit: after a charged call (success = discount for the
+  // next step, failure = refund), and re-bank after a credit-funded call that failed.
+  const bankCredit = r => { try { if (!req.__quota?.fromCredit || !r?.ok) refundQuota(req, res); } catch {} };
   try {
-    if (action === 'plan') { const r = await plan(body, signal, leftMs); if (signal.aborted) return; return res.json(r); }
+    if (action === 'plan') { const r = await plan(body, signal, leftMs); bankCredit(r); if (signal.aborted) return; return res.json(r); }
     const r = await runStep(body, signal, leftMs);
+    bankCredit(r);
     if (signal.aborted) return;
     return res.status(r.status || 200).json(r);
   } catch (e) {

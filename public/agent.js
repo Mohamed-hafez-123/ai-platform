@@ -133,10 +133,13 @@
       ctl = new AbortController();
       let stepTimedOut = false;
       const stepTimer = setTimeout(() => { stepTimedOut = true; try { ctl.abort(); } catch (e) {} }, 50000); // server step budget is 45s
-      const results = S.steps.slice(0, i).map(x => ({ title: x.title, tool: x.tool, status: x.status, output: x.output, sources: x.sources }));
+      // The server clips step outputs to 2400 chars and only reads the file in the
+      // analyze_file step, so sending full outputs + the whole file on every step
+      // was pure upload weight.
+      const results = S.steps.slice(0, i).map(x => ({ title: x.title, tool: x.tool, status: x.status, output: String(x.output || '').slice(0, 2400), sources: (x.sources || []).slice(0, 6) }));
       try {
         if (isLlm) S.llm++;
-        const r = await A('/api/agent', { action: 'step', goal: S.goal, step: { title: s.title, tool: s.tool, input: s.input }, results, fileText: S.fileText }, ctl.signal);
+        const r = await A('/api/agent', { action: 'step', goal: S.goal, step: { title: s.title, tool: s.tool, input: s.input }, results, fileText: s.tool === 'analyze_file' ? S.fileText : '' }, ctl.signal);
         if (r.quota || r.__status === 429 && r.quota) {
           // Daily quota ended mid-task: stop everything now. The step goes back to pending (not
           // "failed", so no retry/skip buttons), and no further step is sent to hit the limit again.

@@ -54,18 +54,36 @@
       let rates = null, updated = '', manual = null;
       const fmt = function (n) {
         if (!isFinite(n)) return '—';
-        return n.toLocaleString('en-US', { maximumFractionDigits: 2 });
+        const digits = n !== 0 && Math.abs(n) < 0.01 ? 6 : 2;
+        return n.toLocaleString('en-US', { maximumFractionDigits: digits });
+      };
+      const numAr = function (v) {
+        const t = String(v == null ? '' : v).trim()
+          .replace(/[\u0660-\u0669]/g, function (x) { return String(x.charCodeAt(0) - 0x660); })
+          .replace(/[\u06F0-\u06F9]/g, function (x) { return String(x.charCodeAt(0) - 0x6f0); })
+          .replace(/٫/g, '.').replace(/٬/g, '').replace(/,/g, '');
+        if (t === '') return null;
+        const n = Number(t);
+        return isFinite(n) ? n : null;
       };
       const calc = function () {
-        const a = Number(val('#cuAmt')) || 0;
+        const a = numAr(val('#cuAmt'));
+        if (a === null || a < 0) {
+          say('#cuOut', '—');
+          say('#cuRate', '');
+          const tb0 = $('#cuTable'); if (tb0) tb0.innerHTML = '—';
+          say('#cuMsg', 'اكتب مبلغ صحيح (صفر أو أكبر).');
+          return;
+        }
         const f = val('#cuFrom'), t = val('#cuTo');
         let rate = 0, how = '';
         if (manual && manual.from === f && manual.to === t && manual.v > 0) { rate = manual.v; how = 'سعر بإيدك'; }
         else if (manual && manual.from === t && manual.to === f && manual.v > 0) { rate = 1 / manual.v; how = 'سعر بإيدك (مقلوب)'; }
         else if (rates && rates[f] && rates[t]) { rate = rates[t] / rates[f]; how = 'سعر السيرفر'; }
-        if (!rate) {
+        if (!rate || !isFinite(rate) || rate < 0) {
           say('#cuOut', '—');
           say('#cuRate', '');
+          const tb1 = $('#cuTable'); if (tb1) tb1.innerHTML = '—';
           say('#cuMsg', 'الأسعار مش متاحة دلوقتي — اكتب سعر الصرف في الخانة اللي تحت.');
           return;
         }
@@ -95,7 +113,7 @@
       };
       const load = async function () {
         const cached = store.get(CURKEY, null);
-        if (cached && cached.rates && Date.now() - cached.at < 6 * 3600 * 1000) {
+        if (cached && cached.rates && typeof cached.rates === 'object' && Date.now() - cached.at < 6 * 3600 * 1000) {
           rates = cached.rates; updated = cached.updated || '';
           calc();
         }
@@ -119,8 +137,16 @@
         calc();
       };
       $('#cuUse').onclick = function () {
-        const v = Number(val('#cuManual')) || 0;
-        manual = v > 0 ? { v: v, from: val('#cuFrom'), to: val('#cuTo') } : null;
+        const v = numAr(val('#cuManual'));
+        if (v === null || v <= 0) {
+          manual = null;
+          say('#cuOut', '—');
+          say('#cuRate', '');
+          const tb2 = $('#cuTable'); if (tb2) tb2.innerHTML = '—';
+          say('#cuMsg', 'سعر الصرف لازم يكون رقم أكبر من صفر.');
+          return;
+        }
+        manual = { v: v, from: val('#cuFrom'), to: val('#cuTo') };
         calc();
       };
       load();
@@ -154,6 +180,12 @@
       if (!grid) return;
       const KEY = 'calEvents2';
       let events = store.get(KEY, []);
+      if (!Array.isArray(events)) events = [];
+      events = events.filter(function (e) {
+        return e && /^\d{4}-\d{2}-\d{2}$/.test(String(e.date || '')) && typeof e.title === 'string' && e.title.trim();
+      }).map(function (e) {
+        return { date: String(e.date), time: /^\d{2}:\d{2}$/.test(String(e.time || '')) ? String(e.time) : '', title: e.title };
+      });
       let cursor = new Date();
       let sel = iso(new Date());
       const paint = function () {
@@ -216,15 +248,21 @@
       $('#clIcs').onclick = function () {
         if (!events.length) { say('#clMsg', 'مفيش مواعيد تصدّرها.'); return; }
         const pad = (n) => String(n).padStart(2, '0');
-        const stamp = function (e) {
-          const d = e.date.replace(/-/g, '');
-          const t = (e.time || '09:00').replace(':', '') + '00';
-          return d + 'T' + t;
+        const stamp = function (d) {
+          return d.getFullYear() + pad(d.getMonth() + 1) + pad(d.getDate()) + 'T' + pad(d.getHours()) + pad(d.getMinutes()) + pad(d.getSeconds());
         };
-        const body = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Mansati AI//Calendar//AR', 'CALSCALE:GREGORIAN'].concat(
+        const utcStamp = function (d) {
+          return d.getUTCFullYear() + pad(d.getUTCMonth() + 1) + pad(d.getUTCDate()) + 'T' + pad(d.getUTCHours()) + pad(d.getUTCMinutes()) + pad(d.getUTCSeconds()) + 'Z';
+        };
+        const escIcs = function (t) {
+          return String(t).replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\r?\n/g, '\\n');
+        };
+        const body = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Nexora//Calendar//AR', 'CALSCALE:GREGORIAN'].concat(
           events.map(function (e, i) {
-            return ['BEGIN:VEVENT', 'UID:' + Date.now() + '-' + i + '@mansati', 'DTSTAMP:' + stamp({ date: iso(new Date()), time: '00:00' }),
-              'DTSTART:' + stamp(e), 'DTEND:' + stamp(e), 'SUMMARY:' + String(e.title).replace(/\n/g, ' '), 'END:VEVENT'].join('\r\n');
+            const start = new Date(e.date + 'T' + (e.time || '09:00') + ':00');
+            const end = new Date(start.getTime() + 3600000);
+            return ['BEGIN:VEVENT', 'UID:' + Date.now() + '-' + i + '@nexora', 'DTSTAMP:' + utcStamp(new Date()),
+              'DTSTART:' + stamp(start), 'DTEND:' + stamp(end), 'SUMMARY:' + escIcs(e.title), 'END:VEVENT'].join('\r\n');
           })
         ).concat(['END:VCALENDAR']).join('\r\n');
         dl('مواعيدي.ics', body, 'text/calendar;charset=utf-8');

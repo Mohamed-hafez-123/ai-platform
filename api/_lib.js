@@ -149,6 +149,87 @@ export function routeFor(messages, hasImage = false, useSearch = false) {
 }
 const orList = (route, hasImage) => (hasImage ? OR_VISION : (ROUTES[route] || ROUTES.general));
 
+// ---- Simple-question routing (cheaper/faster models first) ----
+// Conservative on purpose: only a short, single, self-contained question in a short
+// conversation counts as simple. Anything code/math/writing/research/curriculum/time-
+// sensitive, anything long, and anything with a big history keeps the original order,
+// so complex questions see exactly the models they saw before. Within each provider
+// family the small models move first (flash-lite, 20B, lightning/26B-a4b, 8B); the
+// provider order itself and the attempt cap do not change, so if the cheap models are
+// down the request still falls through to the stronger ones in the same call.
+const RX_COMPLEX = /قارن|مقارنة|حلّ?ل|تحليل|اشرح|شرح|بالتفصيل|تفصيل|خطوات|خطة|مقال|موضوع تعبير|قصة|بحث|مصادر|أحدث|احدث|آخر أخبار|اخبار|أخبار|سعر|أسعار|اسعار|النهاردة|النهارده|اليوم|دلوقتي|حاليًا|حاليا|منهج|درس|امتحان|واجب|مذاكرة|ترجم النص|لخّ?ص|تلخيص|اكتب|أنشئ|انشئ|صمّ?م|compare|analy[sz]e|explain|essay|research|latest|news|price|today|step by step|in detail/i;
+export function isSimpleQuestion(messages) {
+  const turns = (messages || []).filter(m => m.role === 'user' || m.role === 'assistant');
+  if (!turns.length || turns.length > 10) return false;
+  const last = turns[turns.length - 1];
+  if (last.role !== 'user' || typeof last.content !== 'string') return false;
+  const t = last.content.trim();
+  if (t.length < 2 || t.length > 140) return false;
+  const words = t.split(/\s+/).filter(Boolean);
+  if (words.length > 20) return false;
+  if ((t.match(/[؟?]/g) || []).length > 1) return false;
+  if (/```|https?:\/\//.test(t)) return false;
+  if (RX_CODE.test(t) || RX_MATH.test(t) || RX_AR.test(t) || RX_COMPLEX.test(t)) return false;
+  if (/\d\s*[-+*/=^]\s*\d/.test(t)) return false; // arithmetic/equations keep the strong order
+  const total = turns.reduce((n, m) => n + (typeof m.content === 'string' ? m.content.length : 0), 0);
+  if (total > 6000) return false;
+  // A longer message must actually look like a question or a greeting, not a task dump.
+  const looksAsk = /[؟?]\s*$/.test(t) || /^(ايه|إيه|مين|امتى|إمتى|فين|ازاي|إزاي|ليه|هل|يعني ايه|يعني إيه|عامل|ازيك|إزيك|سلام|اهلا|أهلا|شكرا|شكرًا|صباح|مساء|ترجم|what|who|when|where|why|how|is|are|hi|hello|hey|thanks)\b/i.test(t);
+  return words.length <= 8 || looksAsk;
+}
+const cheapRank = model => {
+  const m = String(model).toLowerCase();
+  if (/flash-lite|mini|nano|small|[-_/](7|8)b\b/.test(m)) return 0;
+  if (/lightning|a4b|[-_/](20|26|27)b\b/.test(m)) return 1;
+  if (/70b|120b|super|large|pro\b/.test(m)) return 3;
+  return 2;
+};
+export const cheapFirst = list => list.map((m, i) => [cheapRank(m), i, m]).sort((a, b) => a[0] - b[0] || a[1] - b[1]).map(x => x[2]);
+const simpleOf = (messages, hasImage, opts) => !hasImage && opts.simple !== false && (opts.simple === true || isSimpleQuestion(messages));
+
+// ---- History compression ----
+// The chat used to send the last 20 messages at up to 8000 chars each (160k chars of
+// history alone) to every provider attempt. This keeps a total character budget for
+// user/assistant turns: the newest message stays whole (head+tail if it is over the
+// cap, so a question appended after attached excerpts is never cut off), recent turns
+// keep more than old ones, and the oldest turns drop first. System messages (evidence,
+// file, curriculum, style) are not touched. Order is preserved.
+const CTX_CAPS = [8000, 4000, 3000, 2500, 2000, 1500, 1200, 1000];
+function clipHeadTail(text, alloc) {
+  if (text.length <= alloc) return text;
+  const marker = '\n[…]\n';
+  const room = Math.max(0, alloc - marker.length);
+  const head = Math.ceil(room * 0.65);
+  return text.slice(0, head) + marker + text.slice(text.length - (room - head));
+}
+export function compressHistory(messages, opts = {}) {
+  const maxChars = opts.maxChars || 18000;
+  const maxMsgs = opts.maxMsgs || 20;
+  const list = Array.isArray(messages) ? messages : [];
+  const turnIdx = list.map((m, i) => (m && (m.role === 'user' || m.role === 'assistant') && typeof m.content === 'string') ? i : -1).filter(i => i >= 0);
+  const keepTurns = new Set(turnIdx.slice(-maxMsgs));
+  const kept = new Map(); // index -> content
+  let remaining = maxChars;
+  const newestFirst = [...keepTurns].reverse();
+  for (let rank = 0; rank < newestFirst.length; rank++) {
+    const i = newestFirst[rank];
+    const cap = CTX_CAPS[rank] || 700;
+    const alloc = Math.min(cap, remaining);
+    if (alloc < 250 && rank >= 3) break; // budget spent: oldest turns drop, recent ones stay
+    if (alloc <= 0) break;
+    const content = clipHeadTail(String(list[i].content), alloc);
+    kept.set(i, content);
+    remaining -= content.length;
+  }
+  const out = [];
+  list.forEach((m, i) => {
+    if (m && (m.role === 'user' || m.role === 'assistant') && typeof m.content === 'string') {
+      if (kept.has(i)) out.push({ ...m, content: kept.get(i) });
+    } else out.push(m);
+  });
+  return out;
+}
+
 // hasImage: only some providers can read images.
 // آخر سبب إنهاء من المزوّد ('stop' أو 'length'). markTruncated في chat.js كان بيخمّن
 // إن الرد اتقطع من علامة الترقيم الأخيرة، فكان بيلزق «الرد اتقطع» على إجابات كاملة
@@ -158,7 +239,13 @@ export const lastFinish = () => LAST_FINISH;
 
 export async function ask(messages, hasImage = false, trace = [], opts = {}) {
   LAST_FINISH = '';
-  const tries = []; const t0 = Date.now(); const mt = opts.maxTokens || 1500;
+  const tries = []; const t0 = Date.now();
+  const simple = simpleOf(messages, hasImage, opts);
+  if (simple) trace.push('route:simple');
+  // A simple short question does not need a 1500-token ceiling; capping it saves
+  // provider quota and time. Callers that asked for less keep their own cap.
+  const mt = simple ? Math.min(opts.maxTokens || 1000, 1000) : (opts.maxTokens || 1500);
+  const order = list => (simple ? cheapFirst(list) : list);
   // Per-attempt timeout is clamped to whatever is left of the caller's budget, so one slow
   // provider cannot push the whole request past the caller's deadline / the function limit.
   const left = () => (opts.budgetMs ? opts.budgetMs - (Date.now() - t0) : Infinity);
@@ -166,13 +253,13 @@ export async function ask(messages, hasImage = false, trace = [], opts = {}) {
   if (hasImage && GEMINI_KEY) for (const m of GEMINI_MODELS) tries.push([provOf(GEMINI_URL), () => geminiVision(messages, m.trim(), trace, 1200, attemptOpts(20000))]);
   // With an image the Gemini OpenAI-compatible endpoint 400s for every model (see geminiVision),
   // so re-trying the same models there only burns attempts; native above is the Gemini chance.
-  if (GEMINI_KEY && !hasImage) for (const m of GEMINI_MODELS) tries.push([provOf(GEMINI_URL), () => call(GEMINI_URL, GEMINI_KEY, m.trim(), messages, trace, mt, attemptOpts(14000))]);
-  if (GROQ_KEY) for (const m of (hasImage ? GROQ_VISION : GROQ_TEXT)) tries.push([provOf(GROQ_URL), () => call(GROQ_URL, GROQ_KEY, m.trim(), messages, trace, mt, attemptOpts(14000))]);
+  if (GEMINI_KEY && !hasImage) for (const m of order(GEMINI_MODELS)) tries.push([provOf(GEMINI_URL), () => call(GEMINI_URL, GEMINI_KEY, m.trim(), messages, trace, mt, attemptOpts(14000))]);
+  if (GROQ_KEY) for (const m of (hasImage ? GROQ_VISION : order(GROQ_TEXT))) tries.push([provOf(GROQ_URL), () => call(GROQ_URL, GROQ_KEY, m.trim(), messages, trace, mt, attemptOpts(14000))]);
   const route = opts.route || routeFor(messages, hasImage);
   if (route !== 'general') trace.push('route:' + route);
   if (hasImage && CF_KEY) for (const m of CF_VISION) tries.push([provOf(CF_URL), () => call(CF_URL, CF_KEY, m.trim(), messages, trace, mt, attemptOpts(20000))]);
-  if (OR_KEY) for (const m of orList(route, hasImage)) tries.push([provOf(OR_URL), () => call(OR_URL, OR_KEY, m.trim(), messages, trace, mt, attemptOpts(14000))]);
-  if (CF_KEY && !hasImage) for (const m of CF_TEXT) tries.push([provOf(CF_URL), () => call(CF_URL, CF_KEY, m.trim(), messages, trace, mt, attemptOpts(20000))]);
+  if (OR_KEY) for (const m of order(orList(route, hasImage))) tries.push([provOf(OR_URL), () => call(OR_URL, OR_KEY, m.trim(), messages, trace, mt, attemptOpts(14000))]);
+  if (CF_KEY && !hasImage) for (const m of order(CF_TEXT)) tries.push([provOf(CF_URL), () => call(CF_URL, CF_KEY, m.trim(), messages, trace, mt, attemptOpts(20000))]);
   if (process.env.USE_POLLINATIONS === '1' && POLL_KEY && !hasImage) tries.push([provOf(POLL_URL), () => call(POLL_URL, POLL_KEY, 'openai', messages, trace, mt, attemptOpts(14000))]);
   const ar = wantsArabic(messages); let dirty = null;
   const cap = clampNum(opts.maxAttempts, MAX_ATTEMPTS, 1, MAX_ATTEMPTS);
@@ -328,7 +415,7 @@ function grantCredit(q) {
   const day = creditDay();
   const g = CREDIT_GRANTS.get(q.creditKey);
   const granted = g && g.day === day ? g.n : 0;
-  if (granted >= 5) return false;
+  if (granted >= (q.creditCap || 5)) return false;
   CREDIT_GRANTS.set(q.creditKey, { day, n: granted + 1 });
   const c = CREDITS.get(q.creditKey);
   const cur = c && c.day === day && c.exp > Date.now() ? c : { n: 0, day };
@@ -343,12 +430,12 @@ function grantCredit(q) {
 export function refundQuota(req, res) {
   const q = req?.__quota;
   if (!grantCredit(q)) return false;
-  try { if (res && !res.headersSent) res.setHeader('X-Usage-Left', String(Math.min(q.limit, q.left + 1))); } catch {}
+  try { if (res && !res.headersSent && !q.fromCredit) res.setHeader('X-Usage-Left', String(Math.min(q.limit, q.left + 1))); } catch {}
   console.log(JSON.stringify({ quota: 'refund-credit', kind: q.kind, at: new Date().toISOString() }));
   return true;
 }
 export const __clearQuotaCredits = () => { CREDITS.clear(); CREDIT_GRANTS.clear(); }; // local tests only
-export async function quota(req, res, kind = 'chat') {
+export async function quota(req, res, kind = 'chat', opts = {}) {
   try {
     const raw = String(req.headers.authorization || '');
     const token = raw.startsWith('Bearer ') ? raw.slice(7).trim() : '';
@@ -367,9 +454,19 @@ export async function quota(req, res, kind = 'chat') {
     // when the original request was charged, so no counter is bumped again. Signed-in callers are
     // keyed by their verified uid; when the auth check could not run we cannot key a credit safely,
     // so none is spent. The kb counter never spends a main-counter credit or vice versa.
-    const creditKey = (signed ? (verified.uid ? 'u:' + verified.uid : '') : key) + ':' + (signed && kind === 'kb' ? 'kb' : 'main');
+    // A caller may scope its credits (agent steps, reply actions): a credit banked by
+    // one scope can only be spent by the same scope, never by plain chat. That is how
+    // agent/reply work gets a half weight (charge, bank a credit, next call spends it)
+    // with the existing integer counter, while the guest-IP and global breakers below
+    // still count every single request.
+    const creditScope = String(opts.creditScope || '').replace(/[^a-z0-9_-]/gi, '').slice(0, 24) || (signed && kind === 'kb' ? 'kb' : 'main');
+    // globalOnly: automatic work the user did not ask for (follow-up suggestions).
+    // It must not eat the user's own daily slice, but it still burns provider quota,
+    // so the guest-IP backstop and the global breaker below still count it.
+    const globalOnly = !!opts.globalOnly;
+    const creditKey = globalOnly ? '' : (signed ? (verified.uid ? 'u:' + verified.uid : '') : key) + ':' + creditScope;
     let creditLeft = null;
-    if (!creditKey.startsWith(':')) {
+    if (creditKey && !creditKey.startsWith(':')) {
       const c = CREDITS.get(creditKey);
       if (c && c.n > 0 && c.day === creditDay() && c.exp > Date.now()) {
         c.n -= 1; if (!c.n) CREDITS.delete(creditKey);
@@ -391,7 +488,9 @@ export async function quota(req, res, kind = 'chat') {
     // A signed-in user is counted on the new per-user table, keyed by auth.uid() inside the function,
     // so the number can only ever be their own. Guests keep the device/IP counter.
     let mine;
-    if (creditLeft !== null) {
+    if (globalOnly) {
+      mine = { ok: true, v: 0 };
+    } else if (creditLeft !== null) {
       // Refund credit spent: own counter is not bumped again (see grantCredit). The guest-IP and
       // global breakers below still run, so a credit can never bypass them.
       mine = { ok: true, v: limit - creditLeft };
@@ -414,11 +513,13 @@ export async function quota(req, res, kind = 'chat') {
       return false;
     }
     const n = mine.v;
-    res.setHeader('X-Usage-Limit', String(limit));
-    res.setHeader('X-Usage-Left', String(Math.max(0, limit - n)));
+    if (!globalOnly) {
+      res.setHeader('X-Usage-Limit', String(limit));
+      res.setHeader('X-Usage-Left', String(Math.max(0, limit - n)));
+    }
     // Remember the charge so refundQuota() can bank a credit if the work produces nothing.
     // left < 0 (already over the limit) never earns a credit: that would bypass the limit itself.
-    req.__quota = { creditKey, kind, left: limit - n, limit, fromCredit: creditLeft !== null, refunded: false };
+    req.__quota = { creditKey, kind, left: limit - n, limit, fromCredit: creditLeft !== null, refunded: false, creditCap: clampNum(opts.creditCap, 5, 1, 60) };
     const noun = nounFor(limit);
     if (n > limit) return quotaBlock(res, signed
       ? `خلص حدك اليومي (${limit} ${noun} على حسابك). بيرجع يتجدد الساعة ${resetText()} بتوقيت القاهرة.`
@@ -491,11 +592,15 @@ export async function askStream(messages, hasImage, trace, onDelta, signal, opts
   const provs = [];
   const route = opts.route || routeFor(messages, hasImage);
   if (route !== 'general') trace.push('route:' + route);
-  if (GEMINI_KEY) for (const m of GEMINI_MODELS) provs.push([GEMINI_URL, GEMINI_KEY, m.trim()]);
-  if (GROQ_KEY) for (const m of (hasImage ? GROQ_VISION : GROQ_TEXT)) provs.push([GROQ_URL, GROQ_KEY, m.trim()]);
+  const simple = simpleOf(messages, hasImage, opts);
+  if (simple) trace.push('route:simple');
+  const order = list => (simple ? cheapFirst(list) : list);
+  const maxTokens = simple ? Math.min(opts.maxTokens || 1000, 1000) : (opts.maxTokens || 1800);
+  if (GEMINI_KEY) for (const m of order(GEMINI_MODELS)) provs.push([GEMINI_URL, GEMINI_KEY, m.trim()]);
+  if (GROQ_KEY) for (const m of (hasImage ? GROQ_VISION : order(GROQ_TEXT))) provs.push([GROQ_URL, GROQ_KEY, m.trim()]);
   if (hasImage && CF_KEY) for (const m of CF_VISION) provs.push([CF_URL, CF_KEY, m.trim()]);
-  if (OR_KEY) for (const m of orList(route, hasImage)) provs.push([OR_URL, OR_KEY, m.trim()]);
-  if (CF_KEY && !hasImage) for (const m of CF_TEXT) provs.push([CF_URL, CF_KEY, m.trim()]);
+  if (OR_KEY) for (const m of order(orList(route, hasImage))) provs.push([OR_URL, OR_KEY, m.trim()]);
+  if (CF_KEY && !hasImage) for (const m of order(CF_TEXT)) provs.push([CF_URL, CF_KEY, m.trim()]);
   const arab = wantsArabic(messages);
   const t00 = Date.now();
   const budgetMs = opts.budgetMs || 40000;
@@ -514,7 +619,7 @@ export async function askStream(messages, hasImage, trace, onDelta, signal, opts
       const ctl = new AbortController(); const to = setTimeout(() => ctl.abort(), Math.max(250, Math.min(20000, budgetMs - (Date.now() - t00))));
       const onAbort = () => ctl.abort();
       if (signal?.aborted) ctl.abort(); else signal?.addEventListener('abort', onAbort, { once: true });
-      const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + key }, body: JSON.stringify({ model, messages, max_tokens: 1800, stream: true }), signal: ctl.signal });
+      const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + key }, body: JSON.stringify({ model, messages, max_tokens: maxTokens, stream: true }), signal: ctl.signal });
       st = r.status;
       if (!r.ok || !r.body) {
         trace.push(`${model}:${st}:fail:${Date.now() - t0}ms`); clearTimeout(to);
@@ -531,7 +636,7 @@ export async function askStream(messages, hasImage, trace, onDelta, signal, opts
           if (!line.startsWith('data:')) continue;
           const d = line.slice(5).trim(); if (d === '[DONE]') break outer;
           let j; try { j = JSON.parse(d); } catch { continue; }
-          if (j.error) { full = ''; break outer; }
+          if (j.error) { if (!sent) full = ''; break outer; }
           const fr = j.choices?.[0]?.finish_reason; if (fr) LAST_FINISH = String(fr);
           const c = j.choices?.[0]?.delta?.content; if (!c) continue;
           full += c;
@@ -541,7 +646,10 @@ export async function askStream(messages, hasImage, trace, onDelta, signal, opts
       }
       clearTimeout(to);
       if (!sent && full) { if (BAD.test(full.slice(0, 300)) && full.length < 600) { rateText = /rate limit|quota|insufficient|budget/i.test(full.slice(0, 300)); full = ''; } else { onDelta(full); sent = full.length; } }
-      if (full && sent) { trace.push(`${model}:${st}:ok:${Date.now() - t0}ms`); return full; }
+      // Text already reached the user: this provider is the answer, even if it
+      // stopped early. Trying the next provider would burn a second full request
+      // to replace an answer that is already on screen.
+      if (sent) { trace.push(`${model}:${st}:ok:${Date.now() - t0}ms`); return full; }
       trace.push(`${model}:${st}:empty:${Date.now() - t0}ms`);
       if (rateText) { tripBreaker(prov); trace.push('breaker-trip:' + prov); }
     } catch (e) { trace.push(`${model}:err:${e.name}`); if (sent) return full; }

@@ -120,8 +120,9 @@
       const d = $('#spDl');
       if (d) d.onclick = function () {
         if (!last) { say('#spMsg', 'اعمل المخطط الأول.'); return; }
+        const cell = function (v) { const t = String(v); return /[",\n]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t; };
         let txt = 'اليوم,المادة,ساعات\n';
-        last.plan.forEach(function (day) { day.items.forEach(function (it) { txt += day.day + ',' + it.name + ',' + it.hours + '\n'; }); });
+        last.plan.forEach(function (day) { day.items.forEach(function (it) { txt += day.day + ',' + cell(it.name) + ',' + it.hours + '\n'; }); });
         dl('study-plan.csv', txt, 'text/csv;charset=utf-8');
       };
     }
@@ -141,51 +142,92 @@
       const svg = $('#mmSvg');
       if (!svg) return;
       let nodes = store.get(MM_KEY, [{ id: 1, text: 'الفكرة الرئيسية', parent: 0 }]);
-      let sel = 1;
-      let next = Math.max.apply(null, nodes.map(function (n) { return n.id; })) + 1;
+      if (!Array.isArray(nodes)) nodes = [];
+      nodes = nodes.filter(function (n) { return n && isFinite(Number(n.id)) && typeof n.text === 'string'; })
+        .map(function (n) { return { id: Number(n.id), text: n.text, parent: Number(n.parent) || 0 }; });
+      if (!nodes.some(function (n) { return n.parent === 0; })) nodes = [{ id: 1, text: 'الفكرة الرئيسية', parent: 0 }];
+      const root0 = nodes.filter(function (n) { return n.parent === 0; })[0];
+      const idSet = {};
+      nodes.forEach(function (n) { idSet[n.id] = true; });
+      nodes.forEach(function (n) { if (n.parent !== 0 && !idSet[n.parent]) n.parent = root0.id; });
+      let sel = root0.id;
+      let next = Math.max.apply(null, nodes.map(function (n) { return n.id; }).concat([0])) + 1;
       const paint = function () {
         const W = 360, H = 300, cx = W / 2, cy = H / 2;
         svg.innerHTML = '';
         const root = nodes.filter(function (n) { return n.parent === 0; })[0] || nodes[0];
         if (!root) return;
-        const kids = nodes.filter(function (n) { return n.parent === root.id; });
+        const kidsOf = function (id) { return nodes.filter(function (n) { return n.parent === id; }); };
+        // كل عقدة ليها قطاع زاوي على قد فروعها، فالفروع اللي تحت فروع بتظهر بدل ما تتضاف
+        // في التخزين وتختفي من الرسم (وفرع واحد وحيد كان بيترسم فوق الفكرة الرئيسية).
         const pos = {};
-        pos[root.id] = { x: cx, y: cy };
-        kids.forEach(function (k, i) {
-          const ang = (Math.PI * 2 * i) / Math.max(1, kids.length) - Math.PI / 2;
-          const r = kids.length > 1 ? 100 : 0;
-          pos[k.id] = { x: cx + Math.cos(ang) * r, y: cy + Math.sin(ang) * r };
-        });
+        const place = function (n, depth, a0, a1) {
+          const ang = (a0 + a1) / 2;
+          if (depth === 0) pos[n.id] = { x: cx, y: cy };
+          else {
+            const rx = depth === 1 ? 104 : 148;
+            const ry = depth === 1 ? 80 : 120;
+            pos[n.id] = { x: cx + Math.cos(ang) * rx, y: cy + Math.sin(ang) * ry };
+          }
+          const kids = kidsOf(n.id);
+          if (!kids.length) return;
+          const leafMemo = {};
+          const leaves = function (x) {
+            if (leafMemo[x.id]) return leafMemo[x.id];
+            const k = kidsOf(x.id);
+            leafMemo[x.id] = k.length ? k.reduce(function (a, y) { return a + leaves(y); }, 0) : 1;
+            return leafMemo[x.id];
+          };
+          const total = kids.reduce(function (a, k) { return a + leaves(k); }, 0) || 1;
+          let cur = a0;
+          kids.forEach(function (k) {
+            const span = (a1 - a0) * leaves(k) / total;
+            place(k, depth + 1, cur, cur + span);
+            cur += span;
+          });
+        };
+        place(root, 0, -Math.PI / 2, Math.PI * 1.5);
         const NS = 'http://www.w3.org/2000/svg';
-        kids.forEach(function (k) {
-          if (!pos[k.id]) return;
+        nodes.forEach(function (n) {
+          if (n.id === root.id || !pos[n.id] || !pos[n.parent]) return;
           const el = document.createElementNS(NS, 'line');
-          el.setAttribute('x1', pos[root.id].x); el.setAttribute('y1', pos[root.id].y);
-          el.setAttribute('x2', pos[k.id].x); el.setAttribute('y2', pos[k.id].y);
+          el.setAttribute('x1', pos[n.parent].x); el.setAttribute('y1', pos[n.parent].y);
+          el.setAttribute('x2', pos[n.id].x); el.setAttribute('y2', pos[n.id].y);
           el.setAttribute('stroke', 'rgba(167,139,250,.55)'); el.setAttribute('stroke-width', '1.6');
           svg.appendChild(el);
         });
         const box = function (n, fill) {
           const p = pos[n.id]; if (!p) return;
-          const w = Math.max(60, n.text.length * 7 + 16), h = 24;
+          const label = n.text.slice(0, 22);
+          const w = Math.max(60, label.length * 7 + 16), h = 24;
           const g = document.createElementNS(NS, 'g');
           g.style.cursor = 'pointer';
           const rect = document.createElementNS(NS, 'rect');
-          rect.setAttribute('x', p.x - w / 2); rect.setAttribute('y', p.y - h / 2);
+          rect.setAttribute('x', Math.max(2, Math.min(W - w - 2, p.x - w / 2))); rect.setAttribute('y', Math.max(2, Math.min(H - h - 2, p.y - h / 2)));
           rect.setAttribute('width', w); rect.setAttribute('height', h); rect.setAttribute('rx', 8);
           rect.setAttribute('fill', fill); rect.setAttribute('stroke', n.id === sel ? '#c4b5fd' : 'rgba(255,255,255,.18)');
           const t = document.createElementNS(NS, 'text');
-          t.setAttribute('x', p.x); t.setAttribute('y', p.y + 4); t.setAttribute('text-anchor', 'middle');
-          t.setAttribute('fill', '#fff'); t.setAttribute('font-size', '11'); t.textContent = n.text.slice(0, 22);
+          t.setAttribute('x', Math.max(2 + w / 2, Math.min(W - w / 2 - 2, p.x))); t.setAttribute('y', Math.max(16, Math.min(H - 8, p.y + 4))); t.setAttribute('text-anchor', 'middle');
+          t.setAttribute('fill', '#fff'); t.setAttribute('font-size', '11'); t.textContent = label;
           g.appendChild(rect); g.appendChild(t);
           g.onclick = function () { sel = n.id; paint(); };
           svg.appendChild(g);
         };
+        nodes.forEach(function (n) { if (n.id !== root.id) box(n, 'rgba(59,130,246,.55)'); });
         box(root, 'rgba(139,92,246,.85)');
-        kids.forEach(function (k) { box(k, 'rgba(59,130,246,.55)'); });
       };
       const rootIn = $('#mmRoot');
-      if (rootIn) { const r0 = nodes.filter(function (n) { return n.parent === 0; })[0]; rootIn.value = r0 ? r0.text : ''; }
+      if (rootIn) {
+        const r0 = nodes.filter(function (n) { return n.parent === 0; })[0];
+        rootIn.value = r0 ? r0.text : '';
+        rootIn.addEventListener('input', function () {
+          const r = nodes.filter(function (n) { return n.parent === 0; })[0];
+          if (!r) return;
+          r.text = rootIn.value.trim() || 'الفكرة الرئيسية';
+          store.set(MM_KEY, nodes);
+          paint();
+        });
+      }
       const add = $('#mmAdd');
       if (add) add.onclick = function () {
         const root = nodes.filter(function (n) { return n.parent === 0; })[0];
@@ -201,8 +243,14 @@
       if (del) del.onclick = function () {
         const root = nodes.filter(function (n) { return n.parent === 0; })[0];
         if (!root || sel === root.id) { say('#mmMsg', 'مش ممكن تمسح الفكرة الرئيسية. امسح فرع.'); return; }
-        nodes = nodes.filter(function (n) { return n.id !== sel; });
-        sel = root.id; store.set(MM_KEY, nodes); paint(); say('#mmMsg', 'الفرع اتمسح.');
+        const dead = {};
+        const kill = function (id) {
+          dead[id] = true;
+          nodes.forEach(function (n) { if (n.parent === id) kill(n.id); });
+        };
+        kill(sel);
+        nodes = nodes.filter(function (n) { return !dead[n.id]; });
+        sel = root.id; store.set(MM_KEY, nodes); paint(); say('#mmMsg', 'الفرع اتمسح هو واللي تحته.');
       };
       const nw = $('#mmNew');
       if (nw) nw.onclick = function () {
