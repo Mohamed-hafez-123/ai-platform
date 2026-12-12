@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#08070c">
-<meta name="app-build" content="20261212v169">
+<meta name="app-build" content="20261212v170">
 <script>
 /* تنبيه النسخة القديمة: الفحص جوه الصفحة نفسها، وبيقرا رقم البناء من الشبكة
    بـno-store عشان ما يتقدّمش من الكاش ولا من الـservice worker. لو الرقم مختلف،
@@ -51,8 +51,8 @@
 <title>Nexora</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=20261212v169">
-<link rel="stylesheet" href="theme.css?v=20261212v169">
+<link rel="stylesheet" href="style.css?v=20261212v170">
+<link rel="stylesheet" href="theme.css?v=20261212v170">
 <script>
 // screens.js (162 كيلو) مبقاش بيتحمّل مع أول رسم: بيتحمّل أول ما حد يفتح شاشة فعلاً.
 // الدوال اللي بيفتح بيها الشاشات موجودة هنا كبدائل مؤقتة: بتستنى الملف وبعدين بتنادي الأصلية.
@@ -61,7 +61,7 @@
 // وtoast (فيه toastLite في app.js معمولة عشان متعتمدش عليه)، وprojBrief اللي app.js بيناديها
 // مع كل رسالة شات فكانت بتحمّله مع أول رسالة — دي مبقتش بديل مؤقت، فقبل فتح أي شاشة
 // app.js بيلاقيها مش موجودة وبيبعت قائمة مشاريع فاضية زي ما كان بيحصل لو فشل جلبها.
-window.SCREENS_SRC = "screens.js?v=20261212v169";
+window.SCREENS_SRC = "screens.js?v=20261212v170";
 window.__pendingViews = [];
 window.loadScreens = function () {
   if (window.__screensScript) return window.__screensScript;
@@ -153,7 +153,7 @@ window.loadScreens = function () {
   earlyWire("drLib", function () { window.showView("lib"); });
 })();
 </script>
-<link rel="stylesheet" href="feat.css?v=20261212v169">
+<link rel="stylesheet" href="feat.css?v=20261212v170">
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin>
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -297,14 +297,14 @@ window.loadScreens = function () {
 window.API_BASE = window.API_BASE || "";
 window.apiUrl = function (p) { var b = String(window.API_BASE || "").replace(/\/$/, ""); return b ? b + p : p; };
 </script>
-<script src="app.js?v=20261212v169"></script>
-<script src="agent.js?v=20261212v169"></script>
-<script src="chat-task.js?v=20261212v169"></script>
-<script src="nav.js?v=20261212v169"></script>
+<script src="app.js?v=20261212v170"></script>
+<script src="agent.js?v=20261212v170"></script>
+<script src="chat-task.js?v=20261212v170"></script>
+<script src="nav.js?v=20261212v170"></script>
 <script>
 // محرر الأكواد (49 كيلو) مبقاش بيتحمّل مع كل زيارة: بيتحمّل أول ما حد يفتح المحرر.
 // نفس الشكل اللي كان، بس بعد الحاجة بدل قبلها.
-window.ED_SRC = "editor.js?v=20261212v169";
+window.ED_SRC = "editor.js?v=20261212v170";
 window.loadEditor = function () {
   if (window.__edScript) return window.__edScript;
   window.__edScript = new Promise(function (res) {
@@ -327,10 +327,10 @@ window.loadEditor = function () {
   return window.__edScript;
 };
 </script>
-<script src="studio.js?v=20261212v169"></script>
-<script src="fileui.js?v=20261212v169"></script>
-<script src="rangeui.js?v=20261212v169"></script>
-<script src="zip.js?v=20261212v169"></script>
+<script src="studio.js?v=20261212v170"></script>
+<script src="fileui.js?v=20261212v170"></script>
+<script src="rangeui.js?v=20261212v170"></script>
+<script src="zip.js?v=20261212v170"></script>
 <script>
 // مكتبة QR (vendor/qrcode.js) كانت بتتحمّل مع كل زيارة وهي مستخدمة في أداة واحدة بس،
 // فبقت تتحمّل أول ما حد يفتح أداة الكود. نفس الملف، نفس الشغل.
@@ -347,11 +347,11 @@ window.loadQr = function () {
   return window.__qrScript;
 };
 </script>
-<script src="tools.js?v=20261212v169"></script>
+<script src="tools.js?v=20261212v170"></script>
 <script>
 // حزمة الأدوات (17 ملف، ~90 كيلو مضغوطة) مبقاش بيتحمّلوا مع أول رسم:
 // بيتحمّلوا أول ما حد يفتح أداة، وبنستنى تحميلهم قبل ما الأداة تفتح.
-window.TOOL_SRCS = ["tools60.js?v=20261212v169","tools61.js?v=20261212v169","tools62.js?v=20261212v169","tools63.js?v=20261212v169","tools64.js?v=20261212v169","tools65.js?v=20261212v169","tools66.js?v=20261212v169","tools67.js?v=20261212v169","tools68.js?v=20261212v169","tools69.js?v=20261212v169","tools70.js?v=20261212v169","tools71.js?v=20261212v169","tools72.js?v=20261212v169","tools73.js?v=20261212v169","tools74.js?v=20261212v169","tools75.js?v=20261212v169","tools76.js?v=20261212v169"];
+window.TOOL_SRCS = ["tools60.js?v=20261212v170","tools61.js?v=20261212v170","tools62.js?v=20261212v170","tools63.js?v=20261212v170","tools64.js?v=20261212v170","tools65.js?v=20261212v170","tools66.js?v=20261212v170","tools67.js?v=20261212v170","tools68.js?v=20261212v170","tools69.js?v=20261212v170","tools70.js?v=20261212v170","tools71.js?v=20261212v170","tools72.js?v=20261212v170","tools73.js?v=20261212v170","tools74.js?v=20261212v170","tools75.js?v=20261212v170","tools76.js?v=20261212v170"];
 window.loadTools = function () {
   if (window.__toolsScript) return window.__toolsScript;
   window.__toolsScript = Promise.all(window.TOOL_SRCS.map(function (src) {
@@ -379,11 +379,11 @@ window.loadTools = function () {
   };
 })();
 </script>
-<script src="auth.js?v=20261212v169"></script>
-<script src="prefs.js?v=20261212v169"></script>
-<script src="reply-actions.js?v=20261212v169"></script>
-<script src="voice.js?v=20261212v169"></script>
-<script src="chats2.js?v=20261212v169"></script>
+<script src="auth.js?v=20261212v170"></script>
+<script src="prefs.js?v=20261212v170"></script>
+<script src="reply-actions.js?v=20261212v170"></script>
+<script src="voice.js?v=20261212v170"></script>
+<script src="chats2.js?v=20261212v170"></script>
 <script>if('serviceWorker' in navigator){addEventListener('load',()=>navigator.serviceWorker.register('/sw.js').catch(()=>{}))}</script>
 <script>
 /* حماية من «الموقع الميت»: لو app.js ما وصلتش أو وقعت في نصها، الصفحة بتفضل شكلها عادي
