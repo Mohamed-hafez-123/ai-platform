@@ -338,6 +338,9 @@ function md(src) {
 }
 
 function newChat() {
+  // «محادثة جديدة» من أي شاشة (كل المزايا/المكتبة/المشاريع) كانت مابتعملش حاجة ظاهرة لأن
+  // الدالة بتغيّر الحالة من غير ما تنقل للمحادثة (تقرير QA الجولة ٢، R2-04).
+  try { if (window.showView) window.showView('chat'); } catch (e) {}
   window.__picked = 1; forceBottom = true;
   // بحث قديم في الدُرج كان بيخلي المحادثة الجديدة مخفية ورا الفلتر.
   try { if (window.__drClearSearch) window.__drClearSearch(); } catch (e) {}
