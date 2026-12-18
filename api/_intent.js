@@ -55,6 +55,10 @@ export const EMPTY_ANSWER = 'مش لاقي حاجة حديثة أوثِق فيه
 export function cleanAnswer(text) {
   // Tashkeel breaks the opening-line matches ("وفقًا" vs "وفقا"), so drop it before matching.
   let t = String(text == null ? '' : text).replace(/[\u064b-\u0652]/g, '');
+  // بلوك تفكير الموديل (<thought>…</thought> زي gemma) مش جزء من الرد: المستخدم شافه في رد
+  // بحث لايف ١٨ ديسمبر («<thought>* Question: …»). بيتشال سواء اتقفل أو الرد اتقطع وهو مفتوح.
+  t = t.replace(/<(thought|thinking)>[\s\S]*?<\/(thought|thinking)>/gi, '');
+  t = t.replace(/<(thought|thinking)>[\s\S]*$/i, '');
   t = t.replace(/^\s*(?:استناد(?:اً|ا)?\s+إلى\s+(?:الأدلة|المعلومات|المصادر)\s+(?:المتاحة|المذكورة|الموجودة)\s*[،,:]?\s*)/u, '');
   t = t.replace(/^\s*(?:بناء(?:ً|ا)?\s+على\s+(?:الأدلة|المصادر|المعلومات)\s+(?:المتاحة|المذكورة|الموجودة)\s*[،,:]?\s*)/u, '');
   t = t.replace(/^\s*(?:وفق(?:اً|ا)?\s+ل(?:ل)?(?:أدلة|مصادر|معلومات)\s+(?:المتاحة|المذكورة)\s*[،,:]?\s*)/u, '');

@@ -695,9 +695,35 @@ export default async function handler(req, res) {
     // العنوان مش مقسوم بين جزئين.
     const SRC_HEAD = /(^|\n)[ \t*_#>•-]*((ال)?مصادر|(ال)?مراجع|sources?)[ \t*_]*[:：]/i;
     let srcCut = false, hold = '';
+    // بلوك تفكير الموديل (<thought>…</thought>) ممكن يتقسم على أكتر من chunk، فبنمسكه بحالة
+    // مستمرة: بناخد نص الرد بس، وبنحتفظ بآخر ١٢ حرف لو التاج نفسه كان مقسوم. من غير كده كان
+    // المستخدم بيشوف التفكير في البث قبل ما cleanAnswer يمسحه في الآخر.
+    const TH_OPEN = /<(thought|thinking)>/i, TH_CLOSE = /<\/(thought|thinking)>/i;
+    let thBuf = '', inThought = false;
+    const thoughtFilter = (txt, last) => {
+      thBuf += txt || '';
+      let out = '';
+      for (;;) {
+        if (inThought) {
+          const c = TH_CLOSE.exec(thBuf);
+          if (!c) { thBuf = last ? '' : thBuf.slice(-12); return out; }
+          thBuf = thBuf.slice(c.index + c[0].length); inThought = false;
+          continue;
+        }
+        const o = TH_OPEN.exec(thBuf);
+        if (!o) {
+          const keep = last ? 0 : 12;
+          if (!keep) { out += thBuf; thBuf = ''; }
+          else if (thBuf.length > keep) { out += thBuf.slice(0, thBuf.length - keep); thBuf = thBuf.slice(-keep); }
+          return out;
+        }
+        out += thBuf.slice(0, o.index);
+        thBuf = thBuf.slice(o.index + o[0].length); inThought = true;
+      }
+    };
     const emitGuarded = (txt, last) => {
       if (srcCut) return;
-      hold += txt || '';
+      hold += thoughtFilter(txt, last);
       const mS = SRC_HEAD.exec(hold);
       if (mS) {
         const keep = hold.slice(0, mS.index).replace(/\s+$/, '');
