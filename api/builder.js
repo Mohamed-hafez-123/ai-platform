@@ -30,7 +30,8 @@
 // Every database call uses the CALLER'S token, so row level security decides what is visible.
 // The service key is never used here: a bug in this file must not be able to read another user's
 // project.
-import { cors } from './_lib.js';
+import { cors, rateLimit } from './_lib.js';
+import dns from 'node:dns/promises';
 import { getEngine, engineReady, BUILDER_LIMITS } from './_builder/engine.js';
 import { plan, clarify, architecture, designKit, componentsKit, designReview, autofix, perf, security, canBuildToday } from './_builder/plan.js';
 import { buildPreview, scaffold } from './_builder/preview.js';
@@ -38,6 +39,37 @@ import { buildPreview, scaffold } from './_builder/preview.js';
 const SB_URL = process.env.SUPABASE_URL || 'https://giulbepopzghtzvqaudt.supabase.co';
 const SB_ANON = process.env.SUPABASE_ANON_KEY || 'sb_publishable_oLJMfrkc2P1Qsz5JC9KSJg_yCDpyAlr';
 export const config = { maxDuration: 120 };
+
+// فحص العنوان قبل أي طلب برّه: أسماء النطاقات ممكن تشاور على عنوان داخلي (SSRF)،
+// فمش كفاية نفحص شكل الاسم. بنحلّل الاسم وبعدين نرفض أي عنوان خاص/محلي/سحابي-ميتاداتا.
+const PRIVATE_V4 = [
+  [/^0\./, 'zero'], [/^10\./, 'private'], [/^127\./, 'loopback'], [/^169\.254\./, 'link-local'],
+  [/^192\.168\./, 'private'], [/^172\.(1[6-9]|2\d|3[01])\./, 'private'], [/^100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\./, 'cgnat'],
+];
+function ipIsPrivate(ip) {
+  const v = String(ip || '').toLowerCase().replace(/^\[|\]$/g, '');
+  if (!v) return true;
+  if (v === '::1' || v === '::' || v === '0.0.0.0') return true;
+  if (v.startsWith('::ffff:')) return ipIsPrivate(v.slice(7));
+  if (v.startsWith('fe80') || v.startsWith('fc') || v.startsWith('fd')) return true; // link-local + unique-local
+  for (const [re] of PRIVATE_V4) if (re.test(v)) return true;
+  return false;
+}
+async function hostIsBlocked(hostname) {
+  const host = String(hostname || '').toLowerCase().replace(/^\[|\]$/g, '');
+  if (!host) return true;
+  if (host === 'localhost' || host.endsWith('.localhost') || host.endsWith('.local') || host.endsWith('.internal')) return true;
+  if (host === 'metadata.google.internal' || host === 'metadata') return true;
+  // عنوان حرفي: نفحصه على طول
+  if (/^[0-9.]+$/.test(host) || host.includes(':')) return ipIsPrivate(host);
+  try {
+    const addrs = await dns.lookup(host, { all: true, verbatim: true });
+    if (!Array.isArray(addrs) || !addrs.length) return true;
+    return addrs.some((a) => ipIsPrivate(a && a.address));
+  } catch (e) {
+    return true; // مش قادر أحلّل الاسم → مش مسموح
+  }
+}
 
 // The token is verified against the auth server; its shape alone proves nothing.
 async function signedIn(req) {
@@ -57,6 +89,9 @@ export default async function handler(req, res) {
   res.setHeader('Cache-Control', 'no-store');
   const user = await signedIn(req);
   if (!user) return res.status(401).json({ ok: false, error: 'سجّل الدخول الأول' });
+  // حد بسيط لكل IP: البناء بيكتب ملفات ويشغّل أوامر، وكان بلا أي حد (تقرير الجولة ٢، أمان).
+  // 120 طلب في 10 دقايق أوسع من أي استخدام طبيعي، وبيقطع الحلقات الآلية.
+  if (!rateLimit(req, res, 120, 600000)) return;
 
   if (req.method === 'GET') {
     const ready = await engineReady();
@@ -1244,9 +1279,7 @@ export default async function handler(req, res) {
     let target;
     try { target = new URL(withProto); } catch (e) { return res.status(400).json({ ok: false, error: 'العنوان مش صح' }); }
     if (target.protocol !== 'http:' && target.protocol !== 'https:') return res.status(400).json({ ok: false, error: 'لازم يكون http أو https' });
-    const host = target.hostname.toLowerCase();
-    const isPrivate2 = host === 'localhost' || host.endsWith('.local') || /^127\./.test(host) || /^10\./.test(host) || /^192\.168\./.test(host) || /^169\.254\./.test(host) || /^172\.(1[6-9]|2\d|3[01])\./.test(host) || host === '0.0.0.0';
-    if (isPrivate2) return res.status(400).json({ ok: false, error: 'العنوان ده داخلي ومش مسموح' });
+    if (await hostIsBlocked(target.hostname)) return res.status(400).json({ ok: false, error: 'العنوان ده داخلي ومش مسموح' });
     const method = ['GET', 'POST', 'PUT', 'DELETE', 'PATCH', 'HEAD'].indexOf(String(body.method || 'GET').toUpperCase()) > -1 ? String(body.method || 'GET').toUpperCase() : 'GET';
     const headers = { 'User-Agent': 'mansati-api-test' };
     String(body.headers || '').split('\n').map(x => x.trim()).filter(Boolean).slice(0, 12).forEach(function (line) {
@@ -1298,9 +1331,7 @@ export default async function handler(req, res) {
     let target;
     try { target = new URL(withProto); } catch (e) { return res.status(400).json({ ok: false, error: 'العنوان مش صح' }); }
     if (target.protocol !== 'http:' && target.protocol !== 'https:') return res.status(400).json({ ok: false, error: 'لازم يكون http أو https' });
-    const host = target.hostname.toLowerCase();
-    const isPrivate = host === 'localhost' || host.endsWith('.local') || /^127\./.test(host) || /^10\./.test(host) || /^192\.168\./.test(host) || /^169\.254\./.test(host) || /^172\.(1[6-9]|2\d|3[01])\./.test(host) || host === '0.0.0.0' || host === '[::1]';
-    if (isPrivate) return res.status(400).json({ ok: false, error: 'العنوان ده داخلي ومش مسموح فحصه' });
+    if (await hostIsBlocked(target.hostname)) return res.status(400).json({ ok: false, error: 'العنوان ده داخلي ومش مسموح فحصه' });
     const t0 = Date.now();
     let res2 = null;
     let hops = 0;
@@ -1319,9 +1350,8 @@ export default async function handler(req, res) {
       if (res2.status >= 300 && res2.status < 400 && loc && hops < 3) {
         let next;
         try { next = new URL(loc, cur); } catch (e) { break; }
-        const nh = next.hostname.toLowerCase();
         if (next.protocol !== 'http:' && next.protocol !== 'https:') break;
-        if (nh === 'localhost' || /^127\./.test(nh) || /^10\./.test(nh) || /^192\.168\./.test(nh) || /^169\.254\./.test(nh) || /^172\.(1[6-9]|2\d|3[01])\./.test(nh)) break;
+        if (await hostIsBlocked(next.hostname)) break;
         cur = next.toString();
         hops += 1;
         continue;
@@ -2205,8 +2235,14 @@ export default async function handler(req, res) {
     const token = String(body.token || '').trim();
     if (!/^[\w.-]+\/[\w.-]+$/.test(repo)) return res.status(400).json({ ok: false, error: 'اسم الريبو لازم يكون بالشكل owner/repo' });
     if (!/^[A-Za-z0-9_-]{20,}$/.test(token)) return res.status(400).json({ ok: false, error: 'شكل التوكن مش صح' });
-    const files = await codeFiles(id);
-    if (!files || !files.length) return res.status(400).json({ ok: false, error: 'مفيش ملفات في المشروع تترفع' });
+    const allFiles = await codeFiles(id);
+    if (!allFiles || !allFiles.length) return res.status(400).json({ ok: false, error: 'مفيش ملفات في المشروع تترفع' });
+    // أسرار مالهاش لازمة على GitHub: .env وملفات المفاتيح والشهادات بتتشال من الرفع
+    // وبنقول للمستخدم بالاسم إيه اللي اتشال — بدل ما تتسرب وهي ساكتة.
+    const SECRET_RE = /(^|\/)(\.env(\.[\w.-]+)?|\.npmrc|\.netrc|\.git-credentials|id_rsa|id_dsa|id_ecdsa|id_ed25519|secrets?\.(json|ya?ml|txt)|credentials(\.json)?|[\w.-]+\.(pem|key|p12|pfx|keystore))$/i;
+    const skippedSecrets = allFiles.map((f) => String(f.path)).filter((pth) => SECRET_RE.test(pth));
+    const files = allFiles.filter((f) => !SECRET_RE.test(String(f.path)));
+    if (!files.length) return res.status(400).json({ ok: false, error: 'كل ملفات المشروع أسرار أو مفاتيح، فمفيش حاجة تترفع.' });
     const gh = async (path, init = {}) => fetch('https://api.github.com' + path, {
       method: init.method || 'GET',
       headers: Object.assign({
@@ -2283,8 +2319,10 @@ export default async function handler(req, res) {
     await logActivity(id, 'github', 'اترفع على GitHub: ' + repo + ' · ' + tree.length + ' ملف');
     return res.json({
       ok: true, repo, branch, files: tree.length, commit: ccj.sha, created: createdRepo,
+      skipped: skippedSecrets,
       url: 'https://github.com/' + repo + '/commit/' + ccj.sha,
-      honest: createdRepo ? 'الريبو كان مش موجود فعملته خاص ورفعت عليه الملفات.' : 'الملفات اترفعت على الريبو الموجود.',
+      honest: (createdRepo ? 'الريبو كان مش موجود فعملته خاص ورفعت عليه الملفات.' : 'الملفات اترفعت على الريبو الموجود.')
+        + (skippedSecrets.length ? ' اتشال من الرفع ' + skippedSecrets.length + ' ملف أسرار (' + skippedSecrets.slice(0, 4).join(' · ') + ').' : ''),
     });
   }
 
