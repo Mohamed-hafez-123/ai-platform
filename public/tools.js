@@ -477,6 +477,8 @@
     body: function () {
       return '<div class="nx-sub">فريق وكلاء — كل وكيل بيشتغل على آخر مشروع فتحته</div>' +
         // كارت وكيل زي المرجع: أيقونة في مربع، اسم ودور، وحالة — والزرار جواه.
+        // سطر عدد الوكلاء زي الكارت المرجعي (عدد حقيقي من قائمة الوكلاء نفسها).
+        '<div class="nx-sub" style="margin-top:-4px;font-weight:700;color:#e9d5ff">' + AGENTS.length + ' وكلاء · كلهم متاحين دلوقتي</div>' +
         '<div id="agList">' + AGENTS.map((r) => '<div class="nx-agent-card" style="flex-direction:column;align-items:stretch;gap:10px">' +
           '<div class="nx-row"><div class="ava"><i data-ic="' + r.ic + '"></i></div>' +
           '<div class="nx-grow"><b>' + esc(r.n) + '</b><span class="role">' + esc(r.d) + '</span></div>' +
