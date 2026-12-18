@@ -835,6 +835,11 @@
       const pb = document.getElementById('pbScr'), pd = document.getElementById('projDetScr'), pr = document.getElementById('projScr');
       cameFrom = (pb && !pb.hidden) ? 'pb' : (pd && !pd.hidden) ? 'projDet' : (pr && !pr.hidden) ? 'proj' : 'chat';
     } catch (e) { cameFrom = 'chat'; }
+    // كل ميزة ليها هوية بصرية خاصة: الكلاس ده بيشغّل ثيمها من apps.css من غير ما نلمس أي وظيفة.
+    try {
+      scr.className = 'view app-' + String(id).replace(/[^a-z0-9_-]/gi, '');
+      if (id === 'editor') scr.classList.add('app-editor');
+    } catch (e) {}
     const title = TITLES[id] || ['أداة', '✨'];
     const tt = scr.querySelector('#tTitle'); if (tt) tt.textContent = title[0];
     const ti = scr.querySelector('#tIc');

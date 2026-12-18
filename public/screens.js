@@ -309,12 +309,12 @@
   // محمد طلب ٩ ديسمبر: قلّل الأقسام، وحط اللي زي بعضه مع بعض.
   const ALL_FEATURES = [
     { g: 'ملفاتك والمساعد', ic: 'shield', tone: 'blue', items: [
-      { t: "تحليل ملف", ic: "note", tone: "violet", row: "drFile" },
-      { t: "المكتبة", ic: "folder", tone: "amber", row: "drLib" },
+      { t: "تحليل ملف", ic: "file", tone: "violet", row: "drFile" },
+      { t: "المكتبة", ic: "image", tone: "amber", row: "drLib" },
       { t: "الملخص الذكي", ic: "sparkle", tone: "teal", tool: "sum" },
     ] },
     { g: 'المشاريع', ic: 'briefcase', tone: 'violet', art: 1, items: [
-      { t: "مشاريعي", ic: "grid", tone: "blue", row: "drProj" },
+      { t: "مشاريعي", ic: "briefcase", tone: "blue", row: "drProj" },
       { t: "لوحة المهام", ic: "clipboard", tone: "amber", psec: "tasks" },
       { t: "محرر الأكواد — ملفات مستقلة", ic: "code", tone: "indigo", editor: 1, note: "ملفات مستقلة" },
       { t: "تشغيل الأكواد", ic: "code", tone: "indigo", tool: "playground" },
@@ -340,12 +340,12 @@
     ] },
     { g: 'يومية', ic: 'clock', tone: 'amber', items: [
       { t: "مولّد QR", ic: "grid", tone: "blue", tool: "qr" },
-      { t: "تقويم", ic: "clock", tone: "amber", tool: "calendar" },
+      { t: "تقويم", ic: "calendar", tone: "amber", tool: "calendar" },
       { t: "محوّل العملات", ic: "chart", tone: "amber", tool: "currency" },
-      { t: "مؤقّت التركيز", ic: "clock", tone: "amber", tool: "timer" },
+      { t: "مؤقّت التركيز", ic: "timer", tone: "amber", tool: "timer" },
     ] },
     { g: 'حساب وأرقام', ic: 'chart', tone: 'blue', items: [
-      { t: "حاسبة علمية", ic: "chart", tone: "blue", tool: "calc" },
+      { t: "حاسبة علمية", ic: "calc", tone: "blue", tool: "calc" },
       { t: "حاسبة النسبة", ic: "chart", tone: "blue", tool: "pct" },
       { t: "حاسبة العمر", ic: "clock", tone: "blue", tool: "age" },
     ] },
