@@ -150,10 +150,10 @@ async function runStep(body, signal, leftMs) {
     let gen = [];
     try {
       const q = await ask([
-        { role: 'system', content: 'أنت مساعد بحث. حوّل الهدف إلى استعلامات بحث قصيرة وفعّالة على ويكيبيديا. أعد 3 استعلامات فقط، كل استعلام في سطر، بدون ترقيم وبدون شرح. استخدم اللغة الأنسب للمصادر: الإنجليزية للمواضيع العلمية والتقنية، والعربية للمواضيع المحلية.' },
+        { role: 'system', content: 'أنت مساعد بحث. حوّل الهدف إلى استعلامات بحث قصيرة وفعّالة على ويكيبيديا. أعد 3 إلى 4 استعلامات فقط، كل استعلام في سطر، بدون ترقيم وبدون شرح. غطِّ كل جزء مطلوب في الهدف باستعلام منفصل: لو الهدف بيطلب «مميزات وعيوب» اعمل استعلام للمميزات واستعلام للعيوب؛ ولو «مقارنة» اعمل استعلام لكل طرف؛ ولو «خطوات» اعمل استعلام للمنهجية. استخدم اللغة الأنسب للمصادر: الإنجليزية للمواضيع العلمية والتقنية، والعربية للمواضيع المحلية.' },
         { role: 'user', content: 'الهدف: ' + clip(goal, 400) + '\nالمطلوب في هذه الخطوة: ' + raw }
       ], false, trace, { budgetMs: Math.min(12000, Math.max(1000, leftMs() - 10000)), maxTokens: 160, maxAttempts: 3, signal, simple: true });
-      gen = String(q || '').split('\n').map(l => l.replace(/^[\s\-*\d.)#]+/, '').trim()).filter(l => l.length >= 3 && l.length <= 80).slice(0, 3);
+      gen = String(q || '').split('\n').map(l => l.replace(/^[\s\-*\d.)#]+/, '').trim()).filter(l => l.length >= 3 && l.length <= 80).slice(0, 4);
     } catch (e) {}
     if (signal.aborted) return done({ ok: false, error: 'المهمة اتوقفت.', stopped: true });
     const r = await runSearch({ goal, raw, gen, searchRich, clip, log });

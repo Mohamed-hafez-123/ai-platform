@@ -3,3 +3,8 @@ node_modules/
 # أسرار البيئة — عمرها ما تتسجل في الريبو
 .env
 .env.*
+
+# APK signing keys — never commit
+*.jks
+*.keystore
+!debug.keystore

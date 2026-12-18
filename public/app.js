@@ -361,11 +361,9 @@ function bubbleHTML(m) {
   // الرد بيقابل اللينك رقم n. قبل كده كان في لوحة تانية بتترقّم لوحدها والرد مش مستشهد بيها،
   // فالمستخدم كان يشوف «[1]» و«[2]» في الرد من غير لينكات، أو عدد مش مطابق.
   if (m.sources?.length) h += `<p class="hint">المصادر (${m.sources.length})</p><div class="sources">` + m.sources.map((s, i) => `<a class="src" target="_blank" rel="noopener" href="${esc(s.url)}">[${i + 1}] ${esc(s.title)}</a>`).join('') + '</div>';
-  // اللي بيسأل «وقولي المصادر» ومالقاش مصادر لازم يشوف بلوك فاضي بيقول كده: السكوت مشفر
-  // بين «البحث اشتغل ومالقاش» و«البحث ماشتغلش خالص».
-  // السطر ده كان بيتحط تحت إجابة الموديل بيسرد فيها أسماء مصادر كنص، فالبحث بيقول «مفيش» والرد
-  // فوقه بيقول «فيه». مش بيتضاف لو الرد نفسه بيتكلم عن مصادر أو فيه أي لينك.
-  else if (m.wantsSources && !/(مصادر|المصادر|https?:\/\/|\.(gov|com|org|net|edu|info)\b)/i.test(String(m.content || ''))) h += '<p class="hint">مفيش مصادر موثوقة للسؤال ده.</p>';
+  // محمد (١٨ ديسمبر): «المصادر مش لازم، بس أهم حاجة الكلام مفهوش هلوسة ولا إجابات غلط».
+  // فسطر «مفيش مصادر موثوقة» تحت الرد اتشال خالص: الرد نفسه هو اللي بيتكلم. لو البحث رجع
+  // مصادر حقيقية بتظهر تحته زي ما هي، ولو مرجعش مفيش سطر اعتذار يلفت النظر لإجابة صح.
   // No "I searched and found nothing" line: a normal answer is just an answer. Sources, when a
   // search really ran and found something, still show under the reply.
   return h;
