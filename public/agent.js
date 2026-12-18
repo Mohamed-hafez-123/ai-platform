@@ -46,7 +46,7 @@
 
   // ---- rendering ----
   const E = s => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-  const AT = s => E(s).replace(/"/g, '&quot;');
+  const AT = s => { const u = (window.safeUrl ? window.safeUrl(s) : (/^https?:\/\//i.test(String(s ?? '')) ? String(s) : '')); return E(u).replace(/"/g, '&quot;'); };
   // التقرير بيترسم بـmd() اللي جاية من app.js. لو app.js ما اشتغلتش (تحميل بطيء، فشل مؤقت، أو
   // نسخة قديمة في الكاش) الدالة مش موجودة، وrender() كانت بترمي استثناء يوقف المهمة على
   // «جارٍ التنفيذ» للأبد مع زرار إيقاف ميّت. شوفناها بتحصل فعلاً على اللايف.

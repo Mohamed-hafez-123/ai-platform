@@ -7,7 +7,8 @@
   const TL = { search: 'بحث على الإنترنت', analyze_file: 'تحليل الملف', analyze: 'تحليل وتلخيص', write_code: 'كتابة كود', report: 'تقرير' };
   const LLM = ['search', 'analyze_file', 'analyze', 'write_code', 'report'];
   const files = {}; const ctls = {}; const running = {};
-  const E = s => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  const E = s => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+  const U = s => (window.safeUrl ? window.safeUrl(s) : (/^https?:\/\//i.test(String(s ?? '')) ? String(s) : ''));
   const A = async (b, signal) => (await fetch(window.apiUrl ? window.apiUrl('/api/agent') : '/api/agent', { method: 'POST', headers: { 'Content-Type': 'application/json', ...(window.authHdr ? await window.authHdr() : {}) }, body: JSON.stringify(b), signal })).json();
 
   // cheap rule, no model call: a search/analysis verb together with a report/summary/comparison noun, or a file plus a summarise verb
@@ -62,7 +63,7 @@
     }
     h += '</div>';
     if (ph === 'done' && k.report) {
-      h += `<div class="md">${md(k.report)}</div>${k.sources.length ? '<div class="sources">' + k.sources.map((s, i) => `<a class="src" target="_blank" rel="noopener" href="${E(s.url)}">[${i + 1}] ${E(s.title)}</a>`).join('') + '</div>' : ''}`;
+      h += `<div class="md">${md(k.report)}</div>${k.sources.length ? '<div class="sources">' + k.sources.map((s, i) => `<a class="src" target="_blank" rel="noopener" href="${E(U(s.url))}">[${i + 1}] ${E(s.title)}</a>`).join('') + '</div>' : ''}`;
     }
     return h;
   };

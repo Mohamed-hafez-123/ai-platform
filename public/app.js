@@ -1,5 +1,16 @@
 const $ = s => document.querySelector(s);
-const esc = s => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+// الهروب لازم يشمل الاقتباسين كمان: من غيرهم أي قيمة بتتحط جوه سمة (src/href/title) تقدر
+// تقفل السمة وتضيف onerror=… — ده كان أصل ثغرة XSS مخزّنة في m.img (تقرير QA ١٨ ديسمبر).
+const esc = s => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+// روابط وصور مسموحة بس: http(s) للروابط، وdata:image مع أنواع الصور المعروفة للصور.
+// أي حاجة تانية (javascript:, data:text/html, vbscript:) بترجع فاضية وبتتعرض كنص عادي.
+const safeUrl = u => { const s = String(u == null ? '' : u).trim(); return /^https?:\/\/[^\s"'<>]+$/i.test(s) || /^\/(?!\/)[^\s"'<>]*$/.test(s) ? s : ''; };
+const safeImgSrc = u => {
+  const s = String(u == null ? '' : u).trim();
+  if (/^data:image\/(png|jpe?g|webp|gif|avif);base64,[A-Za-z0-9+/=\s]+$/i.test(s)) return s;
+  return safeUrl(s);
+};
+window.safeUrl = safeUrl; window.safeImgSrc = safeImgSrc;
 // نص الخطأ اللي جاي من السيرفر لازم يكون مفهوم للمستخدم. قبل كده كان بيظهر زي ما هو،
 // فخطأ تقني زي {"error":"boom"} كان بيطلع في فقاعة الرد كلمة إنجليزي من غير أي معنى.
 // أي نص مفيهوش حرف عربي بيتشال، وبنحط مكانه رسالة عربية واضحة.
@@ -344,7 +355,11 @@ function renderList() {
 function bubbleHTML(m) {
   if (m.limit) return '<div class="limitcard"><b>⛔ ' + esc(m.title || 'خلص حدك النهاردة') + '</b><span>' + esc(m.content || '') + '</span></div>';
   if (m.task) { try { if (window.taskHTML) return window.taskHTML(m); } catch (e) {} return `<div class="md">${md(m.content)}</div>`; }
-  if (m.img) return `<img src="${m.img}" alt="صورة مولّدة" onerror="this.outerHTML='<div class=&quot;md&quot;>تعذر تحميل الصورة. جرب تولدها تاني.</div>'">`;
+  if (m.img) {
+    const src = safeImgSrc(m.img);
+    if (!src) return '<div class="md">تعذر عرض الصورة.</div>';
+    return `<img src="${esc(src)}" alt="صورة مولّدة" onerror="this.outerHTML='<div class=&quot;md&quot;>تعذر تحميل الصورة. جرب تولدها تاني.</div>'">`;
+  }
   if (m.role === 'user') {
     // The photo the user attached was stored on the message but never drawn, so their bubble looked
     // text-only even though the upload worked and the model read it.
@@ -360,7 +375,10 @@ function bubbleHTML(m) {
   // عدد المصادر وعدد اللينكات من نفس القايمة، والترقيم هنا هو نفسه اللي في نص الرد: أي [n] في
   // الرد بيقابل اللينك رقم n. قبل كده كان في لوحة تانية بتترقّم لوحدها والرد مش مستشهد بيها،
   // فالمستخدم كان يشوف «[1]» و«[2]» في الرد من غير لينكات، أو عدد مش مطابق.
-  if (m.sources?.length) h += `<p class="hint">المصادر (${m.sources.length})</p><div class="sources">` + m.sources.map((s, i) => `<a class="src" target="_blank" rel="noopener" href="${esc(s.url)}">[${i + 1}] ${esc(s.title)}</a>`).join('') + '</div>';
+  if (m.sources?.length) {
+    const links = m.sources.map((s, i) => ({ u: safeUrl(s && s.url), t: (s && s.title) || '' })).filter(x => x.u);
+    if (links.length) h += `<p class="hint">المصادر (${links.length})</p><div class="sources">` + links.map((x, i) => `<a class="src" target="_blank" rel="noopener" href="${esc(x.u)}">[${i + 1}] ${esc(x.t)}</a>`).join('') + '</div>';
+  }
   // محمد (١٨ ديسمبر): «المصادر مش لازم، بس أهم حاجة الكلام مفهوش هلوسة ولا إجابات غلط».
   // فسطر «مفيش مصادر موثوقة» تحت الرد اتشال خالص: الرد نفسه هو اللي بيتكلم. لو البحث رجع
   // مصادر حقيقية بتظهر تحته زي ما هي، ولو مرجعش مفيش سطر اعتذار يلفت النظر لإجابة صح.
@@ -608,6 +626,20 @@ async function send(opts) {
   // message never inherits it.
   const att = (opts && opts.att) || (imageData ? { id: uid(), name: fileName || 'image.jpg', data: imageData } : null);
   const doc = (opts && opts.doc) || (fileText ? { id: uid(), name: fileName || 'file', text: fileText } : null);
+  // تعديل رسالة: السؤال والجواب الأصليان بيتشالوا هنا بس — لحظة الإرسال — مش عند الضغط على
+  // «تعديل». كده «إلغاء التعديل» بيرجّع الأصل بالكامل، وإعادة تحميل الصفحة قبل الإرسال ما بتضيّعش حاجة.
+  try {
+    const pe = window.__pendingEdit;
+    if (pe && pe.chatId === cur.id && Array.isArray(cur.msgs)) {
+      const at = cur.msgs.findIndex(x => x && x.id === pe.id);
+      if (at >= 0) {
+        if (cur.msgs[at + 1] && cur.msgs[at + 1].role === 'assistant') cur.msgs.splice(at + 1, 1);
+        cur.msgs.splice(at, 1);
+      }
+      window.__pendingEdit = null;
+      if (window.__editChipHide) window.__editChipHide();
+    }
+  } catch (e) {}
   const userMsg = { id: uid(), role: 'user', content: t, ts: Date.now(), att: att || null, doc: doc || null, state: 'sending' };
   $('#q').value = ''; autosize(); try { if (cur) { cur.draft = ''; cur.att = null; } } catch (e) {}
   // 32 حرف كان بيقطع العنوان في نص الجملة، والبحث في العنوان كان بيضيع.

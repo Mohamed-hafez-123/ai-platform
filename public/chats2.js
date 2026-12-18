@@ -148,7 +148,9 @@
       const cur = a.cur(), needle = q().toLowerCase();
       // الترتيب كان بترتيب الإنشاء: المحادثة اللي بتتكلم فيها دلوقتي تفضل مدفونة تحت محادثات
       // قديمة. بقى بترتيب آخر استخدام، زي الشاشة الرئيسية.
-      const all = a.chats().filter(c => c && (c.msgs || []).length && matches(c, needle)).slice().sort((x, y) => a.chatAt(y) - a.chatAt(x));
+      // المحادثة المؤقتة كانت بتظهر في السجل طول الجلسة رغم إنها «مش بتتحفظ» (تقرير QA ١٨ ديسمبر).
+      // بتتشال من العرض زي ما بتتشال من الحفظ بالظبط.
+      const all = a.chats().filter(c => c && !c.temp && (c.msgs || []).length && matches(c, needle)).slice().sort((x, y) => a.chatAt(y) - a.chatAt(x));
       const pinned = all.filter(c => c.pin && !c.arch);
       const rest = all.filter(c => !c.pin && !c.arch);
       const arch = all.filter(c => c.arch);

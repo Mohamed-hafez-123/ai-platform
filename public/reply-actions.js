@@ -352,17 +352,44 @@
       window.prefsSet('feedback', fb);
     }
 
+    // «تعديل» كان بيحذف السؤال والجواب من المحادثة فورًا وبعدين يحفظ — فلو المستخدم غيّر رأيه
+    // أو قفل الصفحة، الرسالة تضيع نهائيًا (تقرير QA ١٨ ديسمبر، مشكلة حرجة). دلوقتي مفيش حذف هنا:
+    // بنسجّل تعديل معلّق، والحذف بيحصل لحظة الإرسال الفعلي في app.js/send، مع زرار «إلغاء» بيرجّع
+    // الأصل زي ما كان.
+    function editChip(text, onCancel) {
+      let chip = document.getElementById('editChip');
+      if (!chip) {
+        chip = document.createElement('div');
+        chip.id = 'editChip';
+        chip.style.cssText = 'display:flex;gap:8px;align-items:center;justify-content:space-between;margin:0 auto 6px;max-width:760px;padding:7px 10px;border-radius:12px;background:rgba(139,92,246,.14);border:1px solid rgba(139,92,246,.35);font-size:12.5px;color:#ddd6fe';
+        const box = document.getElementById('composer') || document.querySelector('.composer') || document.getElementById('q').parentElement;
+        if (box && box.parentElement) box.parentElement.insertBefore(chip, box);
+        else document.body.appendChild(chip);
+      }
+      chip.innerHTML = '<span>' + text + '</span>';
+      const b = document.createElement('button');
+      b.type = 'button'; b.textContent = 'إلغاء'; b.className = 'ghost';
+      b.style.cssText = 'flex:0 0 auto;padding:4px 10px;border-radius:9px;font-size:12.5px';
+      b.onclick = onCancel;
+      chip.appendChild(b);
+      chip.hidden = false;
+      return chip;
+    }
+    window.__editChipHide = function () { const c = document.getElementById('editChip'); if (c) { c.hidden = true; c.innerHTML = ''; } };
     function editQuestion(i, cur) {
       const m = cur.msgs[i]; if (!m) return;
       const q = document.getElementById('q');
       q.value = String(m.content || ''); q.focus();
       if (window.App.autosize) window.App.autosize();
-      // drop the answer that followed, so the edited question is answered again
-      const after = cur.msgs[i + 1];
-      if (after && after.role === 'assistant') cur.msgs.splice(i + 1, 1);
-      cur.msgs.splice(i, 1);
-      app().save(); app().render();
-      toast('عدّل سؤالك واضغط إرسال');
+      const prevInput = q.value;
+      window.__pendingEdit = { chatId: cur.id, id: m.id, content: m.content, prevInput: prevInput };
+      editChip('بتعدّل رسالة — الحذف بيحصل لما تبعت بس', function () {
+        window.__pendingEdit = null;
+        window.__editChipHide();
+        q.value = ''; if (window.App.autosize) window.App.autosize();
+        toast('اتلغى التعديل، والرسالة الأصلية زي ما هي');
+      });
+      toast('عدّل سؤالك واضغط إرسال — أو «إلغاء» يرجّع الأصل');
     }
 
     async function share(text) {

@@ -1343,6 +1343,32 @@
       '<button data-m="close">إغلاق المحرر</button>' +
       '</div>';
     document.body.appendChild(root);
+    // مخرج واضح من المحرر: كان مفيش زر إغلاق ولا Escape ولا ضغط برّه، والخروج الوحيد من
+    // الشريط الجانبي أو إعادة تحميل الصفحة (تقرير QA ١٨ ديسمبر — «فخ»). الزر عائم وبيبان على
+    // الموبايل والكمبيوتر، وEscape بيقفل بنفس المسار اللي بيكتب المسودة الأول.
+    try {
+      if (!root.querySelector('.ed-close')) {
+        const cb = document.createElement('button');
+        cb.type = 'button';
+        cb.className = 'ed-close';
+        cb.setAttribute('aria-label', 'إغلاق المحرر');
+        cb.textContent = '✕';
+        cb.style.cssText = 'position:fixed;top:10px;right:10px;z-index:80;width:38px;height:38px;border-radius:12px;border:1px solid rgba(255,255,255,.18);background:rgba(20,22,32,.92);color:#fff;font-size:16px;line-height:1;cursor:pointer';
+        cb.onclick = function () { try { window.editorClose(); } catch (e) {} };
+        root.appendChild(cb);
+      }
+      if (!window.__edEsc) {
+        window.__edEsc = 1;
+        document.addEventListener('keydown', function (ev) {
+          if (ev.key !== 'Escape') return;
+          if (!document.querySelector('.ed-root')) return;
+          // القوائم الداخلية للمحرر (المزيد/اللغة) بتاخد Escape الأول لو مفتوحة.
+          const pop = document.querySelector('.ed-pop:not([hidden]), .ed-menu:not([hidden])');
+          if (pop) return;
+          try { window.editorClose(); ev.preventDefault(); } catch (e) {}
+        }, true);
+      }
+    } catch (e) {}
     if (window.innerWidth >= 720) root.classList.add('wide');
     const $ = function (s) { return root.querySelector(s); };
     const tabsEl = $('#edTabs'), host = $('#edHost'), out = $('#edOut'), cons = $('#edConsole');

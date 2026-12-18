@@ -319,6 +319,9 @@
       const showHist = function () {
         const box = $('#clHist'), list = $('#clHistList');
         if (!box || !list) return;
+        // نفس الزرار يقفل: كان بيفتح بس، والقائمة بتغطي الآلة كلها فمفيش مخرج غير إعادة تحميل
+        // (تقرير QA ١٨ ديسمبر: «فخ»).
+        if (box.classList.contains('on')) { box.classList.remove('on'); return; }
         const h = hist();
         list.innerHTML = h.length
           ? h.map(function (x) { return '<div class="row" data-e="' + esc(x.e) + '"><span>' + esc(x.e) + '</span><b>' + esc(x.r) + '</b></div>'; }).join('')
@@ -329,6 +332,25 @@
         box.classList.add('on');
       };
       const hb = $('#clHistBtn'); if (hb) hb.onclick = showHist;
+      // Escape يقفل السجل زي أي نافذة، وزر ✕ واضح جوه العنوان.
+      try {
+        const hd = $('#clHist'); if (hd && !hd.querySelector('.clx')) {
+          const x = document.createElement('button');
+          x.type = 'button'; x.className = 'clic clx'; x.textContent = '✕';
+          x.setAttribute('aria-label', 'إغلاق السجل');
+          x.style.cssText = 'position:absolute;top:10px;left:10px;z-index:6;width:34px;height:34px;border-radius:10px;background:rgba(255,255,255,.10);color:#fff;border:0;font-size:15px';
+          x.onclick = function () { hd.classList.remove('on'); };
+          hd.appendChild(x);
+        }
+        if (!window.__calcHistEsc) {
+          window.__calcHistEsc = 1;
+          document.addEventListener('keydown', function (ev) {
+            if (ev.key !== 'Escape') return;
+            const b = document.getElementById('clHist');
+            if (b && b.classList.contains('on')) { b.classList.remove('on'); ev.preventDefault(); ev.stopPropagation(); }
+          }, true);
+        }
+      } catch (e) {}
       const hbox = $('#clHist'); if (hbox) hbox.onclick = function (e) { if (e.target === hbox) hbox.classList.remove('on'); };
       const run = function () {
         const src = expr.trim();
