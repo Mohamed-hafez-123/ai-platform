@@ -544,3 +544,9 @@ button,label,.item,.dr-item,.allpill,.chip,.mi,.htab{
 @media (prefers-reduced-motion:reduce){
   .card-loading::after{animation:none;transform:translate(-50%,-50%) rotate(45deg)}
 }
+
+/* R2-09: جواب قصير كان بيطلع بطاقة طويلة مليانة فراغ لأن صف «المزيد» بيبعد عن صف الإجراءات.
+   المسافات بس هي اللي بتتقلّص — أزرار اللمس بتفضل 44px زي ما هي. */
+.row.assistant .bubble{padding-bottom:2px}
+.actions.more{margin-top:-6px}
+.actions.feat{padding:0}
