@@ -817,7 +817,16 @@
     window.showView(target === 'chat' ? 'chat' : target);
   };
 
+  // محمد (١٨ ديسمبر، بعد ما علّم بالأحمر على سكرين شوت «كل المزايا»): ٣٣ كارت يتشالوا من التطبيق.
+  // الكود نفسه مش بيتمسح (ولا أي بيانات)، بس الكارت مش بيترسم والأداة مش بتتفتح من أي مسار —
+  // رجوع القرار بيبقى بسطر واحد.
+  const REMOVED = new Set(['research','content','rewriter','storywriter','writingassistant','translate',
+    'mathsolve','eqedit','studyplan','mindmap','quizmaker','tests','sum','playground','gitviz','videoeditor',
+    'qr','currency','pct','age','units','loan','hijri','dates','sheet','bmi','apitest','sqlplay','webpreview',
+    'speechtext','webresearch','promptstudio']);
+  window.__removedTools = REMOVED;
   window.openTool = function (id) {
+    if (REMOVED.has(String(id))) { try { if (window.toastLite) window.toastLite('الأداة دي اتشالت من التطبيق.'); } catch (e) {} return false; }
     const t = TOOLS[id];
     if (!t) return false;
     // الحاسبة بتاخد الشاشة كلها (شكل طلبه محمد)، فلازم الوضع ده يتشال أول ما أداة تانية تفتح.

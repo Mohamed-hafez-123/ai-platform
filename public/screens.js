@@ -438,6 +438,13 @@
         return words.some(function (w) { return w === t || (w.length >= 3 && (w.indexOf(t) === 0 || t.indexOf(w) === 0)); });
       });
     }
+    // الكروت اللي محمد طلب شيلها: بتتفلتر من الرسم (العادي والأكثر استخدامًا) مش بتتمسح من الملف.
+    function keptItem(it) {
+      if (!it) return false;
+      if (it.tool) return !(window.__removedTools && window.__removedTools.has(it.tool));
+      if (it.psec === 'tasks') return false;   // «لوحة المهام» كارت مختصر؛ القسم نفسه جوه مشاريعي شغال
+      return true;
+    }
     function draw(filter) {
       wrap.innerHTML = '';
       const f = String(filter || '').trim().toLowerCase();
@@ -445,7 +452,7 @@
       if (allMode === 'fav') {
         const u = useGet();
         const all = [];
-        ALL_FEATURES.forEach(function (grp) { (grp.items || []).forEach(function (it) { all.push(it); }); });
+        ALL_FEATURES.forEach(function (grp) { (grp.items || []).filter(keptItem).forEach(function (it) { all.push(it); }); });
         const used = all.filter(function (it) { return (u[it.t] || 0) > 0 && hit(it, f); })
           .sort(function (a, b) { return (u[b.t] || 0) - (u[a.t] || 0); });
         const h0 = document.createElement('div');
@@ -472,7 +479,7 @@
         return;
       }
       ALL_FEATURES.forEach(function (grp) {
-        let items = (grp.items || []).filter(function (it) { return hit(it, f); });
+        let items = (grp.items || []).filter(function (it) { return keptItem(it) && hit(it, f); });
   
         if (!items.length) return;
         const h = document.createElement('div');

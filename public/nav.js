@@ -463,6 +463,8 @@
     let added = 0;
     GROUPS.forEach(function (grp) {
       const items = grp.items.filter(function (it) {
+        // الكروت اللي محمد طلب شيلها (١٨ ديسمبر): نفس قايمة tools.js، مش بتترسم هنا كمان.
+        if (window.__removedTools && it && it.tool && window.__removedTools.has(it.tool)) return false;
         if (!f) return true;
         const hay = nrm(it.t + ' ' + it.tool + ' ' + (it.k || ''));
         return f.split(' ').every(function (w) { return hay.indexOf(w.replace(/^ال/, '')) >= 0 || hay.indexOf(w) >= 0; });
