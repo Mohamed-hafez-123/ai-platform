@@ -20,15 +20,24 @@
   // ── النص لصوت ────────────────────────────────────────────────────────────
   reg('tts', 'النص لصوت', '🔊', {
     body: function () {
-      return '<div class="hint">اكتب النص واسمعه بالعربي أو الإنجليزي. الصوت بيتولّد على سيرفر المنصة (مجاني، بدون مفتاح)، ولو السيرفر مش متاح بيشتغل بصوت المتصفح.</div>' +
-        '<textarea id="tsText" rows="4" style="' + INP + '" placeholder="اكتب النص هنا…"></textarea>' +
-        '<div class="filerow" style="gap:8px;margin-top:8px;align-items:center">' +
-        '<select id="tsLang" style="' + INP + ';max-width:140px"><option value="ar">عربي</option><option value="en">إنجليزي</option><option value="fr">فرنسي</option><option value="es">إسباني</option><option value="de">ألماني</option></select>' +
-        '<button type="button" id="tsPlay" class="genbtn" style="flex:1;min-width:0">اسمَع</button>' +
-        '<button type="button" id="tsStop" class="ghost" style="flex:0 0 auto;width:auto"><svg width="11" height="11" viewBox="0 0 12 12" aria-hidden="true" style="vertical-align:-1px"><rect x="2" y="2" width="8" height="8" rx="1.5" fill="#ff6b6b"/></svg> وقف</button></div>' +
-        '<audio id="tsAudio" controls preload="none" style="width:100%;margin-top:8px;display:none;color-scheme:dark;border-radius:12px"></audio>' +
-        '<div class="pbox"><b>أجزاء الصوت</b><div id="tsParts" class="hint">لسه مفيش صوت.</div></div>' +
-        '<div class="filerow"><button type="button" id="tsDl" class="ghost">نزّل الصوت</button></div>' +
+      // الهيكل من كارت «النص لصوت»: صندوق نص، شبكة أصوات، موجة صوت، ومشغّل سفلي بزر دائري.
+      const WAVE = '<i style="height:30%"></i><i style="height:55%"></i><i style="height:80%"></i><i style="height:45%"></i><i style="height:95%"></i><i style="height:60%"></i><i style="height:35%"></i><i style="height:75%"></i><i style="height:50%"></i><i style="height:90%"></i><i style="height:40%"></i><i style="height:65%"></i><i style="height:85%"></i><i style="height:30%"></i><i style="height:70%"></i><i style="height:55%"></i><i style="height:95%"></i><i style="height:45%"></i><i style="height:60%"></i><i style="height:80%"></i><i style="height:35%"></i><i style="height:50%"></i><i style="height:75%"></i><i style="height:90%"></i><i style="height:40%"></i><i style="height:65%"></i><i style="height:55%"></i><i style="height:85%"></i><i style="height:30%"></i><i style="height:70%"></i><i style="height:45%"></i><i style="height:95%"></i>';
+      const VOICES = [['ar','عربي','مصري'],['en','إنجليزي','English'],['fr','فرنسي','Français'],['es','إسباني','Español'],['de','ألماني','Deutsch']];
+      return '<div class="nx-sub">استوديو صوتي</div>' +
+        '<div class="nx-tts-text"><textarea id="tsText" rows="4" style="width:100%;border:0;background:none;color:inherit;font:inherit;line-height:2;resize:vertical;min-height:96px;outline:none" placeholder="اكتب النص هنا…"></textarea></div>' +
+        '<div class="nx-voices" style="margin-top:12px" id="tsVoices">' +
+        VOICES.map(function (v, i) {
+          return '<button type="button" class="nx-voice' + (i === 0 ? ' on' : '') + '" data-lang="' + v[0] + '">' +
+            '<span class="vava">' + v[1].slice(0, 1) + '</span><b>' + v[1] + '</b><span>' + v[2] + '</span></button>';
+        }).join('') + '</div>' +
+        '<select id="tsLang" hidden><option value="ar">عربي</option><option value="en">إنجليزي</option><option value="fr">فرنسي</option><option value="es">إسباني</option><option value="de">ألماني</option></select>' +
+        '<div class="nx-wave" id="tsWave" style="margin:14px 0 10px">' + WAVE + '</div>' +
+        '<div class="nx-player"><button type="button" class="nx-playbtn" id="tsPlay" aria-label="اسمع">▶</button>' +
+        '<div class="nx-grow"><b style="font-size:14.5px">الصوت</b><div class="ptime" id="tsTime">0:00</div></div>' +
+        '<button type="button" id="tsStop" class="nx-btn ghost" style="min-width:92px;min-height:44px;padding:10px 14px">وقف</button></div>' +
+        '<audio id="tsAudio" preload="none" style="display:none"></audio>' +
+        '<div class="nx-panel" style="margin-top:12px"><h4>أجزاء الصوت</h4><div id="tsParts" class="hint">لسه مفيش صوت.</div></div>' +
+        '<div class="nx-row" style="margin-top:12px"><button type="button" id="tsDl" class="nx-btn ghost" style="flex:1">نزّل الصوت</button></div>' +
         '<div id="tsMsg" class="hint"></div>';
     },
     bind: function () {
@@ -38,6 +47,28 @@
       // One playback path only: the player in the page is the thing that makes the sound. A second
       // detached Audio() object would either double up or leave the visible player stuck at 0:00.
       const player = $('#tsAudio');
+      // الموجة بتتحرك لما الصوت يشتغل بس، وترجع ساكنة لما يقف.
+      const wave = $('#tsWave');
+      const setWave = function (on) { if (wave) wave.classList.toggle('playing', !!on); };
+      const fmt = function (t) {
+        const n = Math.max(0, Math.round(Number(t) || 0));
+        return Math.floor(n / 60) + ':' + String(n % 60).padStart(2, '0');
+      };
+      if (player) {
+        player.addEventListener('play', function () { setWave(true); });
+        player.addEventListener('pause', function () { setWave(false); });
+        player.addEventListener('ended', function () { setWave(false); say('#tsTime', '0:00'); });
+        player.addEventListener('timeupdate', function () {
+          say('#tsTime', fmt(player.currentTime) + ' / ' + fmt(player.duration));
+        });
+      }
+      document.querySelectorAll('#tsVoices [data-lang]').forEach(function (b) {
+        b.onclick = function () {
+          document.querySelectorAll('#tsVoices .nx-voice').forEach(function (x) { x.classList.remove('on'); });
+          b.classList.add('on');
+          const sel = $('#tsLang'); if (sel) sel.value = b.getAttribute('data-lang');
+        };
+      });
       let queue = [], idx = 0, parts = [], partsText = '', stopped = false, gen = 0;
       const chunk = function (t) {
         const out = [];
@@ -67,6 +98,7 @@
         stopped = true;
         if (player) { try { player.pause(); } catch (e) {} }
         try { if (window.speechSynthesis) speechSynthesis.cancel(); } catch (e) {}
+        setWave(false);
         // الزرار اللي مبيقولش حاجة لما مفيش صوت شغال بيبان كأنه مش شغال.
         say('#tsMsg', userHit ? (was ? 'وقفت الصوت.' : 'مفيش صوت شغال دلوقتي.') : '');
       };
@@ -77,8 +109,9 @@
         u.lang = lang === 'ar' ? 'ar-EG' : lang;
         const v = (speechSynthesis.getVoices() || []).filter(function (x) { return x.lang && x.lang.toLowerCase().indexOf(u.lang.slice(0, 2)) === 0; })[0];
         if (v) u.voice = v;
-        u.onend = function () { if (myGen === gen) next(); };
-        u.onerror = function () { if (myGen === gen) next(); };
+        u.onend = function () { setWave(false); if (myGen === gen) next(); };
+        u.onerror = function () { setWave(false); if (myGen === gen) next(); };
+        setWave(true);
         speechSynthesis.speak(u);
       };
       const next = function () {

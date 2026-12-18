@@ -64,17 +64,28 @@
     '<button type="button" data-go="agent"><i data-ic="agent"></i><b>AI Agent</b><small>الوكيل الذكي</small></button></div>' +
     '<div class="facts"><div class="fh">' + ico('info') + ' معلومات سريعة</div><div>✅ ذاكرة تحفظها بنفسك وتتزامن مع حسابك</div><div>✅ عدة نماذج ذكاء اصطناعي تعمل بالتناوب</div><div>✅ مفاتيح الخدمة محفوظة على الخادم وليست في الصفحة</div></div>' +
     '</div></section>');
-  const img = mk('<section id="imgScr" class="view" hidden><div class="vhead">' + back + '<b>إنشاء الصور</b><span class="vic">' + ico('image') + '</span></div><div class="vbody">' +
-    '<div class="pbox"><b>وصف الصورة التي تريد إنشاءها</b><textarea id="ipr" rows="3" placeholder="مثال: منظر طبيعي رائع عند غروب الشمس"></textarea></div>' +
-    '<div class="sty-h">الأسلوب الفني (اختياري)</div><div class="stys" id="stys">' +
-    '<button type="button" data-s="fantasy art, magical, vivid colors"><span style="background:linear-gradient(135deg,#6a3fd0,#e86bd9)">' + ico('sparkle') + '</span>خيالي</button>' +
-    '<button type="button" data-s="artistic oil painting, expressive brush strokes"><span style="background:linear-gradient(135deg,#f6a23a,#c0392b)">' + ico('image') + '</span>فني</button>' +
-    '<button type="button" data-s="cartoon style, bold outlines, colorful"><span style="background:linear-gradient(135deg,#3fd0a0,#2f9bff)">' + ico('film') + '</span>كرتوني</button>' +
-    '<button type="button" data-s="photorealistic, ultra detailed, natural light"><span style="background:linear-gradient(135deg,#4f7bff,#38d6ff)">' + ico('image') + '</span>واقعي</button></div>' +
-    '<button type="button" id="igen" class="genbtn">' + ico('sparkle') + ' إنشاء الصورة</button><div id="imsg" class="hint"></div>' +
+  // كارت «إنشاء صورة» في المرجع: لوحة معاينة كبيرة فوق، صندوق وصف، شرائح أسلوب صغيرة، وزر متدرّج.
+  const img = mk('<section id="imgScr" class="view app-img" hidden><div class="vhead">' + back + '<b>إنشاء الصور</b><span class="vic">' + ico('image') + '</span></div><div class="vbody">' +
+    '<div class="nx-sub">استوديو فني</div>' +
+    '<div class="nx-canvas" id="iCanvas"><div class="nx-art" id="iPh" aria-hidden="true"></div><span class="ctag">معاينة</span></div>' +
+    '<div class="nx-promptbox" style="margin-top:12px"><textarea id="ipr" rows="3" placeholder="مثال: منظر طبيعي رائع عند غروب الشمس"></textarea></div>' +
+    '<div class="nx-chips" id="stys" style="margin-top:12px">' +
+    '<button type="button" class="nx-chip" data-s="fantasy art, magical, vivid colors"><span style="background:linear-gradient(135deg,#6a3fd0,#e86bd9)">' + ico('sparkle') + '</span>خيالي</button>' +
+    '<button type="button" class="nx-chip" data-s="artistic oil painting, expressive brush strokes"><span style="background:linear-gradient(135deg,#f6a23a,#c0392b)">' + ico('image') + '</span>فني</button>' +
+    '<button type="button" class="nx-chip" data-s="cartoon style, bold outlines, colorful"><span style="background:linear-gradient(135deg,#3fd0a0,#2f9bff)">' + ico('film') + '</span>كرتوني</button>' +
+    '<button type="button" class="nx-chip" data-s="photorealistic, ultra detailed, natural light"><span style="background:linear-gradient(135deg,#4f7bff,#38d6ff)">' + ico('image') + '</span>واقعي</button></div>' +
+    '<button type="button" id="igen" class="nx-genbtn" style="margin-top:12px">' + ico('sparkle') + ' إنشاء صورة جديدة</button><div id="imsg" class="hint"></div>' +
+    '<div class="nx-thumbs" id="iThumbs" style="margin-top:12px" hidden></div>' +
     '<div id="ires" class="ires" hidden><img id="iout" alt="الصورة المولّدة"><div class="iact"><button type="button" id="isave">⬇ تحميل</button><button type="button" id="ishare">⤴ مشاركة</button><button type="button" id="izoom">⛶</button></div></div>' +
     '</div></section>');
-  const lib = mk('<section id="libScr" class="view app-screen" hidden><div class="vhead">' + back + '<b>المكتبة</b><span></span></div><div class="vbody"><p class="hint">كل الصور التي أنشأتها في المحادثات.</p><div id="gal" class="gal"></div></div></section>');
+  // كارت «المكتبة» في المرجع: شرائح تصفية فوق شبكة بطاقات (صورة + شارة + اسم + مصدر).
+  const lib = mk('<section id="libScr" class="view app-screen" hidden><div class="vhead">' + back + '<b>المكتبة</b><span></span></div><div class="vbody">' +
+    '<div class="nx-sub">معرضك الشخصي</div>' +
+    '<div class="nx-chips" id="libFilters">' +
+    '<button type="button" class="nx-chip on" data-f="all">الكل</button>' +
+    '<button type="button" class="nx-chip" data-f="lib">من المكتبة</button>' +
+    '<button type="button" class="nx-chip" data-f="chat">من المحادثات</button></div>' +
+    '<div id="gal" class="nx-tiles" style="margin-top:12px"></div></div></section>');
   // Project Builder: one screen, built from the same pieces as the rest of the app (vhead, pbox,
   // genbtn, hint, facts) so it looks like the same product, not a second one.
   const proj = mk('<section id="projScr" class="view app-screen" hidden><div class="vhead">' + back + '<b>مشاريعي</b><span class="vic">' + ico('grid') + '</span></div><div class="vbody">' +
@@ -83,6 +94,9 @@
     '<button type="button" data-psec="tasks">لوحة المهام</button>' +
     '<button type="button" data-psec="act">مركز النشاط</button></div>' +
     '<div id="psecList">' +
+    '<div class="nx-stats" id="pStats" style="margin:10px 0"><div class="nx-panel"><b id="pStatAll">0</b><span>مشروع</span></div>' +
+    '<div class="nx-panel"><b id="pStatRun">0</b><span>شغال</span></div>' +
+    '<div class="nx-panel"><b id="pStatDone">0</b><span>خلص</span></div></div>' +
     '<div class="pbox"><b>فكرة المشروع</b><textarea id="pidea" rows="3" placeholder="مثال: موقع صغير لبيع الكتب المستعملة، المستخدم يضيف كتاب للسلة ويشتري"></textarea></div>' +
     '<button type="button" id="pcreate" class="genbtn">' + ico('sparkle') + ' إنشاء المشروع</button><div id="pmsg" class="hint"></div>' +
     '<div class="pbox" id="pclar" hidden><b>أسئلة سريعة قبل البناء</b><div id="pclarQ" class="facts"></div><div id="pclarNote" class="hint"></div>' +
@@ -669,16 +683,48 @@
       if (msg) msg.textContent = 'متوقف نهائيًا: مفيش خطوة بناء هتشتغل. ابدأ مشروع جديد لو عايز تكمل.';
     }
   }
+  // كارت «مشاريعي» في المرجع: صفوف مشاريع بأيقونة واسم وحالة ملوّنة، وفوقها إحصاءات.
   function projRenderList(projects) {
     const box = $('#plist'); if (!box) return;
-    if (!projects || !projects.length) { box.innerHTML = '<div>مفيش مشاريع لسه. اكتب فكرة فوق وابدأ.</div>'; return; }
+    const list = projects || [];
+    const isDone = function (p) { return /done|complete|deliver|تم|خلص/i.test(String(p.status || '')); };
+    const isRun = function (p) { return /build|run|active|progress|شغال|جاري/i.test(String(p.status || '')); };
+    const sa = $('#pStatAll'), sr = $('#pStatRun'), sd = $('#pStatDone');
+    if (sa) sa.textContent = String(list.length);
+    if (sr) sr.textContent = String(list.filter(isRun).length);
+    if (sd) sd.textContent = String(list.filter(isDone).length);
+    if (!list.length) { box.innerHTML = '<div class="hint">مفيش مشاريع لسه. اكتب فكرة فوق وابدأ.</div>'; return; }
     box.innerHTML = '';
-    projects.forEach(function (p) {
+    list.forEach(function (p) {
       const row = document.createElement('button');
       row.type = 'button';
-      row.className = 'dr-item';
+      row.className = 'nx-proj';
+      row.style.width = '100%';
+      row.style.font = 'inherit';
+      row.style.color = 'inherit';
       row.style.textAlign = 'right';
-      row.textContent = (p.name || 'مشروع') + ' · ' + (p.status === 'planned' ? 'مخطط' : (p.status || ''));
+      row.style.cursor = 'pointer';
+      const cls = isDone(p) ? 'done' : isRun(p) ? 'run' : 'wait';
+      const label = isDone(p) ? 'خلص' : isRun(p) ? 'شغال' : 'مخطط';
+      const name = document.createElement('b');
+      name.textContent = p.name || 'مشروع';
+      name.style.fontSize = '15px';
+      const meta = document.createElement('div');
+      meta.className = 'nx-mut nx-small';
+      meta.textContent = 'دوس تفتح المشروع وملفاته';
+      const grow = document.createElement('div');
+      grow.className = 'nx-grow';
+      grow.appendChild(name); grow.appendChild(meta);
+      const pic = document.createElement('div');
+      pic.className = 'pic';
+      pic.textContent = '📁';
+      const pill = document.createElement('span');
+      pill.className = 'nx-pill ' + cls;
+      pill.textContent = label;
+      const wrap = document.createElement('div');
+      wrap.className = 'nx-row';
+      wrap.appendChild(pic); wrap.appendChild(grow); wrap.appendChild(pill);
+      row.appendChild(wrap);
       row.onclick = function () { projOpen(p.id); };
       box.appendChild(row);
     });
@@ -2701,7 +2747,7 @@
     if (igenCtl) { try { igenCtl.abort(); } catch (e) {} return; }
     const p = $('#ipr').value.trim(); if (!p) { $('#imsg').textContent = 'اكتب وصف الصورة أولًا.'; return; }
     const btn = $('#igen'); const ctl = new AbortController(); igenCtl = ctl;
-    btn.disabled = false; btn.textContent = '⏹ إيقاف الإنشاء'; $('#imsg').textContent = '⏳ جارٍ الإنشاء...'; $('#ires').hidden = true;
+    btn.disabled = false; btn.textContent = '⏹ إيقاف الإنشاء'; $('#imsg').textContent = '⏳ جارٍ الإنشاء...'; $('#ires').hidden = true; var ph0 = $('#iPh'); if (ph0) ph0.hidden = true;
     try {
       const r = await post('/api/image', { prompt: style ? p + ', ' + style : p }, ctl.signal);
       if (ctl.signal.aborted) { const e = new Error('stopped'); e.name = 'AbortError'; throw e; }
@@ -2717,7 +2763,8 @@
       }
       if (ctl.signal.aborted) { const e = new Error('stopped'); e.name = 'AbortError'; throw e; }
       if (!out) throw new Error(r.error || 'x');
-      last = out; $('#iout').src = out; $('#ires').hidden = false; $('#imsg').textContent = '';
+      last = out; $('#iout').src = out; $('#ires').hidden = false; var ph1 = $('#iPh'); if (ph1) ph1.hidden = true; $('#imsg').textContent = '';
+      try { fillThumbs(); } catch (e) {}
       if (cur) { cur.msgs.push({ role: 'user', content: p }, { role: 'assistant', img: out }); if (cur.title === 'محادثة جديدة') cur.title = p.slice(0, 40); save(); render(); }
     } catch (e) {
       if (ctl.signal.aborted || (e && e.name === 'AbortError')) {
@@ -2745,6 +2792,56 @@
   };
   $('#izoom').onclick = () => { if (last) openZoom(last, null, null); };
 
+  // بطاقة صورة واحدة: الصورة فوق، شارة المصدر، واسم/مصدر تحت — زي كارت المكتبة.
+  function libTile(src, kind, idx, onOpen, onDel) {
+    const t = document.createElement('div');
+    t.className = 'nx-tile';
+    t.setAttribute('data-src', kind);
+    t.innerHTML = '<div class="thumb"><img alt="صورة مولّدة" loading="lazy"></div>' +
+      '<span class="badge">' + (kind === 'lib' ? 'مكتبة' : 'محادثة') + '</span>' +
+      (onDel ? '<button type="button" class="del" aria-label="احذف الصورة">✕</button>' : '') +
+      '<div class="meta"><b>صورة ' + (idx + 1) + '</b><span>' + (kind === 'lib' ? 'محفوظة في المكتبة' : 'من محادثة') + '</span></div>';
+    const im = t.querySelector('img');
+    im.src = src;
+    // صورة قديمة مش قابلة للفك بتتشال من المعرض بدل ما تبان مكسورة.
+    im.onerror = function () { t.remove(); };
+    im.onclick = onOpen;
+    const del = t.querySelector('.del');
+    if (del && onDel) del.onclick = function (ev) { ev.stopPropagation(); onDel(); };
+    return t;
+  }
+  function libApplyFilter() {
+    const g = $('#gal'); if (!g) return;
+    const on = document.querySelector('#libFilters .nx-chip.on');
+    const f = on ? on.getAttribute('data-f') : 'all';
+    let shown = 0;
+    g.querySelectorAll('.nx-tile').forEach(function (t) {
+      const ok = f === 'all' || t.getAttribute('data-src') === f;
+      t.style.display = ok ? '' : 'none';
+      if (ok) shown++;
+    });
+    const empty = $('#libEmpty');
+    if (empty) empty.hidden = shown > 0;
+  }
+  // شريط الصور السابقة أسفل شاشة الإنشاء (زي thumbs في كارت المرجع) — صور حقيقية من المكتبة.
+  function fillThumbs() {
+    const box = $('#iThumbs'); if (!box) return;
+    const imgs = (window.__libList ? window.__libList() : []).slice(-4).reverse();
+    if (!imgs.length) { box.hidden = true; return; }
+    box.hidden = false;
+    box.innerHTML = '';
+    imgs.forEach(function (src) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.style.cssText = 'padding:0;border:1px solid rgba(255,255,255,.1);border-radius:13px;overflow:hidden;background:rgba(255,255,255,.05);height:64px;cursor:pointer';
+      const im = document.createElement('img');
+      im.src = src; im.alt = 'صورة سابقة';
+      im.style.cssText = 'width:100%;height:100%;object-fit:cover;display:block';
+      b.appendChild(im);
+      b.onclick = function () { openZoom(src, { img: src }, { __lib: src, msgs: [] }); };
+      box.appendChild(b);
+    });
+  }
   function gallery() {
     const g = $('#gal'); g.innerHTML = ''; let n = 0;
     // صور المكتبة المستقلة الأول (اللي اتولدت في محادثة مؤقتة أو اتمسحت محادثتها)، وبعدها صور
@@ -2753,24 +2850,30 @@
     (window.__libList ? window.__libList() : []).forEach(function (src) {
       if (!src || seen[src]) return;
       seen[src] = 1; n++;
-      const i = document.createElement('img'); i.src = src; i.loading = 'lazy'; i.alt = 'صورة مولّدة';
-      i.onerror = () => { i.remove(); };
-      i.onclick = () => openZoom(src, { img: src }, { __lib: src, msgs: [] });
-      g.append(i);
+      const mine = src;
+      g.append(libTile(src, 'lib', n - 1, function () { openZoom(mine, { img: mine }, { __lib: mine, msgs: [] }); },
+        function () { try { window.__libDel && window.__libDel(mine); } catch (e) {} gallery(); }));
     });
     chats.forEach(c => (c.msgs || []).forEach(m => {
       if (!m.img) return;
       if (seen[m.img]) return;
       seen[m.img] = 1;
       n++;
-      const i = document.createElement('img'); i.src = m.img; i.loading = 'lazy';
-      i.alt = 'صورة مولّدة';
-      // A stored entry that cannot decode (an old provider error saved as an image) is dropped from
-      // the library instead of being shown as a broken picture.
-      i.onerror = () => { i.remove(); };
-      i.onclick = () => openZoom(m.img, m, c);
-      g.append(i);
+      const src = m.img;
+      g.append(libTile(src, 'chat', n - 1, function () { openZoom(src, m, c); }, null));
     }));
-    if (!n) g.innerHTML = '<p class="hint">لا توجد صور بعد. جرّب «إنشاء الصور».</p>';
+    if (!n) { g.innerHTML = '<p class="hint">لا توجد صور بعد. جرّب «إنشاء الصور».</p>'; try { fillThumbs(); } catch (e) {} return; }
+    try { fillThumbs(); } catch (e) {}
+    const emp = document.createElement('p');
+    emp.id = 'libEmpty'; emp.className = 'hint'; emp.hidden = true;
+    emp.textContent = 'مفيش صور في القسم ده.';
+    g.after(emp);
+    document.querySelectorAll('#libFilters .nx-chip').forEach(function (b) {
+      b.onclick = function () {
+        document.querySelectorAll('#libFilters .nx-chip').forEach(function (x) { x.classList.remove('on'); });
+        b.classList.add('on');
+        libApplyFilter();
+      };
+    });
   }
 })();

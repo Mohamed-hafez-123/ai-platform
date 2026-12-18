@@ -161,18 +161,23 @@
 
   reg('calendar', 'تقويم', '🗓', {
     body: function () {
-      return '<div class="hint">تقويم شهري بمواعيدك: دوس على أي يوم تضيف ميعاد، وكل حاجة بتتحفظ عندك على الجهاز. وتقدر تصدّر مواعيدك ملف .ics يفتح في تقويم جوجل أو الآيفون.</div>' +
-        '<div class="filerow" style="gap:6px;align-items:center;justify-content:space-between">' +
-        '<button type="button" id="clPrev" class="ghost" style="width:auto;flex:0 0 auto">‹</button>' +
-        '<b id="clMonth" style="flex:1;text-align:center;font-size:15px">—</b>' +
-        '<button type="button" id="clNext" class="ghost" style="width:auto;flex:0 0 auto">›</button></div>' +
-        '<div class="pbox"><div id="clGrid"></div></div>' +
-        '<div class="pbox"><b id="clDayTitle">اختار يوم</b>' +
+      // الهيكل من كارت «التقويم» في المرجع: عنوان الشهر + أسهم، شبكة الشهر بأسماء الأيام،
+      // شريط «أحداث اليوم» مع شريحة «＋ حدث»، وبعده صفوف الأحداث بالساعة والخط الملون.
+      return '<div class="nx-sub">أجندتك اليومية</div>' +
+        '<div class="nx-cal-head"><b id="clMonth">—</b><div class="nav">' +
+        '<button type="button" id="clPrev" aria-label="الشهر السابق">›</button>' +
+        '<button type="button" id="clNext" aria-label="الشهر الجاي">‹</button></div></div>' +
+        '<div class="nx-cal"><div class="nx-dow" id="clDow"></div><div class="nx-days" id="clGrid"></div></div>' +
+        '<div class="nx-row" style="justify-content:space-between;margin:14px 2px 10px">' +
+        '<b id="clDayTitle" style="font-size:15px">أحداث اليوم</b>' +
+        '<button type="button" id="clAddChip" class="nx-chip on">＋ حدث</button></div>' +
+        '<div id="clList"><div class="hint">—</div></div>' +
+        '<div class="nx-panel" style="margin-top:12px"><h4>ميعاد جديد</h4>' +
         '<input id="clTitle" style="' + INP + ';margin:6px 0" placeholder="اسم الميعاد (مثال: اجتماع المشروع)" />' +
-        '<div class="filerow" style="gap:6px;align-items:center"><input id="clTime" type="time" style="' + INP + ';max-width:130px" /><button type="button" id="clAdd" class="genbtn" style="flex:1;min-width:0">+ ضيف الميعاد</button></div></div>' +
-        '<div class="pbox"><b>مواعيد اليوم</b><div id="clList" class="hint">—</div></div>' +
-        '<div class="pbox"><b>الجاي</b><div id="clNext7" class="hint">—</div></div>' +
-        '<div class="filerow"><button type="button" id="clIcs" class="ghost">تصدير .ics</button></div>' +
+        '<div class="filerow" style="gap:8px;align-items:center"><input id="clTime" type="time" style="' + INP + ';max-width:140px" />' +
+        '<button type="button" id="clAdd" class="nx-btn" style="flex:1;min-width:0">＋ ضيف الميعاد</button></div></div>' +
+        '<div class="nx-panel" style="margin-top:12px"><h4>الجاي</h4><div id="clNext7" class="hint">—</div></div>' +
+        '<div class="filerow" style="margin-top:12px"><button type="button" id="clIcs" class="nx-btn ghost">تصدير .ics</button></div>' +
         '<div id="clMsg" class="hint"></div>';
     },
     bind: function () {
@@ -195,32 +200,42 @@
         const start = first.getDay();
         const daysIn = new Date(y, m + 1, 0).getDate();
         const today = iso(new Date());
-        let html = '<div style="display:grid;grid-template-columns:repeat(7,1fr);gap:4px;font-size:11px;text-align:center;opacity:.7">' +
-          DAYS_SHORT.map(function (d) { return '<div>' + d + '</div>'; }).join('') + '</div>' +
-          '<div style="display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin-top:6px">';
-        for (let i = 0; i < start; i++) html += '<div></div>';
+        const dow = $('#clDow');
+        if (dow) dow.innerHTML = DAYS_SHORT.map(function (d) { return '<span>' + d + '</span>'; }).join('');
+        const prevDays = new Date(y, m, 0).getDate();
+        let html = '';
+        for (let i = start - 1; i >= 0; i--) html += '<span class="nx-day off" aria-hidden="true">' + (prevDays - i) + '</span>';
         for (let d = 1; d <= daysIn; d++) {
           const key = y + '-' + String(m + 1).padStart(2, '0') + '-' + String(d).padStart(2, '0');
           const n = events.filter(function (e) { return e.date === key; }).length;
           const isToday = key === today, isSel = key === sel;
-          html += '<button type="button" data-day="' + key + '" style="cursor:pointer;border:0;border-radius:10px;padding:7px 0;font:inherit;font-size:12.5px;' +
-            'background:' + (isSel ? 'rgba(139,92,246,.45)' : isToday ? 'rgba(139,92,246,.18)' : 'rgba(255,255,255,.04)') + ';color:inherit;position:relative">' +
-            d + (n ? '<span style="position:absolute;bottom:2px;left:50%;transform:translateX(-50%);width:5px;height:5px;border-radius:50%;background:#a78bfa"></span>' : '') + '</button>';
+          html += '<button type="button" data-day="' + key + '" class="nx-day' + (isSel ? ' sel' : '') +
+            (isToday ? ' today' : '') + (n ? ' has' : '') + '">' + d + '</button>';
         }
-        html += '</div>';
+        const tail = (7 - ((start + daysIn) % 7)) % 7;
+        for (let i = 1; i <= tail; i++) html += '<span class="nx-day off" aria-hidden="true">' + i + '</span>';
         grid.innerHTML = html;
         grid.querySelectorAll('[data-day]').forEach(function (b) {
           b.onclick = function () { sel = b.getAttribute('data-day'); paint(); };
         });
         const dsel = new Date(sel + 'T00:00:00');
-        say('#clDayTitle', DAYS[dsel.getDay()] + ' ' + dsel.getDate() + ' ' + MONTHS[dsel.getMonth()]);
+        say('#clDayTitle', 'أحداث اليوم · ' + DAYS[dsel.getDay()] + ' ' + dsel.getDate());
         const mine = events.filter(function (e) { return e.date === sel; }).sort(function (a, b) { return (a.time || '').localeCompare(b.time || ''); });
-        $('#clList').innerHTML = mine.length ? mine.map(function (e) {
+        // صف الحدث زي الكارت: الساعة فوقها الفترة (صباحاً/عصراً/مساءً)، خط ملون، وبعده العنوان.
+        const per = function (t) {
+          if (!/^\d{2}:\d{2}$/.test(String(t || ''))) return 'اليوم';
+          const h = Number(String(t).slice(0, 2));
+          return h < 12 ? 'صباحاً' : h < 17 ? 'ظهراً' : h < 20 ? 'عصراً' : 'مساءً';
+        };
+        const LINE = ['#f97316', '#38bdf8', '#a78bfa', '#34d399'];
+        $('#clList').innerHTML = mine.length ? mine.map(function (e, k) {
           const i = events.indexOf(e);
-          return '<div style="display:flex;gap:6px;align-items:center;margin:5px 0"><span class="hint" style="font-variant-numeric:tabular-nums">' + esc(e.time || '—') + '</span>' +
-            '<b style="flex:1;font-size:12.5px;font-weight:600">' + esc(e.title) + '</b>' +
-            '<button type="button" class="ghost" data-cedel="' + i + '" style="width:auto">✕</button></div>';
-        }).join('') : 'مفيش مواعيد في اليوم ده.';
+          return '<div class="nx-event"><div class="etime"><b>' + esc(e.time || '—') + '</b><span>' + per(e.time) + '</span></div>' +
+            '<span class="eline" style="background:' + LINE[k % LINE.length] + '"></span>' +
+            '<div class="nx-grow"><b class="tt">' + esc(e.title) + '</b>' +
+            '<div class="nx-mut nx-small">' + esc(DAYS[dsel.getDay()]) + ' ' + dsel.getDate() + ' ' + esc(MONTHS[dsel.getMonth()]) + '</div></div>' +
+            '<button type="button" class="del" data-cedel="' + i + '" aria-label="احذف الميعاد">✕</button></div>';
+        }).join('') : '<div class="hint">مفيش مواعيد في اليوم ده. اضغط «＋ حدث» وتضيف واحد.</div>';
         $('#clList').querySelectorAll('[data-cedel]').forEach(function (b) {
           b.onclick = function () { events.splice(Number(b.getAttribute('data-cedel')), 1); store.set(KEY, events); paint(); };
         });
@@ -234,6 +249,8 @@
           return '<div style="font-size:12.5px;margin:4px 0"><b>' + esc(e.title) + '</b> — ' + DAYS[d.getDay()] + ' ' + d.getDate() + ' ' + MONTHS[d.getMonth()] + (e.time ? ' · ' + esc(e.time) : '') + '</div>';
         }).join('') : 'مفيش مواعيد جاية.';
       };
+      const addChip = $('#clAddChip');
+      if (addChip) addChip.onclick = function () { const t = $('#clTitle'); if (t) { try { t.focus(); } catch (e) {} } };
       $('#clPrev').onclick = function () { cursor = new Date(cursor.getFullYear(), cursor.getMonth() - 1, 1); paint(); };
       $('#clNext').onclick = function () { cursor = new Date(cursor.getFullYear(), cursor.getMonth() + 1, 1); paint(); };
       $('#clAdd').onclick = function () {

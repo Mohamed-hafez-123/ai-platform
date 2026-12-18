@@ -81,3 +81,266 @@
   #toolScr.app-calc #clVal { font-size: 36px; }
   #libScr .gal { grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); }
 }
+
+/* ============================================================================
+   الطبقة الهيكلية: نفس مكوّنات كروت المرجع (رفع · كارت ملف · تقرير · شبكة معاينة ·
+   إحصاءات · خط زمني · مؤشرات · موجة صوت · شبكة شهر · حلقة تقدّم · شاشة حاسبة)
+   كلها بأسماء nx- مقصورة على شاشات المزايا، فما بتلمسش باقي التطبيق.
+   ========================================================================== */
+#toolScr, #libScr, #projScr { --nx-a:#8b5cf6; --nx-panel:rgba(255,255,255,.06); --nx-line:rgba(255,255,255,.1);
+  --nx-mut:#9aa1c9; --nx-txt:#f2f3ff; }
+#toolScr.app-calc{--nx-a:#f97316} #toolScr.app-timer{--nx-a:#2dd4bf} #toolScr.app-calendar{--nx-a:#f97316}
+#toolScr.app-dataanalyzer{--nx-a:#06b6d4} #toolScr.app-agents{--nx-a:#d946ef} #toolScr.app-tts{--nx-a:#f43f5e}
+#toolScr.app-filesummary{--nx-a:#8b5cf6} #libScr{--nx-a:#f59e0b} #projScr{--nx-a:#3b82f6}
+
+.nx-sub{font-size:12.5px;color:var(--nx-mut);font-weight:700;margin:0 0 10px}
+.nx-panel{background:var(--nx-panel);border:1px solid var(--nx-line);border-radius:20px;padding:14px}
+.nx-panel h4{margin:0 0 8px;font-size:15px;color:var(--nx-txt)}
+.nx-row{display:flex;align-items:center;gap:10px}
+.nx-grow{flex:1;min-width:0}
+.nx-mut{color:var(--nx-mut)} .nx-small{font-size:12px}
+.nx-chip{display:inline-flex;align-items:center;gap:6px;background:var(--nx-panel);border:1px solid var(--nx-line);
+  color:var(--nx-mut);border-radius:999px;padding:8px 14px;font-size:12.5px;font-weight:700;white-space:nowrap;
+  font-family:inherit;min-height:36px;cursor:pointer}
+.nx-chip.on{background:var(--nx-a);border-color:var(--nx-a);color:#fff}
+.nx-chips{display:flex;gap:7px;flex-wrap:wrap}
+.nx-bar{height:8px;border-radius:99px;background:rgba(255,255,255,.12);overflow:hidden}
+.nx-bar i{display:block;height:100%;border-radius:99px;background:var(--nx-a)}
+.nx-btn{display:flex;align-items:center;justify-content:center;gap:8px;background:var(--nx-a);color:#fff;
+  border-radius:16px;padding:13px;font-weight:800;font-size:15px;border:none;font-family:inherit;min-height:48px;cursor:pointer}
+.nx-btn.ghost{background:var(--nx-panel);border:1px solid var(--nx-line);color:var(--nx-txt)}
+
+/* 1) تحليل ملف */
+#toolScr.app-filesummary .nx-upload{border:2px dashed rgba(167,139,250,.55);background:rgba(139,92,246,.08);
+  border-radius:22px;padding:17px 14px;text-align:center;cursor:pointer;display:block}
+#toolScr.app-filesummary .nx-upload .uic{width:58px;height:58px;margin:0 auto 10px;border-radius:18px;
+  background:linear-gradient(145deg,#a78bfa,#7c3aed);display:flex;align-items:center;justify-content:center;
+  box-shadow:0 10px 24px rgba(124,58,237,.45);color:#fff}
+#toolScr.app-filesummary .nx-upload b{font-size:16px}
+#toolScr.app-filesummary .nx-upload p{margin:4px 0 0;color:var(--nx-mut);font-size:12.5px}
+#toolScr.app-filesummary .nx-filecard{display:flex;gap:12px;align-items:center;background:rgba(255,255,255,.06);
+  border:1px solid rgba(167,139,250,.3);border-radius:18px;padding:13px;margin-top:12px}
+#toolScr.app-filesummary .nx-filecard .fic{width:44px;height:52px;flex:none;border-radius:8px;
+  background:linear-gradient(160deg,#ef4444,#b91c1c);display:flex;align-items:flex-end;justify-content:center;
+  padding-bottom:6px;font-size:10px;font-weight:900;letter-spacing:1px;color:#fff}
+#toolScr.app-filesummary .nx-report{background:rgba(255,255,255,.05);border:1px solid var(--nx-line);border-radius:20px;padding:15px}
+#toolScr.app-filesummary .nx-report h4{margin:0 0 8px;font-size:15px;color:#c4b5fd}
+#toolScr.app-filesummary .nx-report p{margin:0;color:#d8dbf5;line-height:1.85;font-size:13.5px}
+#toolScr.app-filesummary .nx-report ul{margin:10px 0 0;padding-inline-start:18px;color:#c9cdf0;line-height:2;font-size:13px}
+#toolScr.app-filesummary .nx-report li::marker{color:#a78bfa}
+
+/* 2) المكتبة */
+#libScr .nx-search{display:flex;align-items:center;gap:9px;background:rgba(255,255,255,.06);
+  border:1px solid rgba(245,158,11,.25);border-radius:16px;padding:12px 14px;color:var(--nx-mut);font-size:13.5px}
+#libScr .nx-search input{flex:1;min-width:0;background:none;border:0;color:var(--nx-txt);font:inherit;font-size:14px;min-height:24px}
+#libScr .nx-tiles{display:grid;grid-template-columns:repeat(2,1fr);gap:11px}
+#libScr .nx-tile{border-radius:18px;overflow:hidden;background:rgba(255,255,255,.05);border:1px solid rgba(245,158,11,.22);position:relative}
+#libScr .nx-tile .thumb{height:70px;position:relative;background:#241a06}
+#libScr .nx-tile .thumb img{width:100%;height:100%;object-fit:cover;display:block}
+#libScr .nx-tile .meta{padding:7px 11px}
+#libScr .nx-tile .meta b{font-size:12.5px;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#libScr .nx-tile .meta span{font-size:11px;color:var(--nx-mut)}
+#libScr .nx-tile .badge{position:absolute;top:8px;inset-inline-start:8px;background:rgba(0,0,0,.55);border-radius:7px;
+  padding:2px 8px;font-size:10.5px;font-weight:800;color:#fff;z-index:2}
+#libScr .nx-tile .del{position:absolute;top:6px;inset-inline-end:6px;z-index:3;width:34px;height:34px;border-radius:50%;
+  border:0;background:rgba(0,0,0,.6);color:#fff;font-size:15px;cursor:pointer}
+
+/* 3) مشاريعي */
+#projScr .nx-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;text-align:center}
+#projScr .nx-stats .nx-panel{padding:10px 6px;border-radius:16px}
+#projScr .nx-stats b{font-size:21px;display:block;color:#93c5fd;font-variant-numeric:tabular-nums}
+#projScr .nx-stats span{font-size:11.5px;color:var(--nx-mut);font-weight:700}
+#projScr .nx-proj{background:rgba(255,255,255,.05);border:1px solid var(--nx-line);border-radius:20px;padding:13px 15px;margin-bottom:10px}
+#projScr .nx-proj .pic{width:42px;height:42px;border-radius:13px;display:flex;align-items:center;justify-content:center;
+  font-size:19px;flex:none;background:linear-gradient(145deg,#2563eb,#0ea5e9)}
+#projScr .nx-pill{font-size:11px;font-weight:800;border-radius:99px;padding:3px 10px}
+#projScr .nx-pill.run{background:rgba(59,130,246,.2);color:#93c5fd}
+#projScr .nx-pill.done{background:rgba(52,211,153,.18);color:#6ee7b7}
+#projScr .nx-pill.wait{background:rgba(245,158,11,.18);color:#fcd34d}
+#projScr .nx-fab{margin-top:14px;padding:14px;background:linear-gradient(90deg,#2563eb,#0ea5e9);border-radius:18px;
+  text-align:center;font-weight:900;font-size:16px;color:#fff;box-shadow:0 12px 28px rgba(37,99,235,.4);border:0;
+  font-family:inherit;width:100%;min-height:52px;cursor:pointer}
+
+/* 5) الوكلاء */
+#toolScr.app-agents .nx-agent-card{display:flex;gap:13px;align-items:center;background:rgba(255,255,255,.05);
+  border:1px solid var(--nx-line);border-radius:20px;padding:14px;margin-bottom:10px}
+#toolScr.app-agents .nx-agent-card .ava{width:52px;height:52px;flex:none;border-radius:17px;display:flex;
+  align-items:center;justify-content:center;position:relative;background:linear-gradient(145deg,#d946ef,#7e22ce);font-size:22px}
+#toolScr.app-agents .nx-agent-card .ava::after{content:"";position:absolute;bottom:-2px;inset-inline-end:-2px;width:13px;
+  height:13px;border-radius:50%;background:#34d399;border:2.5px solid #14081c}
+#toolScr.app-agents .nx-agent-card.busy .ava::after{background:#f59e0b}
+#toolScr.app-agents .nx-agent-card b{font-size:15.5px}
+#toolScr.app-agents .nx-agent-card .role{font-size:12px;color:var(--nx-mut);display:block}
+#toolScr.app-agents .nx-agent-card .tasks{text-align:center;flex:none}
+#toolScr.app-agents .nx-agent-card .tasks b{font-size:18px;color:#f0abfc;display:block}
+#toolScr.app-agents .nx-agent-card .tasks span{font-size:10.5px;color:var(--nx-mut);font-weight:700}
+#toolScr.app-agents .nx-add{border:2px dashed rgba(217,70,239,.45);border-radius:20px;padding:16px;text-align:center;
+  color:#f0abfc;font-weight:800;background:rgba(217,70,239,.06)}
+
+/* 6) النص لصوت */
+#toolScr.app-tts .nx-tts-text{background:rgba(255,255,255,.05);border:1px solid var(--nx-line);border-radius:20px;
+  padding:15px;line-height:2;font-size:15px}
+#toolScr.app-tts .nx-voices{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+#toolScr.app-tts .nx-voice{background:rgba(255,255,255,.05);border:1.5px solid var(--nx-line);border-radius:18px;
+  padding:13px 6px;text-align:center;cursor:pointer;font-family:inherit;color:var(--nx-txt);min-height:88px}
+#toolScr.app-tts .nx-voice.on{border-color:#f43f5e;background:rgba(244,63,94,.12)}
+#toolScr.app-tts .nx-voice .vava{width:44px;height:44px;margin:0 auto 7px;border-radius:50%;display:flex;
+  align-items:center;justify-content:center;font-size:18px;font-weight:900;background:linear-gradient(145deg,#fb7185,#be123c);color:#fff}
+#toolScr.app-tts .nx-voice b{font-size:13.5px;display:block}
+#toolScr.app-tts .nx-voice span{font-size:11px;color:var(--nx-mut)}
+#toolScr.app-tts .nx-wave{display:flex;align-items:center;gap:3.5px;height:64px;direction:ltr;padding:0 4px}
+#toolScr.app-tts .nx-wave i{flex:1;border-radius:99px;background:linear-gradient(180deg,#fb7185,#be123c);min-height:6px}
+#toolScr.app-tts .nx-wave i.dim{background:rgba(255,255,255,.16)}
+#toolScr.app-tts .nx-wave.playing i:not(.dim){animation:nxeq .7s ease-in-out infinite alternate}
+#toolScr.app-tts .nx-wave.playing i:nth-child(3n){animation-delay:.15s}
+#toolScr.app-tts .nx-wave.playing i:nth-child(4n){animation-delay:.3s}
+#toolScr.app-tts .nx-wave.playing i:nth-child(5n){animation-delay:.45s}
+@keyframes nxeq{from{transform:scaleY(.55)}to{transform:scaleY(1.12)}}
+#toolScr.app-tts .nx-player{background:rgba(255,255,255,.06);border:1px solid rgba(244,63,94,.35);border-radius:24px;
+  padding:14px 16px;display:flex;align-items:center;gap:14px}
+#toolScr.app-tts .nx-playbtn{width:58px;height:58px;flex:none;border-radius:50%;
+  background:linear-gradient(145deg,#fb7185,#e11d48);display:flex;align-items:center;justify-content:center;
+  font-size:21px;box-shadow:0 10px 26px rgba(225,29,72,.5);color:#fff;border:none;font-family:inherit;cursor:pointer}
+#toolScr.app-tts .nx-player .ptime{font-family:ui-monospace,monospace;font-size:12.5px;color:var(--nx-mut);direction:ltr}
+
+/* 7) تحليل البيانات */
+#toolScr.app-dataanalyzer .nx-kpis{display:grid;grid-template-columns:1fr 1fr;gap:11px}
+#toolScr.app-dataanalyzer .nx-kpi{background:rgba(255,255,255,.05);border:1px solid var(--nx-line);border-radius:18px;padding:10px 14px}
+#toolScr.app-dataanalyzer .nx-kpi span{font-size:11.5px;color:var(--nx-mut);font-weight:700}
+#toolScr.app-dataanalyzer .nx-kpi b{font-size:21px;display:block;line-height:1.35;font-family:ui-monospace,monospace}
+#toolScr.app-dataanalyzer .nx-chart{background:rgba(255,255,255,.04);border:1px solid var(--nx-line);border-radius:20px;padding:12px 15px 8px}
+#toolScr.app-dataanalyzer .nx-chart h4{margin:0 0 9px;font-size:14px}
+#toolScr.app-dataanalyzer .nx-bars{display:flex;align-items:flex-end;gap:9px;height:68px;direction:ltr}
+#toolScr.app-dataanalyzer .nx-bars .col{flex:1;display:flex;flex-direction:column;align-items:center;gap:7px;height:100%;justify-content:flex-end}
+#toolScr.app-dataanalyzer .nx-bars .col i{width:100%;max-width:30px;border-radius:7px 7px 3px 3px;background:linear-gradient(180deg,#22d3ee,#0369a1)}
+#toolScr.app-dataanalyzer .nx-bars .col span{font-size:10.5px;color:var(--nx-mut);font-weight:700}
+#toolScr.app-dataanalyzer .nx-dtable{background:rgba(255,255,255,.04);border:1px solid var(--nx-line);border-radius:18px;overflow:hidden}
+#toolScr.app-dataanalyzer .nx-dtable .tr{display:grid;grid-template-columns:1.2fr 1fr 1fr;padding:8px 15px;font-size:13px;border-bottom:1px solid var(--nx-line)}
+#toolScr.app-dataanalyzer .nx-dtable .tr.head{color:#67e8f9;font-weight:800;font-size:12px;background:rgba(6,182,212,.1)}
+#toolScr.app-dataanalyzer .nx-dtable .tr:last-child{border-bottom:none}
+#toolScr.app-dataanalyzer .nx-dtable .tr b{font-family:ui-monospace,monospace}
+
+/* 10) التقويم */
+#toolScr.app-calendar .nx-cal-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
+#toolScr.app-calendar .nx-cal-head b{font-size:19px;color:#fed7aa}
+#toolScr.app-calendar .nx-cal-head .nav{display:flex;gap:8px}
+#toolScr.app-calendar .nx-cal-head .nav button{width:44px;height:44px;border-radius:12px;background:var(--nx-panel);
+  border:1px solid var(--nx-line);display:flex;align-items:center;justify-content:center;color:var(--nx-txt);font-size:17px;cursor:pointer}
+#toolScr.app-calendar .nx-cal{background:rgba(255,255,255,.04);border:1px solid var(--nx-line);border-radius:22px;padding:11px 12px}
+#toolScr.app-calendar .nx-dow,#toolScr.app-calendar .nx-days{display:grid;grid-template-columns:repeat(7,1fr);text-align:center}
+#toolScr.app-calendar .nx-dow span{font-size:11px;color:#fdba74;font-weight:800;padding-bottom:9px}
+#toolScr.app-calendar .nx-day{height:40px;display:flex;flex-direction:column;align-items:center;justify-content:center;
+  font-size:14px;font-weight:600;border-radius:12px;position:relative;border:0;background:none;color:var(--nx-txt);
+  font-family:inherit;cursor:pointer;min-height:40px}
+#toolScr.app-calendar .nx-day.off{color:#5c4a38;font-size:12.5px}
+#toolScr.app-calendar .nx-day.sel{background:linear-gradient(145deg,#fb923c,#ea580c);color:#fff;font-weight:900;
+  box-shadow:0 8px 20px rgba(234,88,12,.45)}
+#toolScr.app-calendar .nx-day.today:not(.sel){box-shadow:inset 0 0 0 2px rgba(251,146,60,.85);font-weight:900}
+#toolScr.app-calendar .nx-day.has::after{content:"";width:5px;height:5px;border-radius:50%;background:#fb923c;
+  position:absolute;bottom:4px}
+#toolScr.app-calendar .nx-day.sel::after{background:#fff}
+#toolScr.app-calendar .nx-event{display:flex;gap:12px;background:rgba(255,255,255,.05);border:1px solid var(--nx-line);
+  border-radius:17px;padding:10px 14px;align-items:center;margin-bottom:9px}
+#toolScr.app-calendar .nx-event .etime{text-align:center;flex:none;width:52px}
+#toolScr.app-calendar .nx-event .etime b{display:block;font-size:14px;color:#fdba74;font-variant-numeric:tabular-nums}
+#toolScr.app-calendar .nx-event .etime span{font-size:10.5px;color:var(--nx-mut)}
+#toolScr.app-calendar .nx-event .eline{width:3.5px;align-self:stretch;border-radius:99px;background:var(--nx-a)}
+#toolScr.app-calendar .nx-event b.tt{font-size:14px;display:block}
+#toolScr.app-calendar .nx-event .del{width:40px;height:40px;flex:none;border-radius:12px;background:rgba(255,255,255,.06);
+  border:1px solid var(--nx-line);color:var(--nx-mut);font-size:15px;cursor:pointer;font-family:inherit}
+
+/* 11) مؤقّت التركيز */
+#toolScr.app-timer .nx-ring-wrap{position:relative;width:248px;height:248px;margin:6px auto 0}
+#toolScr.app-timer .nx-ring-wrap svg{transform:rotate(-90deg);display:block}
+#toolScr.app-timer .nx-ring-center{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center}
+#toolScr.app-timer .nx-ring-center .ftime{font-size:56px;font-weight:800;font-family:ui-monospace,monospace;letter-spacing:1px;line-height:1;direction:ltr;color:#ccfbf1}
+#toolScr.app-timer .nx-ring-center span{color:var(--nx-mut);font-size:13px;font-weight:700;margin-top:7px}
+#toolScr.app-timer .nx-durs{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
+#toolScr.app-timer .nx-start{background:linear-gradient(90deg,#14b8a6,#0d9488);border:none;color:#04211d;font-family:inherit;
+  border-radius:999px;padding:15px 48px;font-size:17px;font-weight:900;box-shadow:0 14px 34px rgba(20,184,166,.4);
+  cursor:pointer;min-height:56px}
+#toolScr.app-timer .nx-fstats{display:flex;gap:26px;justify-content:center;color:var(--nx-mut);font-size:12.5px;font-weight:700}
+#toolScr.app-timer .nx-fstats b{color:#5eead4;font-size:16px;display:block;text-align:center}
+
+@media (max-width:640px){
+  #libScr .nx-tiles{grid-template-columns:repeat(2,1fr)}
+  #toolScr.app-timer .nx-ring-wrap{width:220px;height:220px}
+  #toolScr.app-timer .nx-ring-center .ftime{font-size:44px}
+  #toolScr.app-calendar .nx-day{height:38px}
+}
+
+/* 8) إنشاء صورة — استوديو فني (#ec4899 على #1e0a1c → #100510) */
+#imgScr.app-img{background:linear-gradient(180deg,#1e0a1c,#100510)}
+#imgScr.app-img .vhead{background:rgba(22,7,19,.9);border-bottom:1px solid rgba(236,72,153,.24)}
+#imgScr.app-img .vbody{max-width:480px;margin:0 auto}
+#imgScr .nx-canvas{border-radius:22px;overflow:hidden;border:1px solid rgba(236,72,153,.4);position:relative;flex:none;background:#150818}
+#imgScr .nx-canvas .nx-art{height:192px;background:
+  radial-gradient(circle at 74% 26%,#ffe9c9 0 30px,rgba(255,220,180,.25) 31px 46px,transparent 47px),
+  linear-gradient(180deg,#2b1055 0%,#7597de 55%,#ff9a8b 100%)}
+#imgScr .nx-canvas .nx-art::after{content:"";position:absolute;inset:auto 0 0 0;height:96px;
+  background:linear-gradient(0deg,rgba(21,8,38,.95),transparent);
+  clip-path:polygon(0 100%,0 46%,18% 4%,32% 62%,44% 26%,62% 100%)}
+#imgScr .nx-canvas .ctag{position:absolute;bottom:10px;inset-inline-start:10px;background:rgba(0,0,0,.55);
+  border-radius:9px;padding:3px 11px;font-size:11.5px;font-weight:800;color:#fff;z-index:2}
+#imgScr .nx-canvas img{display:block;width:100%;max-height:320px;object-fit:cover}
+#imgScr .ires{border-radius:22px;overflow:hidden;border:1px solid rgba(236,72,153,.4);background:#150818}
+#imgScr .ires .iact{display:flex;gap:8px;padding:10px}
+#imgScr .ires .iact button{flex:1;min-height:44px;border-radius:14px;border:1px solid rgba(255,255,255,.12);
+  background:rgba(255,255,255,.06);color:#fff;font-family:inherit;font-weight:700;cursor:pointer}
+#imgScr .nx-promptbox{background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.1);border-radius:18px;
+  padding:13px 15px;line-height:1.85;font-size:13.5px;color:#e9d5ff}
+#imgScr .nx-promptbox textarea{width:100%;border:0;background:none;color:inherit;font:inherit;line-height:1.85;
+  resize:vertical;min-height:64px;outline:none}
+#imgScr .nx-promptbox textarea::placeholder{color:#8b7fa8}
+#imgScr .nx-genbtn{background:linear-gradient(90deg,#ec4899,#8b5cf6);border-radius:18px;padding:15px;text-align:center;
+  font-weight:900;font-size:16px;box-shadow:0 12px 30px rgba(236,72,153,.4);border:0;color:#fff;font-family:inherit;
+  width:100%;min-height:52px;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px}
+#imgScr .nx-thumbs{display:grid;grid-template-columns:repeat(4,1fr);gap:9px}
+#imgScr .nx-thumbs button{height:auto;min-height:64px;border-radius:13px;border:1px solid rgba(255,255,255,.1);
+  background:rgba(255,255,255,.05);color:#e9d5ff;font-family:inherit;font-size:11.5px;font-weight:800;
+  display:flex;flex-direction:column;align-items:center;gap:6px;padding:6px 4px;cursor:pointer}
+#imgScr .nx-thumbs button span{width:100%;height:34px;border-radius:9px;display:flex;align-items:center;justify-content:center}
+#imgScr .nx-thumbs button.on{border-color:#ec4899;background:rgba(236,72,153,.14)}
+
+/* عرض الشاشة زي عرض الكارت: عمود واحد في النص على الشاشات الكبيرة */
+#toolScr.app-filesummary .vbody, #toolScr.app-tts .vbody, #toolScr.app-agents .vbody,
+#toolScr.app-calendar .vbody, #toolScr.app-timer .vbody, #toolScr.app-dataanalyzer .vbody {
+  max-width: 500px; margin: 0 auto; width: 100%; }
+#toolScr.app-filesummary, #toolScr.app-tts, #toolScr.app-agents,
+#toolScr.app-calendar, #toolScr.app-timer, #toolScr.app-dataanalyzer { padding-left: 0; padding-right: 0; }
+
+/* 5) الوكيل الذكي — غرفة تحكم زمردية: نفس شكل الخط الزمني في كارت المرجع */
+#agent { --a: #10b981; }
+#agent .ag-steps { position: relative; padding-inline-start: 6px; display: flex; flex-direction: column;
+  gap: 12px; list-style: none; margin: 0; }
+#agent .ag-steps::before { content: ""; position: absolute; top: 14px; bottom: 14px; inset-inline-start: 19px;
+  width: 2px; background: linear-gradient(180deg,#10b981 55%,rgba(255,255,255,.14) 55%); }
+#agent .ag-step { display: flex; gap: 13px; position: relative; }
+#agent .ag-step .n { width: 28px; height: 28px; flex: none; border-radius: 50%; display: flex; align-items: center;
+  justify-content: center; font-size: 13px; font-weight: 900; background: #0b2a1f;
+  border: 2px solid rgba(255,255,255,.18); color: #9aa1c9; z-index: 1; }
+#agent .ag-step.completed .n { background: #10b981; border-color: #10b981; color: #04150f; }
+#agent .ag-step.running .n { border-color: #34d399; color: #6ee7b7; box-shadow: 0 0 0 5px rgba(52,211,153,.18); }
+#agent .ag-step .t { font-size: 14px; font-weight: 700; }
+#agent .ag-step .tl { font-size: 12px; color: #9aa1c9; display: inline-block; margin-top: 5px;
+  background: rgba(52,211,153,.12); border: 1px solid rgba(52,211,153,.35); color: #6ee7b7;
+  border-radius: 8px; padding: 2px 9px; font-size: 11.5px; font-weight: 700; }
+#agent .ag-card { background: rgba(255,255,255,.05); border: 1px solid rgba(52,211,153,.22); border-radius: 20px; padding: 14px; }
+#agent .ag-btn.pri { background: linear-gradient(90deg,#10b981,#059669); color: #04150f; font-weight: 800; }
+
+/* تصحيحات شكل: عرض كامل للأزرار، وإخفاء حقول الملفات الأصلية لأن مكانها بقى منطقة الرفع */
+.nx-btn{width:100%}
+#toolScr.app-filesummary input[type="file"], #toolScr.app-dataanalyzer input[type="file"]{display:none!important}
+#toolScr.app-dataanalyzer input[type="checkbox"]{min-height:22px!important;width:22px!important;height:22px!important;flex:0 0 auto}
+#toolScr.app-dataanalyzer .genbtn{background:linear-gradient(90deg,#06b6d4,#0891b2)!important;border-radius:16px!important;min-height:48px;font-weight:800}
+#toolScr.app-agents .genbtn{background:linear-gradient(90deg,#d946ef,#a21caf)!important;border-radius:14px!important;
+  min-height:44px;font-weight:800;width:100%}
+#toolScr.app-agents .nx-agent-card .ava svg{width:24px;height:24px;fill:none;stroke:#fff;stroke-width:1.8}
+#toolScr.app-agents .nx-agent-card input{width:100%;box-sizing:border-box}
+
+#toolScr.app-filesummary .nx-upload.over{border-color:#a78bfa;background:rgba(139,92,246,.18)}
+
+/* الحقل الأصلي وبديله الجاهز بيتشالوا: منطقة الرفع / زرار الرفع هما المدخل هنا */
+#toolScr.app-filesummary .fi-wrap, #toolScr.app-dataanalyzer .fi-wrap{display:none!important}
+
+#toolScr.app-dataanalyzer input[type="checkbox"]{accent-color:#06b6d4}

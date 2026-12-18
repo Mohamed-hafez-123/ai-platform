@@ -65,10 +65,25 @@
 
   reg('timer', 'مؤقّت التركيز', '⏳', {
     body: function () {
-      return '<div class="pbox"><b>الدقائق</b><input id="tmMin" type="number" min="1" max="180" value="25"></div>' +
-        '<div class="facts" id="tmShow" style="text-align:center;font-size:34px;font-weight:800">25:00</div>' +
-        '<div class="filerow"><button type="button" id="tmStart" class="genbtn">ابدأ</button><button type="button" id="tmPause" class="ghost">وقف مؤقت</button><button type="button" id="tmReset" class="ghost">من الأول</button></div>' +
-        '<div id="tmMsg" class="hint"></div><div class="hint">المؤقّت بيكمّل من مكانه لو عملت تحديث للصفحة أو قفلت التطبيق ورجعت.</div>';
+      // الهيكل من كارت «مؤقّت التركيز»: حلقة تقدّم حواليها الوقت، شرائح مدد، زر بدء دائري،
+      // وسطر إحصاءات. نفس منطق المؤقّت القديم بالحرف (بيكمّل بعد التحديث زي ما كان).
+      return '<div class="nx-sub">هدوء تام — جلسة تركيز</div>' +
+        '<div class="nx-ring-wrap"><svg width="248" height="248" viewBox="0 0 248 248" aria-hidden="true">' +
+        '<circle cx="124" cy="124" r="108" fill="none" stroke="rgba(255,255,255,.09)" stroke-width="13"/>' +
+        '<circle id="tmRing" cx="124" cy="124" r="108" fill="none" stroke="url(#fring)" stroke-width="13" stroke-linecap="round" stroke-dasharray="679" stroke-dashoffset="0"/>' +
+        '<defs><linearGradient id="fring" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2dd4bf"/><stop offset="1" stop-color="#38bdf8"/></linearGradient></defs></svg>' +
+        '<div class="nx-ring-center"><div class="ftime" id="tmShow">25:00</div><span id="tmState">متبقي من جلسة 25 دقيقة</span></div></div>' +
+        '<div class="nx-durs" style="margin:14px 0" id="tmDurs">' +
+        '<button type="button" class="nx-chip" data-min="15">١٥ د</button>' +
+        '<button type="button" class="nx-chip on" data-min="25">٢٥ د</button>' +
+        '<button type="button" class="nx-chip" data-min="45">٤٥ د</button>' +
+        '<button type="button" class="nx-chip" data-min="60">٦٠ د</button></div>' +
+        '<div style="text-align:center"><button type="button" id="tmStart" class="nx-start">▶ ابدأ التركيز</button></div>' +
+        '<div class="nx-row" style="justify-content:center;gap:8px;margin-top:12px"><button type="button" id="tmPause" class="nx-btn ghost">وقف مؤقت</button><button type="button" id="tmReset" class="nx-btn ghost">من الأول</button></div>' +
+        '<div class="nx-fstats" style="margin-top:16px"><span><b id="tmDone">0</b>جلسة خلصت</span><span><b id="tmLeftMin">25</b>دقيقة فاضلة</span></div>' +
+        '<input id="tmMin" type="number" min="1" max="180" value="25" hidden />' +
+        '<div id="tmMsg" class="hint" style="text-align:center;margin-top:10px"></div>' +
+        '<div class="hint" style="text-align:center">المؤقّت بيكمّل من مكانه لو عملت تحديث للصفحة أو قفلت التطبيق ورجعت.</div>';
     },
     bind: function () {
       let left = 25 * 60, id = null;
@@ -83,8 +98,21 @@
       const show = function () {
         const m = Math.floor(left / 60), s = left % 60;
         const e = $('#tmShow'); if (e) e.textContent = String(m).padStart(2, '0') + ':' + String(s).padStart(2, '0');
+        // الحلقة بتقيس اللي فاضل من المدة المختارة.
+        const ring = $('#tmRing');
+        if (ring) {
+          const mins = (typeof minsOf === 'function' ? minsOf() : null) || 25;
+          const total = Math.max(60, Math.round(mins * 60));
+          const frac = Math.min(1, Math.max(0, left / total));
+          ring.setAttribute('stroke-dashoffset', String(Math.round(679 * (1 - frac))));
+        }
+        const lm = $('#tmLeftMin'); if (lm) lm.textContent = String(Math.max(0, Math.ceil(left / 60)));
       };
-      const stop = function () { if (id) { clearInterval(id); id = null; } saveState(); };
+      const stop = function () {
+        if (id) { clearInterval(id); id = null; }
+        saveState();
+        say('#tmState', left > 0 ? 'متوقف — فاضل ' + Math.ceil(left / 60) + ' دقيقة' : 'متبقي من جلسة ' + ((typeof minsOf === 'function' ? minsOf() : null) || 25) + ' دقيقة');
+      };
       const beep = function () {
         try {
           const ac = new (window.AudioContext || window.webkitAudioContext)();
@@ -100,7 +128,15 @@
       let endAt = 0;
       const tick = function () {
         left = endAt ? Math.round((endAt - Date.now()) / 1000) : left - 1;
-        if (left <= 0) { left = 0; show(); stop(); say('#tmMsg', 'خلص الوقت ✅'); beep(); return; }
+        if (left <= 0) {
+          left = 0; show(); stop(); say('#tmMsg', 'خلص الوقت ✅'); beep();
+          try {
+            const done = (Number(localStorage.getItem('focusDone')) || 0) + 1;
+            localStorage.setItem('focusDone', String(done));
+            say('#tmDone', String(done));
+          } catch (e) {}
+          return;
+        }
         show();
       };
       const run = function () {
@@ -108,6 +144,7 @@
         endAt = Date.now() + left * 1000;
         id = setInterval(tick, 250);
         saveState();
+        say('#tmState', 'شغال — فاضل ' + Math.ceil(left / 60) + ' دقيقة');
       };
       if (start) start.onclick = function () {
         if (id) return;
@@ -134,6 +171,17 @@
           }
         }
       } catch (e) {}
+      document.querySelectorAll('#tmDurs [data-min]').forEach(function (b) {
+        b.onclick = function () {
+          if (id) { say('#tmMsg', 'المؤقّت شغال — وقفه الأول لو عايز تغيّر المدة.'); return; }
+          document.querySelectorAll('#tmDurs .nx-chip').forEach(function (x) { x.classList.remove('on'); });
+          b.classList.add('on');
+          const mi = $('#tmMin');
+          if (mi) { mi.value = b.getAttribute('data-min'); if (mi.oninput) mi.oninput(); }
+          show();
+        };
+      });
+      try { say('#tmDone', String(Number(localStorage.getItem('focusDone')) || 0)); } catch (e) {}
       if (pause) pause.onclick = function () { stop(); say('#tmMsg', 'متوقف مؤقتًا.'); };
       if (reset) reset.onclick = function () { const m = minsOf(); if (m === null) { say('#tmMsg', 'اكتب الدقائق من 1 لـ180.'); return; } stop(); left = Math.round(m * 60); show(); say('#tmMsg', ''); };
       show();

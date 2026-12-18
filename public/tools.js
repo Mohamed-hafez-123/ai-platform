@@ -467,8 +467,12 @@
   ];
   TOOLS.agents = {
     body: function () {
-      return '<div class="hint">كل وكيل بيشتغل على آخر مشروع فتحته، بأدوات حقيقية على ملفاته، ونتيجته بتتسجّل في لوحة المشروع. مفيش موديل ولا مفتاح في المسار ده.</div>' +
-        '<div id="agList">' + AGENTS.map((r) => '<div class="pbox"><b><i data-ic="' + r.ic + '"></i> ' + esc(r.n) + '</b><div class="hint">' + esc(r.d) + '</div>' +
+      return '<div class="nx-sub">فريق وكلاء — كل وكيل بيشتغل على آخر مشروع فتحته</div>' +
+        // كارت وكيل زي المرجع: أيقونة في مربع، اسم ودور، وحالة — والزرار جواه.
+        '<div id="agList">' + AGENTS.map((r) => '<div class="nx-agent-card" style="flex-direction:column;align-items:stretch;gap:10px">' +
+          '<div class="nx-row"><div class="ava"><i data-ic="' + r.ic + '"></i></div>' +
+          '<div class="nx-grow"><b>' + esc(r.n) + '</b><span class="role">' + esc(r.d) + '</span></div>' +
+          '<div class="tasks"><b style="color:#6ee7b7">●</b><span>جاهز</span></div></div><div>' +
           (['dev', 'tester', 'reviewer'].indexOf(r.k) >= 0
             ? '<div class="hint">وكيل متعدد الخطوات: يفحص ← يقترح التغييرات ← توافق ← ينفّذ ← يعيد الفحص.</div>' +
               '<button type="button" class="genbtn" data-ms="' + r.k + '" data-msact="scan">① افحص المشروع</button>' +
@@ -481,7 +485,7 @@
               ? '<input id="agRsTopic" placeholder="موضوع البحث" style="width:100%;box-sizing:border-box;padding:10px 12px;border-radius:12px;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.04);color:inherit;font:inherit;font-size:13px" />' +
                 '<button type="button" class="genbtn" data-rs="1">ابحث دلوقتي</button>'
               : '<button type="button" class="genbtn" data-r="' + r.k + '">شغّله على المشروع</button>')) +
-          '<div class="hint" id="agm-' + r.k + '"></div><div id="ago-' + r.k + '"></div></div>').join('') + '</div>';
+          '</div><div class="hint" id="agm-' + r.k + '"></div><div id="ago-' + r.k + '"></div></div>').join('') + '</div>';
     },
     bind: function () {
       const api = async (payload) => {

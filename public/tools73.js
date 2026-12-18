@@ -263,21 +263,26 @@
   // ── تحليل البيانات ───────────────────────────────────────────────────────
   reg('dataanalyzer', 'تحليل البيانات', '📊', {
     body: function () {
-      return '<div class="hint">الصق CSV (أو ارفع ملف) وهو يطلعلك إحصاء كل عمود — المتوسط والأقل والأكتر والقيم المختلفة — ورسم بياني لأول عمود رقمي. كل الحساب جوه المتصفح.</div>' +
-        '<textarea id="daText" rows="5" style="' + INP + '" placeholder="الصق البيانات هنا"></textarea>' +
-        '<div class="hint" style="margin-top:4px">الصق جدول CSV — أول سطر ممكن يكون أسماء الأعمدة — أو ارفع ملف، وبعدها اضغط «حلّل البيانات».</div>' +
-        '<div class="filerow" style="margin-top:8px"><input type="file" id="daFile" accept=".csv,.txt" style="' + INP + ';padding:8px" /></div>' +
+      return '<div class="nx-sub">لوحة تحليلات — كل الحساب جوه المتصفح</div>' +
+        '<textarea id="daText" rows="5" style="' + INP + '" placeholder="الصق جدول CSV هنا…"></textarea>' +
+        '<div class="hint" style="margin-top:4px">أول سطر ممكن يكون أسماء الأعمدة — علّم الخيار لو هو عنوان.</div>' +
+        '<div class="nx-row" style="margin-top:10px;gap:8px"><button type="button" id="daUp" class="nx-btn ghost" style="flex:1">ارفع ملف CSV</button></div>' +
+        '<input type="file" id="daFile" accept=".csv,.txt" hidden />' +
         '<label style="display:flex;gap:10px;align-items:center;margin-top:10px;font-size:13px;cursor:pointer;min-height:44px;padding:4px 0"><input type="checkbox" id="daHead" style="width:22px;height:22px;flex:0 0 auto;margin:0" /> <span>السطر الأول عنوان (مش بيانات)</span></label>' +
-        '<button type="button" id="daGo" class="genbtn" style="margin-top:8px">↻ حلّل البيانات</button>' +
-        '<div class="pbox"><b>ملخص</b><div id="daSum" class="hint">لسه مفيش تحليل.</div></div>' +
-        '<div class="pbox"><b>الرسم</b><canvas id="daChart" width="640" height="220" style="width:100%;height:auto;border-radius:12px;background:rgba(255,255,255,.03)"></canvas></div>' +
-        '<div class="pbox"><b>أول صفوف</b><div id="daTable" class="hint">—</div></div>' +
+        '<button type="button" id="daGo" class="nx-btn" style="margin-top:10px">↻ حلّل البيانات</button>' +
+        '<div id="daSum"><div class="hint">لسه مفيش تحليل.</div></div>' +
+        '<div class="nx-chart" style="margin-top:12px"><h4>الرسم — أول عمود أرقام</h4>' +
+        '<div class="nx-bars" id="daBars"><div class="hint">—</div></div></div>' +
+        '<div class="nx-panel" style="margin-top:12px"><h4>تفاصيل الأعمدة</h4><div id="daRep" class="hint">—</div></div>' +
+        '<div class="nx-panel" style="margin-top:12px"><h4>أول صفوف</h4><div id="daTable" class="hint">—</div></div>' +
         '<div class="filerow"><button type="button" id="daDl" class="ghost">نزّل التحليل</button></div>' +
         '<div id="daMsg" class="hint"></div>';
     },
     bind: function () {
       const go = $('#daGo');
       if (!go) return;
+      const upBtn = $('#daUp');
+      if (upBtn) upBtn.onclick = function () { const f = $('#daFile'); if (f) f.click(); };
       let report = '';
       // محلّل CSV حقيقي: الحقل المقتبس ممكن يكون جواه فاصلة أو سطر جديد أو علامة تنصيص
       // مضاعفة ("")، فالتقسيم على السطور ثم الفواصل كان بيبوّظ أي ملف فيه اسم زي «أحمد, محمد».
@@ -356,7 +361,8 @@
       // كأنه نتيجة البيانات الجديدة.
       const clearAnalysis = function (msg) {
         report = '';
-        const sum = $('#daSum'); if (sum) sum.innerHTML = 'لسه مفيش تحليل.';
+        const sum = $('#daSum'); if (sum) sum.innerHTML = '<div class="hint">لسه مفيش تحليل.</div>';
+        const rp = $('#daRep'); if (rp) rp.innerHTML = '—';
         const tb = $('#daTable'); if (tb) tb.innerHTML = '—';
         const cv = $('#daChart');
         if (cv && cv.getContext) { try { cv.getContext('2d').clearRect(0, 0, cv.width, cv.height); } catch (e) {} }
@@ -398,12 +404,29 @@
               ? '• ' + c.name + ': متوسط ' + f(c.mean) + ' · أقل ' + f(c.min) + ' · أكتر ' + f(c.max) + ' · مجموع ' + f(c.sum) + ' (' + c.n + ' قيمة' + (c.ignored ? ' · اتجاهل ' + c.ignored + ' قيمة غير رقمية' : '') + ')'
               : '• ' + c.name + ': ' + c.uniq + ' قيمة مختلفة · الأكثر «' + c.top + '» (' + c.topCount + ' قيمة)';
           }).join('\n');
-        $('#daSum').innerHTML = '<div style="white-space:pre-wrap;font-size:12.5px;line-height:1.9">' + esc(report) + '</div>';
-        $('#daTable').innerHTML = '<div style="overflow:auto"><table style="border-collapse:collapse;font-size:12px;min-width:100%"><tr>' +
-          p.head.map(function (h) { return '<th style="padding:6px;background:rgba(139,92,246,.16);white-space:nowrap;text-align:right">' + esc(h) + '</th>'; }).join('') + '</tr>' +
+        // كروت المؤشرات زي كارت «تحليل البيانات»: أرقام كبيرة في شبكة، والتفاصيل الكاملة تحتها.
+        const kpis = [['الصفوف', String(p.body.length)], ['الأعمدة', String(p.head.length)]];
+        const firstNum = cols.find(function (c) { return c.kind === 'num'; });
+        const firstTxt = cols.find(function (c) { return c.kind === 'txt'; });
+        if (firstNum) {
+          kpis.push(['متوسط ' + firstNum.name, String(f(firstNum.mean))]);
+          kpis.push(['أعلى ' + firstNum.name, String(f(firstNum.max))]);
+        } else if (firstTxt) {
+          kpis.push(['قيم مختلفة', String(firstTxt.uniq)]);
+          kpis.push(['الأكثر «' + firstTxt.top + '»', String(firstTxt.topCount)]);
+        }
+        $('#daSum').innerHTML = '<div class="nx-kpis">' + kpis.map(function (k) {
+          return '<div class="nx-kpi"><span>' + esc(k[0]) + '</span><b>' + esc(k[1]) + '</b></div>';
+        }).join('') + '</div>';
+        const rep = $('#daRep');
+        if (rep) rep.innerHTML = '<div style="white-space:pre-wrap;font-size:12.5px;line-height:1.9">' + esc(report) + '</div>';
+        // جدول صفوف زي المرجع: صف عنوان بلون الميزة، وبعده أول ٨ صفوف.
+        const gtc = p.head.map(function () { return '1fr'; }).join(' ');
+        $('#daTable').innerHTML = '<div class="nx-dtable">' +
+          '<div class="tr head" style="grid-template-columns:' + gtc + '">' + p.head.map(function (h) { return '<span>' + esc(h) + '</span>'; }).join('') + '</div>' +
           p.body.slice(0, 8).map(function (r) {
-            return '<tr>' + p.head.map(function (_, i) { return '<td style="padding:6px;border-top:1px solid rgba(255,255,255,.07);white-space:nowrap">' + esc(r[i] == null ? '' : r[i]) + '</td>'; }).join('') + '</tr>';
-          }).join('') + '</table></div>';
+            return '<div class="tr" style="grid-template-columns:' + gtc + '">' + p.head.map(function (_, i) { return '<span>' + esc(r[i] == null ? '' : r[i]) + '</span>'; }).join('') + '</div>';
+          }).join('') + '</div>';
         // chart: first numeric column
         const ci = cols.findIndex(function (c) { return c.kind === 'num'; });
         const cv = $('#daChart');
@@ -427,13 +450,28 @@
             vals.forEach(function (v, i) {
               const y1 = yOf(Math.max(v, 0)), y2 = yOf(Math.min(v, 0));
               const g = ctx.createLinearGradient(0, y1, 0, y2);
-              g.addColorStop(0, '#a78bfa'); g.addColorStop(1, '#7c3aed');
+              g.addColorStop(0, '#22d3ee'); g.addColorStop(1, '#0369a1');
               ctx.fillStyle = g;
               ctx.fillRect(10 + i * w, y1, Math.max(3, w - 4), Math.max(1, y2 - y1));
             });
             ctx.fillStyle = 'rgba(255,255,255,.65)';
             ctx.font = '13px system-ui';
             ctx.fillText(cols[ci].name + ' — أعلى قيمة ' + f(Math.max.apply(null, vals)), cv.width - 10, 20);
+          }
+        }
+        // رسم الأعمدة زي كارت المرجع: عمود لكل قيمة، بارتفاع نسبي، واسم مختصر تحته.
+        const barsEl = $('#daBars');
+        if (barsEl) {
+          const ci2 = cols.findIndex(function (c) { return c.kind === 'num'; });
+          if (ci2 < 0) {
+            barsEl.innerHTML = '<div class="hint">مفيش عمود أرقام ترسمه.</div>';
+          } else {
+            const vals = p.body.map(function (r) { return num(r[ci2], p.delim); }).filter(function (n) { return n !== null; }).slice(0, 12);
+            const hi = Math.max.apply(null, vals.map(function (v) { return Math.abs(v); }).concat([1]));
+            barsEl.innerHTML = vals.map(function (v, i) {
+              const hPct = Math.max(6, Math.round((Math.abs(v) / hi) * 100));
+              return '<div class="col"><i style="height:' + hPct + '%"></i><span>' + (i + 1) + '</span></div>';
+            }).join('');
           }
         }
         say('#daMsg', 'خلص التحليل.' + (p.unclosed ? ' تنبيه: فيه علامة تنصيص مش مقفولة في البيانات، فآخر حقل اتقرأ لحد آخر النص.' : '') + (hasHead ? '' : ' (مفيش سطر عنوان — الأعمدة اتسمّت عمود 1، عمود 2… علّم الخيار لو السطر الأول عنوان.)'));
@@ -558,14 +596,31 @@
   // ── ملخّص الملفات ────────────────────────────────────────────────────────
   reg('filesummary', 'تحليل ملف', '🗒', {
     body: function () {
-      return '<div class="hint">الصق نص أو افتح ملف (TXT · MD · PDF · DOCX) وهو يطلعلك أهم الجمل بترتيبها في النص، وبنسبة اختصار. التلخيص ده بيشتغل من غير إنترنت.</div>' +
+      // الهيكل من كارت «تحليل ملف» في المرجع: منطقة رفع بإطار متقطع، كارت الملف بشريط تقدّم،
+      // تقرير بعنوان ونقط، وشريحة عدد النقاط. كل الوظائف القديمة زي ما هي.
+      const upSvg = '<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:27px;height:27px"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M12 17v-6M9.5 13.5 12 11l2.5 2.5"/></svg>';
+      return '<div class="nx-sub">مختبر المستندات</div>' +
+        '<label class="nx-upload" for="fsFile" id="fsDrop"><span class="uic">' + upSvg + '</span>' +
+        '<b>اسحب ملفك هنا أو اضغط للرفع</b>' +
+        '<p>TXT · MD · CSV · PDF · DOCX</p></label>' +
+        '<input type="file" id="fsFile" aria-label="اختار ملف للتلخيص" accept=".txt,.md,.csv,.pdf,.docx" hidden />' +
+        '<div class="nx-filecard" id="fsCard" hidden><div class="fic" id="fsExt">PDF</div>' +
+        '<div class="nx-grow"><div class="nx-row" style="justify-content:space-between"><b style="font-size:13.5px" id="fsName">ملف</b>' +
+        '<span class="nx-mut nx-small" id="fsSize"></span></div>' +
+        '<div class="nx-bar" style="margin:8px 0 6px"><i id="fsBar" style="width:12%"></i></div>' +
+        '<span class="nx-small" id="fsState" style="color:#c4b5fd;font-weight:700">بيقرا…</span></div></div>' +
+        '<div class="nx-panel" style="margin-top:12px"><h4>أو الصق النص</h4>' +
         '<div style="position:relative"><textarea id="fsText" rows="7" style="' + INP + ';display:block;background:var(--panel2);height:auto;min-height:110px;line-height:22px;resize:none;overflow-y:auto" placeholder="الصق النص هنا…"></textarea>' +
-        '<div id="fsFade" aria-hidden="true" style="position:absolute;left:1px;right:1px;bottom:1px;height:28px;border-radius:0 0 12px 12px;background:linear-gradient(to top,var(--panel2) 35%,rgba(0,0,0,0));pointer-events:none;opacity:0;transition:opacity .12s"></div></div>' +
-        '<div class="filerow" style="gap:6px;align-items:center;margin-top:8px"><input type="file" id="fsFile" aria-label="اختار ملف للتلخيص" accept=".txt,.md,.csv,.pdf,.docx" style="' + INP + ';padding:8px;flex:1;min-width:0" />' +
-        '<span class="hint" style="white-space:nowrap">عدد النقاط</span><input id="fsN" type="number" min="2" max="12" value="5" aria-label="عدد النقاط" title="عدد النقاط في الملخّص" style="' + INP + ';max-width:70px" /><button type="button" id="fsGo" class="genbtn" style="flex:0 0 auto;width:auto">لخّص</button></div>' +
-        '<div class="pbox"><b>الملخّص</b><div id="fsOut" class="hint">—</div></div>' +
-        '<div class="pbox"><b>الأرقام</b><div id="fsStat" class="hint">—</div></div>' +
-        '<div class="filerow"><button type="button" id="fsDl" class="ghost">نزّل الملخّص</button></div>' +
+        '<div id="fsFade" aria-hidden="true" style="position:absolute;left:1px;right:1px;bottom:1px;height:28px;border-radius:0 0 12px 12px;background:linear-gradient(to top,var(--panel2) 35%,rgba(0,0,0,0));pointer-events:none;opacity:0;transition:opacity .12s"></div></div></div>' +
+        '<div class="nx-chips" style="margin:12px 0 10px" id="fsChips">' +
+        '<button type="button" class="nx-chip on" data-n="5">٥ نقاط</button>' +
+        '<button type="button" class="nx-chip" data-n="8">٨ نقاط</button>' +
+        '<button type="button" class="nx-chip" data-n="3">٣ نقاط</button></div>' +
+        '<input id="fsN" type="number" min="2" max="12" value="5" aria-label="عدد النقاط" hidden />' +
+        '<button type="button" id="fsGo" class="nx-btn">✦ لخّص</button>' +
+        '<div class="nx-report" style="margin-top:12px"><h4>✦ ملخص الملف</h4><div id="fsOut" class="hint">—</div>' +
+        '<div id="fsStat" class="nx-mut nx-small" style="margin-top:8px">—</div></div>' +
+        '<div class="nx-row" style="margin-top:12px;gap:8px"><button type="button" id="fsDl" class="nx-btn ghost" style="flex:1">نزّل الملخّص</button></div>' +
         '<div id="fsMsg" class="hint"></div>';
     },
     bind: function () {
@@ -610,18 +665,44 @@
         const n = Math.max(2, Math.min(12, Number(val('#fsN')) || 5));
         const picked = scored.slice().sort(function (a, b) { return b.sc - a.sc; }).slice(0, n).sort(function (a, b) { return a.i - b.i; });
         out = picked.map(function (p) { return '• ' + p.s; }).join('\n');
-        $('#fsOut').innerHTML = '<div style="white-space:pre-wrap;font-size:13px;line-height:1.9">' + mdLite(out) + '</div>';
+        // شكل التقرير: أهم جملة كفقرة، والباقي نقط — زي كارت المرجع.
+        const head = picked.length ? picked[0].s : '';
+        const rest = picked.slice(1).map(function (p) { return '<li>' + esc(p.s) + '</li>'; }).join('');
+        $('#fsOut').innerHTML = (head ? '<p>' + esc(head) + '</p>' : '') + (rest ? '<ul>' + rest + '</ul>' : '');
         const words = text.split(/\s+/).filter(Boolean).length;
         const kept = picked.reduce(function (a, p) { return a + p.s.split(/\s+/).length; }, 0);
         say('#fsStat', words.toLocaleString('en-US') + ' كلمة في الأصل · الملخّص ' + kept + ' كلمة · اختصار ' + Math.max(1, Math.round((1 - kept / words) * 100)) + '% · ' + sents.length + ' جمل');
+        doneCard(true);
         say('#fsMsg', 'خلص.');
       };
       go.onclick = summarize;
+      document.querySelectorAll('#fsChips [data-n]').forEach(function (b) {
+        b.onclick = function () {
+          document.querySelectorAll('#fsChips .nx-chip').forEach(function (x) { x.classList.remove('on'); });
+          b.classList.add('on');
+          const n = $('#fsN'); if (n) n.value = b.getAttribute('data-n');
+        };
+      });
+      const showCard = function (file) {
+        const c = $('#fsCard'); if (!c || !file) return;
+        c.hidden = false;
+        const ext = (String(file.name).split('.').pop() || 'FILE').toUpperCase().slice(0, 4);
+        say('#fsExt', ext);
+        say('#fsName', file.name);
+        const kb = Math.max(1, Math.round((file.size || 0) / 1024));
+        say('#fsSize', kb >= 1024 ? (kb / 1024).toFixed(1) + ' MB' : kb + ' KB');
+        const bar = $('#fsBar'); if (bar) bar.style.width = '18%';
+        say('#fsState', 'بيقرا الملف…');
+      };
+      const doneCard = function (ok) {
+        const bar = $('#fsBar'); if (bar) bar.style.width = ok ? '100%' : '18%';
+        say('#fsState', ok ? 'خلص — الملخص جاهز تحت' : 'مش قادر أقرا الملف ده');
+      };
       const ta = $('#fsText');
       if (ta) { ta.addEventListener('input', fitBox); ta.addEventListener('scroll', fitBox); fitBox(); }
-      $('#fsFile').onchange = async function () {
-        const file = this.files && this.files[0];
+      const handleFile = async function (file) {
         if (!file) return;
+        showCard(file);
         say('#fsMsg', 'بيقرا…');
         try {
           if (/\.(txt|md|csv)$/i.test(file.name)) {
@@ -644,15 +725,34 @@
             const j = await post('/api/extract', { name: file.name, data: b64 });
             // لو الاستخراج رجع فاضي، لازم نقول كده بصراحة بدل ما نقول «النص قصير» ونلبّس الغلط للمستخدم.
             const ex = String((j && j.text) || '');
-            if (ex.trim().length < 20) { clearSummary('مش قادر أطلع نص من الملف ده دلوقتي. جرّب TXT أو MD، أو الصق النص بنفسك.'); return; }
+            if (ex.trim().length < 20) { doneCard(false); clearSummary('مش قادر أطلع نص من الملف ده دلوقتي. جرّب TXT أو MD، أو الصق النص بنفسك.'); return; }
             $('#fsText').value = ex;
             fitBox();
             summarize();
           }
         } catch (e) {
+          doneCard(false);
           clearSummary((/\.(pdf|docx)$/i.test(file.name) ? LIVE + ' ' : '') + window.arErr(e));
         }
       };
+      $('#fsFile').onchange = function () {
+        const f = this.files && this.files[0];
+        if (f) handleFile(f);
+      };
+      // «اسحب ملفك هنا» بقى حقيقي: السحب والإفلات بيشتغل زي اختيار الملف بالظبط.
+      const drop = $('#fsDrop');
+      if (drop) {
+        ['dragenter', 'dragover'].forEach(function (ev) {
+          drop.addEventListener(ev, function (e) { e.preventDefault(); drop.classList.add('over'); });
+        });
+        ['dragleave', 'drop'].forEach(function (ev) {
+          drop.addEventListener(ev, function (e) { e.preventDefault(); drop.classList.remove('over'); });
+        });
+        drop.addEventListener('drop', function (e) {
+          const f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+          if (f) handleFile(f);
+        });
+      }
       $('#fsDl').onclick = function () { if (out) dl('ملخص.txt', out); else say('#fsMsg', 'لخّص نص الأول.'); };
     }
   });
