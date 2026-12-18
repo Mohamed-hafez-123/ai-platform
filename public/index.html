@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#08070c">
-<meta name="app-build" content="20261218v175">
+<meta name="app-build" content="20261218v176">
 <script>
 /* تنبيه النسخة القديمة: الفحص جوه الصفحة نفسها، وبيقرا رقم البناء من الشبكة
    بـno-store عشان ما يتقدّمش من الكاش ولا من الـservice worker. لو الرقم مختلف،
@@ -50,9 +50,9 @@
 </script>
 <title>Nexora</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=20261218v175">
-<link rel="stylesheet" href="theme.css?v=20261218v175">
+<link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'"><noscript><link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700&display=swap" rel="stylesheet"></noscript>
+<link rel="stylesheet" href="style.css?v=20261218v176">
+<link rel="stylesheet" href="theme.css?v=20261218v176">
 <script>
 // screens.js (162 كيلو) مبقاش بيتحمّل مع أول رسم: بيتحمّل أول ما حد يفتح شاشة فعلاً.
 // الدوال اللي بيفتح بيها الشاشات موجودة هنا كبدائل مؤقتة: بتستنى الملف وبعدين بتنادي الأصلية.
@@ -61,7 +61,7 @@
 // وtoast (فيه toastLite في app.js معمولة عشان متعتمدش عليه)، وprojBrief اللي app.js بيناديها
 // مع كل رسالة شات فكانت بتحمّله مع أول رسالة — دي مبقتش بديل مؤقت، فقبل فتح أي شاشة
 // app.js بيلاقيها مش موجودة وبيبعت قائمة مشاريع فاضية زي ما كان بيحصل لو فشل جلبها.
-window.SCREENS_SRC = "screens.js?v=20261218v175";
+window.SCREENS_SRC = "screens.js?v=20261218v176";
 window.__pendingViews = [];
 window.loadScreens = function () {
   if (window.__screensScript) return window.__screensScript;
@@ -99,14 +99,53 @@ window.loadScreens = function () {
   });
   return window.__screensScript;
 };
+// محمد (١٨ ديسمبر، على تليفونه): «الزراير بدوس علية كتير اوي عشان تفتح». السبب إن أول فتح
+// لشاشة أو أداة بيستنى تحميل ملف (screens.js ~1.7 ثانية، وحزمة الأدوات ~3 ثواني على الشبكة)
+// من غير أي إشارة، فالمستخدم بيدوس تاني ويفتكر الزرار ميت. الإشارة دي بتظهر بعد ١٠٠ مللي
+// بس (عشان ما ترفّش على اتصال سريع) وبتقفل أول ما الشاشة تفتح.
+(function () {
+  var ov = null, timer = null, shownAt = 0;
+  if (!document.getElementById("tbspin")) {
+    var st = document.createElement("style");
+    st.id = "tbspin";
+    st.textContent = "@keyframes tbspin{to{transform:rotate(360deg)}}";
+    document.head.appendChild(st);
+  }
+  function on(msg) {
+    if (timer || ov) return;
+    timer = setTimeout(function () {
+      timer = null;
+      if (ov) return;
+      ov = document.createElement("div");
+      ov.id = "tapBusy";
+      ov.setAttribute("role", "status");
+      ov.setAttribute("aria-live", "polite");
+      ov.style.cssText = "position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;background:rgba(8,6,16,.42)";
+      ov.innerHTML = '<div style="display:flex;gap:10px;align-items:center;background:rgba(30,24,54,.94);padding:13px 18px;border-radius:16px;border:1px solid rgba(139,92,246,.35);color:#ece9ff;font:600 15px/1.4 Tajawal,system-ui,sans-serif"><span style="width:15px;height:15px;border:2px solid rgba(255,255,255,.25);border-top-color:#b07bff;border-radius:50%;display:inline-block;animation:tbspin .7s linear infinite"></span><span>' + (msg || "بيفتح…") + "</span></div>";
+      document.body.appendChild(ov);
+      shownAt = performance.now();
+    }, 100);
+  }
+  function off() {
+    if (timer) { clearTimeout(timer); timer = null; }
+    if (!ov) return;
+    var o = ov; ov = null;
+    var left = 260 - (performance.now() - shownAt);
+    if (left > 0) setTimeout(function () { try { o.remove(); } catch (e) {} }, left);
+    else { try { o.remove(); } catch (e) {} }
+  }
+  window.__tapBusy = on; window.__tapBusyOff = off;
+})();
 (function () {
   ["openAllFeatures", "openBoard", "openProject", "openProjSection", "projShowSection", "openCodeEditor", "openZoom"].forEach(function (n) {
     var stub = function () {
       var args = arguments;
+      if (!window.__screensLoaded && window.__tapBusy) window.__tapBusy("بيفتح…");
       return window.loadScreens().then(function () {
+        if (window.__tapBusyOff) window.__tapBusyOff();
         var f = window[n];
         if (typeof f === "function" && f !== stub) return f.apply(null, args);
-      });
+      }, function () { if (window.__tapBusyOff) window.__tapBusyOff(); });
     };
     window[n] = stub;
   });
@@ -120,10 +159,12 @@ window.loadScreens = function () {
       return Promise.resolve();
     }
     var args = arguments;
+    if (!window.__screensLoaded && window.__tapBusy) window.__tapBusy("بيفتح…");
     return window.loadScreens().then(function () {
+      if (window.__tapBusyOff) window.__tapBusyOff();
       var f = window.showView;
       if (typeof f === "function" && f !== showViewStub) return f.apply(null, args);
-    });
+    }, function () { if (window.__tapBusyOff) window.__tapBusyOff(); });
   };
   window.showView = showViewStub;
   // رسالة قصيرة مش سبب لتحميل 162 كيلو: toastLite بتاعة app.js بتقوم بيها لحد ما الملف يتحمّل
@@ -156,7 +197,7 @@ window.loadScreens = function () {
   earlyWire("drLib", function () { window.showView("lib"); });
 })();
 </script>
-<link rel="stylesheet" href="feat.css?v=20261218v175">
+<link rel="stylesheet" href="feat.css?v=20261218v176">
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin>
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -300,7 +341,7 @@ window.loadScreens = function () {
 window.API_BASE = window.API_BASE || "";
 window.apiUrl = function (p) { var b = String(window.API_BASE || "").replace(/\/$/, ""); return b ? b + p : p; };
 </script>
-<script src="app.js?v=20261218v175"></script>
+<script src="app.js?v=20261218v176"></script>
 <script>
 // تحميل كسول مشترك للملفات اللي مش لازم تنزل مع أول رسم (الوكيل، الاستوديو، الصوت،
 // أزرار الرد): وعد واحد لكل ملف، ومحاولة تانية صامتة بعد ثانية وربع قبل ما نقول
@@ -330,7 +371,7 @@ window.loadLazy = function (src, label) {
 // الوكيل الذكي (26 كيلو) بيتحمّل أول ما حد يفتحه فعلاً من الدُرج أو الشاشات.
 // البدائل المؤقتة بنفس الأسماء اللي nav.js وscreens.js بيندهوا عليها، والملف الحقيقي
 // بيستبدلها أول ما ينزل. القفل قبل أي فتح مالوش لازمة: قسم الوكيل مخفي أصلاً.
-window.AGENT_SRC = "agent.js?v=20261218v175";
+window.AGENT_SRC = "agent.js?v=20261218v176";
 (function () {
   var openStub = function () {
     var args = arguments, self = this;
@@ -351,12 +392,12 @@ window.AGENT_SRC = "agent.js?v=20261218v175";
   window.__agentClose = closeStub;
 })();
 </script>
-<script src="chat-task.js?v=20261218v175"></script>
-<script src="nav.js?v=20261218v175"></script>
+<script src="chat-task.js?v=20261218v176"></script>
+<script src="nav.js?v=20261218v176"></script>
 <script>
 // محرر الأكواد (49 كيلو) مبقاش بيتحمّل مع كل زيارة: بيتحمّل أول ما حد يفتح المحرر.
 // نفس الشكل اللي كان، بس بعد الحاجة بدل قبلها.
-window.ED_SRC = "editor.js?v=20261218v175";
+window.ED_SRC = "editor.js?v=20261218v176";
 window.loadEditor = function () {
   if (window.__edScript) return window.__edScript;
   window.__edScript = new Promise(function (res) {
@@ -382,7 +423,7 @@ window.loadEditor = function () {
 <script>
 // استوديو المحرر (28 كيلو) بيتحمّل أول ما حد يفتحه من شاشة المزايا، مش مع كل زيارة.
 // لو التحميل فشل بنرجع للمحرر القديم زي ما كان بيحصل لو الملف ما نزلش أصلاً.
-window.STUDIO_SRC = "studio.js?v=20261218v175";
+window.STUDIO_SRC = "studio.js?v=20261218v176";
 (function () {
   var openStub = function () {
     var args = arguments, self = this;
@@ -404,9 +445,9 @@ window.STUDIO_SRC = "studio.js?v=20261218v175";
   window.studioClose = closeStub;
 })();
 </script>
-<script src="fileui.js?v=20261218v175"></script>
-<script src="rangeui.js?v=20261218v175"></script>
-<script src="zip.js?v=20261218v175"></script>
+<script src="fileui.js?v=20261218v176"></script>
+<script src="rangeui.js?v=20261218v176"></script>
+<script src="zip.js?v=20261218v176"></script>
 <script>
 // مكتبة QR (vendor/qrcode.js) كانت بتتحمّل مع كل زيارة وهي مستخدمة في أداة واحدة بس،
 // فبقت تتحمّل أول ما حد يفتح أداة الكود. نفس الملف، نفس الشغل.
@@ -423,11 +464,11 @@ window.loadQr = function () {
   return window.__qrScript;
 };
 </script>
-<script src="tools.js?v=20261218v175"></script>
+<script src="tools.js?v=20261218v176"></script>
 <script>
 // حزمة الأدوات (12 ملف، ~90 كيلو مضغوطة) مبقاش بيتحمّلوا مع أول رسم:
 // بيتحمّلوا أول ما حد يفتح أداة، وبنستنى تحميلهم قبل ما الأداة تفتح.
-window.TOOL_SRCS = ["tools60.js?v=20261218v175","tools62.js?v=20261218v175","tools64.js?v=20261218v175","tools65.js?v=20261218v175","tools66.js?v=20261218v175","tools67.js?v=20261218v175","tools70.js?v=20261218v175","tools72.js?v=20261218v175","tools73.js?v=20261218v175","tools74.js?v=20261218v175","tools75.js?v=20261218v175","tools76.js?v=20261218v175"];
+window.TOOL_SRCS = ["tools60.js?v=20261218v176","tools62.js?v=20261218v176","tools64.js?v=20261218v176","tools65.js?v=20261218v176","tools66.js?v=20261218v176","tools67.js?v=20261218v176","tools70.js?v=20261218v176","tools72.js?v=20261218v176","tools73.js?v=20261218v176","tools74.js?v=20261218v176","tools75.js?v=20261218v176","tools76.js?v=20261218v176"];
 window.loadTools = function () {
   if (window.__toolsScript) return window.__toolsScript;
   window.__toolsScript = Promise.all(window.TOOL_SRCS.map(function (src) {
@@ -452,7 +493,11 @@ window.loadTools = function () {
   window.openTool = function () {
     var args = arguments, self = this;
     if (window.__toolsLoaded) return real.apply(self, args);
-    return window.loadTools().then(function () { return real.apply(self, args); });
+    if (window.__tapBusy) window.__tapBusy("الأداة بتفتح…");
+    return window.loadTools().then(function () {
+      if (window.__tapBusyOff) window.__tapBusyOff();
+      return real.apply(self, args);
+    }, function () { if (window.__tapBusyOff) window.__tapBusyOff(); });
   };
 })();
 // أول فتح أداة كان بيستنى شاشات + 12 ملف أدوات من غير أي إشارة، فالمستخدم يدوس كتير
@@ -467,16 +512,21 @@ window.loadTools = function () {
       if (window.loadTools) window.loadTools();
     } catch (e) {}
   }
-  function arm() {
-    if (window.requestIdleCallback) requestIdleCallback(warm, { timeout: 6000 });
-    else setTimeout(warm, 3000);
-  }
+  // التجهيز بقى يبدأ بدري: قبل كده كان بيستنى requestIdleCallback (ومعاه timeout ٦ ثواني)،
+  // فمستخدم بيلمس الشاشة قبل كده كان بيدفع تمن التحميل كامل. دلوقتي بيبدأ بعد الرسم بـ٢٥٠ مللي،
+  // وأول لمسة في أي حتة بتبدأه فورًا — نفس التحميل، بس قبل ما يحتاجه.
+  function arm() { setTimeout(warm, 250); }
   if (document.readyState === "complete") arm();
   else window.addEventListener("load", arm);
+  var warmed = false;
+  function warmNow() { if (warmed) return; warmed = true; warm(); }
+  ["pointerdown", "touchstart", "keydown"].forEach(function (ev) {
+    window.addEventListener(ev, warmNow, { once: true, capture: true, passive: true });
+  });
 })();
 </script>
-<script src="auth.js?v=20261218v175"></script>
-<script src="prefs.js?v=20261218v175"></script>
+<script src="auth.js?v=20261218v176"></script>
+<script src="prefs.js?v=20261218v176"></script>
 <script>
 // الصوت (23 كيلو) وأزرار الرد (32 كيلو) مبقوش ينزلوا مع أول رسم: بينزلوا في الخمول،
 // أو أول ما تظهر رسايل على الشاشة، أو أول نقرة على زرار + (أزرار الصوت جوّه قائمته).
@@ -485,8 +535,8 @@ window.loadTools = function () {
 // المؤقت ده، وvoice.js بيلف حوالين اللي قبله، وreply-actions.js بيستبدل الدالة خالص.
 // عشان كده بعد ما الاتنين ينزلوا بنرجّع رأس السلسلة لغلاف الصوت وبنخلي البديل المؤقت
 // يمرّر لدالة أزرار الرد، فالترتيب يفضل: تزيين الرسايل، ثم chats2، ثم منطق الصوت.
-window.VOICE_SRC = "voice.js?v=20261218v175";
-window.REPLY_SRC = "reply-actions.js?v=20261218v175";
+window.VOICE_SRC = "voice.js?v=20261218v176";
+window.REPLY_SRC = "reply-actions.js?v=20261218v176";
 (function () {
   var target = null, voiceOk = false, unit = null, lastFail = 0;
   var stub = function () {
@@ -521,7 +571,7 @@ window.REPLY_SRC = "reply-actions.js?v=20261218v175";
   }, true);
 })();
 </script>
-<script src="chats2.js?v=20261218v175"></script>
+<script src="chats2.js?v=20261218v176"></script>
 <script>if('serviceWorker' in navigator){addEventListener('load',()=>navigator.serviceWorker.register('/sw.js').catch(()=>{}))}</script>
 <script>
 /* حماية من «الموقع الميت»: لو app.js ما وصلتش أو وقعت في نصها، الصفحة بتفضل شكلها عادي
