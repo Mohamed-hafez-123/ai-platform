@@ -444,12 +444,18 @@ export async function quota(req, res, kind = 'chat', opts = {}) {
     // behaviour instead of punishing a real user for our outage.
     const shapeOk = token.split('.').length === 3;
     const verified = shapeOk ? await verifyToken(token) : { verdict: 'bad', uid: '' };
-    const signed = shapeOk && verified.verdict !== 'bad';
+    // A token counts as signed-in only when the auth server actually vouched for it. When the check
+    // could not run (our outage, not the caller's fault) we do not drop a real user to the guest
+    // limit, but we also do not hand an unverified token the full signed-in ceiling: it gets a small
+    // capped allowance counted on the device/IP, so a forged token cannot mint a user quota.
+    const signed = shapeOk && verified.verdict === 'ok';
+    const unverified = shapeOk && verified.verdict === 'unknown';
     const ip = String(req.headers['x-forwarded-for'] || req.socket?.remoteAddress || 'x').split(',')[0].trim();
     const dev = String(req.headers['x-device'] || '').trim().slice(0, 64);
     const devOk = /^[A-Za-z0-9_-]{8,64}$/.test(dev);
     const key = signed ? '' : (devOk ? 'dev:' + dev : 'ip:' + ip);
-    const limit = signed ? (kind === 'kb' ? DAILY.kb : DAILY.user) : DAILY.guest;
+    const limit = signed ? (kind === 'kb' ? DAILY.kb : DAILY.user)
+      : unverified ? Math.min(kind === 'kb' ? DAILY.kb : DAILY.user, 40) : DAILY.guest;
     // A banked refund credit (see grantCredit) funds this request: it was already counted once
     // when the original request was charged, so no counter is bumped again. Signed-in callers are
     // keyed by their verified uid; when the auth check could not run we cannot key a credit safely,
