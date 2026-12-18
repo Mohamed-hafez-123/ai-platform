@@ -17,6 +17,31 @@
   // A different account on the same device must not see the previous person's agent tasks.
   window.addEventListener('instinct:wipe', () => { hist = []; try { localStorage.removeItem('agentTasks'); } catch (e) {} try { render(); } catch (e) {} });
   const root = () => document.getElementById('agMain');
+  // حفظ/استرجاع حالة الوكيل (R2-03): تحديث الصفحة كان بيضيّع الخطة والخطوات من غير أي كلمة.
+  // بنحفظ في sessionStorage (نفس التاب) عشان مايتسرّبش بين حسابات على نفس الجهاز، وبنرجّع
+  // الحالة «متوقفة» مش «شغالة» — التنفيذ نفسه مش بيستأنف لوحده، والمستخدم هو اللي يقرر.
+  const AGKEY = 'agentPending';
+  const agPersist = () => {
+    try {
+      if (['approve', 'running', 'stopped'].indexOf(S.phase) < 0) { sessionStorage.removeItem(AGKEY); return; }
+      sessionStorage.setItem(AGKEY, JSON.stringify({ phase: S.phase, goal: S.goal, plan: S.plan, steps: S.steps, usedMs: S.usedMs, llm: S.llm, report: S.report, sources: S.sources, at: Date.now() }));
+    } catch (e) {}
+  };
+  const agRestore = () => {
+    try {
+      const raw = sessionStorage.getItem(AGKEY); if (!raw) return false;
+      const j = JSON.parse(raw); if (!j || !j.goal) return false;
+      if (Date.now() - Number(j.at || 0) > 6 * 3600 * 1000) { sessionStorage.removeItem(AGKEY); return false; }
+      const ph = j.phase === 'running' ? 'stopped' : (j.phase || 'approve');
+      S = Object.assign(fresh(), {
+        phase: ph, goal: String(j.goal), plan: j.plan || null,
+        steps: Array.isArray(j.steps) ? j.steps : [], usedMs: Number(j.usedMs) || 0,
+        llm: Number(j.llm) || 0, report: j.report || '', sources: j.sources || [],
+      });
+      if (ph === 'stopped' && !S.error) S.error = 'التنفيذ اتقطع (تحديث الصفحة أو قفل التاب). الخطة والخطوات محفوظة — تقدر تكمّل من «متابعة» أو تعيد الخطوة الناقصة.';
+      return true;
+    } catch (e) { return false; }
+  };
   // Send the signed-in user's token: without it the server bills every agent call as a guest
   // (10/day) and tells a signed-in user to create an account he already has.
   // window.apiUrl so the Android app shell (which sets window.API_BASE) reaches the server too.
@@ -42,7 +67,7 @@
     window.showView = function (v) { if (v !== 'agent') setMode(false); return sv.apply(this, arguments); };
   }
   window.__agentClose = () => setMode(false);
-  window.__agentOpen = () => { try { if (window.showView) window.showView('chat'); } catch (e) {} wrapShowView(); setMode(true); };
+  window.__agentOpen = () => { try { if (window.showView) window.showView('chat'); } catch (e) {} wrapShowView(); if (S.phase === 'input') { try { agRestore(); } catch (e) {} } setMode(true); };
 
   // ---- rendering ----
   const E = s => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
@@ -84,7 +109,7 @@
       <div class="ag-row"><button class="ag-btn pri" data-a="start">موافقة وبدء التنفيذ</button><button class="ag-btn" data-a="back">تعديل الهدف</button><button class="ag-btn dng" data-a="cancel">إلغاء</button></div></div>`;
     } else {
       const done = p === 'done';
-      h += `<div class="ag-card"><h3>${done ? 'اكتملت المهمة' : p === 'stopped' ? 'المهمة متوقفة' : 'جارٍ التنفيذ'}${p === 'running' ? ` · الخطوة ${Math.min(S.steps.filter(s => s.status === 'completed').length + 1, S.steps.length)} من ${S.steps.length}` : ''}</h3><div class="ag-note" style="margin:0 0 6px">الهدف: ${E(S.goal)}</div>${!running && (p === 'done' || p === 'stopped') ? `<div class="ag-note" style="margin:0 0 8px">${p === 'done' ? 'تم في' : 'توقفت بعد'} ${Math.max(1, Math.round(S.usedMs / 1000))} ثانية · ${S.llm} طلب للنموذج · ${S.doneCount || 0} من ${S.realCount || 0} خطوة اتكملت${p === 'stopped' && S.steps.some(s => s.status === 'failed') ? ' · خطوة فشلت، تقدر تعيدها أو تتخطاها' : ''}</div>` : ''}${(() => { const tt = S.steps.length, dd = S.steps.filter(x => x.status === 'completed').length, pc = tt ? Math.round(dd / tt * 100) : 0; return `<div class="ag-prog"><i style="width:${pc}%"></i></div><div class="ag-prog-lbl"><span>${dd} من ${tt} خلصت</span><b>${pc}%</b></div>`; })()}
+      h += `<div class="ag-card"><h3>${done ? 'اكتملت المهمة' : p === 'stopped' ? 'المهمة متوقفة' : 'جارٍ التنفيذ'}${p === 'running' ? ` · الخطوة ${Math.min(S.steps.filter(s => s.status === 'completed').length + 1, S.steps.length)} من ${S.steps.length}` : ''}</h3><div class="ag-note" style="margin:0 0 6px">الهدف: ${E(S.goal)}</div>${!running && (p === 'done' || p === 'stopped') ? `<div class="ag-note" style="margin:0 0 8px">${p === 'done' ? 'تم في' : 'توقفت بعد'} ${Math.max(1, Math.round(S.usedMs / 1000))} ثانية · ${S.llm} طلب للنموذج · ${S.doneCount || S.steps.filter(x => x.status === 'completed').length} من ${S.realCount || S.steps.length} خطوة اتكملت${p === 'stopped' && S.steps.some(s => s.status === 'failed') ? ' · خطوة فشلت، تقدر تعيدها أو تتخطاها' : ''}</div>` : ''}${(() => { const tt = S.steps.length, dd = S.steps.filter(x => x.status === 'completed').length, pc = tt ? Math.round(dd / tt * 100) : 0; return `<div class="ag-prog"><i style="width:${pc}%"></i></div><div class="ag-prog-lbl"><span>${dd} من ${tt} خلصت</span><b>${pc}%</b></div>`; })()}
       ${stepsHTML(true)}
       ${S.error ? `<div class="ag-warn">${E(S.error)}</div>` : ''}
       ${!running && S.steps.some(s => s.status === 'failed') ? `<div class="ag-warn"><b>خطوات لم تكتمل:</b><br>${S.steps.map((s, i) => s.status === 'failed' ? `• الخطوة ${i + 1}: ${E(s.title)} — ${E(s.error || 'فشلت')}` : '').filter(Boolean).join('<br>')}<br>${S.report ? 'التقرير اتعمل من اللي اتوفر، والخطوات دي مذكورة فيه كغير مكتملة.' : 'المهمة توقفت قبل ما التقرير يتكتب.'}</div>` : ''}
@@ -95,6 +120,7 @@
       }
     }
     m.innerHTML = h;
+    try { agPersist(); } catch (e) {}
     const sc = document.getElementById('agent');
     if (p === 'running') sc.scrollTop = sc.scrollHeight;
   }

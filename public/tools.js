@@ -868,6 +868,7 @@
     if (REMOVED.has(String(id))) { try { if (window.toastLite) window.toastLite('الأداة دي اتشالت من التطبيق.'); } catch (e) {} return false; }
     const t = TOOLS[id];
     if (!t) return false;
+    try { localStorage.lastTool = String(id); } catch (e) {}
     // الحاسبة بتاخد الشاشة كلها (شكل طلبه محمد)، فلازم الوضع ده يتشال أول ما أداة تانية تفتح.
     try { scr.classList.remove('clfull'); } catch (e) {}
     try {

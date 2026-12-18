@@ -312,6 +312,9 @@
     // المحرر طبقة بكامل الشاشة: أي تنقّل لشاشة تانية بيقفله. قبل كده كان بيفضل مفتوح فوق
     // المشروع الجديد، فتبويبات مشروع قديم تبان كأنها بتاعته (بلاغ محمد الساعة ٣ الفجر).
     if (window.editorClose) { try { window.editorClose(); } catch (e) {} }
+    // آخر شاشة اتفتحت بتتحفظ، وبتترجع بعد التحديث (R2-03): قبل كده التحديث كان بيرجّعك
+    // للمحادثة المثبتة وانت في المكتبة أو في مشروع.
+    try { if (['lib', 'proj', 'hub', 'all', 'tool'].indexOf(n) >= 0) localStorage.lastView = n; } catch (e) {}
     Object.entries(views).forEach(([k, el]) => el.hidden = k !== n);
     tabs.hidden = !(n === 'hub' || n === 'lib');
     document.body.classList.toggle('tabs-on', !tabs.hidden);
@@ -570,6 +573,25 @@
     }
   }
   window.openAllFeatures = function () { allRender(); view('all'); };
+  // استرجاع آخر شاشة بعد التحديث. مش بنرجّع «tool» غير لو الأداة لسه موجودة ومش من اللي اتشالت،
+  // وبنسيب شاشة الدخول/المودالات زي ما هي عشان ما نفتحش على حالة نص مكتملة.
+  window.__restoreLastView = function () {
+    try {
+      const lv = localStorage.lastView;
+      if (!lv) return false;
+      if (lv === 'lib') { view('lib'); return true; }
+      if (lv === 'proj') { view('proj'); return true; }
+      if (lv === 'all') { allRender(); view('all'); return true; }
+      if (lv === 'tool') {
+        const id = localStorage.lastTool;
+        if (id && !(window.__removedTools && window.__removedTools.has(id)) && window.openTool) {
+          setTimeout(function () { try { window.openTool(id); } catch (e) {} }, 300);
+          return true;
+        }
+      }
+      return false;
+    } catch (e) { return false; }
+  };
 
   window.showView = view;
   document.querySelectorAll('.vback:not(#tBack)').forEach(b => b.onclick = () => {

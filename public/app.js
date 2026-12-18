@@ -1058,6 +1058,8 @@ chats.length ? (cur = chats.find(c => String(c.id) === String(localStorage.curId
 // التطبيق بيفتح على الصفحة الرئيسية دايمًا (طلب محمد): مفيش استرجاع تلقائي لآخر محادثة.
 // المحادثة اللي كان فيها لسه محفوظة، وبتتفتح بضغطة من «محادثاتك» أو من كارت المحادثة في الرئيسية.
 try { if (window.showView) window.showView('home'); } catch (e) {}
+// استرجاع آخر شاشة بعد التحديث (R2-03) — بعد ما الواجهة تكون اتظبطت، وبهدوء لو فشلت.
+setTimeout(function () { try { if (window.__restoreLastView) window.__restoreLastView(); } catch (e) {} }, 450);
 
 // ---- memory (stored only in this browser; sent with chat requests only when enabled) ----
 const memGet = () => { try { return JSON.parse(localStorage.mem || '[]'); } catch { return []; } };
