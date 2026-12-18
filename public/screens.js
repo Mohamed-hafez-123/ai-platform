@@ -74,10 +74,10 @@
     '<button type="button" id="igen" class="genbtn">' + ico('sparkle') + ' إنشاء الصورة</button><div id="imsg" class="hint"></div>' +
     '<div id="ires" class="ires" hidden><img id="iout" alt="الصورة المولّدة"><div class="iact"><button type="button" id="isave">⬇ تحميل</button><button type="button" id="ishare">⤴ مشاركة</button><button type="button" id="izoom">⛶</button></div></div>' +
     '</div></section>');
-  const lib = mk('<section id="libScr" class="view" hidden><div class="vhead">' + back + '<b>المكتبة</b><span></span></div><div class="vbody"><p class="hint">كل الصور التي أنشأتها في المحادثات.</p><div id="gal" class="gal"></div></div></section>');
+  const lib = mk('<section id="libScr" class="view app-screen" hidden><div class="vhead">' + back + '<b>المكتبة</b><span></span></div><div class="vbody"><p class="hint">كل الصور التي أنشأتها في المحادثات.</p><div id="gal" class="gal"></div></div></section>');
   // Project Builder: one screen, built from the same pieces as the rest of the app (vhead, pbox,
   // genbtn, hint, facts) so it looks like the same product, not a second one.
-  const proj = mk('<section id="projScr" class="view" hidden><div class="vhead">' + back + '<b>مشاريعي</b><span class="vic">' + ico('grid') + '</span></div><div class="vbody">' +
+  const proj = mk('<section id="projScr" class="view app-screen" hidden><div class="vhead">' + back + '<b>مشاريعي</b><span class="vic">' + ico('grid') + '</span></div><div class="vbody">' +
     '<div class="pseg" id="pseg">' +
     '<button type="button" data-psec="list" class="on">المشاريع</button>' +
     '<button type="button" data-psec="tasks">لوحة المهام</button>' +
