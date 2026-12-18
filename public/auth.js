@@ -261,7 +261,9 @@
     try {
       // The local list can still hold a chat this device deleted (a stale tab keeps it in memory),
       // so drop the remembered deletions from both sides before merging.
-      let chatsJ = goneFilter(JSON.parse(JSON.stringify(chats.slice(0, 150), strip)));
+      // المحادثة المؤقتة وعد التطبيق إنها «مش بتتحفظ» — وكانت بتتزامن على الحساب مع باقي
+      // المحادثات (تقرير QA). بتتشال من الرفع زي ما هي متشالة من الحفظ المحلي.
+      let chatsJ = goneFilter(JSON.parse(JSON.stringify(chats.filter(c => c && !c.temp).slice(0, 150), strip)));
       let mem = []; try { mem = JSON.parse(localStorage.mem || '[]'); } catch {}
       try {
         const { data: cur } = await sb.from('user_data').select('chats,memory').eq('user_id', user.id).maybeSingle();
@@ -346,7 +348,12 @@
   // local copy was merged into whatever account signed in next.
   function wipeLocal() {
     try {
-      ['chats', 'mem', 'userName', 'curId', 'chatsDel', 'chatsClearedAt', 'agentTasks', 'projLast'].forEach(k => localStorage.removeItem(k));
+      // كان بيمسح ٨ مفاتيح بس: صور المكتبة، الاستخدام، سجل الحاسبة، تاريخ بحث الويب، آخر محادثة،
+      // والمفضلة كانت بتفضل لليوزر اللي بعدك على نفس الجهاز (تقرير QA — تسريب بين الحسابات).
+      ['chats', 'mem', 'userName', 'curId', 'chatsDel', 'chatsClearedAt', 'agentTasks', 'projLast',
+       'libImgs', 'usage', 'calcHist', 'webResearchHist', 'lastChat', 'allFavs', 'localNote', 'dataOwner',
+       'mansati_gh_repo'].forEach(k => { try { localStorage.removeItem(k); } catch (e) {} });
+      try { Object.keys(localStorage).forEach(k => { if (/^(t60_|draft_)/.test(k)) localStorage.removeItem(k); }); } catch (e) {}
       localStorage.mem = '[]';
     } catch (e) {}
     try { window.dispatchEvent(new Event('instinct:wipe')); } catch (e) {}

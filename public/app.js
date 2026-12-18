@@ -730,7 +730,7 @@ async function send(opts) {
       // الشات لازم يبقى عارف مشاريع المستخدم: بنبعت ملخّص صغير (اسم + حالة) مع كل سؤال.
       let projBrief = [];
       try { if (window.projBrief) projBrief = await window.projBrief(); } catch (e) { projBrief = []; }
-      const res = await fetch(window.apiUrl ? window.apiUrl('/api/chat') : '/api/chat', { method: 'POST', signal: abortCtl.signal, headers: { 'Content-Type': 'application/json', ...(window.authHdr ? await window.authHdr() : {}) }, body: JSON.stringify({ messages: chatPayloadMessages(chatAtSend.msgs), useSearch: webOn, fileText: doc ? doc.text : '', image: att ? att.data : '', stream: true, memory: memEnabled() ? memGet() : [], projects: projBrief, ...(window.chatExtra ? window.chatExtra() : {}) }) });
+      const res = await fetch(window.apiUrl ? window.apiUrl('/api/chat') : '/api/chat', { method: 'POST', signal: abortCtl.signal, headers: { 'Content-Type': 'application/json', ...(window.authHdr ? await window.authHdr() : {}) }, body: JSON.stringify({ messages: chatPayloadMessages(chatAtSend.msgs), useSearch: webOn, fileText: doc ? doc.text : '', image: att ? att.data : '', stream: true, memory: (memEnabled() && !(chatAtSend && chatAtSend.temp)) ? memGet() : [], projects: projBrief, ...(window.chatExtra ? window.chatExtra() : {}) }) });
       // Accepted: the message owns the image now, so the composer draft is cleared (and only if it
       // is still the same image the user picked).
       userMsg.state = 'sent';
