@@ -81,6 +81,9 @@
   // كارت «المكتبة» في المرجع: شرائح تصفية فوق شبكة بطاقات (صورة + شارة + اسم + مصدر).
   const lib = mk('<section id="libScr" class="view app-screen" hidden><div class="vhead">' + back + '<b>المكتبة</b><span></span></div><div class="vbody">' +
     '<div class="nx-sub">معرضك الشخصي</div>' +
+    '<div class="nx-search" style="margin-bottom:10px">' +
+    '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M16.5 16.5 21 21"/></svg>' +
+    '<input id="libQ" type="search" placeholder="ابحث في صورك…" autocomplete="off" /></div>' +
     '<div class="nx-chips" id="libFilters">' +
     '<button type="button" class="nx-chip on" data-f="all">الكل</button>' +
     '<button type="button" class="nx-chip" data-f="lib">من المكتبة</button>' +
@@ -2792,21 +2795,29 @@
   };
   $('#izoom').onclick = () => { if (last) openZoom(last, null, null); };
 
-  // بطاقة صورة واحدة: الصورة فوق، شارة المصدر، واسم/مصدر تحت — زي كارت المكتبة.
-  function libTile(src, kind, idx, onOpen, onDel) {
+  // بطاقة صورة واحدة زي كارت المكتبة: صورة مصغّرة، شارة نوع على الصورة، اسم وسطر بيانات.
+  function libTile(src, kind, idx, title, onOpen, onDel) {
     const t = document.createElement('div');
     t.className = 'nx-tile';
     t.setAttribute('data-src', kind);
+    const m = /^data:image\/([a-z0-9]+)/i.exec(String(src));
+    let type = m ? m[1].toUpperCase() : 'IMG';
+    if (type === 'JPEG') type = 'JPG';
+    const name = kind === 'lib' ? 'صورة ' + (idx + 1) : (title ? String(title).slice(0, 22) : 'صورة محادثة');
+    const meta = type + ' · ' + (kind === 'lib' ? 'من المكتبة' : 'من محادثة');
     t.innerHTML = '<div class="thumb"><img alt="صورة مولّدة" loading="lazy"></div>' +
-      '<span class="badge">' + (kind === 'lib' ? 'مكتبة' : 'محادثة') + '</span>' +
-      (onDel ? '<button type="button" class="del" aria-label="احذف الصورة">✕</button>' : '') +
-      '<div class="meta"><b>صورة ' + (idx + 1) + '</b><span>' + (kind === 'lib' ? 'محفوظة في المكتبة' : 'من محادثة') + '</span></div>';
+      '<span class="badge">' + type + '</span>' +
+      '<div class="meta"><div class="nx-row" style="gap:6px"><b style="flex:1"></b>' +
+      (onDel ? '<button type="button" class="del2" aria-label="احذف الصورة">✕</button>' : '') + '</div>' +
+      '<span></span></div>';
+    t.querySelector('.meta b').textContent = name;
+    t.querySelector('.meta span').textContent = meta;
     const im = t.querySelector('img');
     im.src = src;
     // صورة قديمة مش قابلة للفك بتتشال من المعرض بدل ما تبان مكسورة.
     im.onerror = function () { t.remove(); };
     im.onclick = onOpen;
-    const del = t.querySelector('.del');
+    const del = t.querySelector('.del2');
     if (del && onDel) del.onclick = function (ev) { ev.stopPropagation(); onDel(); };
     return t;
   }
@@ -2814,33 +2825,18 @@
     const g = $('#gal'); if (!g) return;
     const on = document.querySelector('#libFilters .nx-chip.on');
     const f = on ? on.getAttribute('data-f') : 'all';
+    const qi = $('#libQ');
+    const q = qi ? String(qi.value || '').trim() : '';
     let shown = 0;
     g.querySelectorAll('.nx-tile').forEach(function (t) {
-      const ok = f === 'all' || t.getAttribute('data-src') === f;
+      const okKind = f === 'all' || t.getAttribute('data-src') === f;
+      const okText = !q || (t.textContent || '').indexOf(q) >= 0;
+      const ok = okKind && okText;
       t.style.display = ok ? '' : 'none';
       if (ok) shown++;
     });
     const empty = $('#libEmpty');
     if (empty) empty.hidden = shown > 0;
-  }
-  // شريط الصور السابقة أسفل شاشة الإنشاء (زي thumbs في كارت المرجع) — صور حقيقية من المكتبة.
-  function fillThumbs() {
-    const box = $('#iThumbs'); if (!box) return;
-    const imgs = (window.__libList ? window.__libList() : []).slice(-4).reverse();
-    if (!imgs.length) { box.hidden = true; return; }
-    box.hidden = false;
-    box.innerHTML = '';
-    imgs.forEach(function (src) {
-      const b = document.createElement('button');
-      b.type = 'button';
-      b.style.cssText = 'padding:0;border:1px solid rgba(255,255,255,.1);border-radius:13px;overflow:hidden;background:rgba(255,255,255,.05);height:64px;cursor:pointer';
-      const im = document.createElement('img');
-      im.src = src; im.alt = 'صورة سابقة';
-      im.style.cssText = 'width:100%;height:100%;object-fit:cover;display:block';
-      b.appendChild(im);
-      b.onclick = function () { openZoom(src, { img: src }, { __lib: src, msgs: [] }); };
-      box.appendChild(b);
-    });
   }
   function gallery() {
     const g = $('#gal'); g.innerHTML = ''; let n = 0;
@@ -2851,7 +2847,7 @@
       if (!src || seen[src]) return;
       seen[src] = 1; n++;
       const mine = src;
-      g.append(libTile(src, 'lib', n - 1, function () { openZoom(mine, { img: mine }, { __lib: mine, msgs: [] }); },
+      g.append(libTile(src, 'lib', n - 1, '', function () { openZoom(mine, { img: mine }, { __lib: mine, msgs: [] }); },
         function () { try { window.__libDel && window.__libDel(mine); } catch (e) {} gallery(); }));
     });
     chats.forEach(c => (c.msgs || []).forEach(m => {
@@ -2860,7 +2856,7 @@
       seen[m.img] = 1;
       n++;
       const src = m.img;
-      g.append(libTile(src, 'chat', n - 1, function () { openZoom(src, m, c); }, null));
+      g.append(libTile(src, 'chat', n - 1, (c && c.title) || '', function () { openZoom(src, m, c); }, null));
     }));
     if (!n) { g.innerHTML = '<p class="hint">لا توجد صور بعد. جرّب «إنشاء الصور».</p>'; try { fillThumbs(); } catch (e) {} return; }
     try { fillThumbs(); } catch (e) {}
@@ -2875,5 +2871,8 @@
         libApplyFilter();
       };
     });
+    const qi = $('#libQ');
+    if (qi) { qi.oninput = libApplyFilter; }
+    libApplyFilter();
   }
 })();

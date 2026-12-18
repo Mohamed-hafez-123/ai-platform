@@ -465,6 +465,14 @@
     { k: 'perf', n: 'الأداء', ic: 'pulse', d: 'أحجام الملفات والصور والملفات الخارجية والستايل المباشر.' },
     { k: 'reviewer', n: 'المراجع', ic: 'clipboard', d: 'تقييم جودة على بنود مقاسة من الملفات.' },
   ];
+  // عدّاد مهام لكل وكيل: بيتزوّد لما الوكيل يخلص مهمة فعلية (مش رقم متخيّل).
+  function agRuns(k) { try { return Number(localStorage.getItem('agRuns_' + k)) || 0; } catch (e) { return 0; } }
+  function agBump(k) {
+    try { localStorage.setItem('agRuns_' + k, String(agRuns(k) + 1)); } catch (e) {}
+    const el = document.querySelector('[data-count="' + k + '"]');
+    if (el) el.textContent = String(agRuns(k));
+  }
+  window.agBump = agBump;
   TOOLS.agents = {
     body: function () {
       return '<div class="nx-sub">فريق وكلاء — كل وكيل بيشتغل على آخر مشروع فتحته</div>' +
@@ -472,7 +480,7 @@
         '<div id="agList">' + AGENTS.map((r) => '<div class="nx-agent-card" style="flex-direction:column;align-items:stretch;gap:10px">' +
           '<div class="nx-row"><div class="ava"><i data-ic="' + r.ic + '"></i></div>' +
           '<div class="nx-grow"><b>' + esc(r.n) + '</b><span class="role">' + esc(r.d) + '</span></div>' +
-          '<div class="tasks"><b style="color:#6ee7b7">●</b><span>جاهز</span></div></div><div>' +
+          '<div class="tasks"><b class="agcount" data-count="' + r.k + '">0</b><span>مهمة</span></div></div><div>' +
           (['dev', 'tester', 'reviewer'].indexOf(r.k) >= 0
             ? '<div class="hint">وكيل متعدد الخطوات: يفحص ← يقترح التغييرات ← توافق ← ينفّذ ← يعيد الفحص.</div>' +
               '<button type="button" class="genbtn" data-ms="' + r.k + '" data-msact="scan">① افحص المشروع</button>' +
@@ -493,6 +501,9 @@
         const r = await fetch(window.apiUrl ? window.apiUrl('/api/builder') : '/api/builder', { method: 'POST', headers: h, body: JSON.stringify(payload) });
         return { status: r.status, body: await r.json().catch(() => ({})) };
       };
+      document.querySelectorAll('#agList [data-count]').forEach(function (el) {
+        el.textContent = String(agRuns(el.getAttribute('data-count')));
+      });
       // وكيل البحث: نفس مسار «مساعد البحث» بالظبط (نفس /api/chat ونفس البحث) من كارت الوكلاء.
       const rsBtn = document.querySelector('#agList [data-rs]');
       if (rsBtn) rsBtn.onclick = async function () {
@@ -529,6 +540,7 @@
             (srcs.length ? '<div style="margin-top:8px">' + srcs.map(function (s, i) {
               return '<div style="margin:4px 0;font-size:12px">[' + (i + 1) + '] <a href="' + esc(s.url) + '" target="_blank" rel="noopener" style="color:#a78bfa;word-break:break-all">' + esc(s.title || s.url) + '</a></div>';
             }).join('') + '</div>' : '');
+          agBump('research');
           say('#agm-research', srcs.length ? 'خلص — ' + srcs.length + ' مصدر.' : 'خلص.');
         } catch (e) {
           if (out) out.innerHTML = '';
@@ -552,6 +564,7 @@
           const v = r.body || {};
           if (!v.ok) { if (msg) msg.textContent = v.why || v.error || 'الوكيل مش قادر يشتغل دلوقتي.'; return; }
           if (msg) msg.textContent = 'خلص: ' + (v.title || '');
+          agBump(b.dataset.r);
           if (out) {
             out.innerHTML = '';
             (v.lines || []).forEach((t) => {

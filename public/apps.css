@@ -344,3 +344,46 @@
 #toolScr.app-filesummary .fi-wrap, #toolScr.app-dataanalyzer .fi-wrap{display:none!important}
 
 #toolScr.app-dataanalyzer input[type="checkbox"]{accent-color:#06b6d4}
+
+/* المكتبة: شبكة عمودين، صورة مصغّرة بارتفاع أوضح، شارة نوع على الصورة، وسطر بيانات */
+#libScr .nx-tile .thumb{height:104px;background:#241a06}
+#libScr .nx-tile .badge{inset-inline-start:auto;inset-inline-end:8px;background:rgba(0,0,0,.62)}
+#libScr .nx-tile .meta{padding:8px 11px}
+#libScr .nx-tile .meta b{font-size:13px;font-weight:800}
+#libScr .nx-tile .meta span{font-size:11.5px;color:#b9a17c}
+#libScr .nx-tile .del2{width:26px;height:26px;flex:none;border-radius:8px;border:1px solid rgba(255,255,255,.14);
+  background:rgba(0,0,0,.35);color:#e7c9a0;font-size:12px;line-height:1;cursor:pointer;padding:0}
+#libScr .nx-search{background:rgba(255,255,255,.06);border:1px solid rgba(245,158,11,.28);border-radius:14px;
+  padding:11px 13px;display:flex;align-items:center;gap:9px;color:#c9a97a}
+#libScr .nx-search input{flex:1;min-width:0;background:none;border:0;color:#f2f3ff;font:inherit;font-size:14px;outline:none}
+#libScr .nx-tiles{grid-template-columns:repeat(2,1fr);gap:12px}
+
+/* الوكلاء: صف مضغوط — أيقونة ونقطة حالة، اسم ودور، ورقم كبير في الآخر */
+#toolScr.app-agents .nx-agent-card{align-items:stretch;gap:10px;padding:12px 14px}
+#toolScr.app-agents .nx-agent-card .nx-row{gap:12px}
+#toolScr.app-agents .nx-agent-card .ava{width:46px;height:46px;border-radius:14px;font-size:19px}
+#toolScr.app-agents .nx-agent-card .nx-grow b{font-size:15px;display:block}
+#toolScr.app-agents .nx-agent-card .role{font-size:11.5px;color:#b9a6c4;white-space:nowrap;overflow:hidden;
+  text-overflow:ellipsis;max-width:100%}
+#toolScr.app-agents .nx-agent-card .tasks b{font-size:20px;line-height:1.1}
+#toolScr.app-agents .nx-agent-card .tasks span{font-size:10px}
+#toolScr.app-agents .nx-agent-card .genbtn{min-height:40px;font-size:13.5px;padding:8px 12px}
+#toolScr.app-agents .nx-agent-card input{min-height:40px;font-size:13.5px}
+
+/* أزرار الوكلاء تبقى صغيرة على جنب مش شريط عريض */
+#toolScr.app-agents .nx-agent-card .genbtn{width:auto!important;align-self:flex-start;min-height:36px!important;
+  font-size:12.5px!important;padding:6px 14px!important;background:rgba(255,255,255,.06)!important;
+  border:1px solid rgba(217,70,239,.4)!important;color:#f0abfc!important;box-shadow:none!important;border-radius:12px!important}
+#toolScr.app-agents .nx-agent-card .genbtn:active{background:rgba(217,70,239,.2)!important}
+
+/* كارت المكتبة في المرجع: الاسم وسطر البيانات في النص تحت الصورة، وزر الحذف دايرة صغيرة على الصورة */
+#libScr .nx-tile .meta{text-align:center;padding:8px 10px 9px!important}
+#libScr .nx-tile .meta .nx-row{justify-content:center}
+#libScr .nx-tile .meta b{width:100%;text-align:center;font-weight:800}
+#libScr .nx-tile .meta>span{display:block;text-align:center;margin-top:1px}
+#libScr .nx-tile .del2{position:absolute;top:6px;inset-inline-start:6px;z-index:3;width:24px;height:24px;
+  border-radius:50%!important;display:grid;place-items:center;font-size:12px;line-height:1;
+  background:rgba(0,0,0,.5)!important;border:1px solid rgba(255,255,255,.22)!important;color:#fff!important;opacity:.85}
+
+#libScr .nx-tile .badge{left:auto!important;right:8px!important;inset-inline-start:auto!important;inset-inline-end:auto!important}
+#libScr .nx-tile .del2{right:auto!important;left:6px!important;inset-inline-start:auto!important;inset-inline-end:auto!important}
