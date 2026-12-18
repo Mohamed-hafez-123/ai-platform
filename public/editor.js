@@ -1363,7 +1363,8 @@
           if (ev.key !== 'Escape') return;
           if (!document.querySelector('.ed-root')) return;
           // القوائم الداخلية للمحرر (المزيد/اللغة) بتاخد Escape الأول لو مفتوحة.
-          const pop = document.querySelector('.ed-pop:not([hidden]), .ed-menu:not([hidden])');
+          // بس القوايم الظاهرة فعلاً: عنصر مخفي بيخلي Escape ميت من غير سبب (اتقاس لايف ١٨ ديسمبر).
+          const pop = [].slice.call(document.querySelectorAll('.ed-pop, .ed-menu')).find(function (n) { return n.offsetParent !== null; });
           if (pop) return;
           try { window.editorClose(); ev.preventDefault(); } catch (e) {}
         }, true);
