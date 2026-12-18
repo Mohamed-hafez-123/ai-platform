@@ -15,6 +15,8 @@ for (const c of cases) {
   if (err) fails.push(err);
   for (const e of c.expect || []) if (!reply.includes(e)) fails.push('missing ' + e);
   for (const f of c.forbid || []) if (new RegExp(f).test(reply)) fails.push('forbidden ' + f);
+  // بلوك تفكير الموديل (<thought>…) مش جزء من الرد: ظهر لايف في رد بحث ١٨ ديسمبر واتصلح.
+  if (/<\/?(thought|thinking)>/i.test(reply)) fails.push('leaked reasoning block');
   const ok = fails.length === 0; if (ok) pass++;
   rows.push({ id: c.id, ok, ms: Date.now() - t0, via, fails: fails.join('; '), reply: reply.replace(/\s+/g, ' ').slice(0, 80) });
   await new Promise(r => setTimeout(r, 1500));
