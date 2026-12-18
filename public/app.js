@@ -163,6 +163,27 @@ const scrollDown = sc => { if (!sc) return; if (forceBottom || atBottom(sc)) sc.
   window.__jumpEndUpd = upd;
   setTimeout(upd, 600);
 })();
+// مكتبة الصور المستقلة: بتعيش حتى لو المحادثة اللي فيها الصورة كانت مؤقتة أو اتمسحت.
+window.__libAdd = function (src) {
+  try {
+    const v = String(src || '');
+    if (!/^data:image\//.test(v)) return;
+    let list = [];
+    try { list = JSON.parse(localStorage.libImgs || '[]'); } catch (e) { list = []; }
+    if (!Array.isArray(list)) list = [];
+    if (list.indexOf(v) >= 0) return;
+    list.push(v);
+    const store = function () { try { localStorage.libImgs = JSON.stringify(list); return true; } catch (e) { return false; } };
+    while (list.length > 12) list.shift();
+    if (!store()) { list = list.slice(-4); store(); }
+  } catch (e) {}
+};
+window.__libList = function () {
+  try { const l = JSON.parse(localStorage.libImgs || '[]'); return Array.isArray(l) ? l : []; } catch (e) { return []; }
+};
+window.__libDel = function (src) {
+  try { const l = window.__libList().filter(function (x) { return x !== src; }); localStorage.libImgs = JSON.stringify(l); } catch (e) {}
+};
 const save = () => {
   // مساحة الجهاز محدودة. قبل كده لو محادثة واحدة كبيرة ماليات المساحة، الحفظ كان بيستسلم في صمت
   // وكل اللي بيكتبه بعد كده مبيتحفظش. دلوقتي بينزل بالمستوى لحد ما يلاقي مكان، وبيقول إنه قصّر.
@@ -324,7 +345,14 @@ function newChat() {
   // a new blank row on every reload.
   const firstEmpty = chats.findIndex(c => c && !(c.msgs || []).length);
   if (firstEmpty > -1) chats = chats.filter((c, k) => k === firstEmpty || !(c && !(c.msgs || []).length));
-  const emp = chats.find(c => c && !(c.msgs && c.msgs.length)); if (emp) { try { const qb0 = $('#q'); if (cur && cur !== emp && qb0) cur.draft = qb0.value; } catch (e) {} try { if (cur && cur !== emp) saveAtt(); } catch (e) {} chats = [emp, ...chats.filter(c => c !== emp)]; cur = emp; try { const qb = $('#q'); if (qb) { qb.value = emp.draft || ''; autosize(); } } catch (e) {} try { localStorage.lastChat = String(emp.id); } catch (e) {} try { loadAtt(emp); } catch (e) {} save(); render(); side(false); const L0 = $('#list'); if (L0) L0.classList.remove('open'); return; } cur = { id: Date.now(), title: 'محادثة جديدة', msgs: [] }; chats.unshift(cur); save(); render(); side(false); const L = $('#list'); if (L) L.classList.remove('open'); }
+  const emp = chats.find(c => c && !(c.msgs && c.msgs.length)); if (emp) { try { const qb0 = $('#q'); if (cur && cur !== emp && qb0) cur.draft = qb0.value; } catch (e) {} try { if (cur && cur !== emp) saveAtt(); } catch (e) {} chats = [emp, ...chats.filter(c => c !== emp)]; cur = emp; try { const qb = $('#q'); if (qb) { qb.value = emp.draft || ''; autosize(); } } catch (e) {} try { localStorage.lastChat = String(emp.id); } catch (e) {} try { loadAtt(emp); } catch (e) {} save(); render(); side(false); const L0 = $('#list'); if (L0) L0.classList.remove('open'); return; } // مسودة المحادثة القديمة بتتحفظ عليها قبل ما نفتح جديدة، والمربع بيتفضّى — قبل كده كان
+  // النص بيفضل في المربع وينسب للمحادثة الجديدة (تقرير QA الجولة ٢: تسرب مسودة بين المحادثات).
+  try { const qb0 = $('#q'); if (cur && qb0) cur.draft = qb0.value; } catch (e) {}
+  cur = { id: Date.now(), title: 'محادثة جديدة', msgs: [] }; chats.unshift(cur);
+  try { const qb = $('#q'); if (qb) { qb.value = ''; autosize(); } } catch (e) {}
+  try { if (cur) { cur.draft = ''; cur.att = null; } } catch (e) {}
+  try { loadAtt(cur); } catch (e) {}
+  save(); render(); side(false); const L = $('#list'); if (L) L.classList.remove('open'); }
 function renderList() {
   const l = $('#list'); l.innerHTML = '';
   // القايمة كانت بترتيب الإنشاء: المحادثة اللي لسه بتتكلم فيها تفضل في نص القايمة. بقت بترتيب
@@ -406,6 +434,9 @@ function openChat(c) {
   window.__picked = 1; cur = c;
   try { loadAtt(c); } catch (e) {}
   try { const qb = $('#q'); if (qb) { qb.value = c.draft || ''; autosize(); } } catch (e) {}
+  // حالة «بيولّد» بتاعة محادثة مش المفروض تظهر في محادثة تانية: زرار الإيقاف كان بيبان في
+  // أي محادثة مفتوحة وقت البث (تقرير QA الجولة ٢). الزرار بقى بيتبع المحادثة اللي بترد بس.
+  try { if (typeof setSendBtn === 'function') setSendBtn(!!busy && busyChat === c.id); } catch (e) {}
   try { localStorage.lastChat = String(c.id); } catch (e) {}
   forceBottom = true; save(); render();
   // جاي من نتيجة بحث: افتح المحادثة على الرسالة اللي فيها الكلمة، بدل ما تنزل لآخرها وتدوّر بنفسك.
@@ -679,6 +710,9 @@ async function send(opts) {
         if (good) break;
       }
       chatAtSend.msgs.push(good ? { role: 'assistant', img: good } : { role: 'assistant', content: (userFacing(r.error) || 'تعذر توليد الصورة دلوقتي.') + ' الوصف لسه في خانة الكتابة — دوس إرسال تاني.', failed: true, imgFail: true });
+      // الصورة المولّدة بتتحفظ في مكتبة مستقلة عن المحادثة: لو اتولدت في محادثة مؤقتة (مش
+      // بتتحفظ) كانت بتختفي من «المكتبة» بعد التحديث (تقرير QA الجولة ٢، R2-01).
+      try { if (good && window.__libAdd) window.__libAdd(good); } catch (e) {}
       // لما التوليد يفشل، الوصف كان بيضيع والمستخدم لازم يكتبه من أوله. بنرجّعه لخانة الكتابة
       // زي ما هو (والصورة الأصلية بتفضل موجودة لو كانت تعديل)، فالمحاولة التانية ضغطة واحدة.
       if (!good) { try { const qb = $('#q'); if (qb && !qb.value.trim()) { qb.value = t; autosize(); } } catch (e) {} }

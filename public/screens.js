@@ -269,6 +269,12 @@
     } catch (e) { if (!(e && e.name === 'AbortError')) dlImage(zref.src); }
   };
   zoom.querySelector('#zdel').onclick = () => {
+    // صورة من المكتبة المستقلة (مش مربوطة بمحادثة): تتشال من المخزن وبس.
+    if (zref && zref.chat && zref.chat.__lib) {
+      if (!confirm('تحذف الصورة دي من المكتبة؟')) return;
+      try { if (window.__libDel) window.__libDel(zref.chat.__lib); } catch (e) {}
+      zoom.hidden = true; zref = null; gallery(); return;
+    }
     if (!zref || !zref.chat || !zref.msg) { toast('مش لاقي الصورة دي في المحادثات.'); return; }
     if (!confirm('تحذف الصورة دي من المكتبة؟')) return;
     const i = zref.chat.msgs.indexOf(zref.msg); if (i >= 0) zref.chat.msgs.splice(i, 1);
@@ -2741,8 +2747,21 @@
 
   function gallery() {
     const g = $('#gal'); g.innerHTML = ''; let n = 0;
+    // صور المكتبة المستقلة الأول (اللي اتولدت في محادثة مؤقتة أو اتمسحت محادثتها)، وبعدها صور
+    // المحادثات — من غير كده الصورة كانت بتختفي بعد التحديث (R2-01).
+    const seen = {};
+    (window.__libList ? window.__libList() : []).forEach(function (src) {
+      if (!src || seen[src]) return;
+      seen[src] = 1; n++;
+      const i = document.createElement('img'); i.src = src; i.loading = 'lazy'; i.alt = 'صورة مولّدة';
+      i.onerror = () => { i.remove(); };
+      i.onclick = () => openZoom(src, { img: src }, { __lib: src, msgs: [] });
+      g.append(i);
+    });
     chats.forEach(c => (c.msgs || []).forEach(m => {
       if (!m.img) return;
+      if (seen[m.img]) return;
+      seen[m.img] = 1;
       n++;
       const i = document.createElement('img'); i.src = m.img; i.loading = 'lazy';
       i.alt = 'صورة مولّدة';
