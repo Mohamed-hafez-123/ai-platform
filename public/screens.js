@@ -687,6 +687,21 @@
     }
   }
   // كارت «مشاريعي» في المرجع: صفوف مشاريع بأيقونة واسم وحالة ملوّنة، وفوقها إحصاءات.
+  // وقت نسبي بالعربي لسطر «آخر تعديل» (من غير أي مكتبة).
+  function projAgo(iso) {
+    const t = Date.parse(String(iso || ''));
+    if (!t) return '';
+    const m = Math.floor((Date.now() - t) / 60000);
+    if (m < 1) return 'دلوقتي';
+    if (m < 60) return 'من ' + m + ' دقيقة';
+    const h = Math.floor(m / 60);
+    if (h < 24) return 'من ' + h + ' ساعة';
+    const d = Math.floor(h / 24);
+    if (d === 1) return 'من يوم';
+    if (d < 30) return 'من ' + d + ' يوم';
+    const mo = Math.floor(d / 30);
+    return mo < 12 ? 'من ' + mo + ' شهر' : 'من سنة';
+  }
   function projRenderList(projects) {
     const box = $('#plist'); if (!box) return;
     const list = projects || [];
@@ -708,19 +723,22 @@
       row.style.textAlign = 'right';
       row.style.cursor = 'pointer';
       const cls = isDone(p) ? 'done' : isRun(p) ? 'run' : 'wait';
-      const label = isDone(p) ? 'خلص' : isRun(p) ? 'شغال' : 'مخطط';
+      const label = isDone(p) ? 'خلص' : isRun(p) ? 'شغال' : 'في الانتظار';
       const name = document.createElement('b');
       name.textContent = p.name || 'مشروع';
       name.style.fontSize = '15px';
       const meta = document.createElement('div');
       meta.className = 'nx-mut nx-small';
-      meta.textContent = 'دوس تفتح المشروع وملفاته';
+      // سطر البيانات زي الكارت: «آخر تعديل …» من updated_at الحقيقي بدل نص ثابت.
+      const when = projAgo(p.updated_at);
+      meta.textContent = when ? ('آخر تعديل ' + when) : 'دوس تفتح المشروع وملفاته';
       const grow = document.createElement('div');
       grow.className = 'nx-grow';
       grow.appendChild(name); grow.appendChild(meta);
       const pic = document.createElement('div');
       pic.className = 'pic';
-      pic.textContent = '📁';
+      // أيقونة من مجموعة أيقونات التطبيق نفسها بدل إيموجي (الإيموجي مش مضمون على كل جهاز).
+      try { pic.innerHTML = ico('grid'); } catch (e) { pic.textContent = '📁'; }
       const pill = document.createElement('span');
       pill.className = 'nx-pill ' + cls;
       pill.textContent = label;
@@ -728,6 +746,34 @@
       wrap.className = 'nx-row';
       wrap.appendChild(pic); wrap.appendChild(grow); wrap.appendChild(pill);
       row.appendChild(wrap);
+      // شريط التقدم زي الكارت: نسبة + شريط + «X مهمة من Y خلصت». الأرقام جاية من
+      // عدّاد المهام اللي الـAPI بيرجّعه مع قائمة المشاريع؛ لو مفيش مهام بنقولها بصراحة.
+      const total = Number(p.tasks_total || 0), doneN = Number(p.tasks_done || 0);
+      const prog = document.createElement('div');
+      prog.className = 'nx-prog';
+      if (total > 0) {
+        const pct = Math.max(0, Math.min(100, Math.round(doneN / total * 100)));
+        const pctEl = document.createElement('span');
+        pctEl.className = 'nx-pct';
+        pctEl.textContent = pct + '%';
+        const track = document.createElement('div');
+        track.className = 'nx-track';
+        const fill = document.createElement('i');
+        fill.className = 'nx-fill ' + cls;
+        fill.style.width = pct + '%';
+        track.appendChild(fill);
+        prog.appendChild(pctEl); prog.appendChild(track);
+        const det = document.createElement('div');
+        det.className = 'nx-mut nx-small';
+        det.textContent = doneN + ' مهمة من ' + total + ' خلصت';
+        prog.appendChild(det);
+      } else {
+        const det = document.createElement('div');
+        det.className = 'nx-mut nx-small';
+        det.textContent = 'لسه مفيش مهام في المشروع ده';
+        prog.appendChild(det);
+      }
+      row.appendChild(prog);
       row.onclick = function () { projOpen(p.id); };
       box.appendChild(row);
     });

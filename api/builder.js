@@ -612,7 +612,26 @@ export default async function handler(req, res) {
     const r = await rest('builder_projects?status=neq.library&status=neq.archived&select=id,name,status,engine,updated_at&order=updated_at.desc&limit=50');
     const rows = await r.json().catch(() => null);
     if (!r.ok || !Array.isArray(rows)) return res.status(502).json({ ok: false, error: 'مش قادر أجيب مشاريعك دلوقتي' });
-    return res.json({ ok: true, projects: rows, count: rows.length });
+    // عدّاد مهام كل مشروع لشريط التقدم في «مشاريعي». قراءة بس: المهام محفوظة كصف واحد
+    // في builder_files على مسار .builder/tasks.json — مفيش أي كتابة ولا تغيير في الجداول هنا.
+    // لو القراءة فشلت لأي سبب، المشاريع بترجع زي الأول من غير عدّاد بدل ما الصفحة تقع.
+    const counts = {};
+    try {
+      const ids = rows.map((p) => String(p && p.id || '')).filter((id) => /^[0-9a-f-]{36}$/i.test(id));
+      if (ids.length) {
+        const t = await rest('builder_files?path=eq.' + encodeURIComponent('.builder/tasks.json') + '&project_id=in.(' + ids.join(',') + ')&select=project_id,content');
+        const trs = await t.json().catch(() => null);
+        (Array.isArray(trs) ? trs : []).forEach(function (row) {
+          try {
+            const j = JSON.parse(row.content || '{}');
+            const list = Array.isArray(j.tasks) ? j.tasks : [];
+            counts[row.project_id] = { total: list.length, done: list.filter((x) => x && x.status === 'done').length };
+          } catch (e) {}
+        });
+      }
+    } catch (e) {}
+    const withCounts = rows.map((p) => Object.assign({}, p, counts[p.id] || { total: 0, done: 0 }, { tasks_total: (counts[p.id] || {}).total || 0, tasks_done: (counts[p.id] || {}).done || 0 }));
+    return res.json({ ok: true, projects: withCounts, count: withCounts.length });
   }
 
   if (action === 'get') {
