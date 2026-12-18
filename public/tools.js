@@ -171,11 +171,16 @@
     '<span class="sw-c" style="background:' + hex + '"></span><b>' + hex + '</b><small>' + esc(label || '') + '</small></button>';
 
 
+  // حد النص المعلن لمولّد QR: كود واحد مقروء بيشيل لحد كده، وفوقه بنقول للمستخدم بدل القص الصامت.
+  const QRLIM = 800;
+
   // ---- 3) مولّد QR --------------------------------------------------------------------------
   // The encoder is vendored (MIT, Kazuhiko Arase) and runs here: the text never leaves the device.
   TOOLS.qr = {
     body: function () {
-      return '<div class="pbox"><b>النص أو الرابط</b><textarea id="qrText" rows="3" placeholder="https://example.com أو أي نص"></textarea></div>' +
+      return '<div class="pbox"><b>النص أو الرابط</b><textarea id="qrText" rows="3" placeholder="https://example.com أو أي نص"></textarea>' +
+        // عدّاد وحد معلن: قبل كده النص الطويل كان بيتقص بصمت (تقرير QA الجولة ٢، R2-08).
+        '<div id="qrCount" class="hint" style="margin-top:6px">0 / ' + QRLIM + ' حرف</div></div>' +
         '<div class="sty-h">الحجم</div><div class="filerow" id="qrSize">' +
         '<button type="button" class="ghost on" data-sz="256">256</button><button type="button" class="ghost" data-sz="512">512</button><button type="button" class="ghost" data-sz="1024">1024</button></div>' +
         '<button type="button" id="qrGo" class="genbtn">▦ ولّد الكود</button><div id="qrMsg" class="hint"></div>' +
@@ -193,11 +198,26 @@
       });
       const go = $('#qrGo');
       if (!go) return;
+      // حد واضح للنص: المولّد مش بيعرف يشيل أكتر من كده في كود واحد مقروء، وبنقولها للمستخدم
+      // قبل ما يضغط بدل ما الكود يتولّد لنص مقصوص.
+      const cnt = $('#qrCount');
+      const updCount = function () {
+        const t = $('#qrText'); if (!cnt || !t) return;
+        const n = (t.value || '').length;
+        cnt.textContent = n + ' / ' + QRLIM + ' حرف';
+        const over = n > QRLIM;
+        cnt.style.color = over ? '#f87171' : '';
+        cnt.textContent += over ? ' — أطول من الحد، قصّره عشان الكود يبقى مقروء.' : '';
+        go.disabled = over;
+      };
+      const qt = $('#qrText');
+      if (qt) { qt.addEventListener('input', updCount); updCount(); }
       go.onclick = function () {
         const text = ($('#qrText').value || '').trim();
         const cv = $('#qrCv');
         const box = $('#qrBox');
         if (!text) { say('#qrMsg', 'اكتب النص أو الرابط الأول.'); box.hidden = true; return; }
+        if (text.length > QRLIM) { say('#qrMsg', 'النص أطول من الحد (' + QRLIM + ' حرف) — قصّره وجرب تاني.'); box.hidden = true; return; }
         // المكتبة بقت تتحمّل عند الحاجة: أول ضغطة بتجيبها وبعدها بتولّد عادي.
         if (typeof window.qrcode !== 'function') {
           const load = window.loadQr ? window.loadQr() : Promise.reject(new Error('qr'));

@@ -871,6 +871,17 @@
     const msg = document.getElementById(sec === 'tasks' ? 'pstMsg' : 'psaMsg');
     const box = document.getElementById(sec === 'tasks' ? 'pstBox' : 'psaBox');
     if (!box) return;
+    // الضيف مالوش مشاريع محفوظة، فالجلب كان بيفضل معلّق على «بجيب مشاريعك…» فوق صفحة فاضية
+    // (تقرير QA الجولة ٢، R2-11). بنقولها فورًا بدل ما نستنى طلب مش ممكن ينجح.
+    let authed = false;
+    try { const h = window.authHdr ? await window.authHdr() : null; authed = !!(h && h.Authorization); } catch (e) { authed = false; }
+    if (!authed) {
+      if (msg) msg.textContent = '';
+      box.innerHTML = '<div class="hint">' + (sec === 'tasks'
+        ? 'لوحة المهام بتورّي مهام مشاريعك المحفوظة. سجّل الدخول عشان تشوفها.'
+        : 'مركز النشاط بيسجّل اللي بيحصل في مشاريعك المحفوظة. سجّل الدخول عشان تشوفه.') + '</div>';
+      return;
+    }
     let id = null;
     try { id = localStorage.projLast || null; } catch (e) {}
     if (!id) {

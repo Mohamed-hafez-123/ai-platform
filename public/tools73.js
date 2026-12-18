@@ -612,6 +612,8 @@
         '<div class="nx-panel" style="margin-top:12px"><h4>أو الصق النص</h4>' +
         '<div style="position:relative"><textarea id="fsText" rows="7" style="' + INP + ';display:block;background:var(--panel2);height:auto;min-height:110px;line-height:22px;resize:none;overflow-y:auto" placeholder="الصق النص هنا…"></textarea>' +
         '<div id="fsFade" aria-hidden="true" style="position:absolute;left:1px;right:1px;bottom:1px;height:28px;border-radius:0 0 12px 12px;background:linear-gradient(to top,var(--panel2) 35%,rgba(0,0,0,0));pointer-events:none;opacity:0;transition:opacity .12s"></div></div></div>' +
+        // رسالة التحقق جنب الحقل نفسه مش آخر الصفحة (تقرير QA الجولة ٢، R2-13).
+        '<div id="fsMsg" class="hint" style="margin:8px 2px 0"></div>' +
         '<div class="nx-chips" style="margin:12px 0 10px" id="fsChips">' +
         '<button type="button" class="nx-chip on" data-n="5">٥ نقاط</button>' +
         '<button type="button" class="nx-chip" data-n="8">٨ نقاط</button>' +
@@ -620,8 +622,7 @@
         '<button type="button" id="fsGo" class="nx-btn">✦ لخّص</button>' +
         '<div class="nx-report" style="margin-top:12px"><h4>✦ ملخص الملف</h4><div id="fsOut" class="hint">—</div>' +
         '<div id="fsStat" class="nx-mut nx-small" style="margin-top:8px">—</div></div>' +
-        '<div class="nx-row" style="margin-top:12px;gap:8px"><button type="button" id="fsDl" class="nx-btn ghost" style="flex:1">نزّل الملخّص</button></div>' +
-        '<div id="fsMsg" class="hint"></div>';
+        '<div class="nx-row" style="margin-top:12px;gap:8px"><button type="button" id="fsDl" class="nx-btn ghost" style="flex:1" disabled>نزّل الملخّص</button></div>';
     },
     bind: function () {
       const go = $('#fsGo');
@@ -640,11 +641,13 @@
       };
       const STOP = ('في من على عن إلى الى مع هذا هذه ذلك التي الذي اللي كان كانت يكون هو هي هم أنا أنت نحن كل بعض غير بين حتى أو او ثم لكن كما قد لقد ما لا لم لن إن ان أن قد و لكن أيضا أيضاً حيث عند منذ خلال بعد قبل فوق تحت أي اي هو وهي the of and to in a is are was were be for on with as by at it this that from or an not').split(/\s+/);
       const norm = function (w) { return String(w).replace(/[\u064b-\u0652]/g, '').replace(/[^\p{L}\p{N}]/gu, '').toLowerCase(); };
+      const dlBtn = function (on) { const b = $('#fsDl'); if (b) { b.disabled = !on; b.style.opacity = on ? '' : '.55'; } };
       const clearSummary = function (msg) {
         out = '';
         const fo = $('#fsOut'); if (fo) fo.innerHTML = '—';
         say('#fsStat', '—');
         say('#fsMsg', msg);
+        dlBtn(false);
       };
       const summarize = function () {
         const text = val('#fsText').trim();
@@ -674,6 +677,7 @@
         say('#fsStat', words.toLocaleString('en-US') + ' كلمة في الأصل · الملخّص ' + kept + ' كلمة · اختصار ' + Math.max(1, Math.round((1 - kept / words) * 100)) + '% · ' + sents.length + ' جمل');
         doneCard(true);
         say('#fsMsg', 'خلص.');
+        dlBtn(true);
       };
       go.onclick = summarize;
       document.querySelectorAll('#fsChips [data-n]').forEach(function (b) {
@@ -753,6 +757,7 @@
           if (f) handleFile(f);
         });
       }
+      dlBtn(false);
       $('#fsDl').onclick = function () { if (out) dl('ملخص.txt', out); else say('#fsMsg', 'لخّص نص الأول.'); };
     }
   });
