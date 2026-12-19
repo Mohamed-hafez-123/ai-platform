@@ -29,7 +29,7 @@
   .lxHero p{margin:0;color:var(--mut);font-size:13.5px;line-height:1.95}
   .lxHero b{color:var(--txt)}
   .lxHero .acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
-  .lxHero .acts .lxBtn{flex:1 1 auto;min-width:104px;padding:10px 8px;font-size:12.5px}
+  .lxHero .acts .lxBtn{flex:1 1 0;min-width:0;padding:10px 6px;font-size:12.5px;white-space:nowrap}
   .lxBtn{border:0;border-radius:13px;padding:11px 15px;font:700 13px system-ui;cursor:pointer;background:var(--user);color:#fff}
   .lxBtn.ghost{background:var(--panel2);color:var(--txt);border:1px solid var(--line2)}
   .lxBtn.acc{background:var(--acc);color:#0b0d1f}
@@ -112,8 +112,8 @@
       '<p>دي <b>Nexora Lab الخاصة بيك انت بس</b> — مساحتك الشخصية للبرمجة والذكاء الاصطناعي. ' +
       'كل مشروع هنا مشروعك، وكل سطر كود بيقربك خطوة من هدفك: <b>مهندس وباحث ذكاء اصطناعي</b>. ' +
       'اختر لغتك، افتح مشروعك، واضغط تشغيل… وخلّي النتيجة تتكلم.</p>' +
-      '<div class="acts"><button class="lxBtn acc" data-act="editor">＋ مشروع جديد</button>' +
-      '<button class="lxBtn ghost" data-go="languages">&lt;/&gt; اختر لغة</button>' +
+      '<div class="acts"><button class="lxBtn acc" data-act="editor">＋ مشروع</button>' +
+      '<button class="lxBtn ghost" data-go="languages">&lt;/&gt; لغات</button>' +
       '<button class="lxBtn ghost" data-go="projects">▦ مشاريعي</button></div></div>' +
       '<div class="lxStats">' +
       '<div class="lxStat"><b>' + LANGS.length + '</b><small>لغة في المحرر</small></div>' +
