@@ -341,6 +341,7 @@
     { g: 'المشاريع', ic: 'briefcase', tone: 'violet', art: 1, items: [
       { t: "مشاريعي", ic: "briefcase", tone: "blue", row: "drProj" },
       { t: "لوحة المهام", ic: "clipboard", tone: "amber", psec: "tasks" },
+      { t: "Nexora Lab", ic: "code", tone: "violet", tool: "lab", note: "الرئيسية واللغات والقوالب" },
       { t: "محرر الأكواد — ملفات مستقلة", ic: "code", tone: "indigo", editor: 1, note: "ملفات مستقلة" },
       { t: "تشغيل الأكواد", ic: "code", tone: "indigo", tool: "playground" },
       { t: "مستعرض Git", ic: "folder", tone: "indigo", tool: "gitviz" },
