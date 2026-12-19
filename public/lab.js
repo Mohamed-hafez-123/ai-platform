@@ -42,6 +42,17 @@
   .lxSec p{margin:2px 0 0;font-size:11.5px;color:var(--mut2)}
   .lxSec .more{background:none;border:0;color:var(--acc);font:600 12px system-ui;cursor:pointer}
   .lxGrid{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+  .lxList{display:flex;flex-direction:column;gap:10px}
+  .lxLang .top{margin-bottom:4px}
+  .lxLang h3{font-size:15px}
+  .lxLang .lacts{display:flex;gap:8px;margin-top:10px}
+  .lxLang .lacts .lxBtn{flex:1}
+  .lxLang .lacts .lplus{flex:0 0 46px;font-size:16px;padding:8px 0}
+  .lxBnav{display:flex;gap:2px;background:var(--bg2);border-top:1px solid var(--line);padding:6px 4px 8px}
+  .lxBnav button{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;background:none;border:0;color:var(--mut2);
+      font:600 10.5px system-ui;padding:5px 2px;border-radius:10px;cursor:pointer}
+  .lxBnav button .ni{font-size:15px}
+  .lxBnav button.on{color:var(--acc)}
   .lxCard{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:12px;text-align:start;cursor:pointer;color:var(--txt);font-family:inherit}
   .lxCard:active{border-color:var(--line2)}
   .lxCard .top{display:flex;align-items:center;gap:9px;margin-bottom:7px}
@@ -141,10 +152,13 @@
   function languagesHTML() {
     return '<div class="lxHero" style="padding:14px"><h1 style="font-size:19px">اختر لغتك</h1>' +
       '<p>' + LANGS.length + ' لغة جوه محررنا، كل واحدة بلونها. اضغط على أي لغة تفتح المحرر وتكتب بيها على طول.</p></div>' +
-      '<div class="lxGrid" style="margin-top:12px">' + LANGS.map((L) =>
-        '<button class="lxCard" data-act="editor" data-lang="' + L.id + '"><div class="top"><span class="lxBadge" style="--c:' + L.c + '">' + esc(L.badge) + '</span>' +
-        '<div><h3>' + esc(L.name) + '</h3><div class="sub">' + esc(L.ar) + '</div></div></div>' +
-        '<div class="meta"><span class="lxChip">' + esc(L.run) + '</span></div></button>').join('') + '</div>';
+      '<div class="lxList" style="margin-top:12px">' + LANGS.map((L) =>
+        '<article class="lxCard lxLang" style="--c:' + L.c + '">' +
+        '<div class="top"><span class="lxBadge" style="--c:' + L.c + '">' + esc(L.badge) + '</span>' +
+        '<div><h3>' + esc(L.name) + '</h3><div class="sub">' + esc(L.ar) + ' · <span dir="ltr">' + esc(L.run) + '</span></div></div></div>' +
+        '<div class="meta"><span class="lxChip">' + LANGS.length + ' لغة في المحرر</span></div>' +
+        '<div class="lacts"><button class="lxBtn ghost" data-act="editor" data-lang="' + L.id + '">اكتب بـ ' + esc(L.name) + '</button>' +
+        '<button class="lxBtn ghost lplus" data-act="editor" data-lang="' + L.id + '" aria-label="مشروع جديد بـ ' + esc(L.name) + '">＋</button></div></article>').join('') + '</div>';
   }
 
   function projectsHTML() {
@@ -158,7 +172,7 @@
   function templatesHTML() {
     return '<div class="lxHero" style="padding:14px"><h1 style="font-size:19px">القوالب</h1>' +
       '<p>ستة قوالب صغيرة تنقلك من صفحة فاضية لكود شغال. انسخ الكود أو افتح المحرر وابدأ منه.</p></div>' +
-      '<div class="lxGrid" style="margin-top:12px">' + TPLS.map(tplCard).join('') + '</div>';
+      '<div class="lxList" style="margin-top:12px">' + TPLS.map(tplCard).join('') + '</div>';
   }
 
   function settingsHTML() {
@@ -179,7 +193,8 @@
     return '<style>' + CSS + '</style><div class="lx" id="lxRoot">' +
       '<div class="lxNav" id="lxNav">' + PAGES.map((p) => '<button data-go="' + p[0] + '" class="' + (p[0] === 'home' ? 'on' : '') + '"><span class="ni">' + p[2] + '</span>' + p[1] + '</button>').join('') + '</div>' +
       '<div class="lxBody" id="lxBody">' + homeHTML() + '</div>' +
-      '<div class="lxToast" id="lxToast"></div></div>';
+      '<div class="lxToast" id="lxToast"></div>' +
+      '<div class="lxBnav" id="lxBnav">' + PAGES.map((p) => '<button data-go="' + p[0] + '" class="' + (p[0] === 'home' ? 'on' : '') + '"><span class="ni">' + p[2] + '</span>' + p[1] + '</button>').join('') + '</div></div>';
   }
 
   function bind() {
@@ -195,7 +210,7 @@
     const show = (id) => {
       page = id;
       const b = $('#lxBody'); if (b) b.innerHTML = (RENDER[id] || homeHTML)();
-      $$('#lxNav button').forEach((x) => x.classList.toggle('on', x.getAttribute('data-go') === id));
+      $$('#lxNav button, #lxBnav button').forEach((x) => x.classList.toggle('on', x.getAttribute('data-go') === id));
       if (b) b.scrollIntoView({ block: 'start' });
     };
     root.addEventListener('click', function (e) {
