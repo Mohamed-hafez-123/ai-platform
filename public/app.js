@@ -154,12 +154,25 @@ const scrollDown = sc => { if (!sc) return; if (forceBottom || atBottom(sc)) sc.
 (function jumpToEnd() {
   const btn = $('#jumpEnd'), sc = $('#scroll');
   if (!btn || !sc) return;
-  const upd = () => { try { btn.hidden = !(sc.scrollHeight - sc.scrollTop - sc.clientHeight > 220); } catch (e) {} };
+  // الزرار ده بتاع المحادثة بس: كان بيفضل ظاهر فوق شاشات الأدوات والجداول وهو مش بتاعها
+  // (لقطة محمد على تحليل البيانات في الديسكتوب). بقى بيختفي أول ما المحادثة تتخفي.
+  // ملاحظة: المراقب تحت بيرصد تغييرات hidden، فلازم ما نكتبش نفس القيمة كل مرة
+  // وإلا الحلقة تلف على نفسها وتعلّق الصفحة.
+  let lastHide = null;
+  const upd = () => {
+    try {
+      const shown = sc.getBoundingClientRect().height > 0;
+      const hide = !shown || !(sc.scrollHeight - sc.scrollTop - sc.clientHeight > 220);
+      if (hide !== lastHide) { lastHide = hide; btn.hidden = hide; }
+    } catch (e) {}
+  };
   sc.addEventListener('scroll', upd, { passive: true });
   window.addEventListener('resize', upd);
   // نزول فوري: السكرول الناعم بيتلغى أو بيتأجل في بعض المتصفحات، والزرار لازم يوصّل في نفس اللحظة.
   btn.onclick = () => { forceBottom = true; try { scrollDown(sc); } catch (e) {} setTimeout(upd, 120); };
   try { new MutationObserver(upd).observe(sc, { childList: true, subtree: true }); } catch (e) {}
+  // تغيير الشاشة بيغيّر hidden على الأقسام، فبنعيد الحساب وقتها.
+  try { new MutationObserver(upd).observe(document.body, { attributes: true, attributeFilter: ['hidden'], subtree: true }); } catch (e) {}
   window.__jumpEndUpd = upd;
   setTimeout(upd, 600);
 })();

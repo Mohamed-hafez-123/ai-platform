@@ -89,8 +89,10 @@
     '<input id="libQ" type="search" placeholder="ابحث في صورك…" autocomplete="off" /></div>' +
     '<div class="nx-chips" id="libFilters">' +
     '<button type="button" class="nx-chip on" data-f="all">الكل</button>' +
-    '<button type="button" class="nx-chip" data-f="lib">من المكتبة</button>' +
-    '<button type="button" class="nx-chip" data-f="chat">من المحادثات</button></div>' +
+    '<button type="button" class="nx-chip" data-f="img">صور</button>' +
+    '<button type="button" class="nx-chip" data-f="file">ملفات</button>' +
+    '<button type="button" class="nx-chip" data-f="audio">صوت</button>' +
+    '<button type="button" class="nx-chip" data-f="code">أكواد</button></div>' +
     '<div id="gal" class="nx-tiles" style="margin-top:12px"></div></div></section>');
   // Project Builder: one screen, built from the same pieces as the rest of the app (vhead, pbox,
   // genbtn, hint, facts) so it looks like the same product, not a second one.
@@ -2882,6 +2884,7 @@
     const t = document.createElement('div');
     t.className = 'nx-tile';
     t.setAttribute('data-src', kind);
+    t.setAttribute('data-type', 'img');
     const m = /^data:image\/([a-z0-9]+)/i.exec(String(src));
     let type = m ? m[1].toUpperCase() : 'IMG';
     if (type === 'JPEG') type = 'JPG';
@@ -2911,14 +2914,22 @@
     const q = qi ? String(qi.value || '').trim() : '';
     let shown = 0;
     g.querySelectorAll('.nx-tile').forEach(function (t) {
-      const okKind = f === 'all' || t.getAttribute('data-src') === f;
+      const okKind = f === 'all' || t.getAttribute('data-type') === f;
       const okText = !q || (t.textContent || '').indexOf(q) >= 0;
       const ok = okKind && okText;
       t.style.display = ok ? '' : 'none';
       if (ok) shown++;
     });
     const empty = $('#libEmpty');
-    if (empty) empty.hidden = shown > 0;
+    if (empty) {
+      empty.hidden = shown > 0;
+      // رسالة كل تصفية بتقول الحقيقة: الصوت مش بيتحفظ هنا، والملفات في المشاريع.
+      empty.textContent = f === 'audio'
+        ? 'الصوت مش بيتحفظ في المكتبة — نزّله من شاشة «النص لصوت» وهو يفضل على جهازك.'
+        : (f === 'file' || f === 'code')
+          ? 'مفيش ملفات محفوظة هنا — افتح مشروع والمحرر عشان ملفاته تبان في المكتبة.'
+          : 'مفيش حاجة في القسم ده.';
+    }
   }
   function gallery() {
     const g = $('#gal'); g.innerHTML = ''; let n = 0;
@@ -2940,12 +2951,32 @@
       const src = m.img;
       g.append(libTile(src, 'chat', n - 1, (c && c.title) || '', function () { openZoom(src, m, c); }, null));
     }));
-    if (!n) { g.innerHTML = '<p class="hint">لا توجد صور بعد. جرّب «إنشاء الصور».</p>'; try { fillThumbs(); } catch (e) {} return; }
+    // ملفات المشروع المفتوح بتظهر في نفس الشبكة: الأكواد لوحدها والملفات لوحدها، عشان
+    // شرائح النوع تبقى حقيقية مش زينة.
+    const CODE_EXT = /\.(py|js|mjs|ts|tsx|jsx|html|css|json|sh|sql|md|txt)$/i;
+    (projFileList || []).forEach(function (path) {
+      if (!path || String(path).endsWith('/')) return;
+      const isCode = CODE_EXT.test(path);
+      const t = document.createElement('div');
+      t.className = 'nx-tile';
+      t.setAttribute('data-type', isCode ? 'code' : 'file');
+      t.innerHTML = '<div class="thumb" style="display:grid;place-items:center;font-size:30px;background:rgba(255,255,255,.05)">' +
+        (isCode ? '⌨' : '📄') + '</div><div class="meta"><b></b><span></span></div>';
+      t.querySelector('b').textContent = String(path).split('/').pop();
+      t.querySelector('span').textContent = (isCode ? 'كود' : 'ملف') + ' · ' + path;
+      t.onclick = function () { try { if (window.showView) window.showView('proj'); } catch (e) {} };
+      g.append(t); n++;
+    });
     try { fillThumbs(); } catch (e) {}
-    const emp = document.createElement('p');
-    emp.id = 'libEmpty'; emp.className = 'hint'; emp.hidden = true;
-    emp.textContent = 'مفيش صور في القسم ده.';
-    g.after(emp);
+    // رسالة «مفيش» واحدة بتتعاد استخدامها، وشرائح التصفية بتتربط حتى لو المكتبة فاضية —
+    // قبل كده كانت الشرائح ميتة أول ما تفتح المكتبة قبل ما يبقى فيها أي صورة.
+    let emp = document.getElementById('libEmpty');
+    if (!emp) {
+      emp = document.createElement('p');
+      emp.id = 'libEmpty'; emp.className = 'hint'; emp.hidden = true;
+      g.after(emp);
+    }
+    if (!n) g.innerHTML = '<p class="hint">لا توجد صور بعد. جرّب «إنشاء الصور».</p>';
     document.querySelectorAll('#libFilters .nx-chip').forEach(function (b) {
       b.onclick = function () {
         document.querySelectorAll('#libFilters .nx-chip').forEach(function (x) { x.classList.remove('on'); });
