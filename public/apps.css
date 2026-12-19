@@ -220,12 +220,14 @@
 #toolScr.app-dataanalyzer .nx-kpis{display:grid;grid-template-columns:1fr 1fr;gap:11px}
 #toolScr.app-dataanalyzer .nx-kpi{background:rgba(255,255,255,.05);border:1px solid var(--nx-line);border-radius:18px;padding:10px 14px}
 #toolScr.app-dataanalyzer .nx-kpi span{font-size:11.5px;color:var(--nx-mut);font-weight:700}
+#toolScr.app-dataanalyzer .da-sec{font-size:12.5px;font-weight:800;color:#67e8f9;margin:16px 2px 6px}
 #toolScr.app-dataanalyzer .nx-kpi b{font-size:21px;display:block;line-height:1.35;font-family:ui-monospace,monospace}
 #toolScr.app-dataanalyzer .nx-chart{background:rgba(255,255,255,.04);border:1px solid var(--nx-line);border-radius:20px;padding:12px 15px 8px}
 #toolScr.app-dataanalyzer .nx-chart h4{margin:0 0 9px;font-size:14px}
 #toolScr.app-dataanalyzer .nx-bars{display:flex;align-items:flex-end;gap:9px;height:68px;direction:ltr}
 #toolScr.app-dataanalyzer .nx-bars .col{flex:1;display:flex;flex-direction:column;align-items:center;gap:7px;height:100%;justify-content:flex-end}
 #toolScr.app-dataanalyzer .nx-bars .col i{width:100%;max-width:30px;border-radius:7px 7px 3px 3px;background:linear-gradient(180deg,#22d3ee,#0369a1)}
+#toolScr.app-dataanalyzer .nx-bars .col i.hi{background:linear-gradient(180deg,#e879f9,#a21caf)}
 #toolScr.app-dataanalyzer .nx-bars .col span{font-size:10.5px;color:var(--nx-mut);font-weight:700}
 #toolScr.app-dataanalyzer .nx-dtable{background:rgba(255,255,255,.04);border:1px solid var(--nx-line);border-radius:18px;overflow:hidden}
 #toolScr.app-dataanalyzer .nx-dtable .tr{display:grid;grid-template-columns:1.2fr 1fr 1fr;padding:8px 15px;font-size:13px;border-bottom:1px solid var(--nx-line)}

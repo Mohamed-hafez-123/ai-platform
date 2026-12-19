@@ -263,19 +263,23 @@
   // ── تحليل البيانات ───────────────────────────────────────────────────────
   reg('dataanalyzer', 'تحليل البيانات', '📊', {
     body: function () {
+      // ترتيب المرجع: كروت المؤشرات فوق، وبعدها الرسم، وبعدها الجدول، وبعدها الزرارين —
+      // وصندوق البيانات بقى تحت في قسم «بياناتك» بدل ما يكون أول حاجة في الشاشة.
       return '<div class="nx-sub">لوحة تحليلات — كل الحساب جوه المتصفح</div>' +
+        '<div id="daSum"><div class="hint">لسه مفيش تحليل.</div></div>' +
+        '<div class="nx-chart" style="margin-top:12px"><h4 id="daChartTitle">المبيعات آخر 7 أيام</h4>' +
+        '<div class="nx-bars" id="daBars"><div class="hint">—</div></div></div>' +
+        '<div class="nx-panel" style="margin-top:12px"><h4 id="daTableTitle">آخر الأيام</h4><div id="daTable" class="hint">—</div></div>' +
+        '<div class="nx-row" style="margin-top:12px;gap:8px"><button type="button" id="daDl" class="nx-btn ghost" style="flex:1">تصدير تقرير</button>' +
+        '<button type="button" id="daAsk" class="nx-btn" style="flex:1">اسأل عن البيانات</button></div>' +
+        '<div class="da-sec">بياناتك</div>' +
         '<textarea id="daText" rows="5" style="' + INP + '" placeholder="الصق جدول CSV هنا…"></textarea>' +
         '<div class="hint" style="margin-top:4px">أول سطر ممكن يكون أسماء الأعمدة — علّم الخيار لو هو عنوان.</div>' +
         '<div class="nx-row" style="margin-top:10px;gap:8px"><button type="button" id="daUp" class="nx-btn ghost" style="flex:1">ارفع ملف CSV</button></div>' +
         '<input type="file" id="daFile" accept=".csv,.txt" hidden />' +
         '<label style="display:flex;gap:10px;align-items:center;margin-top:10px;font-size:13px;cursor:pointer;min-height:44px;padding:4px 0"><input type="checkbox" id="daHead" style="width:22px;height:22px;flex:0 0 auto;margin:0" /> <span>السطر الأول عنوان (مش بيانات)</span></label>' +
         '<button type="button" id="daGo" class="nx-btn" style="margin-top:10px">↻ حلّل البيانات</button>' +
-        '<div id="daSum"><div class="hint">لسه مفيش تحليل.</div></div>' +
-        '<div class="nx-chart" style="margin-top:12px"><h4>الرسم — أول عمود أرقام</h4>' +
-        '<div class="nx-bars" id="daBars"><div class="hint">—</div></div></div>' +
         '<div class="nx-panel" style="margin-top:12px"><h4>تفاصيل الأعمدة</h4><div id="daRep" class="hint">—</div></div>' +
-        '<div class="nx-panel" style="margin-top:12px"><h4>أول صفوف</h4><div id="daTable" class="hint">—</div></div>' +
-        '<div class="filerow"><button type="button" id="daDl" class="ghost">نزّل التحليل</button></div>' +
         '<div id="daMsg" class="hint"></div>';
     },
     bind: function () {
@@ -405,15 +409,39 @@
               : '• ' + c.name + ': ' + c.uniq + ' قيمة مختلفة · الأكثر «' + c.top + '» (' + c.topCount + ' قيمة)';
           }).join('\n');
         // كروت المؤشرات زي كارت «تحليل البيانات»: أرقام كبيرة في شبكة، والتفاصيل الكاملة تحتها.
-        const kpis = [['الصفوف', String(p.body.length)], ['الأعمدة', String(p.head.length)]];
-        const firstNum = cols.find(function (c) { return c.kind === 'num'; });
-        const firstTxt = cols.find(function (c) { return c.kind === 'txt'; });
-        if (firstNum) {
-          kpis.push(['متوسط ' + firstNum.name, String(f(firstNum.mean))]);
-          kpis.push(['أعلى ' + firstNum.name, String(f(firstNum.max))]);
-        } else if (firstTxt) {
-          kpis.push(['قيم مختلفة', String(firstTxt.uniq)]);
-          kpis.push(['الأكثر «' + firstTxt.top + '»', String(firstTxt.topCount)]);
+        // لو الجدول فيه عمود مبيعات وعمود طلبات، الكروت بتطلع زي كارت المرجع بالظبط:
+        // عدد الطلبات · إجمالي المبيعات · متوسط الطلب · أفعل يوم.
+        const iSales = p.head.findIndex(function (h) { return /مبيع/.test(h); });
+        const iOrd = p.head.findIndex(function (h) { return /طلب/.test(h); });
+        const iDay = p.head.findIndex(function (h) { return /يوم|تاريخ/.test(h); });
+        let kpis;
+        if (iSales >= 0 && iOrd >= 0) {
+          const sumOf = function (ci) {
+            let t = 0;
+            p.body.forEach(function (r) { const v = num(r[ci], p.delim); if (v !== null) t += v; });
+            return t;
+          };
+          const sales = sumOf(iSales), orders = sumOf(iOrd);
+          const avg = orders ? sales / orders : 0;
+          let best = '', bestV = -Infinity;
+          if (iDay >= 0) p.body.forEach(function (r) { const v = num(r[iSales], p.delim); if (v !== null && v > bestV) { bestV = v; best = r[iDay]; } });
+          kpis = [
+            ['عدد الطلبات', orders.toLocaleString('en-US')],
+            ['إجمالي المبيعات', sales >= 1000 ? (Math.round(sales / 100) / 10) + 'K' : String(Math.round(sales))],
+            ['متوسط الطلب', String(Math.round(avg * 10) / 10)],
+            [best ? 'أفعل يوم' : 'أعلى ' + (p.head[iSales] || 'قيمة'), best || String(f(bestV))]
+          ];
+        } else {
+          kpis = [['الصفوف', String(p.body.length)], ['الأعمدة', String(p.head.length)]];
+          const firstNum = cols.find(function (c) { return c.kind === 'num'; });
+          const firstTxt = cols.find(function (c) { return c.kind === 'txt'; });
+          if (firstNum) {
+            kpis.push(['متوسط ' + firstNum.name, String(f(firstNum.mean))]);
+            kpis.push(['أعلى ' + firstNum.name, String(f(firstNum.max))]);
+          } else if (firstTxt) {
+            kpis.push(['قيم مختلفة', String(firstTxt.uniq)]);
+            kpis.push(['الأكثر «' + firstTxt.top + '»', String(firstTxt.topCount)]);
+          }
         }
         $('#daSum').innerHTML = '<div class="nx-kpis">' + kpis.map(function (k) {
           return '<div class="nx-kpi"><span>' + esc(k[0]) + '</span><b>' + esc(k[1]) + '</b></div>';
@@ -424,7 +452,7 @@
         const gtc = p.head.map(function () { return '1fr'; }).join(' ');
         $('#daTable').innerHTML = '<div class="nx-dtable">' +
           '<div class="tr head" style="grid-template-columns:' + gtc + '">' + p.head.map(function (h) { return '<span>' + esc(h) + '</span>'; }).join('') + '</div>' +
-          p.body.slice(0, 8).map(function (r) {
+          p.body.slice(0, 5).map(function (r) {
             return '<div class="tr" style="grid-template-columns:' + gtc + '">' + p.head.map(function (_, i) { return '<span>' + esc(r[i] == null ? '' : r[i]) + '</span>'; }).join('') + '</div>';
           }).join('') + '</div>';
         // chart: first numeric column
@@ -468,9 +496,16 @@
           } else {
             const vals = p.body.map(function (r) { return num(r[ci2], p.delim); }).filter(function (n) { return n !== null; }).slice(0, 12);
             const hi = Math.max.apply(null, vals.map(function (v) { return Math.abs(v); }).concat([1]));
+            // أسماء تحت الأعمدة زي المرجع (اسم اليوم لو موجود)، وأعلى عمود بلون مختلف.
+            const ciDay = p.head.findIndex(function (h) { return /يوم|تاريخ/.test(h); });
+            const labels = p.body.slice(0, vals.length).map(function (r, i) {
+              const t = ciDay >= 0 ? String(r[ciDay] || '') : String(i + 1);
+              return t.length > 6 ? t.slice(0, 6) : t;
+            });
+            const maxIdx = vals.indexOf(Math.max.apply(null, vals));
             barsEl.innerHTML = vals.map(function (v, i) {
               const hPct = Math.max(6, Math.round((Math.abs(v) / hi) * 100));
-              return '<div class="col"><i style="height:' + hPct + '%"></i><span>' + (i + 1) + '</span></div>';
+              return '<div class="col"><i' + (i === maxIdx ? ' class="hi"' : '') + ' style="height:' + hPct + '%"></i><span>' + esc(labels[i] || String(i + 1)) + '</span></div>';
             }).join('');
           }
         }
@@ -504,6 +539,20 @@
         if (!report) { say('#daMsg', 'حلّل بيانات الأول.'); return; }
         dl('تحليل-البيانات.txt', report);
       };
+      const askBtn = $('#daAsk');
+      if (askBtn) askBtn.onclick = function () {
+        const t = $('#daText');
+        if (t) { t.focus(); try { t.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (e) {} }
+        say('#daMsg', 'اكتب سؤالك عن البيانات في الصندوق ده — التحليل كله بيحصل على جهازك.');
+      };
+      // عيّنة جاهزة أول مرة: الشاشة تبان حيّة زي المرجع بدل ما تكون فاضية، وبتتمسح أول ما
+      // تحط بياناتك. مصدرها مكتوب في الشاشة إنها عيّنة.
+      const ta0 = $('#daText');
+      if (ta0 && !ta0.value.trim()) {
+        ta0.value = 'اليوم,المبيعات,الطلبات\nالخميس,9400,248\nالجمعة,7800,201\nالسبت,6100,164\nالأحد,5200,140\nالاثنين,6900,182\nالثلاثاء,7400,196\nالأربعاء,5400,153';
+        const hd = $('#daHead'); if (hd) hd.checked = true;
+        setTimeout(function () { try { if (go) go.click(); } catch (e) {} }, 30);
+      }
     }
   });
 
