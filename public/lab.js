@@ -11,8 +11,9 @@
   };
 
   const CSS = `
-  .lx{--bg:#070812;--bg2:#0b0d1f;--panel:#101228;--panel2:#151736;--line:#262a52;--line2:#33386b;
-      --txt:#eef0ff;--mut:#9aa1c7;--mut2:#6d74a3;--acc:#ffd343;--acc2:#4b8bbe;--user:#5F17F4;
+  /* الدكن: درجتين أغمق من المرجع بأرقام محمد، والنص مرفوع لـ#f2f4ff عشان التباين يفضل عالي. */
+  .lx{--bg:#03040a;--bg2:#06070d;--panel:#0a0b14;--panel2:#0d0f1a;--line:#1a1e33;--line2:#232842;
+      --txt:#f2f4ff;--mut:#a7aecd;--mut2:#6b7291;--acc:#ffd343;--acc2:#4b8bbe;--user:#5F17F4;
       background:var(--bg);color:var(--txt);border-radius:16px;overflow:hidden;
       font-family:system-ui,-apple-system,'Segoe UI',sans-serif;min-height:100%}
   .lx *{box-sizing:border-box}
@@ -68,8 +69,17 @@
   .lxRow small{color:var(--mut2);font-size:11.5px}
   .lxRow .sp{flex:1}
   .lxRow button{background:var(--panel2);border:1px solid var(--line2);color:var(--txt);border-radius:10px;padding:7px 11px;font:600 11.5px system-ui;cursor:pointer}
-  .lxCode{margin:9px 0 0;background:#0a0c1d;border:1px solid var(--line);border-radius:12px;padding:10px;font:11.5px/1.7 ui-monospace,monospace;
+  .lxCode{margin:9px 0 0;background:#03040a;border:1px solid var(--line);border-radius:12px;padding:10px;font:11.5px/1.7 ui-monospace,monospace;
       color:#eef0ff;white-space:pre-wrap;word-break:break-word;max-height:150px;overflow:auto;direction:ltr;text-align:left}
+  .lxRoad{background:linear-gradient(180deg,#0d0f1a,#0a0b14);border:1px solid #232842;border-radius:16px;padding:12px;margin-top:12px}
+  .lxRoad .rh{display:flex;align-items:center;gap:10px}
+  .lxRoad .ri{width:32px;height:32px;border-radius:11px;display:grid;place-items:center;background:rgba(255,211,67,.14);font-size:16px}
+  .lxRoad .rh b{font-size:13.5px;display:block}
+  .lxRoad .rh small{color:var(--mut2);font-size:11.5px}
+  .lxRoad .rp{margin-inline-start:auto;font:800 17px ui-monospace,monospace;color:var(--acc)}
+  .lxRoad .rbar{height:7px;border-radius:99px;background:#03040a;margin:10px 0 10px;overflow:hidden}
+  .lxRoad .rbar i{display:block;height:100%;background:linear-gradient(90deg,#ffd343,#f59e0b);border-radius:99px}
+  .lxRoad .lxBtn{width:100%}
   .lxSw{display:flex;gap:9px;margin-top:8px}
   .lxSw button{width:38px;height:38px;border-radius:12px;border:2px solid transparent;cursor:pointer;background:var(--c)}
   .lxSw button.on{border-color:var(--txt)}
@@ -106,8 +116,41 @@
     { t: 'نموذج بأنواع', lang: 'ts', d: 'type وواجهة بيانات', code: 'type User = { id: number; name: string };\nconst u: User = { id: 1, name: "محمد" };\nconsole.log(u);' }
   ];
 
+  // أرقام حقيقية من مخزن المحرر نفسه (مفيش رقم مخترع): المشاريع اللي ليها مسودة محفوظة،
+  // ومجموع سطور اللي اتكتب فيها.
+  function edStats() {
+    let projects = 0, lines = 0;
+    try {
+      for (let i = 0; i < localStorage.length; i++) {
+        const k = localStorage.key(i) || '';
+        if (k.indexOf('ed.auto.') !== 0 || k === 'ed.auto.last') continue;
+        projects++;
+        let v = null;
+        try { v = JSON.parse(localStorage.getItem(k) || 'null'); } catch (e) { v = null; }
+        const tabs = (v && v.tabs) || [];
+        tabs.forEach(function (t) {
+          const c = String((t && t.content) || '');
+          if (c) lines += c.split('\n').length;
+        });
+      }
+    } catch (e) {}
+    return { projects: projects, lines: lines };
+  }
+
+  // مسار محمد زي ما هو في خطته هو (مش مراحل مخترعة): بايثون ← رياضيات ← ML/DL ← إنجليزي ومشاريع
+  // ← منحة. النسبة بتتحسب من علاماته هو، فبتبدأ من اللي هو عليه فعلاً.
+  const ROAD = [
+    { id: 'py', t: 'خلّص بايثون', d: 'الأساس: المتغيرات، الدوال، الملفات، المشاريع الصغيرة.' },
+    { id: 'math', t: 'رياضيات الذكاء الاصطناعي', d: 'جبر خطي، تفاضل، احتمالات وإحصاء.' },
+    { id: 'ml', t: 'تعلّم الآلة ← تعلّم عميق', d: 'ML ثم DL ثم NLP/LLMs ورؤية حاسوبية وMLOps.' },
+    { id: 'en', t: 'إنجليزي + حل مسائل + مشاريع', d: 'إنجليزي ومشاريع عملية على GitHub وقراءة أوراق بحثية.' },
+    { id: 'ms', t: 'منحة ماجستير بره', d: 'الطريق اللي سميته العقبة الحقيقية.' }
+  ];
+  const roadDone = () => { const v = store.get('lab.road', []); return Array.isArray(v) ? v : []; };
+  const roadPct = () => Math.round(roadDone().length / ROAD.length * 100);
+
   const ACCENTS = [['#5F17F4', 'بنفسجي'], ['#ffd343', 'أصفر'], ['#22c55e', 'أخضر'], ['#38bdf8', 'أزرق'], ['#f472b6', 'وردي']];
-  const PAGES = [['home', 'الرئيسية', '⌂'], ['languages', 'اللغات', '</>'], ['projects', 'مشاريعي', '▦'], ['templates', 'القوالب', '✦'], ['settings', 'إعداداتي', '⚙']];
+  const PAGES = [['home', 'الرئيسية', '⌂'], ['languages', 'اللغات', '</>'], ['projects', 'مشاريعي', '▦'], ['templates', 'القوالب', '✦'], ['settings', 'إعداداتي', '⚙'], ['road', 'مساري', '🐍']];
 
   let page = 'home';
 
@@ -120,7 +163,19 @@
     return 'مساء الخير';
   }
 
+  function roadCard() {
+    const done = roadDone();
+    const pct = roadPct();
+    const next = ROAD.filter((r) => done.indexOf(r.id) < 0)[0];
+    return '<div class="lxRoad"><div class="rh"><span class="ri">🐍</span><div><b>مسار البشمهندس</b>' +
+      '<small>' + (next ? 'المرحلة اللي بعدها: ' + esc(next.t) : 'خلّصت المراحل كلها') + '</small></div>' +
+      '<span class="rp">' + pct + '%</span></div>' +
+      '<div class="rbar"><i style="width:' + pct + '%"></i></div>' +
+      '<button class="lxBtn ghost" data-go="road">افتح مسار البشمهندس</button></div>';
+  }
+
   function homeHTML() {
+    const st = edStats();
     return '<div class="lxHero"><h1>' + greet() + ' <span>محمد</span> 👋</h1>' +
       '<p>دي <b>Nexora Lab الخاصة بيك انت بس</b> — مساحتك الشخصية للبرمجة والذكاء الاصطناعي. ' +
       'كل مشروع هنا مشروعك، وكل سطر كود بيقربك خطوة من هدفك: <b>مهندس وباحث ذكاء اصطناعي</b>. ' +
@@ -128,10 +183,12 @@
       '<div class="acts"><button class="lxBtn acc" data-act="editor">＋ مشروع</button>' +
       '<button class="lxBtn ghost" data-go="languages">&lt;/&gt; لغات</button>' +
       '<button class="lxBtn ghost" data-go="projects">▦ مشاريعي</button></div></div>' +
+      roadCard() +
       '<div class="lxStats">' +
-      '<div class="lxStat"><b>' + LANGS.length + '</b><small>لغة في المحرر</small></div>' +
-      '<div class="lxStat"><b>' + TPLS.length + '</b><small>قالب جاهز</small></div>' +
-      '<div class="lxStat"><b>' + PAGES.length + '</b><small>صفحة في المختبر</small></div></div>' +
+      '<div class="lxStat"><b>' + st.projects + '</b><small>مشروع بتاعك</small></div>' +
+      '<div class="lxStat"><b>' + st.lines + '</b><small>سطر كود كتبته</small></div>' +
+      '<div class="lxStat"><b>' + LANGS.length + '</b><small>لغة في مساحتك</small></div>' +
+      '<div class="lxStat"><b>' + roadDone().length + '/' + ROAD.length + '</b><small>مرحلة في مسارك</small></div></div>' +
       '<div class="lxSec"><div><h2>ابدأ بسرعة</h2><p>أقصر طريق لشغلك</p></div></div>' +
       '<div class="lxGrid">' +
       '<button class="lxCard" data-act="editor"><div class="top"><span class="lxBadge" style="--c:#5F17F4">＋</span><div><h3>مشروع جديد</h3><div class="sub">افتح المحرر على ملف فاضي</div></div></div></button>' +
@@ -177,6 +234,23 @@
       '<div class="lxList" style="margin-top:12px">' + TPLS.map(tplCard).join('') + '</div>';
   }
 
+  function roadHTML() {
+    const done = roadDone();
+    const pct = roadPct();
+    return '<div class="lxHero" style="padding:14px"><h1 style="font-size:19px">مسار البشمهندس</h1>' +
+      '<p>مراحلك زي ما إنت كتبتها: بايثون ← رياضيات ← تعلّم الآلة والتعلّم العميق ← إنجليزي ومشاريع ← منحة ماجستير. ' +
+      'علّم على أي مرحلة خلّصتها والنسبة بتتحسب منها على طول.</p></div>' +
+      '<div class="lxRoad" style="margin-top:12px"><div class="rh"><span class="ri">🐍</span><div><b>التقدّم</b>' +
+      '<small>' + done.length + ' من ' + ROAD.length + ' مراحل</small></div><span class="rp">' + pct + '%</span></div>' +
+      '<div class="rbar"><i style="width:' + pct + '%"></i></div></div>' +
+      '<div class="lxList" style="margin-top:12px">' + ROAD.map((r, i) => {
+        const on = done.indexOf(r.id) >= 0;
+        return '<div class="lxCard" style="cursor:default"><div class="top"><span class="lxBadge" style="--c:' + (on ? '#22c55e' : '#ffd343') + '">' + (i + 1) + '</span>' +
+          '<div><h3>' + esc(r.t) + '</h3><div class="sub">' + esc(r.d) + '</div></div></div>' +
+          '<div class="lacts"><button class="lxBtn ' + (on ? 'acc' : 'ghost') + '" data-road="' + r.id + '">' + (on ? '✓ خلّصتها' : 'علّم إنها خلصت') + '</button></div></div>';
+      }).join('') + '</div>';
+  }
+
   function settingsHTML() {
     const cur = store.get('lab.accent', '#5F17F4');
     return '<div class="lxHero" style="padding:14px"><h1 style="font-size:19px">إعداداتي</h1>' +
@@ -189,7 +263,7 @@
       '<div class="lxNote">مفيش إعداد هنا بيعمل حاجة وهمية: كل زرار في الصفحة دي بينفّذ حاجة فعلية.</div>';
   }
 
-  const RENDER = { home: homeHTML, languages: languagesHTML, projects: projectsHTML, templates: templatesHTML, settings: settingsHTML };
+  const RENDER = { home: homeHTML, languages: languagesHTML, projects: projectsHTML, templates: templatesHTML, settings: settingsHTML, road: roadHTML };
 
   function body() {
     return '<style>' + CSS + '</style><div class="lx" id="lxRoot">' +
@@ -234,6 +308,15 @@
         const done = () => toast('الكود اتنسخ.');
         if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(cp).then(done, () => toast('مش قادر أنسخ — حدّد الكود وانسخه بإيدك.'));
         else toast('مش قادر أنسخ — حدّد الكود وانسخه بإيدك.');
+        return;
+      }
+      const rd = t.getAttribute('data-road');
+      if (rd) {
+        let done = roadDone().slice();
+        const i = done.indexOf(rd);
+        if (i >= 0) done.splice(i, 1); else done.push(rd);
+        store.set('lab.road', done);
+        show(page);
         return;
       }
       const ac = t.getAttribute('data-accent');

@@ -99,18 +99,19 @@
 
   // ---- styles: الألوان مأخوذة بالبكسل من الصور المرجعية ----
   const CSS = `
-  .ed-root{position:fixed;inset:0;z-index:60;background:#04050A;display:flex;flex-direction:column;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:#E9EDF2;
+  .ed-root{position:fixed;inset:0;z-index:60;background:#03040a;display:flex;flex-direction:column;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:#f2f4ff;
     /* سلّم أسطح من مرجع محمد بدل لون واحد مسطح: كل لوحة أفتح درجة من اللي تحتها،
        والحدود باينة. الأرقام دي اتقاست من صورته. */
-    --ed-bg:#0A0C19;--ed-panel:#101226;--ed-panel2:#141A2F;--ed-line:#232945;--ed-line2:#2F2C51;
-    --ed-mute:#9AA3BF;--ed-acc:#5F17F4;--ed-acc-h:#4C11C9;--ed-acc-soft:#2F2C51;--ed-acc2:#2F2C51;
-    --ed-code:#010101;--ed-r:12px}
+    /* أغمق درجتين من المرجع بأرقام محمد: أسطح شبه سودة، والنص #f2f4ff عشان التباين يفضل عالي. */
+    --ed-bg:#06070d;--ed-panel:#0a0b14;--ed-panel2:#0d0f1a;--ed-line:#1a1e33;--ed-line2:#232842;
+    --ed-mute:#a7aecd;--ed-acc:#5F17F4;--ed-acc-h:#4C11C9;--ed-acc-soft:#232842;--ed-acc2:#232842;
+    --ed-code:#03040a;--ed-r:12px}
   /* ---------- الشريط العلوي: هوية + اللغة + Save/Run ---------- */
   .ed-top{display:flex;align-items:center;gap:10px;background:var(--ed-panel);border-bottom:1px solid var(--ed-line);padding:0 12px 0 60px;height:54px;flex:0 0 54px;box-sizing:border-box}
   .ed-brand{display:flex;align-items:center;gap:9px;min-width:0;flex:0 1 auto}
   .ed-brand svg{width:26px;height:26px;display:block;color:#8B5CFF}
   .ed-brand b{font:600 15px system-ui,-apple-system,'Segoe UI',sans-serif;color:#FBFAFF;white-space:nowrap}
-  .ed-lang{margin-inline:auto;display:flex;align-items:center;gap:8px;background:var(--ed-panel2);border:1px solid var(--ed-line2);border-radius:10px;padding:7px 12px;color:#E9EDF2;font:13px system-ui,sans-serif;cursor:pointer}
+  .ed-lang{margin-inline:auto;display:flex;align-items:center;gap:8px;background:var(--ed-panel2);border:1px solid var(--ed-line2);border-radius:10px;padding:7px 12px;color:#f2f4ff;font:13px system-ui,sans-serif;cursor:pointer}
   .ed-lang svg{width:13px;height:13px;display:block;opacity:.65;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
   .ed-lang .fi{width:16px;height:16px;flex:0 0 16px;display:inline-flex;align-items:center;justify-content:center;background:transparent;border:0;box-shadow:none}
   .ed-lang .fi svg{width:16px;height:16px;opacity:1;fill:initial;stroke:none}
@@ -123,7 +124,7 @@
   /* زرار التنسيق بنفس شكل الحفظ؛ على الشاشات الضيقة الأيقونة بس عشان الشريط ما يزحمش */
   @media (max-width:860px){ .ed-fmt span{display:none} .ed-fmt{padding:9px 10px} }
   .ed-ic{background:none;border:0;color:#C9C6D6;padding:7px;cursor:pointer;display:grid;place-items:center;border-radius:9px;font-size:15px;line-height:1}
-  .ed-ic:hover{background:rgba(255,255,255,.06)}
+  .ed-ic:hover{background:#111420}
   .ed-ic svg{width:17px;height:17px;display:block;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
   .ed-ic.on{color:#C3AEFF;background:var(--ed-acc2)}
   .ed-mob{display:none}
@@ -163,11 +164,11 @@
   .ed-tree-h svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
   .ed-tree-name{display:block;min-width:0;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .ed-tree-x{margin-inline-start:auto;background:none;border:0;color:#9AA3BF;font:16px system-ui;line-height:1;cursor:pointer;padding:2px 6px;border-radius:6px}
-  .ed-tree-x:hover{color:#fff;background:rgba(255,255,255,.07)}
+  .ed-tree-x:hover{color:#fff;background:#141728}
   @media (max-width:999px){ .ed-side.on{flex:0 0 150px;width:150px} }
   .ed-tree{display:flex;flex-direction:column;gap:1px;padding:0 6px 10px}
   .ed-row{display:flex;align-items:center;gap:7px;background:none;border:0;color:#B9B6C6;font:12.5px system-ui,sans-serif;padding:6px 8px;border-radius:8px;cursor:pointer;text-align:start;width:100%}
-  .ed-row:hover{background:rgba(255,255,255,.05);color:#FBFAFF}
+  .ed-row:hover{background:#0f1119;color:#FBFAFF}
   .ed-row.on{background:var(--ed-acc2);color:#E4DAFF}
   .ed-row.dir{color:#8E8B9C;cursor:default}
   .ed-row .ic{width:14px;text-align:center;font-size:11px;opacity:.9;flex:0 0 14px}
@@ -189,7 +190,7 @@
   .ed-con-tab[data-v="terminal"] .dot{background:#FFDC68}
   .ed-con-tab[data-v="debug"] .dot{background:#6FB3F2}
   .ed-con-h .sp{margin-inline-start:auto}
-  .ed-con-out{flex:1;overflow:auto;padding:8px 12px;color:#E9EDF2;font-size:13px;line-height:1.6;white-space:pre-wrap;word-break:break-word;min-height:0}
+  .ed-con-out{flex:1;overflow:auto;padding:8px 12px;color:#f2f4ff;font-size:13px;line-height:1.6;white-space:pre-wrap;word-break:break-word;min-height:0}
   .ed-con-out .err{color:#ff8f8f}
   .ed-root .CodeMirror .ed-errline{background:rgba(255,107,107,.16)}
   .ed-con-out .note{color:#7BE3A6}
@@ -198,11 +199,11 @@
   .ed-inrow{display:none;gap:8px;align-items:center;padding:8px 12px;background:var(--ed-panel2);border-top:1px solid var(--ed-line);flex:0 0 auto}
   .ed-inrow.on{display:flex}
   .ed-inrow .ed-inlbl{font:12.5px system-ui,sans-serif;color:#C3AEFF;max-width:42%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-  .ed-inrow input{flex:1;min-width:0;background:#0B1129;border:1px solid var(--ed-line2);border-radius:8px;color:#E9EDF2;font:14px system-ui,sans-serif;padding:9px 10px;outline:none}
+  .ed-inrow input{flex:1;min-width:0;background:#0B1129;border:1px solid var(--ed-line2);border-radius:8px;color:#f2f4ff;font:14px system-ui,sans-serif;padding:9px 10px;outline:none}
   .ed-inrow button{background:var(--ed-acc);border:0;color:#fff;border-radius:8px;font:600 13px system-ui,sans-serif;padding:9px 14px;cursor:pointer}
   /* صندوق مساعد المحرر: طلب بالكتابة أو الصوت أو صورة — والموافقة قبل أي تعديل على الملف */
   .ed-ai{display:flex;gap:6px;align-items:flex-end;padding:8px 10px;background:var(--ed-panel2);border-top:1px solid var(--ed-line);flex:0 0 auto}
-  .ed-ai textarea{flex:1;min-width:0;max-height:88px;resize:none;background:#0B1129;border:1px solid var(--ed-line2);border-radius:10px;color:#E9EDF2;font:13.5px system-ui,sans-serif;padding:9px 10px;outline:none;line-height:1.5}
+  .ed-ai textarea{flex:1;min-width:0;max-height:88px;resize:none;background:#0B1129;border:1px solid var(--ed-line2);border-radius:10px;color:#f2f4ff;font:13.5px system-ui,sans-serif;padding:9px 10px;outline:none;line-height:1.5}
   .ed-ai textarea:focus{border-color:var(--ed-acc)}
   .ed-ai .ed-aib{width:34px;height:34px;flex:0 0 auto;display:grid;place-items:center;background:#16233A;border:1px solid var(--ed-line2);border-radius:9px;color:#C3AEFF;cursor:pointer}
   .ed-ai .ed-aib svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
@@ -248,17 +249,17 @@
   .ed-root.wide.resmax .ed-resize{display:none}
   /* قايمة اللغة */
   .ed-sheet{position:absolute;top:58px;left:50%;transform:translateX(-50%);background:var(--ed-panel2);border:1px solid var(--ed-line2);border-radius:12px;padding:6px;z-index:14;min-width:210px;box-shadow:0 18px 40px rgba(0,0,0,.55);display:flex;flex-direction:column;gap:2px}
-  .ed-sheet button{display:flex;align-items:center;justify-content:space-between;gap:10px;background:none;border:0;color:#E9EDF2;font:13px system-ui,sans-serif;padding:8px 10px;border-radius:8px;cursor:pointer;text-align:start}
-  .ed-sheet button:hover{background:rgba(255,255,255,.07)}
+  .ed-sheet button{display:flex;align-items:center;justify-content:space-between;gap:10px;background:none;border:0;color:#f2f4ff;font:13px system-ui,sans-serif;padding:8px 10px;border-radius:8px;cursor:pointer;text-align:start}
+  .ed-sheet button:hover{background:#141728}
   .ed-sheet button i{color:#6E6B7C;font-style:normal;font-size:11.5px}
-  .ed-toast{position:absolute;bottom:18px;left:50%;transform:translateX(-50%);background:#1A1B26;border:1px solid #2A2C3D;color:#E9EDF2;font:13px system-ui,sans-serif;padding:8px 14px;border-radius:10px;z-index:20}
+  .ed-toast{position:absolute;bottom:18px;left:50%;transform:translateX(-50%);background:#1A1B26;border:1px solid #2A2C3D;color:#f2f4ff;font:13px system-ui,sans-serif;padding:8px 14px;border-radius:10px;z-index:20}
   .ed-menu{position:absolute;right:10px;top:56px;background:var(--ed-panel2);border:1px solid var(--ed-line2);border-radius:12px;padding:6px;z-index:13;display:none;min-width:200px;box-shadow:0 18px 40px rgba(0,0,0,.55)}
   .ed-menu.on{display:block}
   .ed-menu button{display:block;width:100%;text-align:right;background:none;border:0;color:#EAF1F7;padding:9px 10px;border-radius:8px;font-size:13px;font-family:system-ui,sans-serif;cursor:pointer}
-  .ed-menu button:hover{background:rgba(255,255,255,.07)}
+  .ed-menu button:hover{background:#141728}
   /* CodeMirror theme */
   .CodeMirror pre.CodeMirror-line,.CodeMirror pre.CodeMirror-line-like{padding-right:23px}
-  .CodeMirror{height:100%;background:var(--ed-code);color:#E9EDF2;font-family:Roboto,'Roboto Mono',system-ui,-apple-system,'Segoe UI',sans-serif;font-weight:400;font-size:15px;line-height:17.7px;letter-spacing:0}
+  .CodeMirror{height:100%;background:var(--ed-code);color:#f2f4ff;font-family:Roboto,'Roboto Mono',system-ui,-apple-system,'Segoe UI',sans-serif;font-weight:400;font-size:15px;line-height:17.7px;letter-spacing:0}
   .CodeMirror-gutters{background:var(--ed-code);border-right:1px solid var(--ed-line);min-width:43px}
   .CodeMirror-linenumber{color:#6E6B7C;min-width:38px;padding:0 5px 0 3px;text-align:right;font-size:15px}
   .CodeMirror-cursor{border-left:2px solid #fff}
@@ -283,7 +284,7 @@
   .ed-find button[data-f="x"]{background:#242634}
   /* شريط الرموز السريع: أزرار لمس مريحة، وبيظهر على الموبايل بس (التابلت/اللابتوب عندهم كيبورد). */
   .ed-root .ed-quick{display:none;background:var(--ed-panel);border-top:1px solid var(--ed-line);padding:6px 8px;gap:6px;box-sizing:border-box;position:relative;z-index:7}
-  .ed-root .ed-quick button{flex:1;min-height:38px;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.14);
+  .ed-root .ed-quick button{flex:1;min-height:38px;background:#141728;border:1px solid #232842;
     border-radius:9px;color:#EAF1F7;font:600 14px ui-monospace,monospace;cursor:pointer;padding:0}
   .ed-root .ed-quick button:active{background:rgba(139,92,246,.35)}
   @media (min-width:720px){ .ed-root .ed-quick{display:none} }
@@ -299,7 +300,7 @@
   .ed-root .ed-statbar .st-right #edSavedSt.bad{color:#fca5a5}
   @media (max-width:719px){ .ed-root .ed-statbar .st-eng{display:none} }
   .ed-keys{display:flex;background:var(--ed-panel);border-top:1px solid var(--ed-line)}
-  .ed-keys button{flex:1;background:none;border:0;border-right:1px solid rgba(255,255,255,.08);color:#EAF1F7;font-size:13px;padding:8.75px 0;font-family:ui-monospace,monospace;cursor:pointer}
+  .ed-keys button{flex:1;background:none;border:0;border-right:1px solid #1a1e33;color:#EAF1F7;font-size:13px;padding:8.75px 0;font-family:ui-monospace,monospace;cursor:pointer}
   .ed-keys button:last-child{border-right:0}
   /* شريط المفاتيح للموبايل بس. على التابلت واللابتوب فيه كيبورد حقيقي. */
   @media (min-width:720px){ .ed-keys{display:none} }
@@ -309,7 +310,7 @@
     .ed-rail{display:flex;flex:0 0 66px;width:66px;flex-direction:column;gap:4px;background:var(--ed-panel);border:1px solid var(--ed-line);border-radius:var(--ed-r);padding:8px 6px;box-sizing:border-box}
     .ed-rail button{display:flex;flex-direction:column;align-items:center;gap:4px;background:none;border:0;color:var(--ed-mute);font:10.5px system-ui,sans-serif;padding:9px 0;border-radius:10px;cursor:pointer;font-family:system-ui,sans-serif}
     .ed-rail button svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
-    .ed-rail button:hover{background:rgba(255,255,255,.05);color:#D7D3E4}
+    .ed-rail button:hover{background:#0f1119;color:#D7D3E4}
     .ed-rail button.on{background:var(--ed-acc2);color:#C3AEFF}
     .ed-side.on{display:block;flex:0 0 186px;width:186px;border:1px solid var(--ed-line);border-radius:var(--ed-r);box-sizing:border-box}
     .ed-main{border:1px solid var(--ed-line);border-radius:var(--ed-r);overflow:hidden;background:var(--ed-panel)}
@@ -366,7 +367,7 @@
     .ed-mlang{display:flex;align-items:center;gap:6px;background:rgba(139,92,246,.12);border:1px solid rgba(139,92,246,.42);border-radius:999px;padding:7px 12px;color:#EDE9FE;font:600 12.5px system-ui,sans-serif;cursor:pointer}
     .ed-mbot{display:flex;align-items:center;justify-content:space-between;gap:2px;position:fixed;left:10px;right:10px;bottom:35px;height:73px;box-sizing:border-box;z-index:6;background:var(--ed-panel2);border:1px solid var(--ed-line2);border-radius:999px;padding:8px 10px;box-shadow:0 10px 30px rgba(0,0,0,.55)}
     /* الشريط السفلي: أيقونات بنفسجية + فواصل رأسية رفيعة بين العناصر */
-    .ed-mbot>button{display:flex;flex-direction:column;align-items:center;gap:3px;background:none;border:0;border-inline-end:1px solid rgba(255,255,255,.09);color:#A78BFA;font:10.5px system-ui,sans-serif;padding:4px 6px;border-radius:10px;cursor:pointer;flex:1}
+    .ed-mbot>button{display:flex;flex-direction:column;align-items:center;gap:3px;background:none;border:0;border-inline-end:1px solid #1a1e33;color:#A78BFA;font:10.5px system-ui,sans-serif;padding:4px 6px;border-radius:10px;cursor:pointer;flex:1}
     .ed-mbot>button:last-child{border-inline-end:0}
     .ed-mbot>button.ed-mrun{border-inline-end:0;flex:0 0 auto}
     .ed-mbot svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
@@ -405,7 +406,7 @@
     .ed-mfin .ed-cur{display:inline-block;width:8px;height:15px;background:#C9CCD6;vertical-align:-2px}
     @keyframes edblink{50%{opacity:0}}
     .ed-mresbar{display:flex;gap:0;margin:0 12px 16px;padding:0;border:1px solid #1E2F5B;border-radius:999px;background:#03060F;overflow:hidden}
-    .ed-mresbar>button{flex:1;display:flex;align-items:center;justify-content:center;gap:7px;background:none;border:0;border-inline-end:1px solid rgba(255,255,255,.16);border-radius:0;color:#EDE9FE;font:600 12.5px system-ui,sans-serif;padding:13px 6px;cursor:pointer}
+    .ed-mresbar>button{flex:1;display:flex;align-items:center;justify-content:center;gap:7px;background:none;border:0;border-inline-end:1px solid #262b47;border-radius:0;color:#EDE9FE;font:600 12.5px system-ui,sans-serif;padding:13px 6px;cursor:pointer}
     .ed-mresbar>button svg{width:17px;height:17px;fill:none;stroke:#A78BFA;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
     .ed-mresbar>button>span{color:#A78BFA;font-size:15px}
     .ed-mresbar>button:last-child{border-inline-end:0}
@@ -428,7 +429,7 @@
     .CodeMirror,.CodeMirror-gutters{background:#070916}
     /* خط الكود على الموبايل أكبر من الديسكتوب، زي قياس المرجع: ارتفاع سطر ~26px */
     .ed-root .CodeMirror{font-size:13px !important;line-height:19px !important}
-    .CodeMirror-gutters{border-right:1px solid rgba(255,255,255,.06)}
+    .CodeMirror-gutters{border-right:1px solid #111420}
     .CodeMirror pre.CodeMirror-line,.CodeMirror pre.CodeMirror-line-like{white-space:pre-wrap;word-break:break-word}
     /* السطر الملفوف بيكمّل بمسافة بادئة تحت التعبير نفسه، مش بيرجع لأول عمود (hanging indent) */
     .CodeMirror pre.CodeMirror-line,.CodeMirror pre.CodeMirror-line-like{padding-left:3.2ch;text-indent:-3.2ch}
@@ -450,13 +451,13 @@
   .ed-root .ed-brand svg{width:40px;height:40px;padding:0;box-sizing:border-box;color:#0b0d1f;
     background:linear-gradient(135deg,#ffd343,#4b8bbe);border-radius:12px;box-shadow:0 0 22px rgba(255,211,67,.35)}
   .ed-root .ed-brand b{font:900 15px system-ui,sans-serif;letter-spacing:.2px;color:var(--lab-txt)}
-  .ed-root .ed-lang{height:40px;border-radius:11px;border:1px solid var(--ed-line);background:rgba(21,23,54,.8);
+  .ed-root .ed-lang{height:40px;border-radius:11px;border:1px solid var(--ed-line);background:#0d0f1a;
     color:var(--ed-mute);font:700 12.5px system-ui,sans-serif;padding:0 12px}
   .ed-root .ed-ic{width:40px;height:40px;border-radius:11px;border:1px solid var(--ed-line);
-    background:rgba(21,23,54,.8);color:var(--ed-mute);padding:0;display:grid;place-items:center;transition:.2s}
+    background:#0d0f1a;color:var(--ed-mute);padding:0;display:grid;place-items:center;transition:.2s}
   .ed-root .ed-ic:hover{border-color:var(--ed-acc);color:var(--ed-acc)}
   .ed-root .ed-ic.on{color:var(--ed-acc);border-color:var(--ed-acc);background:rgba(255,211,67,.12)}
-  .ed-root .ed-save{height:40px;border-radius:11px;border:1px solid var(--ed-line);background:rgba(21,23,54,.8);
+  .ed-root .ed-save{height:40px;border-radius:11px;border:1px solid var(--ed-line);background:#0d0f1a;
     color:var(--lab-txt);font:700 12.5px system-ui,sans-serif;padding:0 12px}
   .ed-root .ed-runbtn{height:42px;border-radius:12px;padding:0 20px;font:900 15px system-ui,sans-serif;
     color:#04150a;background:linear-gradient(135deg,#4ade80,#16a34a);
@@ -506,7 +507,7 @@
       border-radius:11px;display:flex;align-items:center;gap:6px}
     .ed-root .ed-mrun svg{width:13px;height:13px;fill:#04150a}
     .ed-root .ed-note{display:block;margin:7px 10px;padding:6px 10px;border-radius:10px;
-      background:rgba(255,255,255,.055);border:1px solid var(--ed-line2);text-align:center;
+      background:#12141f;border:1px solid var(--ed-line2);text-align:center;
       font:800 11px system-ui,sans-serif;color:#b9c0e0}
     .ed-root .ed-mpillrow{height:38px;align-items:center;gap:7px;padding:0 10px;background:#0b0d1f;
       border-bottom:1px solid var(--ed-line)}
@@ -519,7 +520,7 @@
       padding:0;margin-inline-start:1px;width:12px;text-align:center;cursor:pointer}
     .ed-root .ed-mx:active{color:#cfd6ff}
     .ed-root .ed-mplus,.ed-root .ed-mlang{display:none}
-    .ed-root .ed-mcopy{flex:0 0 auto;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.14);
+    .ed-root .ed-mcopy{flex:0 0 auto;background:#141728;border:1px solid #232842;
       color:#EAF1F7;font:800 11.5px system-ui,sans-serif;border-radius:9px;padding:5px 11px;cursor:pointer}
     .ed-root .ed-mcopy:active{background:rgba(255,211,67,.18);border-color:var(--ed-acc);color:var(--ed-acc)}
     .ed-root .ed-mline{flex:0 0 auto;color:#8f96bd;font:800 11.5px system-ui,sans-serif;direction:rtl}
@@ -1576,7 +1577,7 @@
         cb.className = 'ed-close';
         cb.setAttribute('aria-label', 'إغلاق المحرر');
         cb.textContent = '✕';
-        cb.style.cssText = 'position:fixed;top:10px;right:10px;z-index:80;width:38px;height:38px;border-radius:12px;border:1px solid rgba(255,255,255,.18);background:rgba(20,22,32,.92);color:#fff;font-size:16px;line-height:1;cursor:pointer';
+        cb.style.cssText = 'position:fixed;top:10px;right:10px;z-index:80;width:38px;height:38px;border-radius:12px;border:1px solid #2a2f4d;background:rgba(20,22,32,.92);color:#fff;font-size:16px;line-height:1;cursor:pointer';
         cb.onclick = function () { try { window.editorClose(); } catch (e) {} };
         root.appendChild(cb);
       }
@@ -2081,7 +2082,7 @@
       if (old) old.remove();
       const box = document.createElement('div');
       box.id = 'edAiPlan';
-      box.style.cssText = 'position:absolute;inset:8px 8px auto 8px;background:#1d2b36;border:1px solid #2b3d4d;border-radius:12px;padding:10px;z-index:14;max-height:80%;overflow:auto;font:13px system-ui;color:#E9EDF2;direction:rtl;text-align:right';
+      box.style.cssText = 'position:absolute;inset:8px 8px auto 8px;background:#1d2b36;border:1px solid #2b3d4d;border-radius:12px;padding:10px;z-index:14;max-height:80%;overflow:auto;font:13px system-ui;color:#f2f4ff;direction:rtl;text-align:right';
       const rows = plan.ops.map(function (o) {
         const lines = String(o.content || '').split('\n');
         return '<div style="border-top:1px solid #2b3d4d;padding:8px 0">' +
@@ -2167,7 +2168,7 @@
       const arr = verRead().slice().reverse();
       const box = document.createElement('div');
       box.id = 'edHist';
-      box.style.cssText = 'position:absolute;inset:auto 8px 56px 8px;background:#1d2b36;border:1px solid #2b3d4d;border-radius:12px;padding:10px;z-index:12;max-height:70%;overflow:auto;font:13px system-ui;color:#E9EDF2;direction:rtl;text-align:right';
+      box.style.cssText = 'position:absolute;inset:auto 8px 56px 8px;background:#1d2b36;border:1px solid #2b3d4d;border-radius:12px;padding:10px;z-index:12;max-height:70%;overflow:auto;font:13px system-ui;color:#f2f4ff;direction:rtl;text-align:right';
       if (!arr.length) {
         box.innerHTML = '<div style="font-weight:700;margin-bottom:6px">سجل الإصدارات</div>' +
           '<div style="color:#8E8B9C;line-height:1.7">لسه مفيش نسخ. أول ما تعدّل وتحفظ (أو يستنى الحفظ التلقائي ثانية) هتتكوّن نسخة تقدر ترجعلها.</div>';
@@ -2259,7 +2260,7 @@
       if (old) { old.remove(); return; }
       const box = document.createElement('div');
       box.id = 'edDeps';
-      box.style.cssText = 'position:absolute;inset:auto 8px 56px 8px;background:#1d2b36;border:1px solid #2b3d4d;border-radius:12px;padding:10px;z-index:12;max-height:76%;overflow:auto;font:13px system-ui;color:#E9EDF2;direction:rtl;text-align:right';
+      box.style.cssText = 'position:absolute;inset:auto 8px 56px 8px;background:#1d2b36;border:1px solid #2b3d4d;border-radius:12px;padding:10px;z-index:12;max-height:76%;overflow:auto;font:13px system-ui;color:#f2f4ff;direction:rtl;text-align:right';
       const m = depsMap();
       let html = '<div style="font-weight:700;margin-bottom:6px">خريطة التبعيات (' + m.files.length + ' ملف)</div>';
       if (!m.edges.length) {
@@ -2307,12 +2308,12 @@
       if (old) { old.remove(); return; }
       const box = document.createElement('div');
       box.id = 'edVis';
-      box.style.cssText = 'position:absolute;inset:auto 8px 56px 8px;background:#1d2b36;border:1px solid #2b3d4d;border-radius:12px;padding:10px;z-index:12;max-height:76%;overflow:auto;font:13px system-ui;color:#E9EDF2;direction:rtl;text-align:right';
+      box.style.cssText = 'position:absolute;inset:auto 8px 56px 8px;background:#1d2b36;border:1px solid #2b3d4d;border-radius:12px;padding:10px;z-index:12;max-height:76%;overflow:auto;font:13px system-ui;color:#f2f4ff;direction:rtl;text-align:right';
       box.innerHTML =
         '<div style="font-weight:700;margin-bottom:6px">افهم صورة → كود</div>' +
         '<div style="color:#8E8B9C;line-height:1.6;margin-bottom:8px">اختار صورة (سكرين شوت أو رسم) واسأل عنها؛ لو ردها كود تقدر تحطه في المحرر بضغطة. المحرك بيشتغل على فيرسل — على Cloudflare مالوش مفاتيح وبيرجّع 503.</div>' +
         '<input type="file" id="edVisFile" accept="image/*" style="width:100%;margin-bottom:8px;color:#E9EDF2">' +
-        '<input id="edVisPrompt" value="حوّل الصورة دي لكود HTML وCSS مطابق للشكل. اكتب الكود بس." style="width:100%;box-sizing:border-box;padding:8px;border-radius:8px;border:1px solid #2b3d4d;background:#0f1a22;color:#E9EDF2;margin-bottom:8px">' +
+        '<input id="edVisPrompt" value="حوّل الصورة دي لكود HTML وCSS مطابق للشكل. اكتب الكود بس." style="width:100%;box-sizing:border-box;padding:8px;border-radius:8px;border:1px solid #2b3d4d;background:#0f1a22;color:#f2f4ff;margin-bottom:8px">' +
         '<button type="button" class="genbtn" id="edVisGo">حوّلها</button> ' +
         '<button type="button" class="genbtn" id="edVisClose">إغلاق</button>' +
         '<div id="edVisOut" style="margin-top:8px;white-space:pre-wrap;line-height:1.7;unicode-bidi:plaintext;text-align:start;max-height:32vh;overflow:auto"></div>';
