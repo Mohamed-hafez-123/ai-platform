@@ -159,10 +159,13 @@ const scrollDown = sc => { if (!sc) return; if (forceBottom || atBottom(sc)) sc.
   // ملاحظة: المراقب تحت بيرصد تغييرات hidden، فلازم ما نكتبش نفس القيمة كل مرة
   // وإلا الحلقة تلف على نفسها وتعلّق الصفحة.
   let lastHide = null;
+  // المحادثة نفسها مش بتتقفل لما شاشة تانية تفتح (بتفضل متخططة تحت)، فالمعيار هنا:
+  // لو أي شاشة تانية ظاهرة يبقى الزرار مش بتاعها.
+  const OTHER_VIEWS = '#toolScr:not([hidden]),#libScr:not([hidden]),#projScr:not([hidden]),#projDetScr:not([hidden]),#imgScr:not([hidden]),#pbScr:not([hidden]),#hubScr:not([hidden]),#allScr:not([hidden])';
   const upd = () => {
     try {
-      const shown = sc.getBoundingClientRect().height > 0;
-      const hide = !shown || !(sc.scrollHeight - sc.scrollTop - sc.clientHeight > 220);
+      const other = !!document.querySelector(OTHER_VIEWS);
+      const hide = other || !(sc.scrollHeight - sc.scrollTop - sc.clientHeight > 220);
       if (hide !== lastHide) { lastHide = hide; btn.hidden = hide; }
     } catch (e) {}
   };
