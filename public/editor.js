@@ -652,9 +652,9 @@
       padding:4px 10px;border-bottom:1px solid var(--ed-line);background:rgba(16,18,40,.55);
       white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   }
-  /* شبكة الأعمدة الرأسية في مساحة الكود (زي codeWrap في المرجع) */
-  .ed-root .CodeMirror-lines{background-image:repeating-linear-gradient(90deg,transparent 0,transparent calc(4ch - 1px),rgba(38,42,82,.5) calc(4ch - 1px),rgba(38,42,82,.5) 4ch);
-    background-position:8px 0}
+  /* محمد طلب إن مساحة الكود تبقى نضيفة: مفيش أي خطوط رأسية جوه الكود خالص.
+     أرقام السطور والفاصل بتاعها بس هما اللي بيفضلوا. */
+  .ed-root .CodeMirror-lines{background-image:none}
 
   /* قايمة ☰ بشكل المرجع: نفس السطح والحدود، وقابلة للسكرول لأنها طويلة على الموبايل */
   .ed-root .ed-menu{background:linear-gradient(180deg,rgba(21,23,54,.98),rgba(16,18,40,.98));
