@@ -69,11 +69,14 @@
     '<div class="nx-sub">استوديو فني</div>' +
     '<div class="nx-canvas" id="iCanvas"><div class="nx-art" id="iPh" aria-hidden="true"></div><span class="ctag">معاينة</span></div>' +
     '<div class="nx-promptbox" style="margin-top:12px"><textarea id="ipr" rows="3" placeholder="مثال: منظر طبيعي رائع عند غروب الشمس"></textarea></div>' +
+    // شرائح الأسلوب زي المرجع بالظبط: حبّة نص لوحدها من غير مربع ألوان، والمختارة وردية.
     '<div class="nx-chips" id="stys" style="margin-top:12px">' +
-    '<button type="button" class="nx-chip" data-s="fantasy art, magical, vivid colors"><span style="background:linear-gradient(135deg,#6a3fd0,#e86bd9)">' + ico('sparkle') + '</span>خيالي</button>' +
-    '<button type="button" class="nx-chip" data-s="artistic oil painting, expressive brush strokes"><span style="background:linear-gradient(135deg,#f6a23a,#c0392b)">' + ico('image') + '</span>فني</button>' +
-    '<button type="button" class="nx-chip" data-s="cartoon style, bold outlines, colorful"><span style="background:linear-gradient(135deg,#3fd0a0,#2f9bff)">' + ico('film') + '</span>كرتوني</button>' +
-    '<button type="button" class="nx-chip" data-s="photorealistic, ultra detailed, natural light"><span style="background:linear-gradient(135deg,#4f7bff,#38d6ff)">' + ico('image') + '</span>واقعي</button></div>' +
+    '<button type="button" class="nx-chip on" data-s="photorealistic, ultra detailed, natural light">واقعي</button>' +
+    '<button type="button" class="nx-chip" data-s="anime style, clean lines, vivid">أنمي</button>' +
+    '<button type="button" class="nx-chip" data-s="3d render, soft studio lighting">ثلاثي الأبعاد</button>' +
+    '<button type="button" class="nx-chip" data-s="artistic oil painting, expressive brush strokes">رسم زيتي</button>' +
+    '<button type="button" class="nx-chip" data-s="cartoon style, bold outlines, colorful">كرتوني</button>' +
+    '<button type="button" class="nx-chip" data-s="fantasy art, magical, vivid colors">خيالي</button></div>' +
     '<button type="button" id="igen" class="nx-genbtn" style="margin-top:12px">' + ico('sparkle') + ' إنشاء صورة جديدة</button><div id="imsg" class="hint"></div>' +
     '<div class="nx-thumbs" id="iThumbs" style="margin-top:12px" hidden></div>' +
     '<div id="ires" class="ires" hidden><img id="iout" alt="الصورة المولّدة"><div class="iact"><button type="button" id="isave">⬇ تحميل</button><button type="button" id="ishare">⤴ مشاركة</button><button type="button" id="izoom">⛶</button></div></div>' +

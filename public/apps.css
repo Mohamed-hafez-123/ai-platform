@@ -287,6 +287,7 @@
 /* 8) إنشاء صورة — استوديو فني (#ec4899 على #1e0a1c → #100510) */
 #imgScr.app-img{background:linear-gradient(180deg,#1e0a1c,#100510)}
 #imgScr.app-img .vhead{background:rgba(22,7,19,.9);border-bottom:1px solid rgba(236,72,153,.24)}
+#imgScr.app-img .nx-chip.on{background:linear-gradient(145deg,#f472b6,#ec4899);border-color:#ec4899;color:#fff;box-shadow:0 8px 20px rgba(236,72,153,.35)}
 #imgScr.app-img .vbody{max-width:480px;margin:0 auto}
 #imgScr .nx-canvas{border-radius:22px;overflow:hidden;border:1px solid rgba(236,72,153,.4);position:relative;flex:none;background:#150818}
 #imgScr .nx-canvas .nx-art{height:192px;background:
