@@ -468,7 +468,7 @@
         const numName = (cols.filter(function (c) { return c.kind === 'num'; })[0] || {}).name || '';
         const nShown = Math.min(p.body.length, 12);
         const ct = $('#daChartTitle');
-        if (ct) ct.textContent = numName ? (numName + ' — آخر ' + nShown + ' ' + (unitMonths ? 'شهور' : 'أيام')) : 'الرسم البياني';
+        if (ct) ct.textContent = numName ? (numName + ' آخر ' + nShown + ' ' + (unitMonths ? 'شهور' : 'أيام')) : 'الرسم البياني';
         const tt = $('#daTableTitle');
         if (tt) tt.textContent = unitMonths ? 'آخر الشهور' : 'آخر الأيام';
         const rep = $('#daRep');
@@ -522,7 +522,7 @@
             const vals = p.body.map(function (r) { return num(r[ci2], p.delim); }).filter(function (n) { return n !== null; }).slice(0, 12);
             const hi = Math.max.apply(null, vals.map(function (v) { return Math.abs(v); }).concat([1]));
             // أسماء تحت الأعمدة زي المرجع (اسم اليوم لو موجود)، وأعلى عمود بلون مختلف.
-            const ciDay = p.head.findIndex(function (h) { return /يوم|تاريخ/.test(h); });
+            const ciDay = p.head.findIndex(function (h) { return /يوم|تاريخ|شهر|شهور/.test(h); });
             const labels = p.body.slice(0, vals.length).map(function (r, i) {
               const t = ciDay >= 0 ? String(r[ciDay] || '') : String(i + 1);
               return t.length > 6 ? t.slice(0, 6) : t;
