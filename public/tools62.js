@@ -74,13 +74,16 @@
         '<defs><linearGradient id="fring" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2dd4bf"/><stop offset="1" stop-color="#38bdf8"/></linearGradient></defs></svg>' +
         '<div class="nx-ring-center"><div class="ftime" id="tmShow">25:00</div><span id="tmState">متبقي من جلسة 25 دقيقة</span></div></div>' +
         '<div class="nx-durs" style="margin:14px 0" id="tmDurs">' +
-        '<button type="button" class="nx-chip" data-min="15">١٥ د</button>' +
-        '<button type="button" class="nx-chip on" data-min="25">٢٥ د</button>' +
-        '<button type="button" class="nx-chip" data-min="45">٤٥ د</button>' +
-        '<button type="button" class="nx-chip" data-min="60">٦٠ د</button></div>' +
-        '<div style="text-align:center"><button type="button" id="tmStart" class="nx-start">▶ ابدأ التركيز</button></div>' +
-        '<div class="nx-row" style="justify-content:center;gap:8px;margin-top:12px"><button type="button" id="tmPause" class="nx-btn ghost">وقف مؤقت</button><button type="button" id="tmReset" class="nx-btn ghost">من الأول</button></div>' +
-        '<div class="nx-fstats" style="margin-top:16px"><span><b id="tmDone">0</b>جلسة خلصت</span><span><b id="tmLeftMin">25</b>دقيقة فاضلة</span></div>' +
+        '<button type="button" class="nx-chip" data-min="15">15</button>' +
+        '<button type="button" class="nx-chip on" data-min="25">25</button>' +
+        '<button type="button" class="nx-chip" data-min="45">45</button>' +
+        '<button type="button" class="nx-chip" data-min="60">60</button></div>' +
+        '<div style="text-align:center"><button type="button" id="tmStart" class="nx-start" style="width:100%">▶ ابدأ التركيز</button></div>' +
+        '<div class="nx-fstats" style="margin-top:16px">' +
+        '<span><b id="tmDone">0</b>جلسات اليوم</span>' +
+        '<span><b id="tmHours">0:00</b>ساعات تركيز</span>' +
+        '<span><b id="tmStreak">0</b>أيام متتابعة</span></div>' +
+        '<div class="nx-row" style="justify-content:center;gap:8px;margin-top:14px"><button type="button" id="tmPause" class="nx-btn ghost">وقف مؤقت</button><button type="button" id="tmReset" class="nx-btn ghost">من الأول</button></div>' +
         '<input id="tmMin" type="number" min="1" max="180" value="25" hidden />' +
         '<div id="tmMsg" class="hint" style="text-align:center;margin-top:10px"></div>' +
         '<div class="hint" style="text-align:center">المؤقّت بيكمّل من مكانه لو عملت تحديث للصفحة أو قفلت التطبيق ورجعت.</div>';
@@ -134,6 +137,21 @@
             const done = (Number(localStorage.getItem('focusDone')) || 0) + 1;
             localStorage.setItem('focusDone', String(done));
             say('#tmDone', String(done));
+            // ساعات التركيز وأيام المتتابعة: أرقام حقيقية من جلسات خلصت على الجهاز ده.
+            const mins = Math.round(((typeof minsOf === 'function' ? minsOf() : null) || 25));
+            const tot = (Number(localStorage.getItem('focusMins')) || 0) + mins;
+            localStorage.setItem('focusMins', String(tot));
+            const today = new Date().toISOString().slice(0, 10);
+            const last = localStorage.getItem('focusDay') || '';
+            let st = Number(localStorage.getItem('focusStreak')) || 0;
+            if (last !== today) {
+              const y = new Date(Date.now() - 864e5).toISOString().slice(0, 10);
+              st = (last === y) ? st + 1 : 1;
+              localStorage.setItem('focusDay', today);
+              localStorage.setItem('focusStreak', String(st));
+            }
+            say('#tmHours', Math.floor(tot / 60) + ':' + String(tot % 60).padStart(2, '0'));
+            say('#tmStreak', String(st));
           } catch (e) {}
           return;
         }
@@ -181,7 +199,16 @@
           show();
         };
       });
-      try { say('#tmDone', String(Number(localStorage.getItem('focusDone')) || 0)); } catch (e) {}
+      try {
+        say('#tmDone', String(Number(localStorage.getItem('focusDone')) || 0));
+        const tot = Number(localStorage.getItem('focusMins')) || 0;
+        say('#tmHours', Math.floor(tot / 60) + ':' + String(tot % 60).padStart(2, '0'));
+        const st = Number(localStorage.getItem('focusStreak')) || 0;
+        const last = localStorage.getItem('focusDay') || '';
+        const y = new Date(Date.now() - 864e5).toISOString().slice(0, 10);
+        const today = new Date().toISOString().slice(0, 10);
+        say('#tmStreak', String(last === today || last === y ? st : 0));
+      } catch (e) {}
       if (pause) pause.onclick = function () { stop(); say('#tmMsg', 'متوقف مؤقتًا.'); };
       if (reset) reset.onclick = function () { const m = minsOf(); if (m === null) { say('#tmMsg', 'اكتب الدقائق من 1 لـ180.'); return; } stop(); left = Math.round(m * 60); show(); say('#tmMsg', ''); };
       show();
