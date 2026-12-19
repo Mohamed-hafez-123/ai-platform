@@ -500,7 +500,7 @@
     .ed-root .ed-mbrand{flex:1 1 auto;display:block;flex-direction:row;text-align:right;white-space:nowrap;
       overflow:hidden;text-overflow:ellipsis;font-size:15px;line-height:1.2;direction:ltr;min-width:0}
     .ed-root .ed-mbrand b{font:800 15px system-ui,sans-serif;color:#FBFAFF}
-    .ed-root .ed-mbrand i{font:800 15px system-ui,sans-serif;color:var(--ed-acc);font-style:normal}
+    .ed-root .ed-mbrand i{font:800 15px system-ui,sans-serif;color:#FBFAFF;font-style:normal}
     .ed-root .ed-mlogo{display:none}
     .ed-root .ed-mrun{height:34px;padding:0 12px;flex:0 0 auto;font:900 13.5px system-ui,sans-serif;
       border-radius:11px;display:flex;align-items:center;gap:6px}

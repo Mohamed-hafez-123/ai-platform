@@ -24,26 +24,69 @@
       const WAVE = '<i style="height:30%"></i><i style="height:55%"></i><i style="height:80%"></i><i style="height:45%"></i><i style="height:95%"></i><i style="height:60%"></i><i style="height:35%"></i><i style="height:75%"></i><i style="height:50%"></i><i style="height:90%"></i><i style="height:40%"></i><i style="height:65%"></i><i style="height:85%"></i><i style="height:30%"></i><i style="height:70%"></i><i style="height:55%"></i><i style="height:95%"></i><i style="height:45%"></i><i style="height:60%"></i><i style="height:80%"></i><i style="height:35%"></i><i style="height:50%"></i><i style="height:75%"></i><i style="height:90%"></i><i style="height:40%"></i><i style="height:65%"></i><i style="height:55%"></i><i style="height:85%"></i><i style="height:30%"></i><i style="height:70%"></i><i style="height:45%"></i><i style="height:95%"></i>';
       const VOICES = [['ar','عربي','مصري'],['en','إنجليزي','English'],['fr','فرنسي','Français'],['es','إسباني','Español'],['de','ألماني','Deutsch']];
       return '<div class="nx-sub">استوديو صوتي</div>' +
-        '<div class="nx-tts-text"><textarea id="tsText" rows="4" style="width:100%;border:0;background:none;color:inherit;font:inherit;line-height:2;resize:vertical;min-height:96px;outline:none" placeholder="اكتب النص هنا…"></textarea></div>' +
-        '<div class="nx-voices" style="margin-top:12px" id="tsVoices">' +
+        '<div class="nx-tts-text"><textarea id="tsText" rows="4" style="width:100%;border:0;background:none;color:inherit;font:inherit;line-height:2;resize:vertical;min-height:96px;outline:none" placeholder="اكتب النص هنا…"></textarea>' +
+        '<div class="tts-meta"><span id="tsMeta">0 حرف · حوالي 0 ثانية</span></div></div>' +
+        '<div class="tts-pick">اختار الصوت</div>' +
+        '<div class="nx-voices" style="margin-top:8px" id="tsVoices">' +
         VOICES.map(function (v, i) {
           return '<button type="button" class="nx-voice' + (i === 0 ? ' on' : '') + '" data-lang="' + v[0] + '">' +
             '<span class="vava">' + v[1].slice(0, 1) + '</span><b>' + v[1] + '</b><span>' + v[2] + '</span></button>';
         }).join('') + '</div>' +
         '<select id="tsLang" hidden><option value="ar">عربي</option><option value="en">إنجليزي</option><option value="fr">فرنسي</option><option value="es">إسباني</option><option value="de">ألماني</option></select>' +
-        '<div class="nx-wave" id="tsWave" style="margin:14px 0 10px">' + WAVE + '</div>' +
-        '<div class="nx-player"><button type="button" class="nx-playbtn" id="tsPlay" aria-label="اسمع">▶</button>' +
-        '<div class="nx-grow"><b style="font-size:14.5px">الصوت</b><div class="ptime" id="tsTime">0:00</div></div>' +
-        '<button type="button" id="tsStop" class="nx-btn ghost" style="min-width:92px;min-height:44px;padding:10px 14px">وقف</button></div>' +
+        '<div class="nx-wave" id="tsWave" style="margin:14px 0 10px">' + WAVE + WAVE + '</div>' +
+        '<div class="spd" id="tsSpd">' +
+        [['0.75', '×0.75'], ['1', '×1'], ['1.25', '×1.25'], ['1.5', '×1.5']].map(function (sp) {
+          const on = sp[0] === '1';
+          return '<button type="button" class="spdbtn' + (on ? ' on' : '') + '" data-r="' + sp[0] + '">' +
+            (on ? '<b>سرعة</b> <span dir="ltr">×1</span>' : '<span dir="ltr">' + sp[1] + '</span>') + '</button>';
+        }).join('') + '</div>' +
+        '<div class="nx-player" style="margin-top:14px">' +
+        '<button type="button" class="nx-playbtn" id="tsPlay" aria-label="اسمع">▶</button>' +
+        '<div class="nx-grow"><b id="tsNow" style="font-size:14.5px">صوت عربي — تجريبي</b><div class="ptime" id="tsTime">0:00 / 0:00</div></div>' +
+        '<button type="button" class="dlbtn" id="tsDl" aria-label="نزّل الصوت">⤓</button>' +
+        '</div>' +
         '<audio id="tsAudio" preload="none" style="display:none"></audio>' +
         '<div class="nx-panel" style="margin-top:12px"><h4>أجزاء الصوت</h4><div id="tsParts" class="hint">لسه مفيش صوت.</div></div>' +
-        '<div class="nx-row" style="margin-top:12px"><button type="button" id="tsDl" class="nx-btn ghost" style="flex:1">نزّل الصوت</button></div>' +
         '<div id="tsMsg" class="hint"></div>';
     },
     bind: function () {
       const play = $('#tsPlay');
       if (!play) return;
       const CH = 190;
+      // سرعة القراءة: بتتطبق على صوت المتصفح وعلى ملف السيرفر، وبتتحفظ في الجلسة.
+      let rate = 1;
+      const setIcon = function (on) { if (play) play.textContent = on ? '⏸' : '▶'; };
+      const spd = $('#tsSpd');
+      if (spd) spd.addEventListener('click', function (ev) {
+        const b = ev.target.closest ? ev.target.closest('.spdbtn') : null;
+        if (!b) return;
+        rate = Number(b.getAttribute('data-r')) || 1;
+        spd.querySelectorAll('.spdbtn').forEach(function (x) {
+          const on = x === b;
+          x.classList.toggle('on', on);
+          x.innerHTML = on ? '<b>سرعة</b> <span dir="ltr">×' + x.getAttribute('data-r') + '</span>'
+            : '<span dir="ltr">×' + x.getAttribute('data-r') + '</span>';
+        });
+        if (player) { try { player.playbackRate = rate; } catch (e) {} }
+      });
+      // عدّاد الحروف والثواني التقريبية تحت صندوق النص (زي المرجع).
+      const waveEl = $('#tsWave');
+      if (waveEl) {
+        const bars = waveEl.querySelectorAll('i');
+        bars.forEach(function (b, i) { if (i > bars.length * 0.62) b.classList.add('dim'); });
+      }
+      const metaEl = $('#tsMeta');
+      const updMeta = function () {
+        const n = val('#tsText').trim().length;
+        say('#tsMeta', n + ' حرف · حوالي ' + Math.max(0, Math.round(n / 12)) + ' ثانية');
+      };
+      const ta = $('#tsText');
+      if (ta) {
+        // نص بداية زي المرجع عشان الشاشة تبان حيّة من أول لحظة، وبيتمسح عادي.
+        if (!ta.value.trim()) ta.value = 'أهلاً بيك في Nexora. النهارده هنتعلم إزاي نحوّل النص لصوت طبيعي تقدر تسمعه وتنزّله في أي وقت.';
+        ta.addEventListener('input', updMeta);
+      }
+      updMeta();
       // One playback path only: the player in the page is the thing that makes the sound. A second
       // detached Audio() object would either double up or leave the visible player stuck at 0:00.
       const player = $('#tsAudio');
@@ -55,9 +98,9 @@
         return Math.floor(n / 60) + ':' + String(n % 60).padStart(2, '0');
       };
       if (player) {
-        player.addEventListener('play', function () { setWave(true); });
-        player.addEventListener('pause', function () { setWave(false); });
-        player.addEventListener('ended', function () { setWave(false); say('#tsTime', '0:00'); });
+        player.addEventListener('play', function () { setWave(true); setIcon(true); });
+        player.addEventListener('pause', function () { setWave(false); setIcon(false); });
+        player.addEventListener('ended', function () { setWave(false); setIcon(false); say('#tsTime', '0:00'); });
         player.addEventListener('timeupdate', function () {
           say('#tsTime', fmt(player.currentTime) + ' / ' + fmt(player.duration));
         });
@@ -67,6 +110,7 @@
           document.querySelectorAll('#tsVoices .nx-voice').forEach(function (x) { x.classList.remove('on'); });
           b.classList.add('on');
           const sel = $('#tsLang'); if (sel) sel.value = b.getAttribute('data-lang');
+          const nm = b.querySelector('b'); if (nm) say('#tsNow', 'صوت ' + nm.textContent + ' — تجريبي');
         };
       });
       let queue = [], idx = 0, parts = [], partsText = '', stopped = false, gen = 0;
@@ -106,6 +150,7 @@
         if (player) player.style.display = 'none';
         if (!window.speechSynthesis) { say('#tsMsg', 'مفيش صوت متاح في المتصفح ده — جرّب على اللايف بعد النشر.'); return; }
         const u = new SpeechSynthesisUtterance(text);
+        u.rate = rate;
         u.lang = lang === 'ar' ? 'ar-EG' : lang;
         const v = (speechSynthesis.getVoices() || []).filter(function (x) { return x.lang && x.lang.toLowerCase().indexOf(u.lang.slice(0, 2)) === 0; })[0];
         if (v) u.voice = v;
@@ -132,10 +177,14 @@
         player.onerror = function () { fallBack(); };
         player.style.display = 'block';
         player.src = src;
+        try { player.playbackRate = rate; } catch (e) {}
         const pr = player.play();
         if (pr && pr.catch) pr.catch(fallBack);
       };
       play.onclick = function () {
+        // الزرار الدائري بيشتغل تشغيل/إيقاف زي المرجع (مفيش زرار وقف لوحده في الصف).
+        const live = !!((player && !player.paused && !player.ended) || (window.speechSynthesis && speechSynthesis.speaking));
+        if (live) { stopAll(true); setIcon(false); return; }
         const t = val('#tsText').trim();
         if (!t) {
           gen++; stopped = true; queue = []; idx = 0; parts = []; partsText = '';
@@ -156,7 +205,7 @@
         say('#tsMsg', 'بيشتغل… (' + parts.length + ' جزء)');
         next();
       };
-      $('#tsStop').onclick = stopAll;
+      const stopBtn = $('#tsStop'); if (stopBtn) stopBtn.onclick = stopAll;
       $('#tsDl').onclick = async function () {
         if (!parts.length) { say('#tsMsg', 'اسمَع النص الأول عشان يتولّد الصوت.'); return; }
         if (val('#tsText').trim() !== partsText) { say('#tsMsg', 'النص اتغيّر بعد ما سمعته — اسمَعه تاني عشان التنزيل يبقى للنص الحالي.'); return; }
