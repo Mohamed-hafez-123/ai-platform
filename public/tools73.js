@@ -268,9 +268,9 @@
       return '<div class="nx-sub">لوحة تحليلات — كل الحساب جوه المتصفح</div>' +
         '<div id="daSample" class="da-sample" hidden><span><b>عيّنة تجريبية</b> — الأرقام اللي تحت مثال جاهز، مش بياناتك.</span><button type="button" id="daSampleX" class="ghost">امسح العيّنة</button></div>' +
         '<div id="daSum"><div class="hint">لسه مفيش تحليل — حط بياناتك تحت، أو دوس «شوف مثال».</div></div>' +
-        '<div class="nx-chart" style="margin-top:12px"><h4 id="daChartTitle">المبيعات آخر 7 أيام</h4>' +
+        '<div class="nx-chart" style="margin-top:12px"><h4 id="daChartTitle">الرسم البياني</h4>' +
         '<div class="nx-bars" id="daBars"><div class="hint">—</div></div></div>' +
-        '<div class="nx-panel" style="margin-top:12px"><h4 id="daTableTitle">آخر الأيام</h4><div id="daTable" class="hint">—</div></div>' +
+        '<div class="nx-panel" style="margin-top:12px"><h4 id="daTableTitle">الجدول</h4><div id="daTable" class="hint">—</div></div>' +
         '<div class="nx-row" style="margin-top:12px;gap:8px"><button type="button" id="daDl" class="nx-btn ghost" style="flex:1">تصدير تقرير</button>' +
         '<button type="button" id="daAsk" class="nx-btn" style="flex:1">اسأل عن البيانات</button></div>' +
         '<div class="da-sec">بياناتك</div>' +
@@ -367,6 +367,8 @@
       // كأنه نتيجة البيانات الجديدة.
       const clearAnalysis = function (msg) {
         report = '';
+        const ct0 = $('#daChartTitle'); if (ct0) ct0.textContent = 'الرسم البياني';
+        const tt0 = $('#daTableTitle'); if (tt0) tt0.textContent = 'الجدول';
         const sum = $('#daSum'); if (sum) sum.innerHTML = '<div class="hint">لسه مفيش تحليل.</div>';
         const rp = $('#daRep'); if (rp) rp.innerHTML = '—';
         const tb = $('#daTable'); if (tb) tb.innerHTML = '—';
@@ -438,9 +440,9 @@
           let best = '', bestV = -Infinity;
           if (iDay >= 0) p.body.forEach(function (r) { const v = num(r[iSales], p.delim); if (v !== null && v > bestV) { bestV = v; best = r[iDay]; } });
           kpis = [
-            ['عدد الطلبات', orders.toLocaleString('en-US')],
-            ['إجمالي المبيعات', sales >= 1000 ? (Math.round(sales / 100) / 10) + 'K' : String(Math.round(sales))],
-            ['متوسط الطلب', String(Math.round(avg * 10) / 10)],
+            ['عدد ' + (p.head[iOrd] || 'الطلبات'), orders.toLocaleString('en-US')],
+            ['إجمالي ' + (p.head[iSales] || 'المبيعات'), sales >= 1000 ? (Math.round(sales / 100) / 10) + 'K' : String(Math.round(sales))],
+            ['متوسط ' + (p.head[iOrd] || 'الطلب'), String(Math.round(avg * 10) / 10)],
             [best ? 'أفعل يوم' : 'أعلى ' + (p.head[iSales] || 'قيمة'), best || String(f(bestV))]
           ];
         } else {
@@ -458,6 +460,17 @@
         $('#daSum').innerHTML = '<div class="nx-kpis">' + kpis.map(function (k) {
           return '<div class="nx-kpi"><span>' + esc(k[0]) + '</span><b>' + esc(k[1]) + '</b></div>';
         }).join('') + '</div>';
+        // العنوان بيتبع البيانات: اسم العمود الرقمي + وحدة عمود الوقت (أيام/شهور)،
+        // فمش بيقول «المبيعات» على عمود اسمه المصروف.
+        const iDayT = p.head.findIndex(function (h) { return /يوم|تاريخ/.test(h); });
+        const iMonT = p.head.findIndex(function (h) { return /شهر|شهور/.test(h); });
+        const unitMonths = iMonT >= 0 && (iDayT < 0 || iMonT < iDayT);
+        const numName = (cols.filter(function (c) { return c.kind === 'num'; })[0] || {}).name || '';
+        const nShown = Math.min(p.body.length, 12);
+        const ct = $('#daChartTitle');
+        if (ct) ct.textContent = numName ? (numName + ' — آخر ' + nShown + ' ' + (unitMonths ? 'شهور' : 'أيام')) : 'الرسم البياني';
+        const tt = $('#daTableTitle');
+        if (tt) tt.textContent = unitMonths ? 'آخر الشهور' : 'آخر الأيام';
         const rep = $('#daRep');
         if (rep) rep.innerHTML = '<div style="white-space:pre-wrap;font-size:12.5px;line-height:1.9">' + esc(report) + '</div>';
         // جدول صفوف زي المرجع: صف عنوان بلون الميزة، وبعده أول ٨ صفوف.
