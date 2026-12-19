@@ -760,7 +760,12 @@
   .lx .page{position:static;display:none}
   .lx .page.active{display:block}
   .lx .scrollPage{overflow:visible}
-  .lx .bottomNav{position:sticky;bottom:0;margin-top:0}
+  /* شريط التنقل ثابت تحت الشاشة زي ما محمد طلب (كان sticky فبيبان في نص الصفحة وهو بيسكرول).
+     العرض والبداية بيتظبطوا من JS على عرض البانل نفسه عشان ما يتعداش على الشريط الجانبي. */
+  .lx .bottomNav{position:fixed;bottom:0;left:0;right:0;z-index:90;margin-top:0;
+    padding-bottom:calc(7px + env(safe-area-inset-bottom,0px))}
+  /* المحتوى بياخد حشو تحت بقدر ارتفاع الشريط + منطقة الأمان، فآخر كارت مايتغطاش. */
+  .lx #pages{padding-bottom:calc(88px + env(safe-area-inset-bottom,0px))}
   .lx .modalOverlay{position:fixed}
   /* .hero و .avatar و .modal أسماء موجودة في CSS التطبيق كمان — بنرجّع قيم المرجع بالحرف. */
   .lx .hero,.lx .hero .hello{color:var(--txt)}
@@ -1253,6 +1258,7 @@
     $$('.lx .bottomNav button').forEach(function (b) { b.classList.toggle('on', b.getAttribute('data-nav') === id); });
     if (id === 'home' || id === 'projects' || id === 'languages') pjLoad();
     if (id === 'settings') profLoad();
+    try { if (window.__lxFixNav) window.__lxFixNav(); } catch (e) {}
     const pg = document.getElementById('page-' + id);
     if (pg && pg.scrollIntoView) { try { pg.scrollIntoView({ block: 'start' }); } catch (e) {} }
   }
@@ -1357,9 +1363,34 @@
     toast('الاسم اتغيّر.');
   }
 
+  // الشريط السفلي ثابت: بنحاذيه على عرض البانل (مش الشاشة كلها) وبنسيبه تحت خالص.
+  // لو الكيبورد فتح (الشاشة المرئية قصرت بشكل كبير) بنخفيه بدل ما يطلع فوق الكيبورد.
+  function fixNav() {
+    const root = document.getElementById('lxRoot');
+    const nav = root && root.querySelector('.bottomNav');
+    if (!root || !nav) return;
+    const r = root.getBoundingClientRect();
+    nav.style.position = 'fixed';
+    nav.style.left = Math.max(0, Math.round(r.left)) + 'px';
+    nav.style.width = Math.round(r.width) + 'px';
+    nav.style.right = 'auto';
+    nav.style.bottom = '0px';
+    const vv = window.visualViewport;
+    const keyboard = vv && vv.height < window.innerHeight * 0.72;
+    nav.style.display = keyboard ? 'none' : '';
+  }
+  window.__lxFixNav = fixNav;
+
   function bind() {
     const root = document.getElementById('lxRoot');
     if (!root) return;
+    fixNav();
+    window.addEventListener('resize', fixNav);
+    window.addEventListener('scroll', fixNav, true);
+    if (window.visualViewport) {
+      window.visualViewport.addEventListener('resize', fixNav);
+      window.visualViewport.addEventListener('scroll', fixNav);
+    }
     root.setAttribute('data-theme', themeId());
     // لون المساحة بيجي كزوج (أساسي + فاتح) — الاتنين بيتظبطوا مع بعض، وإلا الدرجة التانية
     // تفضل على قيمة الثيمة (كانت بتطلع أزرق مع إن اللون بنفسجي).
