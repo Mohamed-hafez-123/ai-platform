@@ -95,6 +95,8 @@
     { id: 'sql', name: 'SQL', ar: 'استعلامات SQLite', badge: 'SQ', c: '#e38c00', run: 'sqlite' }
   ];
 
+  const EXT_OF = { py: '.py', js: '.js', ts: '.ts', java: '.java', cpp: '.cpp', c: '.c', cs: '.cs', php: '.php', html: '.html', css: '.css', sql: '.sql' };
+
   const TPLS = [
     { t: 'تحليل أرقام سريع', lang: 'py', d: 'قائمة أرقام ومتوسطها في سطور', code: 'nums = [12, 7, 30, 18]\nprint("المتوسط:", sum(nums) / len(nums))' },
     { t: 'دالة تحويل', lang: 'js', d: 'map وفلترة على مصفوفة', code: 'const items = [1, 2, 3, 4];\nconsole.log(items.map((n) => n * 2).filter((n) => n > 4));' },
@@ -156,7 +158,7 @@
         '<article class="lxCard lxLang" style="--c:' + L.c + '">' +
         '<div class="top"><span class="lxBadge" style="--c:' + L.c + '">' + esc(L.badge) + '</span>' +
         '<div><h3>' + esc(L.name) + '</h3><div class="sub">' + esc(L.ar) + ' · <span dir="ltr">' + esc(L.run) + '</span></div></div></div>' +
-        '<div class="meta"><span class="lxChip">' + LANGS.length + ' لغة في المحرر</span></div>' +
+        '<div class="meta"><span class="lxChip" dir="ltr">' + esc(EXT_OF[L.id] || '') + '</span></div>' +
         '<div class="lacts"><button class="lxBtn ghost" data-act="editor" data-lang="' + L.id + '">اكتب بـ ' + esc(L.name) + '</button>' +
         '<button class="lxBtn ghost lplus" data-act="editor" data-lang="' + L.id + '" aria-label="مشروع جديد بـ ' + esc(L.name) + '">＋</button></div></article>').join('') + '</div>';
   }
