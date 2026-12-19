@@ -772,6 +772,14 @@
   .lx .hero .hello{white-space:nowrap;font-size:26px;line-height:1.35}
   /* الزرار الرئيسي بلون المساحة البنفسجي: النص أبيض (زي اللايف). */
   .lx .bigBtn.primary{color:#fff}
+  /* توهج الأزرار الأساسية بس — قيم المرجع بالحرف:
+     ring داخلي accent 55% + glow 0 0 18px accent 22% + الظل الملوّن 0 10px 30px accent 42%
+     + الظل الكبير 0 24px 60px rgba(0,0,0,.38). الأزرار الثانوية من غير أي توهج. */
+  .lx .bigBtn.primary,.lx .openBtn,.lx .pathGo{
+    box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--accent) 55%,transparent),
+      0 0 18px color-mix(in srgb,var(--accent) 22%,transparent),
+      0 10px 30px color-mix(in srgb,var(--accent) 42%,transparent),
+      0 24px 60px rgba(0,0,0,.38)}
   /* أرقام الإحصائيات بلون المساحة الفاتح (الدرجة التانية) عشان تبان على البانل. */
   .lx .bigStat b,.lx .pathPct{color:var(--accent2)}
   .lx .modal{position:relative;inset:auto;display:block;align-items:stretch;justify-content:flex-start;z-index:auto;
@@ -990,12 +998,12 @@
       const saved = roadDone().filter(function (k) { return String(k).indexOf(st.id + ':') === 0; });
       return saved.length < st.skills.length;
     })[0];
-    return '<button class="continueCard" data-go="road" style="width:100%;text-align:start">' +
+    return '<section class="continueCard" style="width:100%">' +
       '<span class="langBadge" style="--c:#ffd343;--c2:#4b8bbe">🐍</span>' +
       '<div style="flex:1;min-width:0"><h3>مسار البشمهندس · ' + pct + '%</h3>' +
       '<p>' + (next ? 'المرحلة اللي بعدها: ' + esc(next.title) : 'خلّصت المهارات كلها يا هندسة') + ' — ' + doneCount + ' من ' + ROAD.length + ' مراحل بدأت</p>' +
-      '<div class="pathBar" style="margin-top:9px"><span style="width:' + pct + '%"></span></div></div>' +
-      '<span class="go" style="color:var(--accent);font-size:18px;font-weight:900">←</span></button>';
+      '<div class="pathBar" style="margin-top:9px"><span style="width:' + pct + '%"></span></div>' +
+      '<button class="bigBtn primary pathGo" data-go="road" style="margin-top:11px;width:100%;justify-content:center">افتح مسار البشمهندس</button></div></section>';
   }
   function tplCard(t) {
     const L = langOf(t.lang);
@@ -1353,7 +1361,12 @@
     const root = document.getElementById('lxRoot');
     if (!root) return;
     root.setAttribute('data-theme', themeId());
-    root.style.setProperty('--accent', store.get('lab.accent', '#5F17F4'));
+    // لون المساحة بيجي كزوج (أساسي + فاتح) — الاتنين بيتظبطوا مع بعض، وإلا الدرجة التانية
+    // تفضل على قيمة الثيمة (كانت بتطلع أزرق مع إن اللون بنفسجي).
+    const acc0 = store.get('lab.accent', '#5F17F4');
+    const pair0 = (ACCENTS.filter(function (x) { return x[0][0] === acc0; })[0] || [['#5F17F4', '#a78bfa']])[0];
+    root.style.setProperty('--accent', pair0[0]);
+    root.style.setProperty('--accent2', pair0[1]);
     pjLoad();
     root.addEventListener('click', function (e) {
       const t = e.target.closest ? e.target.closest('[data-nav],[data-go],[data-act],[data-open],[data-langnew],[data-langfilter],[data-tpl],[data-tplcat],[data-filter],[data-accent],[data-theme],[data-skill],[data-signin],[data-rename],[data-reload],[data-pref]') : null;

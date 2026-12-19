@@ -185,7 +185,12 @@
   .ed-acts{display:flex;align-items:center;gap:8px;flex:0 0 auto}
   .ed-save,.ed-runbtn{display:flex;align-items:center;gap:7px;border-radius:10px;font:600 13px system-ui,sans-serif;cursor:pointer;padding:9px 13px}
   .ed-save{background:var(--ed-panel2);border:1px solid var(--ed-line2);color:#E9EDF2}
-  .ed-runbtn{background:var(--ed-acc);border:0;color:#fff;padding:9px 16px}
+  /* زرار «شغّل»: نفس توهج المرجع (ring + glow + ظل ملوّن) — هو الزرار الأساسي في المحرر. */
+  .ed-runbtn{background:var(--ed-acc);border:0;color:#fff;padding:9px 16px;
+    box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--ed-acc) 55%,transparent),
+      0 0 18px color-mix(in srgb,var(--ed-acc) 22%,transparent),
+      0 10px 30px color-mix(in srgb,var(--ed-acc) 42%,transparent),
+      0 24px 60px rgba(0,0,0,.38)}
   .ed-runbtn:active{transform:scale(.97)}
   .ed-save svg,.ed-runbtn svg{width:15px;height:15px;display:block;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
   /* زرار التنسيق بنفس شكل الحفظ؛ على الشاشات الضيقة الأيقونة بس عشان الشريط ما يزحمش */
