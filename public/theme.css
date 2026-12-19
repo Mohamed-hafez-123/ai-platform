@@ -1,7 +1,10 @@
 /* Home look taken from his mockup: near-black page, glass composer, cropped logo, one-row header. */
 :root{
-  --bg:#04050A;--panel:#0E0F16;--panel2:#16151F;--line:rgba(255,255,255,.12);
-  --text:#F4F3F8;--mute:#8E8B9C;--accent:#7643FF;--accent2:#38b6ff;--user:#1E1B33;--code:#0A0A12;
+  /* نفس درجة الدكن اللي محمد وافق عليها (#03040a) + توكنز المرجع بالحرف:
+     panel #101228، panel2 #151736، خطوط #262a52، نص #eef0ff، باهت #9aa1c7. */
+  color-scheme:dark;
+  --bg:#03040a;--panel:#101228;--panel2:#151736;--line:#262a52;
+  --text:#eef0ff;--mute:#9aa1c7;--accent:#7643FF;--accent2:#38b6ff;--user:#1E1B33;--code:#03040a;
   --glass:rgba(170,158,255,.12);--glass2:rgba(190,180,255,.09);--stroke:rgba(255,255,255,.13);
   --inner:rgba(255,255,255,.02);--ctl-border:rgba(255,255,255,.34);
 }
