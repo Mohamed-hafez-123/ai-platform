@@ -482,7 +482,7 @@
   .ed-root .ed-quick button[data-q="Tab"]{min-width:auto;font-size:11px;color:var(--ed-mute)}
   .ed-root .ed-statbar{display:flex;align-items:center;gap:9px;justify-content:flex-start;flex:0 0 auto;
     min-height:25px;padding:2px 10px;font:800 10.5px system-ui,sans-serif;color:#0b0d1f;direction:ltr;
-    background:linear-gradient(90deg,#ffd343,#4b8bbe);overflow:hidden;white-space:nowrap;
+    background:linear-gradient(90deg,#ffd146,#4f8dbc);overflow:hidden;white-space:nowrap;
     padding-bottom:calc(2px + max(env(safe-area-inset-bottom,0px),0px))}
   .ed-root .ed-statbar .st-eng{overflow:hidden;text-overflow:ellipsis;flex:1 1 auto;font-weight:800;text-align:right;direction:rtl}
   .ed-root .ed-statbar .st-right{display:flex;align-items:center;gap:9px;flex:0 0 auto;color:#0b0d1f}
@@ -497,7 +497,7 @@
       border-radius:9px;border:0;background:none;color:#cfd6ff;
       font:800 16px system-ui,sans-serif;padding:0}
     .ed-root .ed-mback svg,.ed-root .ed-mic svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
-    .ed-root .ed-mbrand{flex:1 1 auto;display:block;flex-direction:row;text-align:center;white-space:nowrap;
+    .ed-root .ed-mbrand{flex:1 1 auto;display:block;flex-direction:row;text-align:right;white-space:nowrap;
       overflow:hidden;text-overflow:ellipsis;font-size:15px;line-height:1.2;direction:ltr;min-width:0}
     .ed-root .ed-mbrand b{font:800 15px system-ui,sans-serif;color:#FBFAFF}
     .ed-root .ed-mbrand i{font:800 15px system-ui,sans-serif;color:var(--ed-acc);font-style:normal}
@@ -515,12 +515,15 @@
       color:var(--lab-txt);margin:0;display:flex;align-items:center;gap:6px}
     .ed-root .ed-mtab .fi{width:14px;height:14px;display:flex}
     .ed-root .ed-mtab .fi svg{width:14px;height:14px}
-    .ed-root .ed-mx{background:none;border:0;color:#9aa1c9;font-size:14px;line-height:1;padding:0 0 0 2px;cursor:pointer}
+    .ed-root .ed-mx{background:none;border:0;color:rgba(154,161,201,.6);font:700 11.5px/1 system-ui,sans-serif;
+      padding:0;margin-inline-start:1px;width:12px;text-align:center;cursor:pointer}
+    .ed-root .ed-mx:active{color:#cfd6ff}
     .ed-root .ed-mplus,.ed-root .ed-mlang{display:none}
     .ed-root .ed-mcopy{flex:0 0 auto;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.14);
       color:#EAF1F7;font:800 11.5px system-ui,sans-serif;border-radius:9px;padding:5px 11px;cursor:pointer}
     .ed-root .ed-mcopy:active{background:rgba(255,211,67,.18);border-color:var(--ed-acc);color:var(--ed-acc)}
     .ed-root .ed-mline{flex:0 0 auto;color:#8f96bd;font:800 11.5px system-ui,sans-serif;direction:rtl}
+    .ed-root .ed-statbar{height:25px;min-height:25px;flex:0 0 25px}
     .ed-root .ed-guestbar{font-size:11px;padding:6px 10px}
   }
   .ed-root .ed-statbar .st-right #edSavedSt.bad{color:#7f1d1d}
@@ -1427,14 +1430,14 @@
       '</div>' +
       '</div>' +
       '<div class="ed-mtop">' +
-      // ترتيب المرجع بالحرف (RTL): رجوع · قايمة · الاسم في النص · الملفات · تشغيل
-      '<button type="button" class="ed-mback" data-a="closeed" aria-label="رجوع">→</button>' +
-      '<button type="button" class="ed-mic" data-a="more" aria-label="القايمة"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>' +
+      // ترتيب المرجع بالحرف من الشمال لليمين: تشغيل · الملفات · الاسم · ☰ · رجوع
+      '<button type="button" class="ed-mrun" data-a="run" aria-label="تشغيل"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5l11 7-11 7z"/></svg><span>تشغيل</span></button>' +
+      '<button type="button" class="ed-mic" data-a="files" aria-label="الملفات"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><path d="M9 4.5v15M15 4.5v15"/></svg></button>' +
       '<span class="ed-mbrand"><b>Nex</b><i>ora</i></span>' +
       '<span class="ed-idx m" id="edIdxM" hidden></span>' +
       '<span class="ed-save-m" id="edSaveM" hidden></span>' +
-      '<button type="button" class="ed-mic" data-a="files" aria-label="الملفات"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><path d="M9 4.5v15M15 4.5v15"/></svg></button>' +
-      '<button type="button" class="ed-mrun" data-a="run" aria-label="تشغيل"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5l11 7-11 7z"/></svg><span>تشغيل</span></button>' +
+      '<button type="button" class="ed-mic" data-a="more" aria-label="القايمة"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>' +
+      '<button type="button" class="ed-mback" data-a="closeed" aria-label="رجوع">→</button>' +
       '</div>' +
       // سطر واحد تحت الشريط العلوي يقول إن المحرك كله في المتصفح (نفس مكان notice في المرجع).
       '<div class="ed-note" id="edNote">⚡ المحرك بيشتغل كله في المتصفح — الكود بيتنفّذ عندك، مش على السيرفر</div>' +
@@ -1512,7 +1515,7 @@
       // شريط الرموز السريع (زي محرر المرجع): دايماً ظاهر على الموبايل فوق الكيبورد،
       // وبيحط الرمز عند المؤشر بالظبط. «⌨» بيفتح لوحة رموز اللغة كلها.
       '<div class="ed-quick" id="edQuick">' +
-      ['Tab', '{', '}', '(', ')', '[', ']', ';', '='].map(function (k) {
+      ['Tab', '{', '}', '(', ')', '[', ']', ';', ':', '='].map(function (k) {
         return '<button type="button" data-q="' + k + '"' + (k === 'Tab' ? ' aria-label="مسافة بادئة"' : '') + '>' + k + '</button>';
       }).join('') +
       '<button type="button" data-a="syms" aria-label="كل الرموز">⌨</button>' +
@@ -1699,6 +1702,10 @@
         const t = tabs.filter(function (x) { return x.name === d.name; })[0];
         if (t && t.content !== d.content) t.content = d.content;
       });
+    }
+    // مسودة فاضية محفوظة من جلسة قديمة مش لازم تمسح كود البداية في وضع الزائر.
+    if (guest && opts.starter) {
+      tabs.forEach(function (t) { if (!String(t.content || '').trim()) t.content = String(opts.starter); });
     }
     try { if (!document.getElementById('edMonoFont')) { const fl = document.createElement('link'); fl.id = 'edMonoFont'; fl.rel = 'stylesheet'; fl.href = 'https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&family=Roboto+Mono:wght@400&display=swap'; document.head.appendChild(fl); } } catch (e) {}
     await loadMode(tabs[0].lang);

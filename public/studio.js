@@ -358,6 +358,7 @@
     await window.editorOpen({
       files: [{ name: lg.file, path: lg.file, value: lg.start }],
       projectName: 'مسودة زائر',
+      starter: lg.start,
       guest: true
     });
   }
