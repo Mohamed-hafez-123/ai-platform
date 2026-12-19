@@ -220,6 +220,10 @@
 #toolScr.app-dataanalyzer .nx-kpis{display:grid;grid-template-columns:1fr 1fr;gap:11px}
 #toolScr.app-dataanalyzer .nx-kpi{background:rgba(255,255,255,.05);border:1px solid var(--nx-line);border-radius:18px;padding:10px 14px}
 #toolScr.app-dataanalyzer .nx-kpi span{font-size:11.5px;color:var(--nx-mut);font-weight:700}
+#toolScr.app-dataanalyzer .da-sample{display:flex;align-items:center;gap:10px;justify-content:space-between;margin:10px 0 2px;padding:10px 12px;border-radius:14px;background:rgba(251,191,36,.12);border:1px solid rgba(251,191,36,.45);color:#fde68a;font-size:12.5px;line-height:1.7}
+#toolScr.app-dataanalyzer .da-sample[hidden]{display:none}
+#toolScr.app-dataanalyzer .da-sample b{color:#fbbf24}
+#toolScr.app-dataanalyzer .da-sample .ghost{flex:0 0 auto;width:auto;font-size:12px;padding:6px 10px;min-height:0}
 #toolScr.app-dataanalyzer .da-sec{font-size:12.5px;font-weight:800;color:#67e8f9;margin:16px 2px 6px}
 #toolScr.app-dataanalyzer .nx-kpi b{font-size:21px;display:block;line-height:1.35;font-family:ui-monospace,monospace}
 #toolScr.app-dataanalyzer .nx-chart{background:rgba(255,255,255,.04);border:1px solid var(--nx-line);border-radius:20px;padding:12px 15px 8px}

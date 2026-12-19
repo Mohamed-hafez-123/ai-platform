@@ -266,7 +266,8 @@
       // ترتيب المرجع: كروت المؤشرات فوق، وبعدها الرسم، وبعدها الجدول، وبعدها الزرارين —
       // وصندوق البيانات بقى تحت في قسم «بياناتك» بدل ما يكون أول حاجة في الشاشة.
       return '<div class="nx-sub">لوحة تحليلات — كل الحساب جوه المتصفح</div>' +
-        '<div id="daSum"><div class="hint">لسه مفيش تحليل.</div></div>' +
+        '<div id="daSample" class="da-sample" hidden><span><b>عيّنة تجريبية</b> — الأرقام اللي تحت مثال جاهز، مش بياناتك.</span><button type="button" id="daSampleX" class="ghost">امسح العيّنة</button></div>' +
+        '<div id="daSum"><div class="hint">لسه مفيش تحليل — حط بياناتك تحت، أو دوس «شوف مثال».</div></div>' +
         '<div class="nx-chart" style="margin-top:12px"><h4 id="daChartTitle">المبيعات آخر 7 أيام</h4>' +
         '<div class="nx-bars" id="daBars"><div class="hint">—</div></div></div>' +
         '<div class="nx-panel" style="margin-top:12px"><h4 id="daTableTitle">آخر الأيام</h4><div id="daTable" class="hint">—</div></div>' +
@@ -275,7 +276,8 @@
         '<div class="da-sec">بياناتك</div>' +
         '<textarea id="daText" rows="5" style="' + INP + '" placeholder="الصق جدول CSV هنا…"></textarea>' +
         '<div class="hint" style="margin-top:4px">أول سطر ممكن يكون أسماء الأعمدة — علّم الخيار لو هو عنوان.</div>' +
-        '<div class="nx-row" style="margin-top:10px;gap:8px"><button type="button" id="daUp" class="nx-btn ghost" style="flex:1">ارفع ملف CSV</button></div>' +
+        '<div class="nx-row" style="margin-top:10px;gap:8px"><button type="button" id="daUp" class="nx-btn ghost" style="flex:1">ارفع ملف CSV</button>' +
+        '<button type="button" id="daDemo" class="nx-btn ghost" style="flex:1">شوف مثال</button></div>' +
         '<input type="file" id="daFile" accept=".csv,.txt" hidden />' +
         '<label style="display:flex;gap:10px;align-items:center;margin-top:10px;font-size:13px;cursor:pointer;min-height:44px;padding:4px 0"><input type="checkbox" id="daHead" style="width:22px;height:22px;flex:0 0 auto;margin:0" /> <span>السطر الأول عنوان (مش بيانات)</span></label>' +
         '<button type="button" id="daGo" class="nx-btn" style="margin-top:10px">↻ حلّل البيانات</button>' +
@@ -372,8 +374,18 @@
         if (cv && cv.getContext) { try { cv.getContext('2d').clearRect(0, 0, cv.width, cv.height); } catch (e) {} }
         say('#daMsg', msg);
       };
-      const analyze = function () {
-        const p = parse(val('#daText'));
+      // العيّنة التجريبية عمرها ما تدخل الصندوق: بتتحلّل من متغير لوحده، وأي كتابة أو ملف من
+      // المستخدم بيمسحها، فمفيش خلط بين أرقام المثال وأرقامه.
+      const SAMPLE = 'اليوم,المبيعات,الطلبات\nالخميس,9400,248\nالجمعة,7800,201\nالسبت,6100,164\nالأحد,5200,140\nالاثنين,6900,182\nالثلاثاء,7400,196\nالأربعاء,5400,153';
+      let sampleOn = false;
+      const markSample = function (on) {
+        sampleOn = !!on;
+        const s = $('#daSample');
+        if (s) s.hidden = !sampleOn;
+      };
+      const analyze = function (raw, isSample) {
+        const p = parse(raw != null ? raw : val('#daText'));
+        markSample(!!isSample);
         if (!p || !p.rows.length) { clearAnalysis('الصق بيانات فيها سطر واحد على الأقل.'); return; }
         const cb = $('#daHead');
         const hasHead = !!(cb && cb.checked);
@@ -402,7 +414,7 @@
           return { name: h || ('عمود ' + (i + 1)), kind: 'txt', n: vals.filter(Boolean).length, uniq: Object.keys(uniq).length, top: top, topCount: uniq[top] || 0 };
         });
         const f = function (n) { if (!isFinite(n)) return 'أكبر من نطاق الحساب'; return Math.abs(n) >= 1e300 ? String(n) : Math.round(n * 100) / 100; };
-        report = 'عدد الصفوف: ' + p.body.length + ' · الأعمدة: ' + p.head.length + '\n' +
+        report = (isSample ? 'عيّنة تجريبية — الأرقام دي مش بياناتك، دي مثال جاهز من الشاشة.\n\n' : '') + 'عدد الصفوف: ' + p.body.length + ' · الأعمدة: ' + p.head.length + '\n' +
           cols.map(function (c) {
             return c.kind === 'num'
               ? '• ' + c.name + ': متوسط ' + f(c.mean) + ' · أقل ' + f(c.min) + ' · أكتر ' + f(c.max) + ' · مجموع ' + f(c.sum) + ' (' + c.n + ' قيمة' + (c.ignored ? ' · اتجاهل ' + c.ignored + ' قيمة غير رقمية' : '') + ')'
@@ -521,6 +533,7 @@
       const ta = $('#daText');
       let daTimer = 0;
       if (ta) ta.addEventListener('input', function () {
+        if (sampleOn) { markSample(false); clearAnalysis('العيّنة التجريبية اتشالت — اللي في الصندوق بياناتك انت.'); }
         // فحص العنوان بيحلّل النص كله؛ على ملف كبير ده كان بيعلّق الكتابة مع كل حرف.
         if (ta.value.length > 20000) { clearTimeout(daTimer); daTimer = setTimeout(autoHead, 300); }
         else autoHead();
@@ -537,7 +550,7 @@
       };
       $('#daDl').onclick = function () {
         if (!report) { say('#daMsg', 'حلّل بيانات الأول.'); return; }
-        dl('تحليل-البيانات.txt', report);
+        dl(sampleOn ? 'تحليل-عيّنة-تجريبية.txt' : 'تحليل-البيانات.txt', report);
       };
       const askBtn = $('#daAsk');
       if (askBtn) askBtn.onclick = function () {
@@ -545,14 +558,15 @@
         if (t) { t.focus(); try { t.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (e) {} }
         say('#daMsg', 'اكتب سؤالك عن البيانات في الصندوق ده — التحليل كله بيحصل على جهازك.');
       };
-      // عيّنة جاهزة أول مرة: الشاشة تبان حيّة زي المرجع بدل ما تكون فاضية، وبتتمسح أول ما
-      // تحط بياناتك. مصدرها مكتوب في الشاشة إنها عيّنة.
-      const ta0 = $('#daText');
-      if (ta0 && !ta0.value.trim()) {
-        ta0.value = 'اليوم,المبيعات,الطلبات\nالخميس,9400,248\nالجمعة,7800,201\nالسبت,6100,164\nالأحد,5200,140\nالاثنين,6900,182\nالثلاثاء,7400,196\nالأربعاء,5400,153';
+      // الشاشة بتفتح فاضية بحالة واضحة، والمثال بيتبعت بالزرار بس — مش بيتكتب في صندوقه.
+      const demoBtn = $('#daDemo');
+      if (demoBtn) demoBtn.onclick = function () {
+        if (val('#daText').trim()) { say('#daMsg', 'عندك بيانات في الصندوق — العيّنة مبتشتغلش فوق بياناتك. امسح الصندوق لو عايز تشوف المثال.'); return; }
         const hd = $('#daHead'); if (hd) hd.checked = true;
-        setTimeout(function () { try { if (go) go.click(); } catch (e) {} }, 30);
-      }
+        analyze(SAMPLE, true);
+      };
+      const sampleX = $('#daSampleX');
+      if (sampleX) sampleX.onclick = function () { markSample(false); clearAnalysis('العيّنة التجريبية اتشالت.'); };
     }
   });
 
