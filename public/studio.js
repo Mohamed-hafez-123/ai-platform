@@ -271,6 +271,17 @@
         note.style.cssText = 'margin:8px 0 4px;font-size:13px;line-height:1.7;color:#8E8B9C';
         note.textContent = 'المشاريع بتتحفظ في حسابك — سجّل الدخول الأول عشان تعمل مشروع جديد.';
         nb.parentNode.insertBefore(note, nb.nextSibling);
+        // مدخل الزائر: يفتح المحرر بمسودة محلية على جهازه. الحفظ في الحساب والمساعد بيفضلوا
+        // محتاجين دخول، والشريط جوه المحرر بيقول كده بالنص.
+        var gb = document.createElement('button');
+        gb.type = 'button';
+        gb.className = 'st-new';
+        gb.setAttribute('data-act', 'guest');
+        gb.style.cssText = 'align-self:flex-start;margin-top:10px;background:linear-gradient(135deg,#ffd343,#f0b429);color:#241a00;box-shadow:0 4px 24px rgba(255,211,67,.28)';
+        gb.textContent = 'جرّب المحرر من غير حساب';
+        // bind() كان اشتغل قبل ما الزرار ده يتولد، فمستنيهوش: الهاندلر بيتعلق هنا مباشرة.
+        gb.onclick = function () { openGuestEditor(id); };
+        note.parentNode.insertBefore(gb, note.nextSibling);
       }
     }
     var rows = (await loadProjects(true)).filter(function (p) { return langOf(p) === id; });
@@ -309,12 +320,45 @@
         if (a === 'home') return renderHome();
         if (a === 'langs') return renderLangs();
         if (a === 'create') return createProject(curLang || 'python');
+        if (a === 'guest') return openGuestEditor(curLang || 'python');
         if (a === 'pick') {
           var sel = root.querySelector('.st-lang.on');
           if (!sel) return;
           return renderLang(sel.getAttribute('data-lang'));
         }
       };
+    });
+  }
+
+  // وضع الزائر: نفس المحرر الحقيقي، بملف بداية للغة، ومن غير أي حفظ على حساب (مفيش onSave
+  // فالمحرر بيحتفظ بمسودة في المتصفح بس). مفيش رفع للسيرفر ولا خلط مع بيانات حساب.
+  async function openGuestEditor(langId) {
+    var lg = byId[langId] || byId.python;
+    // المحرر بيتحمّل عند الطلب؛ لو التحميل لسه شغال بنستنى لحد 4 ثواني بدل ما نقول «جرّب تاني».
+    for (var t = 0; t < 20 && !window.editorOpen; t++) {
+      if (window.loadEditor) { try { await window.loadEditor(); } catch (e) {} }
+      if (window.editorOpen) break;
+      await new Promise(function (r) { setTimeout(r, 200); });
+    }
+    if (!window.editorOpen) { say('المحرر لسه بيحمّل — جرّب تاني بعد لحظة.'); return; }
+    try { if (window.editorClose) window.editorClose(); } catch (e) {}
+    studioHide();
+    try {
+      if (!window.__stCloseWrapped && window.editorClose) {
+        var orig = window.editorClose;
+        window.editorClose = function () {
+          var r = orig.apply(this, arguments);
+          var el = document.getElementById('stRoot');
+          if (el && el.style.display === 'none') el.style.display = 'flex';
+          return r;
+        };
+        window.__stCloseWrapped = 1;
+      }
+    } catch (e) {}
+    await window.editorOpen({
+      files: [{ name: lg.file, path: lg.file, value: lg.start }],
+      projectName: 'مسودة زائر',
+      guest: true
     });
   }
 

@@ -489,6 +489,40 @@
   .ed-root .ed-statbar .st-right i{opacity:.55;font-style:normal}
   .ed-root .ed-statbar .st-right b{font-weight:900;font-family:"JetBrains Mono",monospace}
   .ed-root .ed-statbar .st-right span{font-weight:800}
+
+  /* ===== 2026-12-19: مطابقة شريط المرجع على الموبايل بالحرف ===== */
+  @media (max-width:719px){
+    .ed-root .ed-mtop{height:48px;gap:6px;padding:0 8px;background:linear-gradient(90deg,#12142e,#171a3a)}
+    .ed-root .ed-mback,.ed-root .ed-mic{width:32px;height:32px;flex:0 0 32px;display:grid;place-items:center;
+      border-radius:9px;border:0;background:none;color:#cfd6ff;
+      font:800 16px system-ui,sans-serif;padding:0}
+    .ed-root .ed-mback svg,.ed-root .ed-mic svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+    .ed-root .ed-mbrand{flex:1 1 auto;display:block;flex-direction:row;text-align:center;white-space:nowrap;
+      overflow:hidden;text-overflow:ellipsis;font-size:15px;line-height:1.2;direction:ltr;min-width:0}
+    .ed-root .ed-mbrand b{font:800 15px system-ui,sans-serif;color:#FBFAFF}
+    .ed-root .ed-mbrand i{font:800 15px system-ui,sans-serif;color:var(--ed-acc);font-style:normal}
+    .ed-root .ed-mlogo{display:none}
+    .ed-root .ed-mrun{height:34px;padding:0 12px;flex:0 0 auto;font:900 13.5px system-ui,sans-serif;
+      border-radius:11px;display:flex;align-items:center;gap:6px}
+    .ed-root .ed-mrun svg{width:13px;height:13px;fill:#04150a}
+    .ed-root .ed-note{display:block;margin:7px 10px;padding:6px 10px;border-radius:10px;
+      background:rgba(255,255,255,.055);border:1px solid var(--ed-line2);text-align:center;
+      font:800 11px system-ui,sans-serif;color:#b9c0e0}
+    .ed-root .ed-mpillrow{height:38px;align-items:center;gap:7px;padding:0 10px;background:#0b0d1f;
+      border-bottom:1px solid var(--ed-line)}
+    .ed-root .ed-mtab{height:27px;min-width:0;max-width:50vw;border-radius:9px;border:1px solid var(--ed-line2);
+      background:var(--ed-panel2);box-shadow:none;padding:0 9px;font:800 11.5px system-ui,sans-serif;
+      color:var(--lab-txt);margin:0;display:flex;align-items:center;gap:6px}
+    .ed-root .ed-mtab .fi{width:14px;height:14px;display:flex}
+    .ed-root .ed-mtab .fi svg{width:14px;height:14px}
+    .ed-root .ed-mx{background:none;border:0;color:#9aa1c9;font-size:14px;line-height:1;padding:0 0 0 2px;cursor:pointer}
+    .ed-root .ed-mplus,.ed-root .ed-mlang{display:none}
+    .ed-root .ed-mcopy{flex:0 0 auto;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.14);
+      color:#EAF1F7;font:800 11.5px system-ui,sans-serif;border-radius:9px;padding:5px 11px;cursor:pointer}
+    .ed-root .ed-mcopy:active{background:rgba(255,211,67,.18);border-color:var(--ed-acc);color:var(--ed-acc)}
+    .ed-root .ed-mline{flex:0 0 auto;color:#8f96bd;font:800 11.5px system-ui,sans-serif;direction:rtl}
+    .ed-root .ed-guestbar{font-size:11px;padding:6px 10px}
+  }
   .ed-root .ed-statbar .st-right #edSavedSt.bad{color:#7f1d1d}
   .ed-root .CodeMirror{background:var(--ed-code);color:var(--lab-txt);font-family:"JetBrains Mono",ui-monospace,Menlo,monospace;font-size:13.5px;line-height:1.65}
   .ed-root .CodeMirror-gutters{background:rgba(16,18,40,.4);border-right:1px solid var(--ed-line);color:var(--lab-mut2)}
@@ -531,6 +565,9 @@
 
   /* ---------- تكميل مطابقة المرجع: إخفاء زر الإغلاق العائم على الموبايل (بقى فيه زر رجوع)،
      ارتفاع الشريط العلوي زي المرجع، وسطر الملاحظة تحت الشريط ---------- */
+  .ed-root .ed-guestbar{display:flex;align-items:center;justify-content:center;gap:8px;padding:7px 12px;
+    background:linear-gradient(90deg,rgba(255,211,67,.18),rgba(255,211,67,.05));border-bottom:1px solid rgba(255,211,67,.45);
+    color:#ffe89a;font:800 11.5px system-ui,sans-serif;direction:rtl;text-align:center;flex:0 0 auto}
   .ed-root .ed-note{display:none}
   @media (max-width:719px){
     .ed-root .ed-close{display:none!important}
@@ -1363,6 +1400,8 @@
     const pid = opts.projectId || null;
     const projName = String(opts.projectName || '').trim();
     const save = typeof opts.onSave === 'function' ? opts.onSave : null;
+    // وضع الزائر: محرر شغال بمسودة محلية على جهازه بس — مفيش حفظ على حساب ولا رفع لأي سيرفر.
+    const guest = !!opts.guest;
     let tabs = [];
     let active = 0;
     var EMPTY_TXT = { ready: 'لسه ماتشغلش — دوس شغّل عشان تشوف حالة التشغيل هنا.', errors: 'مفيش أخطاء.', terminal: 'مفيش ناتج لسه.', debug: 'معلومات التشغيل بتظهر هنا بعد أول تشغيل.' };
@@ -1388,22 +1427,22 @@
       '</div>' +
       '</div>' +
       '<div class="ed-mtop">' +
+      // ترتيب المرجع بالحرف (RTL): رجوع · قايمة · الاسم في النص · الملفات · تشغيل
       '<button type="button" class="ed-mback" data-a="closeed" aria-label="رجوع">→</button>' +
       '<button type="button" class="ed-mic" data-a="more" aria-label="القايمة"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>' +
-      '<span class="ed-mlogo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 7 4 12l4.5 5"/><path d="M15.5 7 20 12l-4.5 5"/><path d="M13.6 5.5 10.4 18.5"/></svg></span>' +
       '<span class="ed-mbrand"><b>Nex</b><i>ora</i></span>' +
-      '<span class="sp"></span>' +
       '<span class="ed-idx m" id="edIdxM" hidden></span>' +
       '<span class="ed-save-m" id="edSaveM" hidden></span>' +
-      '<button type="button" class="ed-mic" data-a="files" aria-label="الملفات"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7.5A2.5 2.5 0 0 1 5.5 5h3.2c.6 0 1.2.2 1.6.6L12 7h6.5A2.5 2.5 0 0 1 21 9.5v7A2.5 2.5 0 0 1 18.5 19h-13A2.5 2.5 0 0 1 3 16.5z"/></svg></button>' +
+      '<button type="button" class="ed-mic" data-a="files" aria-label="الملفات"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><path d="M9 4.5v15M15 4.5v15"/></svg></button>' +
       '<button type="button" class="ed-mrun" data-a="run" aria-label="تشغيل"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5l11 7-11 7z"/></svg><span>تشغيل</span></button>' +
       '</div>' +
       // سطر واحد تحت الشريط العلوي يقول إن المحرك كله في المتصفح (نفس مكان notice في المرجع).
       '<div class="ed-note" id="edNote">⚡ المحرك بيشتغل كله في المتصفح — الكود بيتنفّذ عندك، مش على السيرفر</div>' +
       '<div class="ed-mpillrow">' +
       '<span class="ed-mtab"><span class="fi" id="edMTabDot"><svg viewBox="0 0 24 24" aria-hidden="true" style="width:16px;height:16px;display:block"><path fill="#3776AB" d="M11.9 2.2c-1.9 0-3.3.3-3.3 2.3v1.9h5v.9H6.5C4.5 7.3 3.8 8.9 3.8 10.8s.7 3.4 2.7 3.4h1.5v-2.2c0-1.9 1.2-3 3.1-3h3.2c1.6 0 2.7-1 2.7-2.7V4.5c0-1.4-1.7-2.3-3.6-2.3z"/><path fill="#FFD43B" d="M12.1 21.8c1.9 0 3.3-.3 3.3-2.3v-1.9h-5v-.9h7.1c2 0 2.7-1.6 2.7-3.5s-.7-3.4-2.7-3.4h-1.5v2.2c0 1.9-1.2 3-3.1 3H9.7c-1.6 0-2.7 1-2.7 2.7v1.8c0 1.4 1.7 2.3 3.6 2.3z"/></svg></span><b id="edMTabName">main.py</b><button type="button" class="ed-mx" data-a="closetab" aria-label="اقفل الملف">×</button></span>' +
-      '<button type="button" class="ed-mplus" data-a="newtab" aria-label="ملف جديد">+</button>' +
+      '<button type="button" class="ed-mcopy" data-a="copyall" aria-label="نسخ الكود">نسخ</button>' +
       '<span class="sp"></span>' +
+      '<span class="ed-mline" id="edMLine">سطر 1</span>' +
       '<button type="button" class="ed-mlang" data-a="lang" aria-label="اللغة"><span class="fi" id="edMLangIco"><svg viewBox="0 0 24 24" aria-hidden="true" style="width:16px;height:16px;display:block"><path fill="#3776AB" d="M11.9 2.2c-1.9 0-3.3.3-3.3 2.3v1.9h5v.9H6.5C4.5 7.3 3.8 8.9 3.8 10.8s.7 3.4 2.7 3.4h1.5v-2.2c0-1.9 1.2-3 3.1-3h3.2c1.6 0 2.7-1 2.7-2.7V4.5c0-1.4-1.7-2.3-3.6-2.3z"/><path fill="#FFD43B" d="M12.1 21.8c1.9 0 3.3-.3 3.3-2.3v-1.9h-5v-.9h7.1c2 0 2.7-1.6 2.7-3.5s-.7-3.4-2.7-3.4h-1.5v2.2c0 1.9-1.2 3-3.1 3H9.7c-1.6 0-2.7 1-2.7 2.7v1.8c0 1.4 1.7 2.3 3.6 2.3z"/></svg></span><span id="edMLang">Python</span><svg viewBox="0 0 24 24" aria-hidden="true" style="width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:2"><path d="M6 9l6 6 6-6"/></svg></button>' +
       '</div>' +
       '<div class="ed-work">' +
@@ -1511,6 +1550,19 @@
       '<button data-m="close">إغلاق المحرر</button>' +
       '</div>';
     document.body.appendChild(root);
+    if (guest) {
+      // شريط واضح إن الشغل مش متحفظ على حساب، وحفظ/مساعد مش متاحين في وضع الزائر.
+      try {
+        var gb = document.createElement('div');
+        gb.className = 'ed-guestbar';
+        gb.textContent = 'وضع الزائر — شغلك بيتحفظ في المتصفح بس، مش على حسابك. سجّل الدخول لو عايز يتحفظ في حسابك.';
+        var nt = root.querySelector('#edNote');
+        if (nt && nt.parentNode) nt.parentNode.insertBefore(gb, nt.nextSibling);
+        else root.insertBefore(gb, root.firstChild);
+        root.querySelectorAll('[data-a="save"]').forEach(function (x) { x.style.display = 'none'; });
+        var ai = root.querySelector('#edAI'); if (ai) ai.style.display = 'none';
+      } catch (e) {}
+    }
     // مخرج واضح من المحرر: كان مفيش زر إغلاق ولا Escape ولا ضغط برّه، والخروج الوحيد من
     // الشريط الجانبي أو إعادة تحميل الصفحة (تقرير QA ١٨ ديسمبر — «فخ»). الزر عائم وبيبان على
     // الموبايل والكمبيوتر، وEscape بيقفل بنفس المسار اللي بيكتب المسودة الأول.
@@ -1747,6 +1799,8 @@
         if (pos) {
           const c = cm && cm.getCursor ? cm.getCursor() : null;
           pos.textContent = c ? ('سطر ' + (c.line + 1) + ' · عمود ' + (c.ch + 1)) : 'سطر 1 · عمود 1';
+          const ml = $('#edMLine');
+          if (ml) ml.textContent = 'سطر ' + (c ? (c.line + 1) : 1);
         }
         if (langEl) {
           const t = tabs[active] || tabs[0] || {};
@@ -3363,6 +3417,16 @@ function stepInstrument(src, targetLine) {
         return;
       }
       if (a === 'format') { formatCode(); return; }
+      if (a === 'copyall') {
+        // نسخ الكود كله — نفس مكان «نسخ» في شريط المرجع.
+        try {
+          const txt = cm && cm.getValue ? cm.getValue() : '';
+          if (navigator.clipboard && navigator.clipboard.writeText) await navigator.clipboard.writeText(txt);
+          else { const ta = document.createElement('textarea'); ta.value = txt; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove(); }
+          toast('اتنسخ');
+        } catch (e) { toast('مش قادر أنسخ دلوقتي'); }
+        return;
+      }
       if (a === 'lang') { langSheet('switch'); return; }
       if (a === 'newtab') { langSheet('new'); return; }
       if (a === 'prefs') { openPrefs(); return; }
