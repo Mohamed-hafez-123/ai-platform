@@ -281,6 +281,23 @@
   .ed-find input{flex:1;min-width:0;background:var(--ed-panel);border:1px solid var(--ed-line2);border-radius:7px;color:#EAF1F7;padding:6px 8px;font-family:ui-monospace,monospace;font-size:13px}
   .ed-find button{background:#2A1E52;border:0;color:#fff;border-radius:7px;padding:6px 9px;font-size:12px;font-family:system-ui,sans-serif;cursor:pointer}
   .ed-find button[data-f="x"]{background:#242634}
+  /* شريط الرموز السريع: أزرار لمس مريحة، وبيظهر على الموبايل بس (التابلت/اللابتوب عندهم كيبورد). */
+  .ed-root .ed-quick{display:none;background:var(--ed-panel);border-top:1px solid var(--ed-line);padding:6px 8px;gap:6px;box-sizing:border-box;position:relative;z-index:7}
+  .ed-root .ed-quick button{flex:1;min-height:38px;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.14);
+    border-radius:9px;color:#EAF1F7;font:600 14px ui-monospace,monospace;cursor:pointer;padding:0}
+  .ed-root .ed-quick button:active{background:rgba(139,92,246,.35)}
+  @media (min-width:720px){ .ed-root .ed-quick{display:none} }
+  @media (max-width:719px){ .ed-root .ed-quick{display:flex} }
+  /* شريط الحالة السفلي: دايماً ظاهر، 24px، ومش بيعطل أي حاجة فوقه. */
+  .ed-root .ed-statbar{display:flex;align-items:center;gap:8px;justify-content:space-between;height:24px;flex:0 0 24px;
+    padding:0 10px;box-sizing:border-box;background:#070916;border-top:1px solid var(--ed-line);
+    font:500 10.5px system-ui,sans-serif;color:#8E8B9C;overflow:hidden;white-space:nowrap;position:relative;z-index:7}
+  .ed-root .ed-statbar .st-eng{overflow:hidden;text-overflow:ellipsis}
+  .ed-root .ed-statbar .st-right{display:flex;align-items:center;gap:5px;flex:0 0 auto;color:#C9C4DC}
+  .ed-root .ed-statbar .st-right i{opacity:.5;font-style:normal}
+  .ed-root .ed-statbar .st-right b{font-weight:700;color:#EAF1F7}
+  .ed-root .ed-statbar .st-right #edSavedSt.bad{color:#fca5a5}
+  @media (max-width:719px){ .ed-root .ed-statbar .st-eng{display:none} }
   .ed-keys{display:flex;background:var(--ed-panel);border-top:1px solid var(--ed-line)}
   .ed-keys button{flex:1;background:none;border:0;border-right:1px solid rgba(255,255,255,.08);color:#EAF1F7;font-size:13px;padding:8.75px 0;font-family:ui-monospace,monospace;cursor:pointer}
   .ed-keys button:last-child{border-right:0}
@@ -355,7 +372,8 @@
     .ed-mbot svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
     .ed-mbot>button{min-height:40px;justify-content:center}
     .ed-mbot>button span{font-size:12px}
-    .ed-mbot .ed-mrun{width:56px;height:56px;border-radius:50%;background:#5F17F4;color:#fff;justify-content:center;box-shadow:none;margin-top:-18px}
+    .ed-mbot .ed-mrun{width:56px;height:56px;border-radius:50%;background:#10B981;color:#04120C;justify-content:center;box-shadow:0 6px 18px -6px rgba(16,185,129,.8);margin-top:-18px}
+    .ed-mbot .ed-mrun:active{transform:scale(.95)}
     .ed-mbot .ed-mrun svg{width:24px;height:24px;fill:currentColor;stroke:none}
     /* شاشة النتيجة */
     .ed-console .ed-mtitle{display:block;font:700 17px system-ui,sans-serif;color:#fff;margin-inline-start:4px}
@@ -420,6 +438,139 @@
   }
   @media (max-width:400px){ .ed-brand b{display:none} }
 
+  /* ================= ثيم Nexora Lab (مأخوذ من ملف المرجع اللي محمد بعته) ================= */
+  .ed-root{
+    --ed-bg:#070812;--ed-panel:#101228;--ed-panel2:#151736;--ed-line:#262a52;--ed-line2:#33386b;
+    --ed-mute:#9aa1c7;--ed-acc:#ffd343;--ed-acc-h:#e6bd2f;--ed-acc-soft:#33386b;--ed-acc2:#1b1f45;
+    --ed-code:#0a0c1d;--ed-r:12px;--lab-mut2:#6d74a3;--lab-txt:#eef0ff;
+    background:var(--ed-bg);color:var(--lab-txt)}
+  .ed-root .ed-top{height:auto;min-height:58px;padding:8px 10px;gap:8px;box-sizing:border-box;
+    background:linear-gradient(90deg,rgba(16,18,40,.92),#171a3a);border-bottom:1px solid var(--ed-line)}
+  .ed-root .ed-brand{gap:9px}
+  .ed-root .ed-brand svg{width:40px;height:40px;padding:0;box-sizing:border-box;color:#0b0d1f;
+    background:linear-gradient(135deg,#ffd343,#4b8bbe);border-radius:12px;box-shadow:0 0 22px rgba(255,211,67,.35)}
+  .ed-root .ed-brand b{font:900 15px system-ui,sans-serif;letter-spacing:.2px;color:var(--lab-txt)}
+  .ed-root .ed-lang{height:40px;border-radius:11px;border:1px solid var(--ed-line);background:rgba(21,23,54,.8);
+    color:var(--ed-mute);font:700 12.5px system-ui,sans-serif;padding:0 12px}
+  .ed-root .ed-ic{width:40px;height:40px;border-radius:11px;border:1px solid var(--ed-line);
+    background:rgba(21,23,54,.8);color:var(--ed-mute);padding:0;display:grid;place-items:center;transition:.2s}
+  .ed-root .ed-ic:hover{border-color:var(--ed-acc);color:var(--ed-acc)}
+  .ed-root .ed-ic.on{color:var(--ed-acc);border-color:var(--ed-acc);background:rgba(255,211,67,.12)}
+  .ed-root .ed-save{height:40px;border-radius:11px;border:1px solid var(--ed-line);background:rgba(21,23,54,.8);
+    color:var(--lab-txt);font:700 12.5px system-ui,sans-serif;padding:0 12px}
+  .ed-root .ed-runbtn{height:42px;border-radius:12px;padding:0 20px;font:900 15px system-ui,sans-serif;
+    color:#04150a;background:linear-gradient(135deg,#4ade80,#16a34a);
+    box-shadow:0 4px 24px rgba(34,197,94,.45),inset 0 1px 0 rgba(255,255,255,.5)}
+  .ed-root .ed-runbtn:hover{transform:translateY(-1px);box-shadow:0 8px 30px rgba(34,197,94,.6)}
+  .ed-root .ed-runbtn:active{transform:scale(.97)}
+  .ed-root .ed-tabs{background:rgba(16,18,40,.55);padding:6px 8px 0;gap:2px;border-bottom:1px solid var(--ed-line)}
+  .ed-root .ed-tab{border-radius:11px 11px 0 0;border:1px solid transparent;border-bottom:0;padding:8px 13px;
+    min-height:38px;font:12px "JetBrains Mono",ui-monospace,Menlo,monospace;color:var(--ed-mute);background:none;position:relative}
+  .ed-root .ed-tab:hover{color:var(--lab-txt)}
+  .ed-root .ed-tab.on{background:var(--ed-code);color:var(--lab-txt);border-color:var(--ed-line);box-shadow:none;font-weight:700}
+  .ed-root .ed-tab.on::before{content:"";position:absolute;top:0;left:12px;right:12px;height:2.5px;border-radius:99px;
+    background:linear-gradient(90deg,#ffd343,#4b8bbe);box-shadow:0 0 10px rgba(255,211,67,.7)}
+  .ed-root .ed-plus{color:var(--ed-mute)}
+  .ed-root .ed-quick{display:flex;flex:0 0 auto;gap:4px;padding:4px 6px;overflow-x:auto;scrollbar-width:none;
+    border-top:1px solid var(--ed-line);background:rgba(16,18,40,.8);direction:ltr;position:relative;z-index:7}
+  .ed-root .ed-quick::-webkit-scrollbar{display:none}
+  .ed-root .ed-quick button{flex:0 0 auto;min-width:38px;height:38px;padding:0 8px;border-radius:9px;
+    border:1px solid var(--ed-line);background:var(--ed-panel2);color:var(--lab-txt);
+    font:700 13.5px "JetBrains Mono",ui-monospace,Menlo,monospace;transition:.15s}
+  .ed-root .ed-quick button:hover{border-color:var(--ed-acc);color:var(--ed-acc)}
+  .ed-root .ed-quick button:active{transform:scale(.93)}
+  .ed-root .ed-quick button[data-q="Tab"]{min-width:auto;font-size:11px;color:var(--ed-mute)}
+  .ed-root .ed-statbar{display:flex;align-items:center;gap:9px;justify-content:flex-start;flex:0 0 auto;
+    min-height:25px;padding:2px 10px;font:800 10.5px system-ui,sans-serif;color:#0b0d1f;direction:ltr;
+    background:linear-gradient(90deg,#ffd343,#4b8bbe);overflow:hidden;white-space:nowrap;
+    padding-bottom:calc(2px + max(env(safe-area-inset-bottom,0px),0px))}
+  .ed-root .ed-statbar .st-eng{overflow:hidden;text-overflow:ellipsis;flex:1 1 auto;font-weight:800;text-align:right;direction:rtl}
+  .ed-root .ed-statbar .st-right{display:flex;align-items:center;gap:9px;flex:0 0 auto;color:#0b0d1f}
+  .ed-root .ed-statbar .st-right i{opacity:.55;font-style:normal}
+  .ed-root .ed-statbar .st-right b{font-weight:900;font-family:"JetBrains Mono",monospace}
+  .ed-root .ed-statbar .st-right span{font-weight:800}
+  .ed-root .ed-statbar .st-right #edSavedSt.bad{color:#7f1d1d}
+  .ed-root .CodeMirror{background:var(--ed-code);color:var(--lab-txt);font-family:"JetBrains Mono",ui-monospace,Menlo,monospace;font-size:13.5px;line-height:1.65}
+  .ed-root .CodeMirror-gutters{background:rgba(16,18,40,.4);border-right:1px solid var(--ed-line);color:var(--lab-mut2)}
+  .ed-root .CodeMirror-linenumber{color:var(--lab-mut2)}
+  .ed-root .CodeMirror-cursor{border-left:2px solid var(--ed-acc)}
+  .ed-root .CodeMirror-selected{background:rgba(255,211,67,.22)}
+  .ed-root .CodeMirror-activeline-background{background:rgba(255,211,67,.08);border-top:1px solid rgba(255,211,67,.22);border-bottom:1px solid rgba(255,211,67,.22)}
+  .ed-root .CodeMirror .cm-keyword,.ed-root .CodeMirror .cm-operator.cm-keyword{color:#c792ea}
+  .ed-root .CodeMirror .cm-string,.ed-root .CodeMirror .cm-string-2{color:#a5e075}
+  .ed-root .CodeMirror .cm-comment,.ed-root .CodeMirror .cm-quote{color:#5f6a9a}
+  .ed-root .CodeMirror .cm-number,.ed-root .CodeMirror .cm-atom{color:#f78c6c}
+  .ed-root .CodeMirror .cm-def{color:#ffcb6b}
+  .ed-root .CodeMirror .cm-variable,.ed-root .CodeMirror .cm-variable-2,.ed-root .CodeMirror .cm-variable-3,
+  .ed-root .CodeMirror .cm-property,.ed-root .CodeMirror .cm-attribute,.ed-root .CodeMirror .cm-builtin,
+  .ed-root .CodeMirror .cm-tag,.ed-root .CodeMirror .cm-operator{color:#eef0ff}
+  .ed-root .CodeMirror .cm-meta{color:#9aa1c7}
+  .ed-root .CodeMirror .cm-header,.ed-root .CodeMirror .cm-link{color:#ffd343}
+  .ed-root .ed-mbot{display:none!important}
+  @media (max-width:719px){
+    .ed-root .ed-mtop{display:flex;align-items:center;gap:5px;padding:4px 6px;flex:0 0 auto;
+      background:linear-gradient(90deg,rgba(16,18,40,.95),#171a3a);border-bottom:1px solid var(--ed-line)}
+    .ed-root .ed-mtop .ed-mic{width:38px;height:38px;border-radius:11px;border:1px solid var(--ed-line);
+      background:rgba(21,23,54,.85);color:var(--ed-mute);padding:0;display:grid;place-items:center;flex:0 0 auto}
+    .ed-root .ed-mtop .ed-mic svg{width:18px;height:18px}
+    .ed-root .ed-mtop .ed-mback{width:38px;height:38px;border-radius:11px;border:1px solid var(--ed-line);
+      background:rgba(21,23,54,.85);color:var(--lab-txt);display:grid;place-items:center;font:900 15px system-ui;padding:0}
+    .ed-root .ed-mtop .ed-mlogo{width:34px;height:34px;border-radius:11px;display:grid;place-items:center;flex:0 0 auto;
+      background:linear-gradient(135deg,#ffd343,#4b8bbe);color:#0b0d1f;box-shadow:0 0 18px rgba(255,211,67,.4)}
+    .ed-root .ed-mtop .ed-mlogo svg{width:19px;height:19px}
+    .ed-root .ed-mtop .ed-mbrand b{font:900 13.5px system-ui,sans-serif;color:var(--lab-txt)}
+    .ed-root .ed-mtop .ed-mbrand i{font:900 13.5px system-ui,sans-serif;font-style:normal;
+      background:linear-gradient(90deg,#ffd343,#4b8bbe);-webkit-background-clip:text;background-clip:text;color:transparent}
+    .ed-root .ed-mtop .ed-mrun{height:38px;border-radius:12px;padding:0 14px;display:flex;align-items:center;gap:6px;
+      font:900 14px system-ui,sans-serif;color:#04150a;background:linear-gradient(135deg,#4ade80,#16a34a);
+      box-shadow:0 4px 18px rgba(34,197,94,.4),inset 0 1px 0 rgba(255,255,255,.45);border:0}
+    .ed-root .ed-mtop .ed-mrun svg{width:15px;height:15px;fill:currentColor;stroke:none}
+    .ed-root .ed-tabs{padding:3px 6px 0}
+    .ed-root .ed-tab{min-height:34px;padding:5px 10px;font-size:11.5px}
+  }
+
+  /* ---------- تكميل مطابقة المرجع: إخفاء زر الإغلاق العائم على الموبايل (بقى فيه زر رجوع)،
+     ارتفاع الشريط العلوي زي المرجع، وسطر الملاحظة تحت الشريط ---------- */
+  .ed-root .ed-note{display:none}
+  @media (max-width:719px){
+    .ed-root .ed-close{display:none!important}
+    .ed-root .ed-mtop{height:auto;min-height:46px;padding:4px 6px}
+    .ed-root .ed-note{display:block;text-align:center;font:800 10.5px system-ui,sans-serif;color:#8f96bd;
+      padding:4px 10px;border-bottom:1px solid var(--ed-line);background:rgba(16,18,40,.55);
+      white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  }
+  /* شبكة الأعمدة الرأسية في مساحة الكود (زي codeWrap في المرجع) */
+  .ed-root .CodeMirror-lines{background-image:repeating-linear-gradient(90deg,transparent 0,transparent calc(4ch - 1px),rgba(38,42,82,.5) calc(4ch - 1px),rgba(38,42,82,.5) 4ch);
+    background-position:8px 0}
+
+  /* قايمة ☰ بشكل المرجع: نفس السطح والحدود، وقابلة للسكرول لأنها طويلة على الموبايل */
+  .ed-root .ed-menu{background:linear-gradient(180deg,rgba(21,23,54,.98),rgba(16,18,40,.98));
+    border:1px solid var(--ed-line2);border-radius:14px;box-shadow:-18px 0 50px rgba(0,0,0,.5);
+    padding:6px;max-height:calc(100dvh - 66px);overflow-y:auto;z-index:30}
+  .ed-root .ed-menu button{font:700 12.5px system-ui,sans-serif;color:var(--lab-txt);padding:10px 11px;border-radius:10px}
+  .ed-root .ed-menu button:hover{background:rgba(255,211,67,.12);color:var(--ed-acc)}
+  @media (max-width:719px){ .ed-root .ed-menu{left:8px;right:8px;top:auto;bottom:8px;max-height:78dvh;min-width:0} }
+
+  /* لوحة الملفات على الموبايل: كانت عمود جوه الصف بيعصّر الكود، بقت لوحة بتتزحلق فوق الكود
+     زي panel في المرجع. */
+  @media (max-width:719px){
+    .ed-root .ed-work{position:relative}
+    .ed-root .ed-side{position:absolute;top:0;bottom:0;inset-inline-start:0;width:min(320px,86vw);z-index:40;
+      background:#151736;background-image:linear-gradient(180deg,#151736,#101228);
+      border-inline-end:1px solid var(--ed-line2);box-shadow:-18px 0 50px rgba(0,0,0,.5);
+      display:none;flex:none;border:0;border-radius:0;overflow:auto;isolation:isolate}
+    .ed-root .ed-side.on{display:block}
+  }
+
+  /* شاشة النتيجة: رأس بشكل المرجع + إخفاء شريط الرموز وهو مش محتاجينه */
+  .ed-root .ed-con-h{background:rgba(16,18,40,.95);border-bottom:1px solid var(--ed-line);padding:6px 8px;gap:4px}
+  .ed-root .ed-mtitle{font:900 15px system-ui,sans-serif;color:var(--lab-txt)}
+  .ed-root .ed-con-tab{border-radius:10px;font:700 12.5px system-ui,sans-serif;color:var(--ed-mute)}
+  .ed-root .ed-con-tab.on{background:var(--ed-panel2);color:var(--lab-txt)}
+  @media (max-width:719px){
+    .ed-root:has(.ed-console.on) .ed-quick{display:none}
+    .ed-root:has(.ed-console.on) .ed-statbar .st-eng{display:none}
+  }
   `;
 
   let cmLoaded = null;
@@ -1237,16 +1388,18 @@
       '</div>' +
       '</div>' +
       '<div class="ed-mtop">' +
+      '<button type="button" class="ed-mback" data-a="closeed" aria-label="رجوع">→</button>' +
       '<button type="button" class="ed-mic" data-a="more" aria-label="القايمة"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>' +
       '<span class="ed-mlogo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 7 4 12l4.5 5"/><path d="M15.5 7 20 12l-4.5 5"/><path d="M13.6 5.5 10.4 18.5"/></svg></span>' +
       '<span class="ed-mbrand"><b>Nex</b><i>ora</i></span>' +
       '<span class="sp"></span>' +
       '<span class="ed-idx m" id="edIdxM" hidden></span>' +
       '<span class="ed-save-m" id="edSaveM" hidden></span>' +
-      '<button type="button" class="ed-mic acc" data-a="find" aria-label="بحث"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.6-3.6"/></svg></button>' +
-      '<button type="button" class="ed-mic acc" data-a="files" aria-label="الملفات"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7.5A2.5 2.5 0 0 1 5.5 5h3.2c.6 0 1.2.2 1.6.6L12 7h6.5A2.5 2.5 0 0 1 21 9.5v7A2.5 2.5 0 0 1 18.5 19h-13A2.5 2.5 0 0 1 3 16.5z"/></svg></button>' +
-      '<button type="button" class="ed-mic" data-a="more" aria-label="المزيد"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="5" r="1.6" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.6" fill="currentColor" stroke="none"/><circle cx="12" cy="19" r="1.6" fill="currentColor" stroke="none"/></svg></button>' +
+      '<button type="button" class="ed-mic" data-a="files" aria-label="الملفات"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7.5A2.5 2.5 0 0 1 5.5 5h3.2c.6 0 1.2.2 1.6.6L12 7h6.5A2.5 2.5 0 0 1 21 9.5v7A2.5 2.5 0 0 1 18.5 19h-13A2.5 2.5 0 0 1 3 16.5z"/></svg></button>' +
+      '<button type="button" class="ed-mrun" data-a="run" aria-label="تشغيل"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5l11 7-11 7z"/></svg><span>تشغيل</span></button>' +
       '</div>' +
+      // سطر واحد تحت الشريط العلوي يقول إن المحرك كله في المتصفح (نفس مكان notice في المرجع).
+      '<div class="ed-note" id="edNote">⚡ المحرك بيشتغل كله في المتصفح — الكود بيتنفّذ عندك، مش على السيرفر</div>' +
       '<div class="ed-mpillrow">' +
       '<span class="ed-mtab"><span class="fi" id="edMTabDot"><svg viewBox="0 0 24 24" aria-hidden="true" style="width:16px;height:16px;display:block"><path fill="#3776AB" d="M11.9 2.2c-1.9 0-3.3.3-3.3 2.3v1.9h5v.9H6.5C4.5 7.3 3.8 8.9 3.8 10.8s.7 3.4 2.7 3.4h1.5v-2.2c0-1.9 1.2-3 3.1-3h3.2c1.6 0 2.7-1 2.7-2.7V4.5c0-1.4-1.7-2.3-3.6-2.3z"/><path fill="#FFD43B" d="M12.1 21.8c1.9 0 3.3-.3 3.3-2.3v-1.9h-5v-.9h7.1c2 0 2.7-1.6 2.7-3.5s-.7-3.4-2.7-3.4h-1.5v2.2c0 1.9-1.2 3-3.1 3H9.7c-1.6 0-2.7 1-2.7 2.7v1.8c0 1.4 1.7 2.3 3.6 2.3z"/></svg></span><b id="edMTabName">main.py</b><button type="button" class="ed-mx" data-a="closetab" aria-label="اقفل الملف">×</button></span>' +
       '<button type="button" class="ed-mplus" data-a="newtab" aria-label="ملف جديد">+</button>' +
@@ -1305,6 +1458,7 @@
       '</div>' +
       '</div>' +
       '</div>' +
+      '</div>' +
       '<div class="ed-find" id="edFind">' +
       '<input id="edF1" placeholder="بحث"><input id="edF2" placeholder="استبدال">' +
       '<button data-f="next">التالي</button><button data-f="rep">استبدال</button><button data-f="all">الكل</button><button data-f="x">✕</button>' +
@@ -1316,7 +1470,21 @@
       '<button type="button" data-a="debug"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 8.5a3.5 3.5 0 0 1 7 0v4a3.5 3.5 0 0 1-7 0z"/><path d="M12 5.2V3.4M9.2 6.4 7.8 5M14.8 6.4 16.2 5M8.5 10H5.5M15.5 10h3M8.7 13.5 6 15M15.3 13.5 18 15M9.5 16.2 7.8 18.2M14.5 16.2l1.7 2"/></svg><span>التشخيص</span></button>' +
       '<button type="button" data-a="prefs"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.6v2.3M12 19.1v2.3M4.3 7.6l2 1.2M17.7 15.2l2 1.2M4.3 16.4l2-1.2M17.7 8.8l2-1.2"/></svg><span>الإعدادات</span></button>' +
       '</div>' +
+      // شريط الرموز السريع (زي محرر المرجع): دايماً ظاهر على الموبايل فوق الكيبورد،
+      // وبيحط الرمز عند المؤشر بالظبط. «⌨» بيفتح لوحة رموز اللغة كلها.
+      '<div class="ed-quick" id="edQuick">' +
+      ['Tab', '{', '}', '(', ')', '[', ']', ';', '='].map(function (k) {
+        return '<button type="button" data-q="' + k + '"' + (k === 'Tab' ? ' aria-label="مسافة بادئة"' : '') + '>' + k + '</button>';
+      }).join('') +
+      '<button type="button" data-a="syms" aria-label="كل الرموز">⌨</button>' +
+      '</div>' +
       '<div class="ed-keys" id="edKeys"></div>' +
+      // شريط الحالة: سطر/عمود، اللغة، وحالة الحفظ — ظاهر دايماً، وفيه سطر واحد يقول
+      // إن المحرك بيشتغل في المتصفح (مش على السيرفر).
+      '<div class="ed-statbar" id="edStatBar">' +
+      '<span class="st-eng">المحرك بيشتغل كله في المتصفح — الكود بيتنفّذ عندك مش على السيرفر</span>' +
+      '<span class="st-right"><b id="edPos">سطر 1 · عمود 1</b><i>·</i><span id="edLangSt">Python</span><i>·</i><span id="edSavedSt">—</span></span>' +
+      '</div>' +
       '<div class="ed-menu" id="edMenu">' +
       '<button data-m="new">ملف جديد</button>' +
       '<button data-m="open">فتح ملف</button>' +
@@ -1499,6 +1667,22 @@
     if (!cm) {
       host.innerHTML = '<div style="padding:16px;color:#ffb4b4;font-family:system-ui">مش قادر أحمّل المحرر دلوقتي (مكتبة التلوين مش وصلت). جرّب تحديث الصفحة.</div>';
     }
+    // شريط الحالة بيتحرّك مع المؤشر، وصف الرموز السريع بيحط الرمز مكان المؤشر بالظبط.
+    if (cm) cm.on('cursorActivity', function () { try { edStatus(); } catch (e) {} });
+    (function wireQuick() {
+      const q = $('#edQuick');
+      if (!q || q.dataset.wired) return;
+      q.dataset.wired = '1';
+      q.addEventListener('click', function (ev) {
+        const b = ev.target && ev.target.closest ? ev.target.closest('button[data-q]') : null;
+        if (!b || !cm) return;
+        const k = b.getAttribute('data-q');
+        cm.replaceSelection(k === 'Tab' ? '    ' : k);
+        cm.focus();
+        try { edStatus(); } catch (e) {}
+      });
+    })();
+    try { edStatus(); } catch (e) {}
     // اختيار سطر الوقفة: كليك على رقم السطر في الهامش (خطوة بخطوة لـJavaScript بس)
     // كليك على رقم السطر = نقطة توقف (بتتضاف وتتشال). أكتر من نقطة، والعدّ بيتصفّر لما تتغيّر.
     if (cm) cm.on('gutterClick', function (c, ln) {
@@ -1553,6 +1737,27 @@
         sm.textContent = txt;
         sm.className = 'ed-save-m';
       }
+      try { edStatus(); } catch (e) {}
+    }
+    // شريط الحالة السفلي: سطر/عمود المؤشر، لغة الملف المفتوح، وحالة الحفظ.
+    // بيقرا من نفس المصادر اللي الشاشة بتستخدمها، فمفيش رقم بيتقال مرتين بشكلين.
+    function edStatus() {
+      const pos = $('#edPos'), langEl = $('#edLangSt'), savedEl = $('#edSavedSt');
+      try {
+        if (pos) {
+          const c = cm && cm.getCursor ? cm.getCursor() : null;
+          pos.textContent = c ? ('سطر ' + (c.line + 1) + ' · عمود ' + (c.ch + 1)) : 'سطر 1 · عمود 1';
+        }
+        if (langEl) {
+          const t = tabs[active] || tabs[0] || {};
+          langEl.textContent = NAMES[t.lang] || String(t.lang || '—').toUpperCase();
+        }
+        if (savedEl) {
+          const on = !!ED_DIRTY;
+          savedEl.textContent = on ? (save ? 'مش محفوظ' : 'مسودة محلية') : (save ? 'محفوظ' : 'مسودة محلية');
+          savedEl.className = on && save ? 'bad' : '';
+        }
+      } catch (e) {}
     }
     function schedulePush(ms) {
       clearTimeout(pushT);
@@ -3214,6 +3419,12 @@ function stepInstrument(src, targetLine) {
       if (a === 'toggletree') { showSide(); return; }
       if (a === 'syms') { symbolsSheet(); return; }
       if (a === 'hint') { const ai = $('#edAIIn'); if (ai) { openConsole(); ai.focus(); say('اكتب طلبك للمساعد هنا، أو دوس المايك واتكلم، أو ارفق صورة — ومفيش أي تعديل على الملف غير لما توافق.'); } else { aiAsk(); } }
+      if (a === 'closeed') {
+        if (ED_DIRTY && !window.confirm('فيه تغييرات مش محفوظة في المحرر — تحب تقفل من غير ما تتحفظ؟')) return;
+        root.remove();
+        ED_DIRTY = false;
+        return;
+      }
       if (a === 'more') $('#edMenu').classList.toggle('on');
       if (a === 'console') { openConsole(); return; }
       if (a === 'conback') cons.classList.remove('on');
