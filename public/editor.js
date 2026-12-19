@@ -482,11 +482,11 @@
   .ed-root .ed-quick button:active{transform:scale(.93)}
   .ed-root .ed-quick button[data-q="Tab"]{min-width:auto;font-size:11px;color:var(--ed-mute)}
   .ed-root .ed-statbar{display:flex;align-items:center;gap:9px;justify-content:flex-start;flex:0 0 auto;
-    min-height:25px;padding:2px 10px;font:800 10.5px system-ui,sans-serif;color:#0b0d1f;direction:ltr;
-    background:linear-gradient(90deg,#ffd146,#4f8dbc);overflow:hidden;white-space:nowrap;
+    min-height:25px;padding:2px 10px;font:800 10.5px system-ui,sans-serif;color:#a7aecd;direction:ltr;
+    background:#0a0b14;border-top:1px solid #1a1e33;overflow:hidden;white-space:nowrap;
     padding-bottom:calc(2px + max(env(safe-area-inset-bottom,0px),0px))}
   .ed-root .ed-statbar .st-eng{overflow:hidden;text-overflow:ellipsis;flex:1 1 auto;font-weight:800;text-align:right;direction:rtl}
-  .ed-root .ed-statbar .st-right{display:flex;align-items:center;gap:9px;flex:0 0 auto;color:#0b0d1f}
+  .ed-root .ed-statbar .st-right{display:flex;align-items:center;gap:9px;flex:0 0 auto;color:#a7aecd}
   .ed-root .ed-statbar .st-right i{opacity:.55;font-style:normal}
   .ed-root .ed-statbar .st-right b{font-weight:900;font-family:"JetBrains Mono",monospace}
   .ed-root .ed-statbar .st-right span{font-weight:800}
