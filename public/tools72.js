@@ -28,8 +28,14 @@
         '<div class="tts-meta"><span id="tsMeta">0 حرف · حوالي 0 ثانية</span></div></div>' +
         '<div class="tts-pick">اختار الصوت</div>' +
         '<div class="nx-voices" style="margin-top:8px" id="tsVoices">' +
-        VOICES.map(function (v, i) {
+        VOICES.slice(0, 3).map(function (v, i) {
           return '<button type="button" class="nx-voice' + (i === 0 ? ' on' : '') + '" data-lang="' + v[0] + '">' +
+            '<span class="vava">' + v[1].slice(0, 1) + '</span><b>' + v[1] + '</b><span>' + v[2] + '</span></button>';
+        }).join('') + '</div>' +
+        '<div class="tts-more">لغات تانية</div>' +
+        '<div class="nx-voices" id="tsVoices2">' +
+        VOICES.slice(3).map(function (v) {
+          return '<button type="button" class="nx-voice" data-lang="' + v[0] + '">' +
             '<span class="vava">' + v[1].slice(0, 1) + '</span><b>' + v[1] + '</b><span>' + v[2] + '</span></button>';
         }).join('') + '</div>' +
         '<select id="tsLang" hidden><option value="ar">عربي</option><option value="en">إنجليزي</option><option value="fr">فرنسي</option><option value="es">إسباني</option><option value="de">ألماني</option></select>' +
@@ -105,9 +111,9 @@
           say('#tsTime', fmt(player.currentTime) + ' / ' + fmt(player.duration));
         });
       }
-      document.querySelectorAll('#tsVoices [data-lang]').forEach(function (b) {
+      document.querySelectorAll('#tsVoices [data-lang], #tsVoices2 [data-lang]').forEach(function (b) {
         b.onclick = function () {
-          document.querySelectorAll('#tsVoices .nx-voice').forEach(function (x) { x.classList.remove('on'); });
+          document.querySelectorAll('#tsVoices .nx-voice, #tsVoices2 .nx-voice').forEach(function (x) { x.classList.remove('on'); });
           b.classList.add('on');
           const sel = $('#tsLang'); if (sel) sel.value = b.getAttribute('data-lang');
           const nm = b.querySelector('b'); if (nm) say('#tsNow', 'صوت ' + nm.textContent + ' — تجريبي');
