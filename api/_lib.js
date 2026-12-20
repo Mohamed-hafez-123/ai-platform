@@ -289,43 +289,19 @@ export async function search(q) {
 }
 
 const UA = { 'User-Agent': 'ai-platform-school-project/1.0 (student demo)' };
-// نتائج البحث بتتكرر كتير: نفس السؤال، ونفس الكيوردز جوه الطلب الواحد (بناء الاستعلامات بيجرب
-// صيغ متقاربة). الكاش بيمنع إعادة نفس النداء خلال ١٠ دقايق، فالتكرار بيبقى فوري بدل ما ياخد
-// وقت من ميزانية البحث.
-const RICH_CACHE = new Map();
-const RICH_TTL = 10 * 60 * 1000;
-const RICH_MAX = 400;
-
 export async function searchRich(q) {
-  const key = String(q || '').trim();
-  if (!key) return [];
-  const hit = RICH_CACHE.get(key);
-  if (hit && Date.now() - hit.t < RICH_TTL) return hit.data;
   const out = [];
   // Always query both Wikipedias: measured on a real goal, the Arabic index returned unrelated
   // articles for a query the English index answered well. Arabic results still come first.
   for (const host of ['ar.wikipedia.org', 'en.wikipedia.org']) {
-    // محاولة تانية بعد ٣٥٠ مللي لو الرد رجع فاضي أو الشبكة رميت: الفشل العابر كان بيخلي
-    // الرد يطلع من غير مصادر خالص. المحاولة التانية بتكلفة صغيرة ومابتغيّرش النتيجة الناجحة.
-    for (let attempt = 0; attempt < 2; attempt++) {
-      let got = 0;
-      try {
-        const u = `https://${host}/w/api.php?action=query&generator=search&gsrlimit=3&prop=extracts|info&inprop=url&exintro=1&explaintext=1&exchars=1000&format=json&origin=*&gsrsearch=` + encodeURIComponent(key);
-        const j = await (await fetch(u, { headers: UA, signal: AbortSignal.timeout(8000) })).json();
-        const pages = Object.values(j.query?.pages || {}).sort((a, b) => a.index - b.index);
-        for (const p of pages) if (p.extract) { out.push({ title: p.title, extract: p.extract.replace(/\s+/g, ' ').trim(), url: p.fullurl }); got++; }
-      } catch {}
-      if (got || out.length) break;
-      await new Promise(r => setTimeout(r, 350));
-    }
-    if (out.length >= 6) break;
+    try {
+      const u = `https://${host}/w/api.php?action=query&generator=search&gsrlimit=3&prop=extracts|info&inprop=url&exintro=1&explaintext=1&exchars=1000&format=json&origin=*&gsrsearch=` + encodeURIComponent(q);
+      const j = await (await fetch(u, { headers: UA, signal: AbortSignal.timeout(8000) })).json();
+      const pages = Object.values(j.query?.pages || {}).sort((a, b) => a.index - b.index);
+      for (const p of pages) if (p.extract) out.push({ title: p.title, extract: p.extract.replace(/\s+/g, ' ').trim(), url: p.fullurl });
+    } catch {}
   }
-  const data = out.slice(0, 6);
-  if (data.length) {
-    if (RICH_CACHE.size >= RICH_MAX) { const first = RICH_CACHE.keys().next().value; RICH_CACHE.delete(first); }
-    RICH_CACHE.set(key, { t: Date.now(), data });
-  }
-  return data;
+  return out.slice(0, 6);
 }
 
 // ---- Phase 1 additions ----
