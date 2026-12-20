@@ -342,6 +342,8 @@
       { t: "مشاريعي", ic: "briefcase", tone: "blue", row: "drProj" },
       { t: "لوحة المهام", ic: "clipboard", tone: "amber", psec: "tasks" },
       { t: "Nexora Lab", ic: "code", tone: "violet", tool: "lab", note: "الرئيسية واللغات والقوالب" },
+      { t: "الدروس", ic: "note", tone: "violet", tool: "lessons", note: "تطبيق مستقل مدمج" },
+      { t: "الروتين", ic: "clipboard", tone: "amber", tool: "routine", note: "تطبيق مستقل مدمج" },
       { t: "محرر الأكواد — ملفات مستقلة", ic: "code", tone: "indigo", editor: 1, note: "ملفات مستقلة" },
       { t: "تشغيل الأكواد", ic: "code", tone: "indigo", tool: "playground" },
       { t: "مستعرض Git", ic: "folder", tone: "indigo", tool: "gitviz" },
