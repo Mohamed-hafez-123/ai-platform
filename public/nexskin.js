@@ -13,6 +13,7 @@
       var el = els[n];
       if (SKIP[el.tagName]) continue;
       if (el.children.length) continue;
+      if (el.closest && el.closest('.ed-root,.cm-editor,.cm-content,.monaco-editor,.lx,.codeblock')) continue; // محرر الأكواد خارج اللعبة
       if (el.classList.contains('nx-mono')) continue;
       var t = (el.textContent || '').trim();
       if (!t || t.length > 48) continue;
