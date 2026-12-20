@@ -19,6 +19,15 @@ const PLACES = {
   'فرنسا': ['فرنسا', 'france'], 'ألمانيا': ['ألمانيا', 'germany'], 'اليابان': ['اليابان', 'japan'], 'الصين': ['الصين', 'china'],
 };
 const clean = w => w.replace(/[^\p{L}\p{N}-]/gu, '');
+// تطبيع عربي للمقارنة: التشكيل، الهمزات، ى/ي، ة/ه، و«ال» التعريف. المشكلة المقاسة: صفحة
+// «الصوم في الإسلام» كانت بتاخد -10 لأن الكيورد «الصيام» مش موجود فيها بالحرف، والصفحات
+// الصح كانت بتترمي فالسؤال العادي بيرجع صفر مصادر.
+const normAr = s => String(s || '').toLowerCase()
+  .replace(/[\u064B-\u0652\u0670\u0640]/g, '')
+  .replace(/[\u0623\u0625\u0622\u0671]/g, '\u0627')
+  .replace(/\u0649/g, '\u064A')
+  .replace(/\u0629/g, '\u0647')
+  .split(/\s+/).map(w => w.replace(/^\u0627\u0644/, '')).join(' ');
 // Arabic attaches "and" to the next word: "وطاقة الرياح" must search as "طاقة الرياح".
 const deWaw = w => (w.length > 4 && w[0] === 'و' && /[\u0621-\u064A]/.test(w[1] || '')) ? w.slice(1) : w;
 
@@ -40,7 +49,9 @@ export function buildQueries(words, places, gen, latin) {
   for (const p of places) for (const w of words.slice(0, 2)) det.push(w + ' في ' + p);
   det.push(words.slice(0, 3).join(' '));
   const out = [];
-  for (const cand of [...gen, latin, ...det, words.slice(0, 4).join(' '), words.slice(0, 2).join(' ')]) {
+  // كلمات مفردة كخيار أخير: «أفضل طرق المذاكرة» كانت بترجع صفحات مالهاش علاقة، وكلمة
+  // «المذاكرة» لوحدها بتوصل للمقال الصح.
+  for (const cand of [...gen, latin, ...det, words.slice(0, 4).join(' '), words.slice(0, 2).join(' '), ...words.slice(0, 3)]) {
     const c = String(cand || '').trim();
     if (c && !out.includes(c)) out.push(c);
   }
@@ -52,12 +63,14 @@ export function scorePages(usable, queries, words, places) {
   const mine = places.flatMap(p => PLACES[p].map(a => a.toLowerCase()));
   const others = places.length ? Object.keys(PLACES).filter(p => !places.includes(p)).flatMap(p => PLACES[p].map(a => a.toLowerCase())) : [];
   const topic = kw.filter(k => !mine.includes(k.toLowerCase()));
+  const nkw = kw.map(normAr);
+  const ntopic = topic.map(normAr);
   return usable.map(r => {
-    const hay = (r.title + ' ' + r.extract).toLowerCase();
-    const title = r.title.toLowerCase();
-    const th = topic.reduce((a, k) => a + (hay.includes(k.toLowerCase()) ? 1 : 0), 0);
+    const hay = normAr(r.title + ' ' + r.extract);
+    const title = normAr(r.title);
+    const th = ntopic.reduce((a, k) => a + (k && hay.includes(k) ? 1 : 0), 0);
     let s = th;
-    if (topic.some(k => title.includes(k.toLowerCase()))) s += 1;
+    if (ntopic.some(k => k && title.includes(k))) s += 1;
     if (mine.length && mine.some(a => hay.includes(a))) s += 2;
     if (others.some(a => hay.includes(a))) s -= 3;
     if (th === 0) s -= 10; // the place name on its own is not relevance
