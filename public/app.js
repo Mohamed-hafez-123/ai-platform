@@ -547,8 +547,22 @@ function render() {
 }
 // The daily counter lives in the response headers. The image call used to throw them away, so the
 // number under the composer only moved at the next text message and looked wrong in between.
-const post = async (u, b, signal) => {
-  const r = await fetch(window.apiUrl ? window.apiUrl(u) : u, { method: 'POST', signal, headers: { 'Content-Type': 'application/json', ...(window.authHdr ? await window.authHdr() : {}) }, body: JSON.stringify(b) });
+const post = async (u, b, signal, ms) => {
+  // طلب من غير سقف زمني كان بيسيب الشاشة مستنية للأبد لو الخادم ما ردّش (نفس عيب غطاء الأدوات).
+  // كل نداء بقى ليه سقف (افتراضي 150 ثانية — فوق سقف الخادم 120)، وإيقاف المستخدم لسه بيسبق السقف.
+  const own = new AbortController();
+  const tm = setTimeout(() => { try { own.abort(); } catch (e) {} }, ms || 150000);
+  if (signal) { if (signal.aborted) { try { own.abort(); } catch (e) {} } else { try { signal.addEventListener('abort', () => { try { own.abort(); } catch (e) {} }, { once: true }); } catch (e) {} } }
+  let r;
+  try {
+    r = await fetch(window.apiUrl ? window.apiUrl(u) : u, { method: 'POST', signal: own.signal, headers: { 'Content-Type': 'application/json', ...(window.authHdr ? await window.authHdr() : {}) }, body: JSON.stringify(b) });
+  } catch (e) {
+    // الإيقاف من المستخدم يفضل AbortError زي ما هو؛ السقف الزمني بيوصل كـ AbortError برضه،
+    // فبنفرّقهم بالوقت اللي فات.
+    clearTimeout(tm);
+    throw e;
+  }
+  clearTimeout(tm);
   const j = await r.json().catch(() => ({}));
   // A missing header is unknown, not zero: Number(null) is 0, which used to read as "no quota left".
   try { const hl = r.headers.get('X-Usage-Left'), hm = r.headers.get('X-Usage-Limit'); j.__left = hl == null ? NaN : Number(hl); j.__limit = hm == null ? NaN : Number(hm); } catch {}
@@ -699,6 +713,7 @@ async function send(opts) {
   if (!chatAtSend.msgs.length) chatAtSend.title = t.slice(0, 80);
   chatAtSend.at = Date.now();
   chatAtSend.msgs.push(userMsg); busy = true; busyChat = chatAtSend.id; sendAt = Date.now(); setSendBtn(true); abortCtl = new AbortController();
+  let lastChunk = 0, wd = 0, stalled = false;
   const reqId = uid(); chatAtSend.req = reqId;   // this conversation is now waiting on this request only
   forceBottom = true; render();
   // A photo the user attached plus a sentence that asks for a change is an EDIT, not a question
@@ -776,8 +791,18 @@ async function send(opts) {
         const r = await res.json();
         const answered = () => chatAtSend.msgs.some(x => x && x.answers === userMsg.id);
         if (chatAtSend.req === reqId && !answered()) { const at = chatAtSend.msgs.indexOf(userMsg); chatAtSend.msgs.splice(at + 1, 0, { id: uid(), role: 'assistant', content: fixApology(r.reply || userFacing(r.error) || 'حصل خطأ، جرب تاني.', r.sources), sources: r.sources, checked: r.sourcesAll || [], searched: !!webOn, wantsSources: (typeof r.wantsSources === 'boolean' ? (r.wantsSources || !!webOn) : (!!webOn || wantsSourcesAsk(userMsg.content))), ts: Date.now(), answers: userMsg.id }); }
+      } else if (!res.body) {
+        // خادم رجّع رد مش stream (بروكسي/صفحة خطأ): من غير الحاجز ده كان بيطلع TypeError
+        // ويتقال «تعذر الاتصال» وهو متصل.
+        if (!chatAtSend.msgs.some(x => x && x.answers === userMsg.id)) { const at = chatAtSend.msgs.indexOf(userMsg); if (at >= 0) chatAtSend.msgs.splice(at + 1, 0, { id: uid(), role: 'assistant', content: 'الخادم ردّ بشكل مش متوقع. جرّب تاني.', failed: true, ts: Date.now(), answers: userMsg.id }); userMsg.state = 'failed'; }
       } else {
         const rd = res.body.getReader(), dec = new TextDecoder(); let buf = '', err = '', sawEnd = false;
+        // لو الـstream فتح وبعدها سكت (خادم واقف أو الشبكة اتجمّدت)، الرد كان بيفضل فاضي
+        // وزر الإرسال عالق على «إيقاف» للأبد. حارس: 110 ثانية من غير أي بايت → إيقاف + رسالة.
+        // 110 مش 45: سقف الخادم نفسه 100 ثانية للطلبات الطويلة، فالحارس لازم يكون بعده
+        // عشان مايقطعش طلب سليم لسه شغال.
+        lastChunk = Date.now();
+        wd = setInterval(() => { if (Date.now() - lastChunk > 110000) { stalled = true; try { abortCtl && abortCtl.abort(); } catch (e) {} } }, 5000);
         // The reply keeps filling its own chat even while another chat is open; it only paints when
         // its own chat is the one on screen.
         const alive = () => chatAtSend.msgs.indexOf(userMsg) >= 0;
@@ -792,7 +817,7 @@ async function send(opts) {
           scrollDown($('#scroll'));
         };
         while (true) {
-          const { done, value } = await rd.read(); if (done) break;
+          const { done, value } = await rd.read(); if (done) break; lastChunk = Date.now();
           buf += dec.decode(value, { stream: true }); let i;
           while ((i = buf.indexOf('\n')) >= 0) {
             const line = buf.slice(0, i); buf = buf.slice(i + 1); if (!line.trim()) continue;
@@ -802,6 +827,7 @@ async function send(opts) {
             else if (o.t === 'end') { sawEnd = true; m.sources = o.sources || []; m.checked = o.sourcesAll || []; if (typeof o.wantsSources === 'boolean') m.wantsSources = o.wantsSources || !!webOn; m.content = fixApology(m.content, m.sources); } else if (o.t === 'err') err = o.v;
           }
         }
+        if (wd) { clearInterval(wd); wd = 0; }
         m.searched = !!webOn;
         // لو الاتصال قفل قبل ما يوصل 'end'، النص اللي وصل ناقص — وكان بيتعرض كأنه رد كامل،
         // فالمستخدم ميعرفش إن في باقي ضاع. بنقولها على الرد نفسه.
@@ -814,7 +840,16 @@ async function send(opts) {
     }
   } catch (e) {
     const at = chatAtSend.msgs.indexOf(userMsg);
-    if (e.name === 'AbortError') {
+    if (wd) { clearInterval(wd); wd = 0; }
+    if (e.name === 'AbortError' && stalled) {
+      // مش إيقاف من المستخدم: الخادم سكت. لازم تبان رسالة، مش «تم الإيقاف».
+      userMsg.state = 'failed';
+      const nx2 = at >= 0 ? chatAtSend.msgs[at + 1] : null;
+      const why2 = 'الرد وقف في نصه — الخادم بطل يبعت. جرّب تاني.';
+      if (nx2 && nx2.role === 'assistant') { if (!nx2.content) nx2.content = why2; else nx2.content += '\n\n⚠️ ' + why2; nx2.failed = true; }
+      else if (at >= 0) chatAtSend.msgs.splice(at + 1, 0, { id: uid(), role: 'assistant', content: why2, failed: true, ts: Date.now(), answers: userMsg.id });
+    }
+    else if (e.name === 'AbortError') {
       userMsg.state = 'sent';
       const nx = at >= 0 ? chatAtSend.msgs[at + 1] : null;
       // الرد اللي اتوقف في نصه كان بيقعد كأنه رد كامل. بقى مكتوب عليه إنه متوقف.

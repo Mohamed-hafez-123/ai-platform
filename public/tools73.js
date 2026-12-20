@@ -24,10 +24,18 @@
   // هيدر الجلسة لازم يتبعت، وإلا السيرفر بيحسب المستخدم المسجّل ضيف ويحسبله من حد ١٠ طلبات.
   const authHeaders = async () => ({ 'content-type': 'application/json', ...(window.authHdr ? await window.authHdr() : {}) });
   const post = async (url, body) => {
-    const r = await fetch(url, { method: 'POST', headers: await authHeaders(), body: JSON.stringify(body || {}) });
-    const j = await r.json().catch(function () { return null; });
-    if (!r.ok || !j) throw new Error((j && (j.error || j.reply)) || ('HTTP ' + r.status));
-    return j;
+    // سقف زمني: ملف كبير على نت ضعيف كان بيسيب «جاري القراءة» شغالة للأبد.
+    const ctl = new AbortController();
+    const tm = setTimeout(function () { try { ctl.abort(); } catch (e) {} }, 120000);
+    try {
+      const r = await fetch(url, { method: 'POST', signal: ctl.signal, headers: await authHeaders(), body: JSON.stringify(body || {}) });
+      const j = await r.json().catch(function () { return null; });
+      if (!r.ok || !j) throw new Error((j && (j.error || j.reply)) || ('HTTP ' + r.status));
+      return j;
+    } catch (e) {
+      if (e && e.name === 'AbortError') throw new Error('الملف كبر على الاتصال — جرّب ملف أصغر أو نت أقوى.');
+      throw e;
+    } finally { clearTimeout(tm); }
   };
   // بث: الموجز بيظهر وهو بيتكتب بدل مربع فاضي + زرار عالق لحد ما التوليد يخلص.
   // لو السيرفر رجّع رد عادي (خطأ قبل البث) بنقراه عادي، فمفيش مسار بيتكسر.
