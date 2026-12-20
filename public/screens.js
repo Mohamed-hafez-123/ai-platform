@@ -333,6 +333,10 @@
   // كل كارت بينفّذ نفس اللي كان الصف القديم بينفّذه (نفس الزر المخفي أو نفس الأداة)، فمفيش وظيفة اتشالت.
   // محمد طلب ٩ ديسمبر: قلّل الأقسام، وحط اللي زي بعضه مع بعض.
   const ALL_FEATURES = [
+    { g: 'التطبيقات', ic: 'grid', tone: 'violet', art: 1, items: [
+      { t: "الدروس", ic: "note", tone: "violet", tool: "lessons", note: "دروس محمد التفاعلية — التطبيق كامل" },
+      { t: "الروتين", ic: "clipboard", tone: "amber", tool: "routine", note: "روتين محمد اليومي — التطبيق كامل" },
+    ] },
     { g: 'ملفاتك والمساعد', ic: 'shield', tone: 'blue', items: [
       { t: "تحليل ملف", ic: "file", tone: "violet", row: "drFile" },
       { t: "المكتبة", ic: "image", tone: "amber", row: "drLib" },
@@ -342,8 +346,6 @@
       { t: "مشاريعي", ic: "briefcase", tone: "blue", row: "drProj" },
       { t: "لوحة المهام", ic: "clipboard", tone: "amber", psec: "tasks" },
       { t: "Nexora Lab", ic: "code", tone: "violet", tool: "lab", note: "الرئيسية واللغات والقوالب" },
-      { t: "الدروس", ic: "note", tone: "violet", tool: "lessons", note: "تطبيق مستقل مدمج" },
-      { t: "الروتين", ic: "clipboard", tone: "amber", tool: "routine", note: "تطبيق مستقل مدمج" },
       { t: "محرر الأكواد — ملفات مستقلة", ic: "code", tone: "indigo", editor: 1, note: "ملفات مستقلة" },
       { t: "تشغيل الأكواد", ic: "code", tone: "indigo", tool: "playground" },
       { t: "مستعرض Git", ic: "folder", tone: "indigo", tool: "gitviz" },
