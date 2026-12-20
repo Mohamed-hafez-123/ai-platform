@@ -49,8 +49,9 @@ export function buildQueries(words, places, gen, latin) {
   for (const p of places) for (const w of words.slice(0, 2)) det.push(w + ' في ' + p);
   det.push(words.slice(0, 3).join(' '));
   const out = [];
-  // كلمات مفردة كخيار أخير: «أفضل طرق المذاكرة» كانت بترجع صفحات مالهاش علاقة، وكلمة
-  // «المذاكرة» لوحدها بتوصل للمقال الصح.
+  // ملاحظة مقاسة: تجربة الكلمات المفردة (words.slice(0,3)) قبل آخر استعلامين خدت النتيجة
+  // للأسوأ — صفحات مالها علاقة كانت بتملّي الـpool (سقفه 8) فالاستعلامات الكويسة ماكانتش بتتنفذ.
+  // فاتشالت، والكلمات المفردة بتيجي بعد كل الصيغ المركبة كآخر محاولة.
   for (const cand of [...gen, latin, ...det, words.slice(0, 4).join(' '), words.slice(0, 2).join(' '), ...words.slice(0, 3)]) {
     const c = String(cand || '').trim();
     if (c && !out.includes(c)) out.push(c);
