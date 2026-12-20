@@ -128,14 +128,26 @@ aside,
 #toolScr .nx-wave i.dim,#toolScr .nx-bar{background:rgba(255,255,255,.10)}
 #toolScr .spdbtn{background:#00081b;border-color:#212939}
 
+
+/* ---------- أسطح فاتحة متبقية: البحث في «كل المزايا»، فكرة المشروع، مبدّل المشاريع ---------- */
+.allsearch,.allsearch2{
+  background:var(--panel)!important;
+  background-image:none!important;
+  border:1px solid var(--line)!important;
+}
+#projScr .pbox,#projScr .pseg{
+  background:var(--panel)!important;
+  background-image:none!important;
+  border:1px solid var(--line)!important;
+}
 /* خلفيات الأدوات: قاعدة سودا + مسحة لون التطبيق من فوق بس (الحاسبة مش بتتلمس) */
-#toolScr.app-timer{background:radial-gradient(420px 420px at 50% 34%,#04191c,#00040a 75%)}
-#toolScr.app-calendar{background:linear-gradient(180deg,#120a02,#00040a)}
-#toolScr.app-dataanalyzer{background:linear-gradient(180deg,#01101a,#00040a)}
-#toolScr.app-agents{background:linear-gradient(180deg,#120618,#00040a)}
-#toolScr.app-tts{background:linear-gradient(180deg,#12040a,#00040a)}
-#libScr.app-screen{background:linear-gradient(180deg,#120d02,#00040a)}
-#projScr.app-screen{background:linear-gradient(180deg,#030a14,#00040a)}
+#toolScr.app-timer{background:radial-gradient(420px 420px at 50% 34%,#031214,#00040a 75%)}
+#toolScr.app-calendar{background:linear-gradient(180deg,#0a0701,#00040a)}
+#toolScr.app-dataanalyzer{background:linear-gradient(180deg,#010a12,#00040a)}
+#toolScr.app-agents{background:linear-gradient(180deg,#0a0410,#00040a)}
+#toolScr.app-tts{background:linear-gradient(180deg,#0a0306,#00040a)}
+#libScr.app-screen{background:linear-gradient(180deg,#0a0801,#00040a)}
+#projScr.app-screen{background:linear-gradient(180deg,#020812,#00040a)}
 
 
 /* ---------- «كل المزايا»: الشاشة دي عندها خلفية وكروت خاصة بها في feat.css بقيم فاتحة ---------- */
