@@ -297,7 +297,10 @@ export default async function handler(req, res) {
   const SRC_ONLY = /^\s*(?:و|ثم)?\s*(?:هات|قولي|قولى|فولي|فولى|عايز|عاوز|اديني|إديني|عطيني|وريني|ورينى|فين|ايه|إيه|اعرض|اظهر)?\s*(?:لي|لى)?\s*(?:المصادر|مصادر|الروابط|روابط|المراجع|مراجع|اللينكات|لينكات)\s*[؟?.!]*\s*$/;
   const srcOnly = !!prevUserQ && SRC_ONLY.test(lastQ);
   const searchAsk = srcOnly ? prevUserQ : lastQ;
-  const doSearch = !!(msgs.length && !smallTalk(searchAsk) && !tool && searchAllowed && (srcOnly || needsSearch(lastQ)));
+  // allSources معناها «ابحث فعلاً»: وكيل البحث ومساعد البحث بيبعتها مع كل طلب. كانت بتتقرأ من
+  // الـbody وتترمي، فكان الوكيل بيرجّع موجز من غير مصادر وهو مكتوب عليه «بمصادره». لما العميل
+  // يطلب بحث صريح، البحث بيحصل بغض النظر عن تخمين needsSearch.
+  const doSearch = !!(msgs.length && !smallTalk(searchAsk) && !tool && searchAllowed && (srcOnly || allSources || needsSearch(lastQ)));
   // One overall deadline for the whole request, inside the 120s function ceiling:
   // search, curriculum and every provider attempt draw from the same budget instead
   // of each starting a fresh clock (stream 40s + a second full chain used to stack).

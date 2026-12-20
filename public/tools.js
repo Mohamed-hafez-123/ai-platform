@@ -563,7 +563,7 @@
               return '<div style="margin:4px 0;font-size:12px">[' + (i + 1) + '] <a href="' + esc(s.url) + '" target="_blank" rel="noopener" style="color:#a78bfa;word-break:break-all">' + esc(s.title || s.url) + '</a></div>';
             }).join('') + '</div>' : '');
           agBump('research');
-          say('#agm-research', srcs.length ? 'خلص — ' + srcs.length + ' مصدر.' : 'خلص.');
+          say('#agm-research', srcs.length ? 'خلص — ' + srcs.length + ' مصدر.' : 'خلص — مفيش مصادر حقيقية للموضوع ده، الموجز ده من معرفة النموذج مش من بحث.');
         } catch (e) {
           if (out) out.innerHTML = '';
           say('#agm-research', window.arErr ? window.arErr(e) : 'مش قادر أدوّر دلوقتي.');
