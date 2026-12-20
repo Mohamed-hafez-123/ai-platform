@@ -82,7 +82,6 @@
         '<div class="emb-bar">' +
           '<button type="button" class="emb-ic emb-back" data-emb="back" aria-label="رجوع">' + ico('back') + '</button>' +
           '<span class="emb-title">' + cfg.title + '</span>' +
-          '<button type="button" class="emb-ic" data-emb="login" aria-label="تسجيل الدخول" title="تسجيل الدخول">' + ico('user') + '</button>' +
           '<button type="button" class="emb-ic" data-emb="reload" aria-label="تحديث" title="تحديث">' + ico('reload') + '</button>' +
           '<button type="button" class="emb-ic" data-emb="ext" aria-label="فتح في تاب" title="فتح في تاب">' + ico('ext') + '</button>' +
         '</div>' +
@@ -105,35 +104,12 @@
         const b = document.getElementById('tBack');
         if (b) b.click();
       };
-      const openWin = function () {
-        // على الموبايل المثبّت: النافذة بتفتح برّه الـWebView فتخزّن الجلسة في متصفح تاني.
-        // فبنفتح الموقع نفسه في نفس التطبيق (رجوع = Nexora)، وبعد الدخول الجلسة بتتحفظ هنا.
-        if (isNative()) {
-          try { if (window.toastLite) window.toastLite('سجّل الدخول، وبعدها ارجع بـ«رجوع» وهتلاقيك داخل.'); } catch (e) {}
-          location.href = cfg.url;
-          return null;
-        }
-        let w = null;
-        try { w = window.open(cfg.url, 'nexora-login-' + id, 'width=520,height=780'); } catch (e) { w = null; }
-        if (!w) {
-          try { if (window.toastLite) window.toastLite('المتصفح منع النافذة — هنفتح الموقع في تاب.'); } catch (e) {}
-          try { window.open(cfg.url, '_blank'); } catch (e) {}
-          return null;
-        }
-        const timer = setInterval(function () {
-          let closed = false;
-          try { closed = w.closed; } catch (e) { closed = true; }
-          if (closed) { clearInterval(timer); reload(); }
-        }, 1200);
-        return w;
-      };
       root.querySelectorAll('[data-emb]').forEach(function (b) {
         b.addEventListener('click', function () {
           const a = b.getAttribute('data-emb');
           if (a === 'back') { back(); return; }
           if (a === 'reload') { reload(); return; }
           if (a === 'ext') { try { window.open(cfg.url, '_blank'); } catch (e) {} return; }
-          if (a === 'login') { openWin(); }
         });
       });
       watchEmbedMode();
