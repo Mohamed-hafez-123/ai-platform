@@ -31,7 +31,7 @@
     st.id = STYLE_ID;
     st.textContent = [
       // الشاشة كلها تبقى إطار واحد مفيش سكرول بره
-      '#toolScr.app-lessons .vbody,#toolScr.app-routine .vbody{flex:1;min-height:0;padding:0;overflow:hidden;display:flex}',
+      '#toolScr.app-lessons .vbody,#toolScr.app-routine .vbody{flex:1;min-height:0;padding:0;overflow:hidden;display:flex;max-width:none;width:100%;margin:0}',
       '.emb{display:flex;flex-direction:column;flex:1;min-height:0;min-width:0;width:100%;overflow:hidden;background:#03040a}',
       '.emb-bar{display:flex;align-items:center;gap:6px;padding:7px 8px;border-bottom:1px solid #262a52;background:#101228;flex:0 0 auto;min-width:0;overflow:hidden}',
       '.emb-bar::-webkit-scrollbar{display:none}',
