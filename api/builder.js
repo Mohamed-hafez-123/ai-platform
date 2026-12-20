@@ -1774,6 +1774,21 @@ export default async function handler(req, res) {
     if (!pj.ok || !Array.isArray(pjRows) || !pjRows[0]) return res.status(404).json({ ok: false, error: 'المشروع مش موجود' });
     const project = pjRows[0];
     const files = (await codeFiles(id)) || [];
+    // مشروع من غير كود حقيقي: الوكلاء كانوا بيدّوا «تقييم 100» على ملف فاضي (مقاس فعليًا:
+    // «وكيل الأداء: تقييم 100 (0 كيلوبايت)» و«وكيل الأمان: 0 خطر (تقييم 100)» على main.py
+    // فاضي). ده ادّعاء إن المشروع سليم وهو لسه مفيهوش كود. بنقولها صريحة بدل الدرجة.
+    const realBytes = files.reduce(function (a, f) { return a + Buffer.byteLength(String((f && f.content) || ''), 'utf8'); }, 0);
+    if (!files.length || realBytes === 0) {
+      const why0 = files.length
+        ? 'الملفات اللي في المشروع فاضية (0 بايت) — مفيش كود أقيّمه.'
+        : 'المشروع مفيهوش ملفات لسه — ابدأ بملف كود وبعدها شغّل الوكيل.';
+      try {
+        const t0 = await tasksSeed(id, project);
+        t0.push({ id: 'run-' + role + '-' + Date.now().toString(36), title: (AGENT_NAMES[role] || role) + ': مفيش كود يتقيّم', status: 'done' });
+        await writeTasks(id, t0);
+      } catch (e) {}
+      return res.json({ ok: false, role, name, empty: true, why: why0 });
+    }
     if (!files.length) return res.status(400).json({ ok: false, error: 'المشروع مفيهوش ملفات لسه — مفيش حاجة أتقرير عنها' });
     const tasks = await tasksSeed(id, project);
     const q = qualityScore(files);
@@ -1833,6 +1848,21 @@ export default async function handler(req, res) {
     if (!pj.ok || !Array.isArray(pjRows) || !pjRows[0]) return res.status(404).json({ ok: false, error: 'المشروع مش موجود' });
     const project = pjRows[0];
     const files = (await codeFiles(id)) || [];
+    // مشروع من غير كود حقيقي: الوكلاء كانوا بيدّوا «تقييم 100» على ملف فاضي (مقاس فعليًا:
+    // «وكيل الأداء: تقييم 100 (0 كيلوبايت)» و«وكيل الأمان: 0 خطر (تقييم 100)» على main.py
+    // فاضي). ده ادّعاء إن المشروع سليم وهو لسه مفيهوش كود. بنقولها صريحة بدل الدرجة.
+    const realBytes = files.reduce(function (a, f) { return a + Buffer.byteLength(String((f && f.content) || ''), 'utf8'); }, 0);
+    if (!files.length || realBytes === 0) {
+      const why0 = files.length
+        ? 'الملفات اللي في المشروع فاضية (0 بايت) — مفيش كود أقيّمه.'
+        : 'المشروع مفيهوش ملفات لسه — ابدأ بملف كود وبعدها شغّل الوكيل.';
+      try {
+        const t0 = await tasksSeed(id, project);
+        t0.push({ id: 'run-' + role + '-' + Date.now().toString(36), title: (AGENT_NAMES[role] || role) + ': مفيش كود يتقيّم', status: 'done' });
+        await writeTasks(id, t0);
+      } catch (e) {}
+      return res.json({ ok: false, role, name, empty: true, why: why0 });
+    }
     const lines = [];
     let title = '';
     let added = 0;
