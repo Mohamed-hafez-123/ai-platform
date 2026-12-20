@@ -1777,7 +1777,8 @@ export default async function handler(req, res) {
     // مشروع من غير كود حقيقي: الوكلاء كانوا بيدّوا «تقييم 100» على ملف فاضي (مقاس فعليًا:
     // «وكيل الأداء: تقييم 100 (0 كيلوبايت)» و«وكيل الأمان: 0 خطر (تقييم 100)» على main.py
     // فاضي). ده ادّعاء إن المشروع سليم وهو لسه مفيهوش كود. بنقولها صريحة بدل الدرجة.
-    const realBytes = files.reduce(function (a, f) { return a + Buffer.byteLength(String((f && f.content) || ''), 'utf8'); }, 0);
+    // بنحسب الكود الحقيقي بعد trim: ملف فيه سطر فاضي أو مسافات كان بيعدّي من الحاجز وياخد 100.
+    const realBytes = files.reduce(function (a, f) { return a + String((f && f.content) || '').trim().length; }, 0);
     if (!files.length || realBytes === 0) {
       const why0 = files.length
         ? 'الملفات اللي في المشروع فاضية (0 بايت) — مفيش كود أقيّمه.'
@@ -1851,7 +1852,8 @@ export default async function handler(req, res) {
     // مشروع من غير كود حقيقي: الوكلاء كانوا بيدّوا «تقييم 100» على ملف فاضي (مقاس فعليًا:
     // «وكيل الأداء: تقييم 100 (0 كيلوبايت)» و«وكيل الأمان: 0 خطر (تقييم 100)» على main.py
     // فاضي). ده ادّعاء إن المشروع سليم وهو لسه مفيهوش كود. بنقولها صريحة بدل الدرجة.
-    const realBytes = files.reduce(function (a, f) { return a + Buffer.byteLength(String((f && f.content) || ''), 'utf8'); }, 0);
+    // بنحسب الكود الحقيقي بعد trim: ملف فيه سطر فاضي أو مسافات كان بيعدّي من الحاجز وياخد 100.
+    const realBytes = files.reduce(function (a, f) { return a + String((f && f.content) || '').trim().length; }, 0);
     if (!files.length || realBytes === 0) {
       const why0 = files.length
         ? 'الملفات اللي في المشروع فاضية (0 بايت) — مفيش كود أقيّمه.'
