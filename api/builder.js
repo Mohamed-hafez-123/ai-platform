@@ -1774,6 +1774,23 @@ export default async function handler(req, res) {
     if (!pj.ok || !Array.isArray(pjRows) || !pjRows[0]) return res.status(404).json({ ok: false, error: 'المشروع مش موجود' });
     const project = pjRows[0];
     const files = (await codeFiles(id)) || [];
+    // قرار محمد (21 ديسمبر): مشروع أقل من ١ كيلوبايت كود فعلي مايتقيّمش. الوكلاء كانوا بيدّوا
+    // «تقييم 100» على ملف صغير أو فاضي، وده بيوهم إن المشروع سليم. بنقولها صريحة بدل الدرجة.
+    // بنستثني الوكيلين اللي بيكتبوا (المطوّر ومدير المشروع): دول بالعكس محتاجين يشتغلوا على
+    // مشروع لسه فاضي. الحساب بعد trim عشان ملف فيه سطر فاضي مايتحسبش كود.
+    const realCode = files.reduce(function (a, f) { return a + String((f && f.content) || '').trim().length; }, 0);
+    const SCORING_ROLES = ['security', 'perf', 'reviewer', 'arch', 'design', 'db', 'tester'];
+    if (SCORING_ROLES.indexOf(role) >= 0 && realCode < 1024) {
+      try {
+        const t0 = await tasksSeed(id, project);
+        t0.push({ id: 'run-' + role + '-' + Date.now().toString(36), title: (AGENT_NAMES[role] || role) + ': مفيش كود كفاية للتقييم', status: 'done' });
+        await writeTasks(id, t0);
+      } catch (e) {}
+      return res.json({
+        ok: false, role, name, thin: true, codeBytes: realCode,
+        why: 'مفيش كود كفاية للتقييم: المشروع فيه ' + realCode + ' بايت كود فعلي (الحد الأدنى ١ كيلوبايت). اكتب أو ولّد ملفات الأول وبعدها شغّل الوكيل.',
+      });
+    }
     if (!files.length) return res.status(400).json({ ok: false, error: 'المشروع مفيهوش ملفات لسه — مفيش حاجة أتقرير عنها' });
     const tasks = await tasksSeed(id, project);
     const q = qualityScore(files);
@@ -1833,6 +1850,23 @@ export default async function handler(req, res) {
     if (!pj.ok || !Array.isArray(pjRows) || !pjRows[0]) return res.status(404).json({ ok: false, error: 'المشروع مش موجود' });
     const project = pjRows[0];
     const files = (await codeFiles(id)) || [];
+    // قرار محمد (21 ديسمبر): مشروع أقل من ١ كيلوبايت كود فعلي مايتقيّمش. الوكلاء كانوا بيدّوا
+    // «تقييم 100» على ملف صغير أو فاضي، وده بيوهم إن المشروع سليم. بنقولها صريحة بدل الدرجة.
+    // بنستثني الوكيلين اللي بيكتبوا (المطوّر ومدير المشروع): دول بالعكس محتاجين يشتغلوا على
+    // مشروع لسه فاضي. الحساب بعد trim عشان ملف فيه سطر فاضي مايتحسبش كود.
+    const realCode = files.reduce(function (a, f) { return a + String((f && f.content) || '').trim().length; }, 0);
+    const SCORING_ROLES = ['security', 'perf', 'reviewer', 'arch', 'design', 'db', 'tester'];
+    if (SCORING_ROLES.indexOf(role) >= 0 && realCode < 1024) {
+      try {
+        const t0 = await tasksSeed(id, project);
+        t0.push({ id: 'run-' + role + '-' + Date.now().toString(36), title: (AGENT_NAMES[role] || role) + ': مفيش كود كفاية للتقييم', status: 'done' });
+        await writeTasks(id, t0);
+      } catch (e) {}
+      return res.json({
+        ok: false, role, name, thin: true, codeBytes: realCode,
+        why: 'مفيش كود كفاية للتقييم: المشروع فيه ' + realCode + ' بايت كود فعلي (الحد الأدنى ١ كيلوبايت). اكتب أو ولّد ملفات الأول وبعدها شغّل الوكيل.',
+      });
+    }
     const lines = [];
     let title = '';
     let added = 0;
