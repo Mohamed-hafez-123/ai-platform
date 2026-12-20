@@ -1,0 +1,128 @@
+/* Nexora skin — نفس لغة تصميم موقعي الدروس والروتين (ألوان/غمقان/تباين/كروت/ليبلات مونوسبيس).
+   الملف ده بصري بحت: بيغيّر توكنز الألوان وأشكال الأسطح بس. مفيش أي قاعدة هنا بتغيّر وظيفة
+   أو تخفي عنصر أو تحرّك حاجة من مكانها الوظيفي. أي حاجة تتحذف من الملف ده ترجّع الشكل القديم فورًا. */
+
+:root{
+  /* المرجع: خلفية #00020b–#010415، كروت #00081b–#01081a، حدود #212939، بنفسجي #5F17F4. */
+  --bg:#02040e;
+  --panel:#01081b;
+  --panel2:#0a1024;
+  --line:#1b2440;
+  --text:#e8eef9;
+  --mute:#98a2c0;
+  --accent:#5F17F4;
+  --accent2:#3b82f6;
+  --user:#0b1230;
+  --code:#01050f;
+  --glass:rgba(120,110,220,.10);
+  --glass2:rgba(140,130,255,.07);
+  --stroke:rgba(255,255,255,.10);
+  --inner:rgba(255,255,255,.02);
+  --ctl-border:rgba(255,255,255,.26);
+}
+
+/* ---------- خلفية الشاشات: أسود كحلي + شبكة رفيعة + توهج بنفسجي زي المرجع ---------- */
+[data-theme=dark] .view{
+  background-color:var(--bg);
+  background-image:
+    radial-gradient(120% 40% at 50% -12%,rgba(95,23,244,.16),rgba(95,23,244,0) 62%),
+    radial-gradient(80% 36% at 92% 2%,rgba(58,110,255,.10),rgba(58,110,255,0) 70%),
+    linear-gradient(rgba(126,138,196,.05) 1px,transparent 1px),
+    linear-gradient(90deg,rgba(126,138,196,.05) 1px,transparent 1px);
+  background-size:100% 100%,100% 100%,26px 26px,26px 26px;
+}
+[data-theme=light] .view{background-image:none}
+
+/* شاشة المحادثة ليها خلفية خاصة (#agent) — بنفس الخلفية الكحلية والشبكة */
+[data-theme=dark] #agent{
+  background-color:var(--bg);
+  background-image:
+    radial-gradient(120% 45% at 50% -8%,rgba(95,23,244,.18),rgba(95,23,244,0) 62%),
+    radial-gradient(70% 30% at 92% 4%,rgba(58,110,255,.10),rgba(58,110,255,0) 70%),
+    linear-gradient(rgba(126,138,196,.045) 1px,transparent 1px),
+    linear-gradient(90deg,rgba(126,138,196,.045) 1px,transparent 1px);
+  background-size:100% 100%,100% 100%,26px 26px,26px 26px;
+}
+
+/* ---------- كروت المزايا على الرئيسية ---------- */
+#fgrid > *{
+  background-image:linear-gradient(180deg,rgba(10,16,36,.92),rgba(1,8,27,.96))!important;
+  border:1px solid var(--line)!important;
+  border-radius:18px;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.045);
+}
+#fgrid > *:active{border-color:rgba(124,58,237,.55)!important}
+
+/* ---------- أسطح: بوكسات المعلومات، الشيبس، بطاقة آخر محادثة، النوافذ ---------- */
+/* الكروت والنوافذ كانت بتاخد #211F32 من قاعدة [data-theme=dark] في theme.css —
+   ودي كانت أكبر حاجة بتخلي الواجهة رمادية فاتحة. بنفس الأولوية هنا عشان نكسب بالترتيب. */
+[data-theme=dark] .facts,
+[data-theme=dark] .modal-box,
+[data-theme=dark] .ag-card,
+[data-theme=dark] .hbanner,
+[data-theme=dark] .plusmenu{
+  background:#01081b!important;
+  border-color:var(--line)!important;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.045),0 18px 40px -30px rgba(0,0,0,.9);
+}
+.chip{background:rgba(255,255,255,.03);border:1px solid var(--line)}
+.chip:hover{background:rgba(124,58,237,.14);border-color:rgba(124,58,237,.5)}
+.hl{
+  background:
+    radial-gradient(125% 95% at 90% -12%,rgba(124,58,237,.22),rgba(124,58,237,0) 58%),
+    linear-gradient(180deg,rgba(10,16,36,.95),rgba(1,8,27,.98));
+  border:1px solid var(--line);
+  box-shadow:0 22px 48px -24px rgba(0,0,0,.95),inset 0 1px 0 rgba(255,255,255,.05);
+}
+
+.modal-box .ghost,.ghost{
+  background:rgba(255,255,255,.025);
+  border:1px solid var(--line);
+  color:var(--text);
+}
+.modal-box .ghost:hover,.ghost:hover{border-color:rgba(124,58,237,.55);background:rgba(124,58,237,.12)}
+
+/* ---------- هدوء التوهج: المرجع بيحط توهج خفيف من فوق، مش سحابة بنفسجي على الشاشة ---------- */
+[data-theme=dark] .amb .g1{background:radial-gradient(circle,rgba(150,100,255,.18),rgba(150,100,255,0) 68%)}
+[data-theme=dark] .amb .g2{background:radial-gradient(circle,rgba(58,110,255,.12),rgba(58,110,255,0) 70%)}
+[data-theme=dark] .amb .g3{background:radial-gradient(circle,rgba(140,90,250,.14),rgba(140,90,250,0) 70%)}
+[data-theme=dark] .amb .g4{background:radial-gradient(circle,rgba(90,160,255,.07),rgba(90,160,255,0) 70%)}
+
+/* ---------- شريط الكتابة: سطح كحلي بحد رفيع زي كروت المرجع، والبنفسجي للزر الأساسي بس ---------- */
+[data-theme=dark] .composer .bar{
+  background:linear-gradient(180deg,rgba(10,16,36,.94),rgba(1,8,27,.97))!important;
+  border:1px solid var(--line)!important;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.05),0 18px 40px -28px rgba(0,0,0,.95)!important;
+  -webkit-backdrop-filter:blur(18px) saturate(140%);backdrop-filter:blur(18px) saturate(140%);
+}
+[data-theme=dark] .composer .bar:focus-within{border-color:rgba(124,58,237,.55)!important}
+
+/* ---------- شريط التنقل السفلي: العنصر النشط بلوك بنفسجي متوهج زي المرجع ---------- */
+#tabs{
+  background:linear-gradient(180deg,rgba(10,16,36,.86),rgba(1,5,16,.94));
+  border-top:1px solid var(--line);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.06);
+}
+#tabs button{
+  border-radius:14px;
+  margin:0 3px;
+  padding:6px 2px 5px;
+  transition:background .18s ease,color .18s ease,box-shadow .18s ease;
+}
+#tabs button.on{
+  color:#f6f2ff;
+  background:linear-gradient(180deg,rgba(124,58,237,.95),rgba(95,23,244,.95));
+  box-shadow:0 0 0 1px rgba(167,139,250,.35),0 8px 22px -8px rgba(95,23,244,.85),inset 0 1px 0 rgba(255,255,255,.18);
+}
+#tabs button.on svg,#tabs button.on i{filter:drop-shadow(0 1px 6px rgba(255,255,255,.35))}
+
+/* ---------- فقاعات المحادثة: أسطح كحلية بحد رفيع بدل الرمادي الفاتح ---------- */
+.row.assistant .bubble{color:var(--text)}
+.row.user .bubble{background:linear-gradient(180deg,rgba(124,58,237,.22),rgba(95,23,244,.16));border:1px solid rgba(124,58,237,.38)}
+
+/* ---------- ليبلات مونوسبيس (زي last_7_days() و // تعليقات في المرجع) ---------- */
+.nx-mono{
+  font-family:ui-monospace,SFMono-Regular,"SF Mono",Menlo,"Cascadia Mono","Roboto Mono",monospace;
+  font-variant-numeric:tabular-nums;
+  letter-spacing:.01em;
+}
