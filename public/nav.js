@@ -131,7 +131,7 @@
     };
     const slow = setTimeout(() => { try { slowNotice('بنجهّز الأداة… ثانية واحدة'); } catch (e) {} }, 700);
     const p = attempt().then(ok => {
-      if (ok) return true;
+      if (ok) { clearTimeout(slow); try { const nb = document.getElementById('noticeBox'); if (nb) nb.hidden = true; } catch (e) {} return true; }
       try { window.__toolsScript = null; window.__toolsLoaded = false; } catch (e) {}
       return attempt();
     }).then(ok => {

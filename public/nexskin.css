@@ -1,114 +1,100 @@
-/* Nexora skin — نفس لغة تصميم موقعي الدروس والروتين (ألوان/غمقان/تباين/كروت/ليبلات مونوسبيس).
-   الملف ده بصري بحت: بيغيّر توكنز الألوان وأشكال الأسطح بس. مفيش أي قاعدة هنا بتغيّر وظيفة
-   أو تخفي عنصر أو تحرّك حاجة من مكانها الوظيفي. أي حاجة تتحذف من الملف ده ترجّع الشكل القديم فورًا. */
+/* Nexora skin — مطابقة مرجع الدروس/الروتين (القيم الحقيقية من موقعهما + الطلب الأغمق).
+   بصري بحت: توكنز وأسطح. مفيش قاعدة هنا بتغيّر وظيفة أو تخفي عنصر وظيفي. */
 
 :root{
-  /* المرجع: خلفية #00020b–#010415، كروت #00081b–#01081a، حدود #212939، بنفسجي #5F17F4. */
-  --bg:#02040e;
-  --panel:#01081b;
-  --panel2:#0a1024;
-  --line:#1b2440;
+  /* المرجع الحقيقي: الروتين خلفية #070b14 وكروت #0e1626 وحدود #26375a، الدروس خلفية #060a12 وحدود #1e3049.
+     القيم المعتمدة (أغمق، زي ما اتطلب): خلفية #00020b · كروت #00081b · حدود #212939. */
+  --bg:#00020b;
+  --panel:#00081b;
+  --panel2:#00081b;
+  --line:#212939;
   --text:#e8eef9;
-  --mute:#98a2c0;
+  --mute:#8b95b5;
   --accent:#5F17F4;
   --accent2:#3b82f6;
   --user:#0b1230;
-  --code:#01050f;
-  --glass:rgba(120,110,220,.10);
-  --glass2:rgba(140,130,255,.07);
-  --stroke:rgba(255,255,255,.10);
+  --code:#00050f;
+  --glass:rgba(0,8,27,.94);
+  --glass2:rgba(0,8,27,.88);
+  --stroke:#212939;
   --inner:rgba(255,255,255,.02);
-  --ctl-border:rgba(255,255,255,.26);
+  --ctl-border:#212939;
 }
 
-/* ---------- خلفية الشاشات: أسود كحلي + شبكة رفيعة + توهج بنفسجي زي المرجع ---------- */
-[data-theme=dark] .view{
-  background-color:var(--bg);
-  background-image:
-    radial-gradient(120% 40% at 50% -12%,rgba(95,23,244,.16),rgba(95,23,244,0) 62%),
-    radial-gradient(80% 36% at 92% 2%,rgba(58,110,255,.10),rgba(58,110,255,0) 70%),
-    linear-gradient(rgba(126,138,196,.05) 1px,transparent 1px),
-    linear-gradient(90deg,rgba(126,138,196,.05) 1px,transparent 1px);
-  background-size:100% 100%,100% 100%,26px 26px,26px 26px;
-}
-[data-theme=light] .view{background-image:none}
-
-/* شاشة المحادثة ليها خلفية خاصة (#agent) — بنفس الخلفية الكحلية والشبكة */
+/* ---------- خلفية الشاشات: أسود تقريبًا + توهج بنفسجي صغير من فوق زي المرجع ---------- */
+[data-theme=dark] .view,
 [data-theme=dark] #agent{
   background-color:var(--bg);
   background-image:
-    radial-gradient(120% 45% at 50% -8%,rgba(95,23,244,.18),rgba(95,23,244,0) 62%),
-    radial-gradient(70% 30% at 92% 4%,rgba(58,110,255,.10),rgba(58,110,255,0) 70%),
-    linear-gradient(rgba(126,138,196,.045) 1px,transparent 1px),
-    linear-gradient(90deg,rgba(126,138,196,.045) 1px,transparent 1px);
-  background-size:100% 100%,100% 100%,26px 26px,26px 26px;
+    radial-gradient(900px 480px at 85% -10%,rgba(95,23,244,.12),rgba(0,0,0,0) 60%),
+    linear-gradient(rgba(33,41,57,.10) 1px,rgba(0,0,0,0) 1px),
+    linear-gradient(90deg,rgba(33,41,57,.10) 1px,rgba(0,0,0,0) 1px);
+  background-size:auto,34px 34px,34px 34px;
 }
+[data-theme=light] .view{background-image:none}
+
+/* ---------- إلغاء سحابات التوهج الكبيرة في الخلفية (المرجع خلفيته سودا فاضية) ---------- */
+[data-theme=dark] .amb{display:none!important}
 
 /* ---------- كروت المزايا على الرئيسية ---------- */
 #fgrid > *{
-  background-image:linear-gradient(180deg,rgba(10,16,36,.92),rgba(1,8,27,.96))!important;
+  background:var(--panel)!important;
+  background-image:none!important;
   border:1px solid var(--line)!important;
   border-radius:18px;
-  box-shadow:inset 0 1px 0 rgba(255,255,255,.045);
+  box-shadow:none;
 }
 #fgrid > *:active{border-color:rgba(124,58,237,.55)!important}
 
-/* ---------- أسطح: بوكسات المعلومات، الشيبس، بطاقة آخر محادثة، النوافذ ---------- */
-/* الكروت والنوافذ كانت بتاخد #211F32 من قاعدة [data-theme=dark] في theme.css —
-   ودي كانت أكبر حاجة بتخلي الواجهة رمادية فاتحة. بنفس الأولوية هنا عشان نكسب بالترتيب. */
+/* ---------- أسطح موحّدة: نوافذ، كروت، شيبس، قوائم، أزرار ثانوية ---------- */
 [data-theme=dark] .facts,
 [data-theme=dark] .modal-box,
 [data-theme=dark] .ag-card,
 [data-theme=dark] .hbanner,
-[data-theme=dark] .plusmenu{
-  background:#01081b!important;
+[data-theme=dark] .plusmenu,
+[data-theme=dark] .hl,
+.chip,
+.ghost,
+.modal-box .ghost,
+#jumpEnd,
+#updBar,
+aside,
+.dr-menu,
+.dr-search,
+.dr-ico,
+.side-bottom,
+.modes,
+.src,
+.filechip,
+.htab,
+.hl-btn,
+.micbtn,
+.hr-panel,
+.dr-item.on{
+  background:var(--panel)!important;
+  background-image:none!important;
   border-color:var(--line)!important;
-  box-shadow:inset 0 1px 0 rgba(255,255,255,.045),0 18px 40px -30px rgba(0,0,0,.9);
-}
-.chip{background:rgba(255,255,255,.03);border:1px solid var(--line)}
-.chip:hover{background:rgba(124,58,237,.14);border-color:rgba(124,58,237,.5)}
-.hl{
-  background:
-    radial-gradient(125% 95% at 90% -12%,rgba(124,58,237,.22),rgba(124,58,237,0) 58%),
-    linear-gradient(180deg,rgba(10,16,36,.95),rgba(1,8,27,.98));
-  border:1px solid var(--line);
-  box-shadow:0 22px 48px -24px rgba(0,0,0,.95),inset 0 1px 0 rgba(255,255,255,.05);
-}
-
-.modal-box .ghost,.ghost{
-  background:rgba(255,255,255,.025);
-  border:1px solid var(--line);
+  box-shadow:none;
   color:var(--text);
 }
-.modal-box .ghost:hover,.ghost:hover{border-color:rgba(124,58,237,.55);background:rgba(124,58,237,.12)}
+.chip:hover,.ghost:hover,.modal-box .ghost:hover,.hl-btn:hover{border-color:rgba(124,58,237,.55)!important;background:rgba(95,23,244,.14)!important}
+.dr-item.on{box-shadow:inset 0 0 0 1px rgba(124,58,237,.45)!important}
 
-/* ---------- هدوء التوهج: المرجع بيحط توهج خفيف من فوق، مش سحابة بنفسجي على الشاشة ---------- */
-[data-theme=dark] .amb .g1{background:radial-gradient(circle,rgba(150,100,255,.18),rgba(150,100,255,0) 68%)}
-[data-theme=dark] .amb .g2{background:radial-gradient(circle,rgba(58,110,255,.12),rgba(58,110,255,0) 70%)}
-[data-theme=dark] .amb .g3{background:radial-gradient(circle,rgba(140,90,250,.14),rgba(140,90,250,0) 70%)}
-[data-theme=dark] .amb .g4{background:radial-gradient(circle,rgba(90,160,255,.07),rgba(90,160,255,0) 70%)}
-
-/* ---------- شريط الكتابة: سطح كحلي بحد رفيع زي كروت المرجع، والبنفسجي للزر الأساسي بس ---------- */
+/* ---------- شريط الكتابة وشريط التنقل: سطح واحد فلات بحد رفيع ---------- */
 [data-theme=dark] .composer .bar{
-  background:linear-gradient(180deg,rgba(10,16,36,.94),rgba(1,8,27,.97))!important;
+  background:var(--panel)!important;
+  background-image:none!important;
   border:1px solid var(--line)!important;
-  box-shadow:inset 0 1px 0 rgba(255,255,255,.05),0 18px 40px -28px rgba(0,0,0,.95)!important;
-  -webkit-backdrop-filter:blur(18px) saturate(140%);backdrop-filter:blur(18px) saturate(140%);
+  box-shadow:none!important;
 }
 [data-theme=dark] .composer .bar:focus-within{border-color:rgba(124,58,237,.55)!important}
-
-/* ---------- شريط التنقل السفلي: العنصر النشط بلوك بنفسجي متوهج زي المرجع ---------- */
-#tabs{
-  background:linear-gradient(180deg,rgba(10,16,36,.86),rgba(1,5,16,.94));
+[data-theme=dark] #tabs{
+  background:var(--panel);
+  background-image:none;
   border-top:1px solid var(--line);
-  box-shadow:inset 0 1px 0 rgba(255,255,255,.06);
+  box-shadow:none;
 }
-#tabs button{
-  border-radius:14px;
-  margin:0 3px;
-  padding:6px 2px 5px;
-  transition:background .18s ease,color .18s ease,box-shadow .18s ease;
-}
+#tabs button{border-radius:14px;margin:0 3px;padding:6px 2px 5px;transition:background .18s ease,color .18s ease,box-shadow .18s ease}
 #tabs button.on{
   color:#f6f2ff;
   background:linear-gradient(180deg,rgba(124,58,237,.95),rgba(95,23,244,.95));
@@ -116,9 +102,71 @@
 }
 #tabs button.on svg,#tabs button.on i{filter:drop-shadow(0 1px 6px rgba(255,255,255,.35))}
 
-/* ---------- فقاعات المحادثة: أسطح كحلية بحد رفيع بدل الرمادي الفاتح ---------- */
+/* ---------- فقاعات المحادثة ---------- */
 .row.assistant .bubble{color:var(--text)}
-.row.user .bubble{background:linear-gradient(180deg,rgba(124,58,237,.22),rgba(95,23,244,.16));border:1px solid rgba(124,58,237,.38)}
+.row.user .bubble{background:rgba(95,23,244,.20);border:1px solid rgba(124,58,237,.38)}
+
+/* ---------- حقول الإدخال ---------- */
+#findBar input{background:var(--panel);border:1px solid var(--line);color:var(--text)}
+::-webkit-scrollbar-thumb{background:rgba(70,85,120,.55)}
+::-webkit-scrollbar-thumb:hover{background:rgba(90,105,145,.75)}
+
+/* ---------- شاشات الأدوات والمكتبة والمشاريع: نفس التوكنز بدل الأبيض الشفاف ---------- */
+#toolScr,#libScr,#projScr{
+  --nx-panel:#00081b;
+  --nx-line:#212939;
+  --nx-mut:#8b95b5;
+  --nx-txt:#e8eef9;
+}
+#toolScr .pbox,#toolScr .nx-report,#toolScr .nx-filecard,#toolScr .nx-tts-text,#toolScr .nx-voice,#toolScr .nx-player,#toolScr .nx-agent-card,
+#libScr .nx-search,#libScr .nx-tile,
+#projScr .nx-proj{
+  background:#00081b!important;
+  border-color:#212939!important;
+}
+#libScr .nx-tile .thumb{background:#0d0a02}
+#toolScr .nx-wave i.dim,#toolScr .nx-bar{background:rgba(255,255,255,.10)}
+#toolScr .spdbtn{background:#00081b;border-color:#212939}
+
+/* خلفيات الأدوات: قاعدة سودا + مسحة لون التطبيق من فوق بس (الحاسبة مش بتتلمس) */
+#toolScr.app-timer{background:radial-gradient(420px 420px at 50% 34%,#04191c,#00040a 75%)}
+#toolScr.app-calendar{background:linear-gradient(180deg,#120a02,#00040a)}
+#toolScr.app-dataanalyzer{background:linear-gradient(180deg,#01101a,#00040a)}
+#toolScr.app-agents{background:linear-gradient(180deg,#120618,#00040a)}
+#toolScr.app-tts{background:linear-gradient(180deg,#12040a,#00040a)}
+#libScr.app-screen{background:linear-gradient(180deg,#120d02,#00040a)}
+#projScr.app-screen{background:linear-gradient(180deg,#030a14,#00040a)}
+
+
+/* ---------- «كل المزايا»: الشاشة دي عندها خلفية وكروت خاصة بها في feat.css بقيم فاتحة ---------- */
+#allScr.view{
+  background-color:var(--bg)!important;
+  background-image:radial-gradient(900px 480px at 85% -10%,rgba(95,23,244,.12),rgba(0,0,0,0) 60%)!important;
+  background-size:auto!important;
+}
+.allpill{
+  background:var(--panel)!important;
+  background-image:none!important;
+  border:1px solid var(--line)!important;
+  box-shadow:none!important;
+}
+.allpill:before{background:none!important}
+.allpill:hover{border-color:rgba(124,58,237,.55)!important}
+.allnav{
+  background:var(--panel)!important;
+  background-image:none!important;
+  border:1px solid var(--line)!important;
+  box-shadow:none!important;
+  -webkit-backdrop-filter:none!important;backdrop-filter:none!important;
+}
+.allnav button.on{background:rgba(95,23,244,.22)!important;color:#fff!important}
+.allnav button.on::after{background:#a78bfa!important;box-shadow:0 0 6px rgba(167,139,250,.8)!important}
+
+/* ---------- تفاصيل صغيرة ---------- */
+.caret{background:var(--text)}
+[data-theme=dark] .hbanner{background:linear-gradient(135deg,#5F17F4,#3b82f6)!important;border:1px solid var(--line)!important}
+#toolScr .nx-kpi{background:#00081b!important;border-color:#212939!important}
+#toolScr .pbox textarea{background:#00081b!important;border-color:#212939!important;color:var(--text)!important}
 
 /* ---------- ليبلات مونوسبيس (زي last_7_days() و // تعليقات في المرجع) ---------- */
 .nx-mono{
