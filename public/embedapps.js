@@ -12,8 +12,8 @@
   if (!window.registerTool) return;
 
   const APPS = {
-    lessons: { url: 'https://nexora-lessons.pages.dev', title: 'الدروس', icon: 'note' },
-    routine: { url: 'https://nexora-routine.pages.dev', title: 'الروتين', icon: 'clipboard' }
+    lessons: { url: '/lessons', title: 'الدروس', icon: 'note' },
+    routine: { url: '/routine', title: 'الروتين', icon: 'clipboard' }
   };
 
   const SVG = {

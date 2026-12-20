@@ -51,6 +51,22 @@
     {
       "source": "/privacy",
       "destination": "/privacy.html"
+    },
+    {
+      "source": "/lessons",
+      "destination": "https://nexora-lessons.pages.dev/"
+    },
+    {
+      "source": "/lessons/(.*)",
+      "destination": "https://nexora-lessons.pages.dev/$1"
+    },
+    {
+      "source": "/routine",
+      "destination": "https://nexora-routine.pages.dev/"
+    },
+    {
+      "source": "/routine/(.*)",
+      "destination": "https://nexora-routine.pages.dev/$1"
     }
   ]
 }

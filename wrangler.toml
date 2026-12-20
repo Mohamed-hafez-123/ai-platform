@@ -7,4 +7,4 @@ main = "functions/api/[[path]].js"
 [assets]
 directory = "./public"
 binding = "ASSETS"
-run_worker_first = ["/api/*"]
+run_worker_first = ["/api/*", "/lessons", "/lessons/*", "/routine", "/routine/*"]

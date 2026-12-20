@@ -358,9 +358,59 @@ export async function onRequest(context) {
 // نفس الملف، نفس onRequest. Pages بينده onRequest(context) بنفسه؛ Workers بينده
 // fetch(request) على الـmain. المقاطع اللي بعد /api/ بتتحوّل params.path زي ما Pages بيعمل
 // بالظبط، فمفيش أي تغيير في الجسر ولا في api/*.js.
+// ---- Same-origin proxy for the two embedded apps -------------------------------------
+// الدروس والروتين بيتخدموا من نفس أصل Nexora بدل مشروعي Pages. السبب: كروم بيعزل تخزين أي
+// إطار من أصل تاني (third-party storage partitioning)، فالجلسة اللي في تبويب pages.dev
+// مش بتوصل للإطار، والتطبيق كان بيفضل في وضع الضيف. لما يبقى نفس الأصل، الإطار بيشوف جلسة
+// Nexora نفسها (نفس مشروع Supabase) من غير أي تسجيل دخول جديد.
+// الملفات نفسها ما بتتغيرش: بنمرر الطلب لـPages ونرجّع الرد زي ما هو بالحرف.
+const APP_ORIGINS = {
+  lessons: 'https://nexora-lessons.pages.dev',
+  routine: 'https://nexora-routine.pages.dev',
+};
+
+const APP_DROP = new Set([
+  'set-cookie',
+  'x-frame-options',
+  'content-security-policy',
+  'content-security-policy-report-only',
+  'content-encoding',
+  'content-length',
+  'transfer-encoding',
+  'connection',
+]);
+
+const APP_KEEP = ['accept', 'accept-language', 'user-agent', 'if-none-match', 'if-modified-since', 'range'];
+
+async function proxyApp(request, key, rest) {
+  const origin = APP_ORIGINS[key];
+  const inUrl = new URL(request.url);
+  const target = origin + (rest || '/') + (inUrl.search || '');
+  const headers = new Headers();
+  for (const h of APP_KEEP) {
+    const v = request.headers.get(h);
+    if (v) headers.set(h, v);
+  }
+  let r;
+  try {
+    r = await fetch(target, { method: request.method === 'HEAD' ? 'HEAD' : 'GET', headers, redirect: 'follow' });
+  } catch (e) {
+    return new Response('upstream error', { status: 502, headers: { 'content-type': 'text/plain; charset=utf-8' } });
+  }
+  const out = new Headers();
+  for (const [k, v] of r.headers) {
+    if (APP_DROP.has(k.toLowerCase())) continue;
+    out.set(k, v);
+  }
+  out.set('x-app-proxy', key);
+  return new Response(r.body, { status: r.status, headers: out });
+}
+
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
+    const app = /^\/(lessons|routine)(\/.*)?$/.exec(url.pathname);
+    if (app) return proxyApp(request, app[1], app[2] || '');
     const rest = url.pathname.replace(/^\/api\/?/, '');
     const parts = rest ? rest.split('/').filter(Boolean) : [];
     return onRequest({
