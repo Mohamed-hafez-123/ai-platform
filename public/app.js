@@ -603,8 +603,20 @@ function usageNote(left, limit, blockedMsg) {
     if (!Number.isFinite(left) || !Number.isFinite(limit) || limit <= 0) { el.hidden = true; return; }
     if (left <= 3) {
       el.hidden = false; el.classList.toggle('stop', left <= 0);
-      el.textContent = left > 0 ? ('فاضل لك ' + arNum(left) + ' من ' + arNum(limit) + ' طلب النهاردة') : ('خلص حدك النهاردة (' + arNum(limit) + ' طلب). بيتجدد 2 صباحًا بتوقيت القاهرة.');
-    } else el.hidden = true;
+      const msg = left > 0 ? ('فاضل لك ' + arNum(left) + ' من ' + arNum(limit) + ' طلب النهاردة') : ('خلص حدك النهاردة (' + arNum(limit) + ' طلب). بيتجدد 2 صباحًا بتوقيت القاهرة.');
+      // التنبيه كان نص لوحده: المستخدم بيعرف إن الحد قرّب يقفل ومفيش قدامه أي إجراء. بقى جنبه
+      // زرار بيفتح شاشة الحساب الحقيقية (نفس مودال تسجيل الدخول) عشان يعمل حساب ويكمّل.
+      if (el.dataset.msg !== msg || !el.querySelector('button')) {
+        el.dataset.msg = msg;
+        el.innerHTML = '';
+        const tx = document.createElement('span'); tx.textContent = msg; el.appendChild(tx);
+        const b = document.createElement('button');
+        b.type = 'button'; b.id = 'usageSignup'; b.textContent = 'اعمل حساب مجاني';
+        b.style.cssText = 'margin-inline-start:8px;background:var(--accent,#5F17F4);color:#fff;border:0;border-radius:999px;padding:4px 10px;font:inherit;font-size:11.5px;cursor:pointer;white-space:nowrap';
+        b.onclick = function () { try { const m = document.getElementById('authModal'); if (m) m.hidden = false; } catch (e) {} };
+        el.appendChild(b);
+      }
+    } else { el.hidden = true; if (el.dataset.msg) { el.dataset.msg = ''; el.innerHTML = ''; } }
   } catch {}
 }
 // When the daily counter is at zero the composer says so and the send button is disabled, instead
