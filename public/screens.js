@@ -2790,13 +2790,17 @@
     try {
       var hh = window.authHdr ? await window.authHdr() : null;
       if (!(hh && (hh.Authorization || hh.authorization))) {
-        if (msg) msg.textContent = 'إنشاء المشروع بيحتاج حساب مجاني — بيدخل بضغطة، ومشاريعك بتفضل معاك على أي جهاز.';
-        if (msg && !document.getElementById('pSignup')) {
+        // النص والزرار تحت بعض مش على سطر واحد: أول نسخة كانت بتلزق الزرار في آخر السطر
+        // والكلام يتقطع (اتشاف في لقطة).
+        if (msg) {
+          msg.textContent = ''; msg.style.display = 'block';
+          var tx = document.createElement('div');
+          tx.textContent = 'إنشاء المشروع بيحتاج حساب مجاني — بيدخل بضغطة، ومشاريعك بتفضل معاك على أي جهاز.';
           var sb = document.createElement('button');
           sb.type = 'button'; sb.id = 'pSignup'; sb.textContent = 'اعمل حساب مجاني';
-          sb.style.cssText = 'margin-inline-start:8px;background:var(--accent,#5F17F4);color:#fff;border:0;border-radius:999px;padding:5px 12px;font:inherit;font-size:12px;cursor:pointer;white-space:nowrap';
+          sb.style.cssText = 'margin-top:8px;background:var(--accent,#5F17F4);color:#fff;border:0;border-radius:999px;padding:6px 14px;font:inherit;font-size:12.5px;cursor:pointer;white-space:nowrap';
           sb.onclick = function () { try { var m = document.getElementById('authModal'); if (m) m.hidden = false; } catch (e) {} };
-          msg.appendChild(sb);
+          msg.append(tx, sb);
         }
         return;
       }
