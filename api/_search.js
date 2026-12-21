@@ -6,7 +6,10 @@
 // names a place), then score every page against the topic keywords, the named place, and
 // other countries, and treat a place name alone as not relevant.
 
-const STOP = /^(عن|في|من|على|و|أو|او|ثم|مع|إلى|الى|هو|هي|ما|ماذا|كيف|لماذا|أحدث|احدث|أفضل|افضل|معلومات|مميزات|عيوب|مزايا|وعيوب|بين|نقاط|ومميزاتها|وعيوبها|مميزاتها|عيوبها|ابحث|بحث|تقرير|ملخص|لخص|اكتب|شرح|اشرح|حول|خلال|كوكب|the|of|and|about|pros|cons|advantages|disadvantages|what|how|why)$/i;
+const STOP = /^(عن|في|من|على|و|أو|او|ثم|مع|إلى|الى|هو|هي|ما|ماذا|كيف|لماذا|أحدث|احدث|أفضل|افضل|معلومات|مميزات|عيوب|مزايا|وعيوب|بين|نقاط|ومميزاتها|وعيوبها|مميزاتها|عيوبها|ابحث|بحث|تقرير|ملخص|لخص|اكتب|اكتبلي|شرح|اشرح|اشرحلي|اشرحلى|فسر|احكيلي|عرفني|علمني|قولي|قولى|هات|اديني|إديني|عايز|عاوز|فولي|وريني|حول|خلال|كوكب|the|of|and|about|pros|cons|advantages|disadvantages|what|how|why)$/i;
+// كلمات بتوصف نوع الطلب مش الموضوع: «فوائد» و«علاج» مش موضوع بحد ذاتها، فمطابقتها لوحدها
+// مش دليل صلة (المقاس: «فوائد الصيام» طلّعت كتاب «مجمع الزوائد ومنبع الفوائد»).
+const GENERIC_TOPIC = new Set(['فوائد','اهميه','معلومات','اسباب','علاج','طرق','انواع','تعريف','امثله','مميزات','عيوب']);
 const JUNK = /^(العلم في|\d{4}|\d{4} في|.* في العلوم$)/;
 const PLACES = {
   'مصر': ['مصر', 'egypt'], 'السعودية': ['السعودية', 'saudi'], 'الإمارات': ['الإمارات', 'uae', 'emirates'],
@@ -77,9 +80,11 @@ export function scorePages(usable, queries, words, places) {
     if (mine.length && mine.some(a => hay.includes(a))) s += 2;
     if (others.some(a => hay.includes(a))) s -= 3;
     if (th === 0) s -= 10; // the place name on its own is not relevance
-    // سؤال فيه كلمتين مهمين والصفحة طابقت واحدة بس: دي غالبًا مصادفة لفظية
-    // («فوائد الصيام» طلّعت كتاب «مجمع الزوائد ومنبع الفوائد»). بننزلها تحت حد الاختيار.
-    if (th === 1 && topic.length >= 2) s -= 1;
+    // لو الصفحة ماطابقتش غير كلمة عامة («فوائد»/«علاج»)، مش مصدر: بننزلها تحت حد الاختيار.
+    if (th >= 1) {
+      const matched = topic.filter(k => hasWord(hay, k.toLowerCase()));
+      if (matched.length && matched.every(k => GENERIC_TOPIC.has(k))) s -= 3;
+    }
     return { ...r, s };
   }).sort((a, b) => b.s - a.s);
 }
