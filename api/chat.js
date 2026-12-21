@@ -1,6 +1,6 @@
 // deploy retry marker
 import { ask, askStream, searchBetter, searchRich, BUSY_MSG, SYSTEM_PROMPT, rateLimit, quota, refundQuota, pickChunks, cors, lastFinish, compressHistory } from './_lib.js';
-import { searchPages, synOf } from './_search.js';
+import { searchPages, synOf, dropTemplateOnly } from './_search.js';
 import { stylePrompt } from './_style.js';
 import { exchangeRate } from './_fx.js';
 import { needsSearch, wantsSources, cleanAnswer, EMPTY_ANSWER, topicTerms, topicKey } from './_intent.js';
@@ -518,6 +518,7 @@ export default async function handler(req, res) {
       }
     }
     hits = preferTech(q, hits);
+    hits = dropTemplateOnly(q, hits);
     // One entry per document for display (chunks of the same article collapse), full evidence in the prompt.
     const seen = new Set();
     sources = hits.filter(h => { const k = h.url || h.title; if (seen.has(k)) return false; seen.add(k); return true; })

@@ -12,7 +12,7 @@ const STOP = /^(عن|في|من|على|و|أو|او|ثم|مع|إلى|الى|هو|
 // كلمات القالب: بتتكرر في عناوين كل الصفحات اللي من نفس النوع («رئيس وزراء X»، «ملك Y»).
 // لو الصفحة طابقت القالب بس ومطابقتش أي كلمة بتحدد الموضوع، يبقى مش مصدر للسؤال:
 // «رئيس وزراء إيطاليا» كانت بترجع مصادر «رئيس وزراء إسرائيل/ميانمار/العراق».
-const TEMPLATE_WORD = new Set(['رئيس','رئيسه','وزراء','وزير','عاصمه','ملك','ملكه','حاكم','امير','شيخ','سفير','مدينه','دوله','بلد','لاعب','فريق','منتخب','شركه','مؤسس','مؤسسه']);
+const TEMPLATE_WORD = new Set(['رئيس','رئيسه','رئاسه','زراء','وزراء','وزير','وزاره','عاصمه','ملك','ملكه','حاكم','امير','شيخ','سفير','مدينه','دوله','بلد','لاعب','فريق','منتخب','شركه','مؤسس','مؤسسه']);
 const GENERIC_TOPIC = new Set(['فوائد','اهميه','معلومات','اسباب','علاج','طرق','انواع','تعريف','امثله','مميزات','عيوب']);
 const JUNK = /^(العلم في|\d{4}|\d{4} في|.* في العلوم$)/;
 const PLACES = {
@@ -113,6 +113,23 @@ export function scorePages(usable, queries, words, places) {
     }
     return { ...r, s };
   }).sort((a, b) => b.s - a.s);
+}
+
+// مصادر الشات بتيجي من نتيجة البحث الخام على طول، مش من scorePages. القاعدة دي بترمي
+// الصفحات اللي طابقت كلمة قالب بس («رئيس وزراء») والسؤال كان بيسمّي حاجة تانية:
+// «رئيس وزراء إيطاليا» كانت بتعرض «رئيس وزراء إسرائيل/ميانمار/العراق» كمصادر.
+export function dropTemplateOnly(question, hits) {
+  try {
+    const words = topicWords(question, question).map(normKey).filter(w => w.length >= 3 && !STOP.test(w));
+    const topic = words.filter(w => !GENERIC_TOPIC.has(w));
+    const spec = topic.filter(w => !TEMPLATE_WORD.has(w));
+    if (!spec.length || !Array.isArray(hits)) return hits;
+    return hits.filter(h => {
+      const hay = normAr(String(h.title || '') + ' ' + String(h.body || '').slice(0, 1500));
+      if (spec.some(w => hasWordSyn(hay, w))) return true;
+      return !topic.some(w => hasWordSyn(hay, w));
+    });
+  } catch (e) { return hits; }
 }
 
 export function pickTop(scored) {
