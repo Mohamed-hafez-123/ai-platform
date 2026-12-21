@@ -40,6 +40,10 @@
       // شريط Nexora السفلي ما ياخدش مساحة من التطبيق وهو مفتوح
       'body.nx-embed #tabs{display:none!important}',
       'body.nx-embed #toolScr{padding-bottom:0}',
+      // الكيبورد: نفس متغير --kb اللي شات Nexora بيستخدمه، بيتطبق على شاشة التطبيق المدمج كمان
+      // عشان خانة كتابة جوّه الدروس/الروتين ما تتغطاش. لما الكيبورد مقفول --kb = 0px فالتخطيط
+      // زي ما هو بالبكسل.
+      'body.nx-embed #toolScr{padding-bottom:var(--kb,0px)}',
       '.emb{display:flex;flex-direction:column;flex:1;min-height:0;min-width:0;width:100%;overflow:hidden;background:#02040e}',
       '.emb-bar{display:flex;align-items:center;gap:4px;height:44px;min-height:44px;padding:0 6px;border-bottom:1px solid #1b2440;background:#01081b;flex:0 0 auto;min-width:0}',
       '.emb-title{flex:1 1 auto;min-width:0;text-align:center;font-size:13px;font-weight:700;color:#e8eef9;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
