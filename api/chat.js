@@ -350,6 +350,16 @@ export default async function handler(req, res) {
       return [...new Set([...latin, ...ar])];
     })();
     const recency = /أحدث|احدث|آخر|اخر|جديد|حديث|أخبار|اخبار|خبر|عاجل|النهاردة|النهارده|اليوم|latest|recent|newest|news|headlines/i.test(q);
+    // الاستعلام الكامل («مين كتب رواية مئة عام من العزلة؟») بيرجع صفحات عامة («رواية»، «أوبلوموف»).
+    // بنجرب كمان استعلام بالاسم المحدد بس، والاسم بالإنجليزي لو الاسم علم.
+    const entQ = (() => {
+      const GEN = /^(روايه|رواية|كتاب|فيلم|اطول|أطول|اكبر|أكبر|اصغر|أصغر|العالم|عدد|سكان|مين|من|هو|هي|كتب|مؤلف|اكتشف|مكتشف|امتي|إمتى|متى|فين|أين|كام|إيه|ايه|ما|هي)$/;
+      const w = q.replace(/[؟?]/g, ' ').split(/\s+/).filter(x => x.length >= 3 && !GEN.test(x));
+      return [...new Set(w)].slice(0, 3).join(' ');
+    })();
+    if (hits.length < 3 && entQ && entQ !== q && left() > 1200) {
+      try { const h2 = (await capped(kbSearch(entQ, 6), 1800)) || []; if (h2.length) hits = [...hits, ...h2]; } catch {}
+    }
     if (hits.length < 3 && left() > 1500) {
       try { trackIngest(await capped(kbIngest(q, sciQ ? 'arxiv' : 'wikipedia'), 3500)); } catch {}
       try { hits = (await capped(kbSearch(q, 6), 2000)) || hits; } catch {}
