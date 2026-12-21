@@ -2848,7 +2848,14 @@
     if (igenCtl) { try { igenCtl.abort(); } catch (e) {} return; }
     const p = $('#ipr').value.trim(); if (!p) { $('#imsg').textContent = 'اكتب وصف الصورة أولًا.'; return; }
     const btn = $('#igen'); const ctl = new AbortController(); igenCtl = ctl;
-    btn.disabled = false; btn.textContent = '⏹ إيقاف الإنشاء'; $('#imsg').textContent = '⏳ جارٍ الإنشاء...'; $('#ires').hidden = true; var ph0 = $('#iPh'); if (ph0) ph0.hidden = true;
+    btn.disabled = false; btn.textContent = '⏹ إيقاف الإنشاء'; $('#ires').hidden = true; var ph0 = $('#iPh'); if (ph0) ph0.hidden = true;
+    // المزوّد المجاني بياخد من ٧ لـ٤٥ ثانية، وكان المستخدم قاعد قدام «جارٍ الإنشاء...» من غير أي
+    // إحساس بالوقت. بنعدّ الثواني قدامه — رقم حقيقي من الساعة، مش نسبة مخترعة.
+    const igenT0 = Date.now();
+    const igenTick = setInterval(function () {
+      try { $('#imsg').textContent = '⏳ جارٍ الإنشاء… ' + Math.round((Date.now() - igenT0) / 1000) + ' ثانية'; } catch (e) {}
+    }, 1000);
+    $('#imsg').textContent = '⏳ جارٍ الإنشاء… 0 ثانية';
     try {
       const r = await post('/api/image', { prompt: style ? p + ', ' + style : p }, ctl.signal);
       if (ctl.signal.aborted) { const e = new Error('stopped'); e.name = 'AbortError'; throw e; }
@@ -2883,6 +2890,7 @@
       $('#imsg').append(t, r2);
       }
     }
+    clearInterval(igenTick);
     igenCtl = null;
     btn.disabled = false; btn.textContent = '✨ إنشاء الصورة';
   };
