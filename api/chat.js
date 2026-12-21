@@ -709,6 +709,12 @@ export default async function handler(req, res) {
   try { if (debug) trace.push('ctx:' + msgs.reduce((n, m) => n + (typeof m.content === 'string' ? m.content.length : 0), 0)); } catch {}
   // Simple-question routing is vetoed whenever extra context rides along: a short
   // question about an attached file / the curriculum / search evidence is not simple.
+  // المسائل والشرح الدراسي: قاعدة النظام الطويلة الموديل الصغير بيتجاهلها (قياس لايف: مفيش مثال
+  // ولا سؤال سريع في رد الموازنة). رسالة نظام قصيرة قبل السؤال بتتّبع أكتر، وبتتحط للمسائل بس.
+  const studyAsk = /[=∫√±]|\d\s*[-+*/^]\s*\d|اشتق|تكامل|احسب|وازن|عجلة|سرعة|قوة|كتلة|معادلة|قانون|احتمال|نسبة|إعراب|اعرب|صحّح|تصحيح|Newton|Derivative|Integral/i.test(String(lastQ || ''));
+  if (studyAsk && !tool) {
+    msgs = [{ role: 'system', content: 'ده شرح دراسي لطالب بكالوريا. لازم: خطوات مرقّمة كل خطوة سطر، القانون أو القاعدة مكتوبة قبل التعويض، الوحدات مع كل رقم، وبعد الحل سطر «مثال مشابه:» بمثال صغير محلول في سطرين، وفي آخر الرد سطر واحد «سؤال سريع:» بسؤال قصير يتأكد إنه فهم. من غير مقدمات.' }, ...msgs];
+  }
   const simpleOpt = (!tool && !fileText && !curr && !sources.length && !image) ? {} : { simple: false };
   const hasImage = !!image && /^data:image\//.test(image);
   if (hasImage && msgs.length) {
