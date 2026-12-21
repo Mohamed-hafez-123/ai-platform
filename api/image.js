@@ -7,7 +7,7 @@ const BUDGET_MS = 52000;
 // سقف يومي عام للصور على مستوى التطبيق كله (مش على مستوى الشخص): حماية من أي خصم على حساب
 // Cloudflare لو الحساب مربوط بكارت — التطبيق نفسه يقف قبل أي فلوس. العدّاد بيستخدم نفس عدّاد
 // الاستخدام الموجود بمفتاح واحد بيقفل يوم UTC الجديد، من غير جدول جديد ولا تغيير في المخطط.
-const IMG_DAY_CAP = Number(process.env.LIMIT_IMAGES) > 0 ? Math.floor(Number(process.env.LIMIT_IMAGES)) : 1; // TEMP cap for the live block test (restored in the next build)
+const IMG_DAY_CAP = Number(process.env.LIMIT_IMAGES) > 0 ? Math.floor(Number(process.env.LIMIT_IMAGES)) : 80;
 const imgCapMsg = () => 'خلص حد الصور النهاردة (' + IMG_DAY_CAP + ' صورة على التطبيق كله)، وبكرة يرجع. بيتجدد الساعة ٢:٠٠ ص بتوقيت القاهرة.';
 const sig = (signal, ms) => (typeof AbortSignal.any === 'function' ? AbortSignal.any([signal, AbortSignal.timeout(Math.max(250, ms))]) : AbortSignal.timeout(Math.max(250, ms)));
 const CF_ACCOUNT = process.env.CF_ACCOUNT_ID || '2580262a2e97430cf79e488dbb0d6f77';
