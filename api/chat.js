@@ -73,6 +73,10 @@ function dropSourceBlock(text) {
   return out.join('\n').replace(/\n{3,}/g, '\n\n').trim();
 }
 
+// \W في JavaScript معناها «مش حرف لاتيني أو رقم»: كل حرف عربي بيتشال، فالرد العربي كان
+// دايماً بيتحسب «من غير جوهر» — طلب تاني بيتعمل كل مرة، ولما التاني يفشل بيظهر «مش عارف أجاوب»
+// بدل رد سليم كان موجود. العدّ بقى على الحروف والأرقام بأي لغة (\p{L} و \p{N}).
+const letters = (t) => String(t == null ? '' : t).replace(/[^\p{L}\p{N}]/gu, '').length;
 function pruneWeakCites(text, srcs, qText) {
   // كلمات السؤال نفسها مش دليل على إن المصدر بيدعم الجملة: مقال عن «سفارة أستراليا» بيتشارك
   // «أستراليا» مع أي سؤال عن أستراليا. الدعم لازم يجي بكلمة من برّه السؤال.
@@ -853,7 +857,7 @@ export default async function handler(req, res) {
   const APOLOGY = /(عذرا|عذرًا|لا توجد لدي|لا أملك معلومات|لا أملك أي معلومات|لا يمكنني|لا أستطيع الوصول|مفيش معلومات|مش قادر|لا أستطيع تقديم)/;
   // القايمة لوحدها مش رد: الشخص كان بيشوف «دي أهم اللي وصلني دلوقتي:» وبعدها لينكات، بلا رقم وبلا
   // جملة. القايمة بقت معاها جملة بتقول الحقيقة، وبتتنفّذ بس لو الرد أصلًا مفيهوش معلومة.
-  const hasSubstance = (t) => String(t || '').replace(/\[[^\]]*\]/g, '').replace(/[\s\d\W_]/g, '').length >= 20;
+  const hasSubstance = (t) => letters(String(t || '').replace(/\[[^\]]*\]/g, '')) >= 20;
   if (shownOut.length && APOLOGY.test(safe) && !hasSubstance(String(safe).replace(APOLOGY, ''))) {
     safe = 'مش لاقي إجابة مؤكدة في المصادر اللي وصلتني عن السؤال ده. دي أهم اللي وصلتني:\n' + shownOut.slice(0, 6).map((s, i) => (i + 1) + '. ' + String(s.title || 'مصدر')).join('\n');
   }
@@ -877,7 +881,7 @@ export default async function handler(req, res) {
     // الرد القصير اللي فيه معلومة حقيقية («جورجا ميلوني») مكانش بيعدّي حد «الجوهر» فيتبدّل
     // بسطر ثابت بيقول «تحب أقولهالك؟». الأفضل نسيبه ونحط قبله سطر صادق إنه من غير بحث.
     const kept = String(safe || '').trim() || rawKept;
-    if (kept.replace(/[\s\d\W_]/g, '').length >= 8) {
+    if (letters(kept) >= 8) {
       safe = NO_SRC_LINE + '\n\n' + kept;
     } else {
       safe = sources.length
@@ -897,7 +901,7 @@ export default async function handler(req, res) {
       ], hasImage, trace, { simple: true, budgetMs: Math.min(20000, modelBudget()) });
     } catch (e) {}
     const freshClean = stripMeta(cleanAnswer(stripCites(String(fresh || ''), 0))).trim();
-    if (freshClean.replace(/[\s\d\W_]/g, '').length >= 8) { safe = freshClean; }
+    if (letters(freshClean) >= 8) { safe = freshClean; }
     else if (sources.length) {
       // فيه مصادر فعلًا: منقولش «مش عارف». بنقول الحقيقة ونعرض أقرب عناوين وصلت.
       safe = 'مش لاقي إجابة مؤكدة على السؤال ده، بس دي أقرب مصادر وصلتني:\n' + sources.slice(0, 4).map((x, i) => (i + 1) + '. ' + String(x.title || 'مصدر')).join('\n');
