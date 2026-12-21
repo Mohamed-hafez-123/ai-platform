@@ -140,6 +140,40 @@ export function pickTop(scored) {
   return scored.filter(r => r.s >= 2).slice(0, 4);
 }
 
+// ---- الأخبار والمعلومات الحديثة -------------------------------------------------------------
+// ويكيبيديا موسوعة مش وكالة أنباء: هدف زي «أحدث أخبار الذكاء الاصطناعي» بيرجع صفر صفحات،
+// فالوكيل كان بيقول إنه بحث ويطلع تقرير من غير مصدر واحد. Google News RSS مجاني ومن غير مفتاح
+// وبيرجّع عنوان + لينك + تاريخ النشر + المصدر، وده اللي بيتحول لمصادر حقيقية في التقرير.
+const NEWS_RE = /(أخبار|اخبار|news|آخر الأخبار|احدث الاخبار|أحدث الأخبار|آخر التطورات|مستجدات)/i;
+export const isNewsGoal = (goal, raw) => NEWS_RE.test(String(goal || '') + ' ' + String(raw || ''));
+const xmlTag = (block, tag) => {
+  const m = new RegExp('<' + tag + '(?:\\s[^>]*)?>([\\s\\S]*?)</' + tag + '>').exec(block);
+  return m ? m[1].replace(/<!\[CDATA\[|\]\]>/g, '').replace(/<[^>]+>/g, '').replace(/&amp;/g, '&').replace(/&#39;/g, "'").replace(/&quot;/g, '"').trim() : '';
+};
+export async function newsSearch(q) {
+  const query = String(q || '').trim();
+  if (!query) return [];
+  for (const url of [
+    'https://news.google.com/rss/search?q=' + encodeURIComponent(query) + '&hl=ar&gl=EG&ceid=EG:ar',
+    'https://news.google.com/rss/search?q=' + encodeURIComponent(query) + '&hl=en-US&gl=US&ceid=US:en',
+  ]) {
+    try {
+      const r = await fetch(url, { headers: { 'User-Agent': 'Mozilla/5.0 (compatible; NexoraBot/1.0)' }, signal: AbortSignal.timeout ? AbortSignal.timeout(9000) : undefined });
+      if (!r.ok) continue;
+      const xml = await r.text();
+      const items = [...xml.matchAll(/<item>([\s\S]*?)<\/item>/g)].slice(0, 8).map(m => ({
+        title: xmlTag(m[1], 'title'),
+        url: xmlTag(m[1], 'link'),
+        date: xmlTag(m[1], 'pubDate'),
+        src: xmlTag(m[1], 'source'),
+        extract: xmlTag(m[1], 'description'),
+      })).filter(x => x.title && /^https?:\/\//.test(x.url));
+      if (items.length) return items;
+    } catch (e) {}
+  }
+  return [];
+}
+
 // The top pages for a goal, with their extracts: shared by the agent step and the chat fallback.
 export async function searchPages({ goal, raw, gen = [], searchRich }) {
   const words = topicWords(goal, raw);
@@ -163,7 +197,37 @@ export async function searchPages({ goal, raw, gen = [], searchRich }) {
 }
 
 export async function runSearch({ goal, raw, gen = [], searchRich, clip, log }) {
+  // أهداف الأخبار والمستجدات: المصدر الحقيقي هو RSS الأخبار، مش ويكيبيديا.
+  if (isNewsGoal(goal, raw)) {
+    const q = String(gen[0] || raw || goal).slice(0, 120);
+    const items = await newsSearch(q);
+    if (log) log({ action: 'news', q, found: items.length });
+    if (items.length) {
+      const use = items.slice(0, 4);
+      return {
+        ok: true,
+        output: use.map(s => '- ' + s.title + (s.date ? ' (' + s.date + ')' : '') + (s.src ? ' — ' + s.src : '') + (s.extract ? ': ' + s.extract.slice(0, 300) : '')).join('\n'),
+        sources: use.map(s => ({ title: s.title + (s.date ? ' — ' + s.date : ''), url: s.url })),
+      };
+    }
+  }
   const { pages: use, queries, places, pool, matched } = await searchPages({ goal, raw, gen, searchRich });
+  // مفيش صفحات ويكيبيديا: أسئلة زي «سعر الدولار النهاردة» مالها مقالة، بس ليها خبر منشور.
+  // بنجرب RSS الأخبار بشرط إن عنوان الخبر فيه كلمة من موضوع السؤال — عشان مانحطش خبر مالوش علاقة كمصدر.
+  if (!use.length) {
+    const items = await newsSearch(String(raw || goal).slice(0, 120));
+    const topic = topicWords(goal, raw).map(normKey).filter(w => w.length >= 4 && !GENERIC_TOPIC.has(w));
+    const rel = items.filter(it => { const hay = normAr(it.title); return !topic.length || topic.some(w => hasWordSyn(hay, w)); });
+    if (log) log({ action: 'news-fallback', found: items.length, kept: rel.length });
+    if (rel.length) {
+      const pick = rel.slice(0, 4);
+      return {
+        ok: true,
+        output: pick.map(s => '- ' + s.title + (s.date ? ' (' + s.date + ')' : '') + (s.extract ? ': ' + s.extract.slice(0, 300) : '')).join('\n'),
+        sources: pick.map(s => ({ title: s.title + (s.date ? ' — ' + s.date : ''), url: s.url })),
+      };
+    }
+  }
   if (!pool) return { ok: false, error: 'لم أجد نتائج مناسبة على ويكيبيديا للبحث: ' + raw };
   if (log) log({ action: 'search', queries, gen, places, pool, matched, top: use.map(r => r.s) });
   if (!use.length) return { ok: false, error: 'النتائج التي وجدتها غير مرتبطة بالموضوع، فلم أستخدمها. جرّب صياغة أدق للهدف.' };
