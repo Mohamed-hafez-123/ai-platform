@@ -1052,6 +1052,15 @@
           if (r.body && r.body.ok) { try { if (Array.isArray(r.body.files)) drawFiles(r.body.files); } catch (e) {} return { ok: true, saved: (r.body.saved || rows.length) }; }
           return { ok: false, error: (r.body && (r.body.error || r.body.message)) || 'مش قادر أحفظ' };
         } catch (e) { return { ok: false, error: String((e && e.message) || e) }; }
+      },
+      // قبل أي حفظ المحرر بيسأل عن نسخة السيرفر: لو الملف اتغيّر من مكان تاني (تاب تاني،
+      // جهاز تاني، أو وكيل بيصلّح ملف) بنرفض الكتابة بدل ما نمسح تعديل أحدث.
+      onRead: async function (path) {
+        if (projCur == null) return null;
+        try {
+          const r = await projApi({ action: 'readFile', id: projCur, path: path });
+          return (r.body && r.body.ok) ? String(r.body.content == null ? '' : r.body.content) : null;
+        } catch (e) { return null; }
       }
     });
     return true;
