@@ -85,6 +85,15 @@ function context(results, sources) {
 
 const SYS = 'أنت وكيل ذكاء اصطناعي داخل منصة. اكتب بالعربية الواضحة. اعتمد فقط على الهدف ونتائج الخطوات السابقة والملف المرفق. لا تخترع معلومات أو مصادر أو روابط، ولا تدّعي أنك نفذت شيئًا غير موجود في نتائج الخطوات. إذا كانت معلومة غير متوفرة قل ذلك صراحة. اكتب التقرير دائمًا من النتائج المتاحة. لو النتائج ناقصة أو مش مغطية جزء من الهدف، اكتب التقرير باللي موجود وحط في الآخر سطر واضح باللي المصادر مش مغطيته. ممنوع تسأل سؤال توضيحي بدل ما تكتب، وممنوع تخترع معلومة مش في المصادر.';
 
+// «محتاج بحث ويب؟» قرار واحد للسيرفر: أهداف شخصية زي خطة مذاكرة أو تلخيص مادة المستخدم
+// مش محتاجة إنترنت، والبحث فيها كان بيرجّع صفحات مالها علاقة وبتتحط في التقرير كمصادر.
+const NEEDS_WEB = /(أخبار|اخبار|سعر|أسعار|اسعار|نتيجة|مباراة|إحصائي|احصائي|عدد سكان|من هو|من هي|مين |أحدث|احدث|آخر إصدار|اصدار|تاريخ|متى|امتى|إمتى|ويكيبيديا|مصدر|بحث)/;
+function dropSearchForPersonal(steps, goal) {
+  if (NEEDS_WEB.test(String(goal || ''))) return { steps, dropped: false };
+  const kept = (steps || []).filter(x => x.tool !== 'search');
+  return { steps: kept, dropped: kept.length !== (steps || []).length };
+}
+
 async function plan(body, signal, leftMs) {
   const { goal = '', hasFile = false, fileName = '' } = body;
   const allowed = Object.keys(TOOLS).filter(t => t !== 'report' && (t !== 'analyze_file' || hasFile));
@@ -96,8 +105,9 @@ async function plan(body, signal, leftMs) {
     const nsteps = (calls || []).filter(c => allowed.includes(c.name)).slice(0, MAX_STEPS - 1).map(c => ({ title: sanitizeTitle(c.name, c.args?.title), tool: c.name, input: clip(c.args?.input, 200) }));
     log({ action: 'plan-native', ok: nsteps.length > 0, trace: ntrace });
     if (nsteps.length) {
-      nsteps.push({ title: 'كتابة التقرير النهائي', tool: 'report', input: '' });
-      return { ok: true, summary: 'خطة مبنية على اختيار النموذج للأدوات المناسبة للمهمة.', steps: nsteps, external: [...new Set(nsteps.map(s => TOOLS[s.tool].external))], unsupported: mergeUnsupported(goal, []), fallback: false, native: true, llmRequests: 1 + nsteps.filter(s => TOOLS[s.tool].llm).length };
+      const d0 = dropSearchForPersonal(nsteps, goal);
+      nsteps = [...d0.steps, { title: 'كتابة التقرير النهائي', tool: 'report', input: '' }];
+      return { ok: true, summary: d0.dropped ? 'خطة من غير مصادر خارجية: الهدف شخصي ومش محتاج بحث على الإنترنت.' : 'خطة مبنية على اختيار النموذج للأدوات المناسبة للمهمة.', steps: nsteps, external: [...new Set(nsteps.map(s => TOOLS[s.tool].external))], unsupported: mergeUnsupported(goal, []), fallback: false, native: true, llmRequests: 1 + nsteps.filter(s => TOOLS[s.tool].llm).length };
     }
   } catch (e) { log({ action: 'plan-native', ok: false, err: String(e?.message || e).slice(0, 80) }); }
   const sys = `You are the planning module of an AI agent. Output ONLY one JSON object, no markdown.
@@ -126,11 +136,12 @@ The agent CANNOT send emails/messages, publish, edit or delete the user's files,
     if (needsWeb) steps.push({ title: 'البحث عن معلومات', tool: 'search', input: clip(goal, 60) });
     steps.push({ title: 'تحليل وتلخيص النتائج', tool: 'analyze', input: clip(goal, 200) });
   }
-  steps.push({ title: 'كتابة التقرير النهائي', tool: 'report', input: '' });
+  const dJ = dropSearchForPersonal(steps, goal);
+  steps = [...dJ.steps, { title: 'كتابة التقرير النهائي', tool: 'report', input: '' }];
   const external = [...new Set(steps.map(s => TOOLS[s.tool].external))];
   const unsupported = mergeUnsupported(goal, Array.isArray(j?.unsupported) ? j.unsupported.map(u => clip(u, 120)) : []);
   log({ action: 'plan', ok: true, steps: steps.map(s => s.tool), fallback, ms: Date.now() - t0, trace });
-  return { ok: true, summary: clip(j?.summary, 200) || (fallback ? 'خطة افتراضية (لم أستطع تحليل رد النموذج بدقة).' : ''), steps, external, unsupported, fallback, llmRequests: 1 + steps.filter(s => TOOLS[s.tool].llm).length };
+  return { ok: true, summary: (dJ.dropped ? 'خطة من غير مصادر خارجية: الهدف شخصي ومش محتاج بحث. ' : '') + (clip(j?.summary, 200) || (fallback ? 'خطة افتراضية (لم أستطع تحليل رد النموذج بدقة).' : '')), steps, external, unsupported, fallback, llmRequests: 1 + steps.filter(s => TOOLS[s.tool].llm).length };
 }
 
 async function runStep(body, signal, leftMs) {
