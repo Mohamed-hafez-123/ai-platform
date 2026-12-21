@@ -2889,7 +2889,9 @@
   $('#isave').onclick = () => { if (!last) return; const a = document.createElement('a'); a.href = last; a.download = 'image-' + Date.now() + '.jpg'; document.body.append(a); a.click(); a.remove(); };
   $('#ishare').onclick = async () => {
     if (!last) return;
-    try { const b = await (await fetch(last)).blob(); const f = new File([b], 'image.jpg', { type: 'image/jpeg' }); if (navigator.canShare && navigator.canShare({ files: [f] })) await navigator.share({ files: [f] }); else if (navigator.share) await navigator.share({ title: 'صورة من Nexora', text: $('#ipr').value }); else $('#imsg').textContent = 'المشاركة غير مدعومة على هذا المتصفح، استخدم تحميل.'; } catch {}
+    try { const b = await (await fetch(last)).blob(); const f = new File([b], 'image.jpg', { type: 'image/jpeg' }); if (navigator.canShare && navigator.canShare({ files: [f] })) await navigator.share({ files: [f] }); else if (navigator.share) await navigator.share({ title: 'صورة من Nexora', text: $('#ipr').value }); else $('#imsg').textContent = 'المشاركة غير مدعومة على هذا المتصفح، استخدم تحميل.'; }
+    // الفشل الحقيقي (مش إلغاء المستخدم) كان بيبلع في صمت: مفيش رسالة ومفيش حاجة بتحصل.
+    catch (e) { if (!(e && e.name === 'AbortError')) { try { $('#imsg').textContent = 'مش قادر أشارك الصورة — استخدم «تحميل».'; } catch (e2) {} } }
   };
   $('#izoom').onclick = () => { if (last) openZoom(last, null, null); };
 
