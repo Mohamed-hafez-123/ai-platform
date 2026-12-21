@@ -92,7 +92,7 @@ async function plan(body, signal, leftMs) {
   try {
     const ntrace = [];
     const defs = allowed.map(t => ({ type: 'function', function: { name: t, description: TOOLS[t].label + (t === 'search' ? ' - input: short keyword query (2-5 words)' : ''), parameters: { type: 'object', properties: { title: { type: 'string', description: 'Arabic short title' }, input: { type: 'string', description: 'details or query' } }, required: ['title', 'input'] } } }));
-    const calls = await askTools([{ role: 'system', content: 'You are the planning module of an AI agent. Call the tools needed for the user goal, in order (at most ' + (MAX_STEPS - 1) + '). Use search before analyze. Do not call tools for things the agent cannot do (sending emails, running code, browsing arbitrary sites). The title must describe the TOOL, never the goal: write_code writes code as text in the chat, so never say "create a file" or "run it".' }, { role: 'user', content: clip(goal, 1500) }], defs, ntrace, Math.min(15000, Math.max(1000, leftMs() - 15000)), { maxAttempts: 2, signal });
+    const calls = await askTools([{ role: 'system', content: 'You are the planning module of an AI agent. Call the tools needed for the user goal, in order (at most ' + (MAX_STEPS - 1) + '). Call search ONLY when the goal needs current or external facts (news, prices, statistics, a named entity, a date). For personal goals such as study plans, schedules, summaries of the user own material, writing or reasoning, do NOT call search at all - answer from knowledge. Do not call tools for things the agent cannot do (sending emails, running code, browsing arbitrary sites). The title must describe the TOOL, never the goal: write_code writes code as text in the chat, so never say "create a file" or "run it".' }, { role: 'user', content: clip(goal, 1500) }], defs, ntrace, Math.min(15000, Math.max(1000, leftMs() - 15000)), { maxAttempts: 2, signal });
     const nsteps = (calls || []).filter(c => allowed.includes(c.name)).slice(0, MAX_STEPS - 1).map(c => ({ title: sanitizeTitle(c.name, c.args?.title), tool: c.name, input: clip(c.args?.input, 200) }));
     log({ action: 'plan-native', ok: nsteps.length > 0, trace: ntrace });
     if (nsteps.length) {
@@ -119,7 +119,12 @@ The agent CANNOT send emails/messages, publish, edit or delete the user's files,
     fallback = true;
     steps = [];
     if (hasFile) steps.push({ title: 'قراءة وتحليل الملف', tool: 'analyze_file', input: clip(goal, 200) });
-    steps.push({ title: 'البحث عن معلومات', tool: 'search', input: clip(goal, 60) }, { title: 'تحليل وتلخيص النتائج', tool: 'analyze', input: clip(goal, 200) });
+    // الخطة الاحتياطية كانت بتحط بحث على الإنترنت لكل هدف — فهدف شخصي زي «خطة مراجعة رياضيات»
+    // كان بيروح ويكيبيديا ويرجع «الرياضيات المسلية» و«قبيلة غمارة». البحث بقى للأهداف اللي
+    // فعلًا محتاجة معلومة خارجية بس.
+    const needsWeb = /(أخبار|اخبار|سعر|أسعار|اسعار|نتيجة|مباراة|إحصائي|احصائي|عدد سكان|من هو|من هي|مين |أحدث|احدث|آخر إصدار|اصدار|تاريخ|متى|امتى|إمتى|ويكيبيديا|مصدر|بحث)/.test(goal);
+    if (needsWeb) steps.push({ title: 'البحث عن معلومات', tool: 'search', input: clip(goal, 60) });
+    steps.push({ title: 'تحليل وتلخيص النتائج', tool: 'analyze', input: clip(goal, 200) });
   }
   steps.push({ title: 'كتابة التقرير النهائي', tool: 'report', input: '' });
   const external = [...new Set(steps.map(s => TOOLS[s.tool].external))];
