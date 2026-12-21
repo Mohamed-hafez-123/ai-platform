@@ -638,7 +638,12 @@ export default async function handler(req, res) {
   // and hijacked the README generator, which came back with a page of a textbook.
   // _curr.js drags in the curriculum index and ~2.3MB of book pages; load it only when the
   // message is actually about the curriculum, not on every cold start.
-  const curr = (!tool && isCurriculumQuestion(lastQ))
+  // سؤال قصير بالعامية: من غير سياق المنهج — «ازاي اذاكر بسرعة» كان بياخد سياق المذاكرة ويطلّع رد دراسي طويل.
+  // المسائل والشرح والكود والمنهج مستثنيين، فمفيش خطر إن مسألة تتقطع.
+  const casualQ = String(lastQ || '').trim().length <= 60
+    && !/[=∫√±]|\d\s*[-+*/^]\s*\d|اشتق|تكامل|احسب|وازن|معادلة|إعراب|اعرب|صحّح|Newton|Derivative|Integral/i.test(String(lastQ || ''))
+    && !/كود|code|خطأ|error|اشرح|بالخطوات|قارن|قائمة|لخّص|لخص|اكتب|مقال|بحث|مسألة|مسائل|درس|دروس|منهج|امتحان|فصل|باب|كتاب|الكيمياء|الفيزياء|الأحياء|رياضة|إنجليزي/i.test(String(lastQ || ''));
+  const curr = (!tool && !casualQ && isCurriculumQuestion(lastQ))
     ? (await import('./_curr.js')).curriculumContext(lastQ)
     : null;
   try { if (debug) trace.push('curr:' + (curr ? (curr.hits || 0) + 'hits:' + ((String(curr.system || '').includes('مقتطفات') ? 'pages' : 'nopages')) : 'none')); } catch {}
@@ -723,7 +728,7 @@ export default async function handler(req, res) {
   // سؤال قصير بالعامية (مش مسألة ومش كود): الرد بيطلع مقال بأربع عناوين و«الخلاصة» بتعيد المقدمة —
   // قياس لايف 21 ديسمبر: «عايز افهم يعني ايه تضخم» = 2309 حرف و15 نقطة، «عايز اروح الجيم بس مش فاضي» = 1634.
   // نفس الحيلة اللي نفعت في المسائل: الشرط جوّه آخر رسالة للمستخدم.
-  const casualAsk = !studyAsk && !tool && !planning && String(lastQ || '').trim().length <= 60
+  const casualAsk = casualQ && !studyAsk && !tool && !planning
     && !/كود|code|خطأ|error|اشرح|بالخطوات|قارن|قائمة|لخّص|لخص|اكتب|مقال|بحث/i.test(String(lastQ || ''));
   if (casualAsk && msgs.length) {
     const li2 = msgs.length - 1;
