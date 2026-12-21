@@ -111,6 +111,29 @@
       return !!(h && (h.Authorization || h.authorization));
     } catch (e) { return false; }
   }
+  // ---- مشاريع الضيف على الجهاز ---------------------------------------------------------
+  // المشاريع كانت بتيجي من السيرفر بس، فالضيف كان ممنوع يعمل مشروع أصلًا. بقت بتتحفظ محليًا
+  // زي المحادثات، وأول ما يسجّل دخول بتترفع على حسابه (نفس منطق الدمج).
+  var LOCAL_KEY = 'stProj';
+  function localAll() { try { var a = JSON.parse(localStorage[LOCAL_KEY] || '[]'); return Array.isArray(a) ? a : []; } catch (e) { return []; } }
+  function localSet(a) { try { localStorage[LOCAL_KEY] = JSON.stringify((a || []).slice(0, 40)); } catch (e) {} }
+  function isLocalId(id) { return String(id).indexOf('local-') === 0; }
+  function localId() { return 'local-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
+  async function pushLocal() {
+    var loc = localAll();
+    if (!loc.length) return;
+    var left = [];
+    for (var i = 0; i < loc.length; i++) {
+      var p = loc[i], first = (p.files && p.files[0]) || {};
+      try {
+        var r = await api({ action: 'createCode', lang: p.lang || langOf(p), name: p.name || 'مشروع', file: first.path || byId.python.file, content: first.value || '' });
+        if (!r || !r.ok || !r.project || !r.project.id) { left.push(p); continue; }
+        if ((p.files || []).length > 1) await api({ action: 'saveFiles', id: r.project.id, files: p.files });
+      } catch (e) { left.push(p); }
+    }
+    localSet(left);
+  }
+
   async function api(payload) {
     try {
       var h = { 'Content-Type': 'application/json' };
@@ -143,6 +166,12 @@
 
   async function loadProjects(force) {
     if (projects && !force) return projects;
+    if (!(await signedInNow())) {
+      lastErr = '';
+      projects = localAll().filter(function (p) { return String(p.engine) === 'code'; });
+      return projects;
+    }
+    try { await pushLocal(); } catch (e) {}
     var r = await api({ action: 'list' });
     // «مفيش مشاريع» و«مش قادر أجيب المشاريع» حاجتين مختلفين: ما نقولش للمستخدم إنه فاضي
     // وهو أصلاً الطلب فشل (توكن/سيرفر). الحالة الفاضية تظهر بس لما الطلب ينجح فعلاً.
@@ -265,11 +294,11 @@
     if (!(await signedInNow())) {
       var nb = root.querySelector('[data-act="create"]');
       if (nb) {
-        nb.style.opacity = '.55';
+        // الضيف بقى يقدر يعمل مشروع محلي، فمفيش داعي نعطّل الزرار — بس نقول له فين بيتحفظ.
         var note = document.createElement('div');
         note.className = 'st-note';
         note.style.cssText = 'margin:8px 0 4px;font-size:13px;line-height:1.7;color:#8E8B9C';
-        note.textContent = 'المشاريع بتتحفظ في حسابك — سجّل الدخول الأول عشان تعمل مشروع جديد.';
+        note.textContent = 'مشاريعك محفوظة على الجهاز — سجّل دخول عشان تفضل معاك.';
         nb.parentNode.insertBefore(note, nb.nextSibling);
         // مدخل الزائر: يفتح المحرر بمسودة محلية على جهازه. الحفظ في الحساب والمساعد بيفضلوا
         // محتاجين دخول، والشريط جوه المحرر بيقول كده بالنص.
@@ -368,6 +397,13 @@
     busy = true;
     try {
       var lg = byId[langId] || byId.python;
+      if (!(await signedInNow())) {
+        var rec = { id: localId(), name: lg.name + ' Project', engine: 'code', idea: 'code:' + lg.id, file: lg.file, lang: lg.id, updated_at: new Date().toISOString(), files: [{ path: lg.file, value: lg.start }] };
+        var arr = localAll(); arr.unshift(rec); localSet(arr);
+        projects = null;
+        await openProject(rec.id);
+        return;
+      }
       var r = await api({ action: 'createCode', lang: lg.id, name: lg.name + ' Project', file: lg.file, content: lg.start });
       if (!r || !r.ok || !r.project || !r.project.id) { say((r && r.error) || 'مش قادر أعمل مشروع دلوقتي'); return; }
       projects = null;
@@ -376,14 +412,19 @@
   }
 
   async function openProject(id) {
-    var g = await api({ action: 'get', id: id });
+    var lrec = isLocalId(id) ? localAll().filter(function (x) { return x.id === id; })[0] : null;
+    var g = lrec ? { ok: true, project: lrec, files: (lrec.files || []).map(function (f) { return { path: f.path }; }) } : await api({ action: 'get', id: id });
     if (!g || !g.ok || !g.project) { say((g && g.error) || 'مش قادر أفتح المشروع'); return; }
-    var paths = (g.files || []).filter(function (f) { return !String(f.path).endsWith('/'); }).map(function (f) { return f.path; });
     var files = [];
-    for (var i = 0; i < paths.length; i++) {
-      var c = '';
-      try { var rf = await api({ action: 'readFile', id: id, path: paths[i] }); if (rf && rf.ok) c = rf.content || ''; } catch (e) {}
-      files.push({ path: paths[i], value: c });
+    if (lrec) {
+      files = (lrec.files || []).map(function (f) { return { path: f.path, value: f.value || '' }; });
+    } else {
+      var paths = (g.files || []).filter(function (f) { return !String(f.path).endsWith('/'); }).map(function (f) { return f.path; });
+      for (var i = 0; i < paths.length; i++) {
+        var c = '';
+        try { var rf = await api({ action: 'readFile', id: id, path: paths[i] }); if (rf && rf.ok) c = rf.content || ''; } catch (e) {}
+        files.push({ path: paths[i], value: c });
+      }
     }
     if (!files.length) files.push({ path: (byId[langOf(g.project)] || byId.python).file, value: '' });
     if (!window.editorOpen && window.loadEditor) { try { await window.loadEditor(); } catch (e) {} }
@@ -408,12 +449,23 @@
     window.editorOpen({
       files: files, projectId: String(id), projectName: String(g.project.name || ''),
       onSave: async function (rows) {
+        if (isLocalId(id)) {
+          var all = localAll(), k = -1;
+          for (var z = 0; z < all.length; z++) if (all[z].id === id) k = z;
+          if (k >= 0) { all[k].files = rows; all[k].updated_at = new Date().toISOString(); localSet(all); return { ok: true, saved: rows.length }; }
+          return { ok: false, error: 'المشروع مش موجود' };
+        }
         var r = await api({ action: 'saveFiles', id: id, files: rows });
         if (r && r.ok) return { ok: true, saved: r.saved || rows.length };
         return { ok: false, error: (r && (r.error || r.message)) || 'مش قادر أحفظ' };
       },
       // نفس حماية المحرر الرئيسي من الكتابة فوق تعديل أحدث.
       onRead: async function (path) {
+        if (isLocalId(id)) {
+          var all2 = localAll().filter(function (x) { return x.id === id; })[0];
+          var f2 = all2 && (all2.files || []).filter(function (f) { return f.path === path; })[0];
+          return f2 ? String(f2.value || '') : null;
+        }
         const r = await api({ action: 'readFile', id: id, path: path });
         return (r && r.ok) ? String(r.content == null ? '' : r.content) : null;
       }
