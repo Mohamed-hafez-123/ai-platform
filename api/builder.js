@@ -389,6 +389,26 @@ export default async function handler(req, res) {
 
   // التنفيذ الذاتي: بيمشي على خطوات الخطة واحدة واحدة من غير ما تسأله، بيكتب ملفات كل خطوة
   // اللي ليها ملف بداية، ويعلّم مهمتها خلصت — وبيقف فورًا لو المشروع متوقف مؤقتًا أو نهائيًا.
+  // ربط الملف بالخطوة بالمعنى مش بالترتيب: «الواجهة» بتاخد HTML/CSS، «المنطق» بياخد app.js،
+  // «الاختبار» بياخد test.mjs، وهكذا. الأولوية للكلمات المفتاحية، ولو مفيش تطابق بناخد الفاضي.
+  const STEP_FILES = [
+    [/(واجه|تصميم|شكل|ستايل)/, ['index.html', 'styles.css']],
+    [/(منطق|وظيف|استخدام|تفاعل|سلة|محادث|لعب|رسوم)/, ['app.js']],
+    [/(اختبار|تجريب|test)/, ['test.mjs']],
+    [/(تشغيل|شرح|توثيق|readme|دليل)/, ['README.md', 'package.json']],
+    [/(هيكل|إعداد|قاعدة|بيانات|سيرفر|خادم|مصادقة|دخول)/, ['package.json', 'server.js', 'db/db.js']]
+  ];
+  function pickByStep(title, scafMap, have) {
+    const t = String(title || '');
+    for (const [re, files] of STEP_FILES) {
+      if (re.test(t)) {
+        const hit = files.filter(fp => scafMap.has(fp) && !have.has(fp));
+        if (hit.length) return hit;
+      }
+    }
+    return [...scafMap.keys()].filter(fp => !have.has(fp)).slice(0, 2);
+  }
+
   if (action === 'autoRun') {
     const id = String(body.id || '');
     if (!/^[0-9a-f-]{36}$/i.test(id)) return res.status(400).json({ ok: false, error: 'معرّف المشروع غلط' });
@@ -417,7 +437,7 @@ export default async function handler(req, res) {
       // بتتخطّى والمشروع بيفضل فاضي. لو الخطوة ملهاش ملفات، بنكتب اللي فاضل من ملفات البداية.
       const want = (step.files && step.files.length)
         ? step.files.filter(fp => scafMap.has(fp) && !have.has(fp))
-        : [...scafMap.keys()].filter(fp => !have.has(fp)).slice(0, 3);
+        : pickByStep(step.title, scafMap, have);
       if (want.length) {
         const rowsW = want.map(fp => ({ project_id: id, path: fp, content: scafMap.get(fp).slice(0, BUILDER_LIMITS.maxFileBytes), bytes: Buffer.byteLength(scafMap.get(fp), 'utf8') }));
         const w = await rest('builder_files?on_conflict=project_id,path', {
@@ -477,7 +497,7 @@ export default async function handler(req, res) {
       // بتتخطّى والمشروع بيفضل فاضي. لو الخطوة ملهاش ملفات، بنكتب اللي فاضل من ملفات البداية.
       const want = (step.files && step.files.length)
         ? step.files.filter(fp => scafMap.has(fp) && !have.has(fp))
-        : [...scafMap.keys()].filter(fp => !have.has(fp)).slice(0, 3);
+        : pickByStep(step.title, scafMap, have);
       return want.length > 0 || !doneTitles.has(String(step.title || '').trim());
     });
     const st0 = await readState(id);
@@ -490,7 +510,7 @@ export default async function handler(req, res) {
       // بتتخطّى والمشروع بيفضل فاضي. لو الخطوة ملهاش ملفات، بنكتب اللي فاضل من ملفات البداية.
       const want = (step.files && step.files.length)
         ? step.files.filter(fp => scafMap.has(fp) && !have.has(fp))
-        : [...scafMap.keys()].filter(fp => !have.has(fp)).slice(0, 3);
+        : pickByStep(step.title, scafMap, have);
       if (want.length) {
         const rowsW = want.map(fp => ({ project_id: id, path: fp, content: scafMap.get(fp).slice(0, BUILDER_LIMITS.maxFileBytes), bytes: Buffer.byteLength(scafMap.get(fp), 'utf8') }));
         const w = await rest('builder_files?on_conflict=project_id,path', {
