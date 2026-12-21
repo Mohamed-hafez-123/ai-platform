@@ -830,23 +830,26 @@ async function send(opts) {
         const alive = () => chatAtSend.msgs.indexOf(userMsg) >= 0;
         // سقف ٨ ثواني: لو البحث عدّى ٨ ثواني من غير أول كلمة، بنبعت طلب تاني من غير بحث بالتوازي.
         // أول واحد يوصل بيكسب، والتاني بيتجاهل خالص — مفيش إلغاء ومفيش رسالة «الرد اتقطع».
-        let superseded = false;
+        let superseded = false, capFired = false;
         const capT = wantSearchNow ? setTimeout(async () => {
-          if (started || superseded) return;
-          superseded = true;
+          if (started || capFired) return;
+          capFired = true;
           try {
             const r2 = await fetch(window.apiUrl ? window.apiUrl('/api/chat') : '/api/chat', {
               method: 'POST', headers: { 'Content-Type': 'application/json', ...(window.authHdr ? await window.authHdr() : {}) },
               body: JSON.stringify({ messages: chatPayloadMessages(chatAtSend.msgs), useSearch: false, stream: false, fileText: doc ? doc.text : '', image: att ? att.data : '', memory: (memEnabled() && !(chatAtSend && chatAtSend.temp)) ? memGet() : [], projects: projBrief })
             });
             const j2 = await r2.json().catch(() => ({}));
-            if (!j2 || (!j2.reply && !j2.error)) { superseded = false; return; }
+            if (!j2 || (!j2.reply && !j2.error)) return;
+            // مابنستبدلش الطلب الأصلي غير لما الرد البديل يوصل فعلًا: لو الطلب التاني نفسه اتأخر،
+            // الطلب الأصلي يفضل شغال بدل ما الشاشة تقف مستنية على الاتنين.
+            superseded = true;
             m.content = j2.reply || 'مش عارف أجاوب على ده دلوقتي.';
             m.sources = j2.sources || [];
             m.webOffer = true;
             if (!started) { started = true; const at2 = chatAtSend.msgs.indexOf(userMsg); if (at2 >= 0) chatAtSend.msgs.splice(at2 + 1, 0, m); }
             try { render(); scrollDown($('#scroll')); } catch (e0) {}
-          } catch (e0) { superseded = false; }
+          } catch (e0) {}
         }, 8000) : null;
         const showing = () => cur === chatAtSend && alive();
         const paint = () => {
