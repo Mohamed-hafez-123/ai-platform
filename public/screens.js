@@ -243,7 +243,7 @@
   // Project board: progress, tasks and a real activity log, all from one server call.
   const board = mk('<section id="pbScr" class="view" hidden><div class="vhead">' + back + '<b id="pbt">لوحة المشروع</b><span class="vic">' + ico('chart') + '</span></div><div class="vbody">' +
     '<div id="pbstat" class="facts"><div>بجيب بيانات المشروع...</div></div>' +
-    '<div class="sty-h" id="pbtasksH">المهام</div><div id="pbtasks" class="facts"><div>مفيش مهام بعد.</div></div>' +
+    '<div class="sty-h" id="pbtasksH">المهام</div><div class="hint" id="pbtasksHint">دوس على أي مهمة تنقّل حالتها: جديدة ← شغال عليها ← مكتملة ← اتخطّت.</div><div id="pbtasks" class="facts"><div>مفيش مهام بعد.</div></div>' +
     '<div class="sty-h" id="pbactH">النشاط</div><div id="pbact" class="facts"><div>مفيش نشاط بعد.</div></div>' +
     '</div></section>');
   // كل المزايا: كل الأدوات والمزايا في شاشة واحدة مجموعات، عشان القايمة الجانبية تفضل قصيرة.
@@ -1193,9 +1193,11 @@
 
   // ---- project board: progress, tasks, activity ---------------------------------------------
   const TASK_STEPS = ['new', 'doing', 'done', 'skipped'];
-  const TASK_AR = { new: 'جديدة', doing: 'قيد التنفيذ', done: 'مكتملة', skipped: 'اتخطّت' };
+  const TASK_AR = { new: 'جديدة', doing: 'شغال عليها', done: 'مكتملة', skipped: 'اتخطّت' };
   // «اتخطّت» لازم تبان مختلفة عن «مكتملة» في النص واللون، وإلا اللي اتخطّى يتحسب إنه اتعمل.
-  const taskLabel = (st, title) => (st === 'done' ? '✅ ' : st === 'doing' ? '⏳ ' : st === 'skipped' ? '➖ اتخطّت · ' : '• ') + title;
+  // ⏳ و«قيد التنفيذ» كانوا بيوحيوا إن التطبيق شغّال على المهمة دلوقتي، والحقيقة إن ده مجرد
+  // وضع يدوي بيدوس عليه المستخدم. «شغال عليها» + ▶ بيقولوا الحقيقة، والهينت تحت بيشرح الدوسة.
+  const taskLabel = (st, title) => (st === 'done' ? '✅ ' : st === 'doing' ? '▶ ' : st === 'skipped' ? '➖ اتخطّت · ' : '• ') + title;
   const taskDim = (el, st) => { if (st === 'skipped') { el.style.opacity = '.68'; el.title = 'الخطوة دي اتخطّت — مفيش ملفات اتكتبت لها'; } };
   let boardTasks = [];
   // section: 'top' (everything), 'tasks' (the board on its task list), 'activity' (only the log).
