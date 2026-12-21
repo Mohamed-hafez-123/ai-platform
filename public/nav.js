@@ -121,19 +121,17 @@
   window.__slowNotice = slowNotice;
   function openToolSafe(id, fallback) {
     if (toolOpening[id]) return toolOpening[id];
-    // tools.js مش مع أول رسم: أول ضغطة على أي أداة بتحمّله الأول (وممكن تكون هي أول مرة
-    // يعرف فيها المتصفح إن الملف مطلوب)، وبعدها بنكمل نفس مسار الفتح.
-    if (!window.openTool && window.loadToolReg) {
-      const p0 = window.loadToolReg().then(function (ok) {
-        if (ok) return openToolSafe(id, fallback);
-        if (typeof fallback === 'function') { try { fallback(); } catch (e) {} return false; }
-        try { if (window.toastLite) window.toastLite('الأداة مش راضية تفتح دلوقتي — جرّب تاني بعد لحظة.'); } catch (e) {}
-        return false;
+    // tools.js مش مع أول رسم: أول ضغطة على أي أداة بتحمّل سجل الأدوات (tools.js) وحزمة
+    // الأدوات (TOOL_SRCS) الأول. من غير الحزمة TOOLS[id] مش موجود وopenTool بيرجع false،
+    // فالأداة كانت تبان ميتة أول ضغطة بعد التحميل المتأخر.
+    const prep = function () {
+      const reg = (!window.openTool && window.loadToolReg) ? window.loadToolReg() : Promise.resolve(!!window.openTool);
+      return reg.then(function () {
+        if (!window.openTool) return false;
+        if (window.loadTools && !window.__toolsLoaded) return window.loadTools().then(function () { return true; }).catch(function () { return false; });
+        return true;
       }).catch(function () { return false; });
-      toolOpening[id] = p0;
-      p0.then(function () { if (toolOpening[id] === p0) delete toolOpening[id]; });
-      return p0;
-    }
+    };
     const attempt = () => {
       if (!window.openTool) return Promise.resolve(false);
       try {
@@ -143,7 +141,7 @@
       } catch (e) { return Promise.resolve(false); }
     };
     const slow = setTimeout(() => { try { slowNotice('بنجهّز الأداة… ثانية واحدة'); } catch (e) {} }, 700);
-    const p = attempt().then(ok => {
+    const p = prep().then(function (ready) { return ready ? attempt() : false; }).then(ok => {
       if (ok) { clearTimeout(slow); try { const nb = document.getElementById('noticeBox'); if (nb) nb.hidden = true; } catch (e) {} return true; }
       try { window.__toolsScript = null; window.__toolsLoaded = false; } catch (e) {}
       return attempt();
