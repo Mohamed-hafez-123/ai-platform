@@ -393,7 +393,12 @@
         // a different person signing in must never see the previous account's history.
         let owner = '';
         try { owner = localStorage.dataOwner || ''; } catch (e) {}
-        if (owner && owner !== user.id) { chats = []; wipeLocal(); }
+        if (owner && owner !== user.id) {
+          chats = []; wipeLocal();
+          // مشاريع المحرر للضيف كانت بتفضل في localStorage بعد ما حساب تاني يسجّل دخول،
+          // وpushLocal في studio.js بيرفعها على الحساب الجديد — يعني مشاريع شخص تروح لحساب شخص تاني.
+          try { localStorage.removeItem('stProj'); } catch (e) {}
+        }
         try { localStorage.dataOwner = user.id; } catch (e) {}
         setTimeout(pull, 0);
       }
