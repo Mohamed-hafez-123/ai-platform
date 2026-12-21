@@ -4614,8 +4614,10 @@ function stepInstrument(src, targetLine) {
     // قبل ما المحرر يتقفل بأي طريق (تبديل مشروع/رجوع)، بنكتب المسودة فورًا عشان مايضيعش شغل.
     try { if (ED_FLUSH) ED_FLUSH(); } catch (e) {}
     try { document.querySelectorAll('.ed-root').forEach(function (n) { n.remove(); }); } catch (e) {}
-    ED_DIRTY = false;
-    ED_FLUSH = null;
+    // ED_DIRTY وED_FLUSH معرّفين جوه سكوب المحرر مش هنا، فالتعيين المباشر كان بيرمي
+    // ReferenceError (strict mode) ويفشل القفل كله — أي حد بينادي editorClose كان بياخد خطأ.
+    try { if (typeof ED_DIRTY !== 'undefined') ED_DIRTY = false; } catch (e) {}
+    try { if (typeof ED_FLUSH !== 'undefined') ED_FLUSH = null; } catch (e) {}
     try { window.__edSyncTree = null; } catch (e) {}
   };
   window.codeLangOf = function (path) {
