@@ -2795,10 +2795,10 @@
         if (msg) {
           msg.textContent = ''; msg.style.display = 'block';
           var tx = document.createElement('div');
-          tx.textContent = 'إنشاء المشروع بيحتاج حساب مجاني — بيدخل بضغطة، ومشاريعك بتفضل معاك على أي جهاز.';
+          tx.textContent = 'إنشاء المشروع بيحتاج حساب مجاني — بضغطة واحدة، ومشاريعك بتفضل معاك.';
           var sb = document.createElement('button');
           sb.type = 'button'; sb.id = 'pSignup'; sb.textContent = 'اعمل حساب مجاني';
-          sb.style.cssText = 'margin-top:8px;background:var(--accent,#5F17F4);color:#fff;border:0;border-radius:999px;padding:6px 14px;font:inherit;font-size:12.5px;cursor:pointer;white-space:nowrap';
+          sb.style.cssText = 'display:block;margin:8px auto 0;background:var(--accent,#5F17F4);color:#fff;border:0;border-radius:999px;padding:6px 16px;font:inherit;font-size:12.5px;cursor:pointer;white-space:nowrap';
           sb.onclick = function () { try { var m = document.getElementById('authModal'); if (m) m.hidden = false; } catch (e) {} };
           msg.append(tx, sb);
         }
