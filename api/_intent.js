@@ -66,6 +66,12 @@ export const EMPTY_ANSWER = 'مش لاقي حاجة حديثة أوثِق فيه
 export function cleanAnswer(text) {
   // Tashkeel breaks the opening-line matches ("وفقًا" vs "وفقا"), so drop it before matching.
   let t = String(text == null ? '' : text).replace(/[\u064b-\u0652]/g, '');
+  // حروف فارسية/أردية بتتسرب جوّه كلمة عربية: «بكتیر» و«ک». بتتحول للحرف العربي الصح.
+  t = t.replace(/[\u06CC\u06D2]/g, '\u064A').replace(/\u06A9/g, '\u0643').replace(/\u06C1/g, '\u0647').replace(/\u06BE/g, '\u0647');
+  // رقم مخلوط بين أرقام عربية ولاتينية («١٠0» يعني ١٠٠): بيوحّد على الشكل العربي اللي حواليه.
+  t = t.replace(/[0-9\u0660-\u0669]+(?:[.,][0-9\u0660-\u0669]+)*/g, function (m) {
+    return (/[\u0660-\u0669]/.test(m) && /[0-9]/.test(m)) ? m.replace(/[0-9]/g, function (d) { return String.fromCharCode(0x0660 + Number(d)); }) : m;
+  });
   // بلوك تفكير الموديل (<thought>…</thought> زي gemma) مش جزء من الرد: المستخدم شافه في رد
   // بحث لايف ١٨ ديسمبر («<thought>* Question: …»). بيتشال سواء اتقفل أو الرد اتقطع وهو مفتوح.
   t = t.replace(/<(thought|thinking)>[\s\S]*?<\/(thought|thinking)>/gi, '');
