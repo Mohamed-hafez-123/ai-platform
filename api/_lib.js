@@ -712,8 +712,20 @@ export async function askStream(messages, hasImage, trace, onDelta, signal, opts
       const ctl = new AbortController(); const to = setTimeout(() => ctl.abort(), Math.max(250, Math.min(20000, budgetMs - (Date.now() - t00))));
       const onAbort = () => ctl.abort();
       if (signal?.aborted) ctl.abort(); else signal?.addEventListener('abort', onAbort, { once: true });
-      const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + key }, body: JSON.stringify({ model, messages, max_tokens: maxTokens, stream: true }), signal: ctl.signal });
+      let r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + key }, body: JSON.stringify({ model, messages, max_tokens: maxTokens, stream: true }), signal: ctl.signal });
       st = r.status;
+      // 429 = «استنى شوية» مش «المزوّد واقع»: محاولة تانية على نفس الموديل بعد ثانية، وقاطع
+      // الدائرة بيتقفل بس لو رجّع 429 تاني. في مسار البث كانت 429 واحدة بتقفل المزوّد كله
+      // فالطلب بيرجع فاضي والواجهة بتقول «مشغول» من غير محاولة حقيقية.
+      let tries429 = 0;
+      while ((!r.ok || !r.body) && st === 429 && tries429 === 0 && !signal?.aborted && (budgetMs - (Date.now() - t00)) > 2500) {
+        tries429++;
+        trace.push('429-wait:' + prov);
+        try { opts.onRetry && opts.onRetry(); } catch (e) {}
+        await new Promise(res => setTimeout(res, Math.min(1500, Math.max(600, Number(retryAfterOf(r) || 1) * 1000))));
+        r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + key }, body: JSON.stringify({ model, messages, max_tokens: maxTokens, stream: true }), signal: ctl.signal });
+        st = r.status;
+      }
       if (!r.ok || !r.body) {
         trace.push(`${model}:${st}:fail:${Date.now() - t0}ms`); clearTimeout(to);
         if (st === 429) { tripBreaker(prov, retryAfterOf(r)); trace.push('breaker-trip:' + prov); }
