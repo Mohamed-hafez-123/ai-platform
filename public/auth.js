@@ -321,7 +321,7 @@
       if (error) { console.warn('sync pull', error.message); return; }
       // Keep empty chats in the merge: dropping them made a brand-new chat (or the one being
       // started) disappear and the view jump to another conversation.
-      const local = chats.filter(c => c && Array.isArray(c.msgs));
+      const local = goneFilter(chats.filter(c => c && Array.isArray(c.msgs)));
       let rc = goneFilter((data && data.chats) || []), rm = (data && data.memory) || [];
       // Merge per chat instead of letting the server copy win blindly: a device that was offline
       // can hold a longer version of the same chat, and the old merge threw it away.
@@ -347,7 +347,11 @@
       }
       let lm = []; try { lm = JSON.parse(localStorage.mem || '[]'); } catch {}
       const mm = rm.concat(lm.filter(x => !rm.includes(x))).slice(0, 20);
-      chats = merged; localStorage.mem = JSON.stringify(mm);
+      // السقف ١٥٠ بيخص اللي بيترفع على الحساب، مش اللي بيفضل على الجهاز: تسجيل الدخول
+      // ما يمسحش محادثة محلية موجودة قبل ما تتأكد إنها على السيرفر.
+      const onDevice = local.filter(c => !merged.some(m => String(m.id) === String(c.id)));
+      chats = merged.concat(onDevice).sort((a, b) => b.id - a.id);
+      localStorage.mem = JSON.stringify(mm);
       // Land on the newest chat that has something in it: opening the app on a blank sheet right
       // after signing in read as "my history is gone" even though it was in the drawer.
       const filled = chats.filter(c => (c.msgs || []).length);
