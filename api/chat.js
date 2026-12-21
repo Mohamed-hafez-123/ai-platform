@@ -305,7 +305,9 @@ export default async function handler(req, res) {
   // search, curriculum and every provider attempt draw from the same budget instead
   // of each starting a fresh clock (stream 40s + a second full chain used to stack).
   // Long work (tools, research, images) keeps a longer budget than plain chat.
-  const TOTAL_MS = (tool || doSearch || image) ? 100000 : 80000;
+  // سقف زمني للرد: مزوّد معلّق كان بياخد ٣٨ ثانية على سؤال واحد.
+  // الأدوات والصور لسه بتاخد وقتها، والشات بقى ٢٢ ثانية مع بحث و١٦ من غيره.
+  const TOTAL_MS = (tool || image) ? 100000 : (doSearch ? 22000 : 16000);
   const leftMs = () => TOTAL_MS - (Date.now() - T0);
   const modelBudget = () => Math.max(1000, leftMs() - 3000); // reserve for writing the reply out
   if (doSearch) {
