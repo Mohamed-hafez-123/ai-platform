@@ -646,7 +646,9 @@
     color:#ffe89a;font:800 11.5px system-ui,sans-serif;direction:rtl;text-align:center;flex:0 0 auto}
   .ed-root .ed-note{display:none}
   @media (max-width:719px){
-    .ed-root .ed-close{display:none!important}
+    /* زر الإغلاق كان مخفي على الموبايل اعتمادًا على «زر رجوع» — محمد (٢١ ديسمبر ١١ م) قال إن
+       المحرر بيفتح من غير زرار إغلاق ولازم ريفريش. بقى ظاهر على الموبايل بحجم مناسب. */
+    .ed-root .ed-close{display:flex!important;align-items:center;justify-content:center;top:8px!important;right:8px!important;width:34px!important;height:34px!important;font-size:15px!important}
     .ed-root .ed-mtop{height:auto;min-height:46px;padding:4px 6px}
     .ed-root .ed-note{display:block;text-align:center;font:800 10.5px system-ui,sans-serif;color:#8f96bd;
       padding:4px 10px;border-bottom:1px solid var(--ed-line);background:rgba(16,18,40,.55);
@@ -1654,6 +1656,25 @@
         cb.style.cssText = 'position:fixed;top:10px;right:10px;z-index:80;width:38px;height:38px;border-radius:12px;border:1px solid #2a2f4d;background:rgba(20,22,32,.92);color:#fff;font-size:16px;line-height:1;cursor:pointer';
         cb.onclick = function () { try { window.editorClose(); } catch (e) {} };
         root.appendChild(cb);
+      }
+      // الضغط برّه: المحرر شاشة كاملة، فالـ«برّه» هو أي ضغط على الخلفية نفسها مش على المحتوى.
+      root.addEventListener('pointerdown', function (ev) {
+        if (ev.target === root) { try { window.editorClose(); } catch (e) {} }
+      });
+      // زرار الرجوع (أندرويد/المتصفح): بنسجّل حالة في التاريخ وقت الفتح، والرجوع بيقفل بدل ما
+      // يخرج من الصفحة. __edPop بيمنع الحلقة لو الإغلاق جه من الزرار نفسه.
+      try {
+        if (!root.__edHist) {
+          root.__edHist = 1;
+          history.pushState({ edOpen: 1 }, '');
+        }
+      } catch (e) {}
+      if (!window.__edPop) {
+        window.__edPop = 1;
+        window.addEventListener('popstate', function () {
+          if (!document.querySelector('.ed-root')) return;
+          try { window.editorClose(true); } catch (e) {}
+        });
       }
       if (!window.__edEsc) {
         window.__edEsc = 1;
