@@ -273,6 +273,10 @@ export async function ask(messages, hasImage = false, trace = [], opts = {}) {
   // قبل ما نقول للشخص «مشغولة». المحاولة التانية بتشتغل بس لو فيه وقت كفاية في الميزانية،
   // فمش بتطوّل السؤال البطيء أكتر من اللازم.
   let failedOnce = false;
+  // 429 معناها «استنى شوية» مش «المزوّد واقع»: بنستنى ثانية ونحاول تاني على نفس الموديل،
+  // وقاطع الدائرة بيتقفل بس لو المزوّد رجّع 429 تاني بعد المحاولة. قبل كده 429 واحدة كانت
+  // بتقفل المزوّد للطلب كله، فكل موديلاته بتتخطى والطلب بيرجع «مشغول» من غير أي محاولة حقيقية.
+  const hit429 = new Map();
   const pass = async (limit) => {
     let attempts = 0;
     for (const [prov, t] of tries) {
@@ -282,7 +286,22 @@ export async function ask(messages, hasImage = false, trace = [], opts = {}) {
       if (attempts >= limit) { trace.push('attempt-cap:' + limit); return null; }
       attempts++;
       try { const r = await t(); if (ar && FOREIGN.test(r)) { trace.push('foreign-script:retry'); if (!dirty) dirty = r; continue; } return r; }
-      catch (e) { failedOnce = true; if (e?.status === 429) { tripBreaker(prov, e.retryAfterSec); trace.push('breaker-trip:' + prov); } }
+      catch (e) {
+        failedOnce = true;
+        if (e?.status === 429) {
+          const n = (hit429.get(prov) || 0) + 1; hit429.set(prov, n);
+          const waitMs = Math.min(1500, Math.max(600, Number(e.retryAfterSec || 1) * 1000));
+          if (n === 1 && !opts.signal?.aborted && left() > waitMs + 1200) {
+            trace.push('429-wait:' + prov);
+            try { opts.onRetry && opts.onRetry(); } catch (e2) {}
+            await new Promise(r => setTimeout(r, waitMs));
+            try { const r2 = await t(); if (!(ar && FOREIGN.test(r2))) return r2; }
+            catch (e3) { if (e3?.status === 429) { tripBreaker(prov, e3.retryAfterSec); trace.push('breaker-trip:' + prov); } }
+            continue;
+          }
+          tripBreaker(prov, e.retryAfterSec); trace.push('breaker-trip:' + prov);
+        }
+      }
     }
     return null;
   };
