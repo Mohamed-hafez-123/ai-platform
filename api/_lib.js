@@ -23,7 +23,7 @@ const FOREIGN = /[\u3000-\u9fff\uac00-\ud7af\uff00-\uffef\u0400-\u04ff]/;
 const FOREIGN_G = /[\u3000-\u9fff\uac00-\ud7af\uff00-\uffef\u0400-\u04ff]+/g;
 export const wantsArabic = messages => { const u = [...messages].reverse().find(m => m.role === 'user'); const t = typeof u?.content === 'string' ? u.content : (u?.content || []).map(x => x.text || '').join(' '); return /[\u0600-\u06ff]/.test(t) && !FOREIGN.test(t); };
 export const stripForeign = t => t.replace(FOREIGN_G, '').replace(/[ \t]{2,}/g, ' ').replace(/ ([،.؟!:])/g, '$1');
-export const BUSY_MSG = 'الخدمة مشغولة دلوقتي بسبب ضغط الاستخدام. جرب تاني بعد دقيقة.';
+export const BUSY_MSG = 'المحرك مشغول شوية دلوقتي. جرّب تبعت تاني بعد لحظة — مش محتاج تعيد كتابة السؤال.';
 
 // ---- Provider attempt cap + 429 circuit breaker ----
 // One ask()/askStream()/askTools() call used to walk the whole provider list (13+ fetches, and
@@ -267,17 +267,30 @@ export async function ask(messages, hasImage = false, trace = [], opts = {}) {
   if (process.env.USE_POLLINATIONS === '1' && POLL_KEY && !hasImage) tries.push([provOf(POLL_URL), () => call(POLL_URL, POLL_KEY, 'openai', messages, trace, mt, attemptOpts(6000))]);
   const ar = wantsArabic(messages); let dirty = null;
   const cap = clampNum(opts.maxAttempts, MAX_ATTEMPTS, 1, MAX_ATTEMPTS);
-  let attempts = 0;
-  for (const [prov, t] of tries) {
-    if (opts.signal?.aborted) { trace.push('aborted'); break; }
-    if (left() <= 0) { trace.push('budget-exhausted'); break; }
-    if (breakerOpen(prov)) { trace.push('breaker-skip:' + prov); continue; }
-    if (attempts >= cap) { trace.push('attempt-cap:' + cap); break; }
-    attempts++;
-    try { const r = await t(); if (ar && FOREIGN.test(r)) { trace.push('foreign-script:retry'); if (!dirty) dirty = r; continue; } return r; }
-    catch (e) { if (e?.status === 429) { tripBreaker(prov, e.retryAfterSec); trace.push('breaker-trip:' + prov); } }
+  // مزوّد بيرد 503 (مشغول) أو 429 (حد) مش معناه إن السؤال غلط: بنستنى ثانية ونص ونحاول تاني
+  // قبل ما نقول للشخص «مشغولة». المحاولة التانية بتشتغل بس لو فيه وقت كفاية في الميزانية،
+  // فمش بتطوّل السؤال البطيء أكتر من اللازم.
+  let failedOnce = false;
+  const pass = async (limit) => {
+    let attempts = 0;
+    for (const [prov, t] of tries) {
+      if (opts.signal?.aborted) { trace.push('aborted'); return null; }
+      if (left() <= 0) { trace.push('budget-exhausted'); return null; }
+      if (breakerOpen(prov)) { trace.push('breaker-skip:' + prov); continue; }
+      if (attempts >= limit) { trace.push('attempt-cap:' + limit); return null; }
+      attempts++;
+      try { const r = await t(); if (ar && FOREIGN.test(r)) { trace.push('foreign-script:retry'); if (!dirty) dirty = r; continue; } return r; }
+      catch (e) { failedOnce = true; if (e?.status === 429) { tripBreaker(prov, e.retryAfterSec); trace.push('breaker-trip:' + prov); } }
+    }
+    return null;
+  };
+  let out = await pass(cap);
+  if (!out && failedOnce && !opts.signal?.aborted && left() > 2500) {
+    trace.push('retry-wait');
+    await new Promise(r => setTimeout(r, Math.min(1500, Math.max(600, left() - 1500))));
+    out = await pass(Math.max(2, cap));
   }
-  return dirty ? stripForeign(dirty) : null;
+  return out || (dirty ? stripForeign(dirty) : null);
 }
 
 export async function search(q) {

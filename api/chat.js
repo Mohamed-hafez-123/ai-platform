@@ -906,7 +906,8 @@ export default async function handler(req, res) {
       // فيه مصادر فعلًا: منقولش «مش عارف». بنقول الحقيقة ونعرض أقرب عناوين وصلت.
       safe = 'مش لاقي إجابة مؤكدة على السؤال ده، بس دي أقرب مصادر وصلتني:\n' + sources.slice(0, 4).map((x, i) => (i + 1) + '. ' + String(x.title || 'مصدر')).join('\n');
     }
-    else { safe = 'مش عارف أجاوب على ده دلوقتي.'; webOffer = true; }
+    // الفشل الكامل معناه إن المحرك ماوصلناش، مش إننا «مش عارفين»: الرسالة لازم تقول الحقيقة دي.
+    else { safe = 'مش قادر أوصل للمحرك دلوقتي. جرّب تبعت السؤال تاني بعد لحظة.'; webOffer = true; }
   }
   citedNow = citedIdx(safe);
   if (debug) trace.push('src:' + sources.length + ':shown:' + shown.length + ':cited:' + citedNow.size);
