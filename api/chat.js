@@ -1,6 +1,6 @@
 // deploy retry marker
 import { ask, askStream, searchBetter, searchRich, BUSY_MSG, SYSTEM_PROMPT, rateLimit, quota, refundQuota, pickChunks, cors, lastFinish, compressHistory } from './_lib.js';
-import { searchPages } from './_search.js';
+import { searchPages, synOf } from './_search.js';
 import { stylePrompt } from './_style.js';
 import { exchangeRate } from './_fx.js';
 import { needsSearch, wantsSources, cleanAnswer, EMPTY_ANSWER, topicTerms, topicKey } from './_intent.js';
@@ -485,7 +485,7 @@ export default async function handler(req, res) {
         const GENERIC = new Set(['version', 'versions', 'release', 'releases', 'update', 'updates', 'latest', 'newest',
           'history', 'news', 'اصدار', 'إصدار', 'نسخه', 'نسخة', 'تحديث', 'اخبار', 'أخبار', 'تاريخ']);
         // «فيثاغورث» في السؤال و«فيثاغورس» في العنوان: مطابقة من غير الحرف الأخير للكلمات الطويلة.
-        const hasW = (key, w) => key.includes(w) || (w.length >= 6 && key.includes(w.slice(0, -1)));
+        const hasW = (key, w) => key.includes(w) || (w.length >= 6 && key.includes(w.slice(0, -1))) || synOf(w).some(a => key.includes(a));
         const matches = (key, list) => {
           if (!list.length) return false;
           const got = list.filter(w => hasW(key, w));

@@ -79,6 +79,12 @@ const SYN = {
   'زكام': ['نزله برد'],
 };
 const altsOf = (w) => SYN[w] || [];
+// نفس القاموس بيتستخدم في فلترة المصادر جوه chat.js، وإلا الصفحة بتوصل وبتتشال هناك.
+export const synOf = (w) => {
+  const n = normAr(String(w || ''));
+  const bare = (n.length > 4 && n.startsWith('\u0627\u0644')) ? n.slice(2) : n;
+  return altsOf(bare);
+};
 const hasWordSyn = (hay, w) => hasWord(hay, w) || altsOf(w).some(a => hay.includes(a));
 
 export function scorePages(usable, queries, words, places) {
