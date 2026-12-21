@@ -720,6 +720,17 @@ export default async function handler(req, res) {
       msgs = msgs.slice(0, li).concat([{ role: 'user', content: msgs[li].content + '\n\n[شكل الرد المطلوب: خطوات مرقّمة، القانون قبل التعويض، الوحدات مع كل رقم، وبعد الحل سطر «مثال مشابه:» بمثال صغير محلول على نفس نوع المسألة بالظبط (مش نوع تاني)، وفي الآخر سطر واحد «سؤال سريع:» يتأكد إنه فهم. المستوى: طالب ثانوي — من غير رموز أكاديمية زيادة زي d/dx أو N(Fe)، سمّي القانون باسمه بصيغة بسيطة، ومتضيفش وحدات أو أوصاف مش في المسألة.]' }]);
     }
   }
+  // سؤال قصير بالعامية (مش مسألة ومش كود): الرد بيطلع مقال بأربع عناوين و«الخلاصة» بتعيد المقدمة —
+  // قياس لايف 21 ديسمبر: «عايز افهم يعني ايه تضخم» = 2309 حرف و15 نقطة، «عايز اروح الجيم بس مش فاضي» = 1634.
+  // نفس الحيلة اللي نفعت في المسائل: الشرط جوّه آخر رسالة للمستخدم.
+  const casualAsk = !studyAsk && !tool && !planning && String(lastQ || '').trim().length <= 60
+    && !/كود|code|خطأ|error|اشرح|بالخطوات|قارن|قائمة|لخّص|لخص|اكتب|مقال|بحث/i.test(String(lastQ || ''));
+  if (casualAsk && msgs.length) {
+    const li2 = msgs.length - 1;
+    if (msgs[li2] && msgs[li2].role === 'user' && typeof msgs[li2].content === 'string') {
+      msgs = msgs.slice(0, li2).concat([{ role: 'user', content: msgs[li2].content + '\n\n[شكل الرد المطلوب: السؤال ده قصير — فالرد قصير. جملتين لأربع جمل بالعامية المصرية، أقل من ٥٠٠ حرف، من غير عناوين ولا نقط ولا جدول ولا «الخلاصة». كل نقطة تتقال مرة واحدة بس ومتكرّرهاش بصيغة تانية. لو محتاج تفصيل، اقفل بسطر واحد: تحب أتفصل أكتر؟]' }]);
+    }
+  }
   const simpleOpt = (!tool && !fileText && !curr && !sources.length && !image) ? {} : { simple: false };
   const hasImage = !!image && /^data:image\//.test(image);
   if (hasImage && msgs.length) {
