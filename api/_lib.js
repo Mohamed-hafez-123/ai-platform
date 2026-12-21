@@ -290,6 +290,8 @@ export async function ask(messages, hasImage = false, trace = [], opts = {}) {
       try { const r = await t(); if (ar && FOREIGN.test(r)) { trace.push('foreign-script:retry'); if (!dirty) dirty = r; continue; } return r; }
       catch (e) {
         failedOnce = true;
+        // أول فشل (503/429/timeout) معناه إننا بنجرّب مزوّد تاني: نقولها للشخص بدل شاشة ساكتة.
+        if (!opts.__noted) { opts.__noted = true; try { opts.onRetry && opts.onRetry(); } catch (e9) {} }
         if (e?.status === 429) {
           const n = (hit429.get(prov) || 0) + 1; hit429.set(prov, n);
           const waitMs = Math.min(1500, Math.max(600, Number(e.retryAfterSec || 1) * 1000));
@@ -728,6 +730,7 @@ export async function askStream(messages, hasImage, trace, onDelta, signal, opts
       }
       if (!r.ok || !r.body) {
         trace.push(`${model}:${st}:fail:${Date.now() - t0}ms`); clearTimeout(to);
+        if (!opts.__noted) { opts.__noted = true; try { opts.onRetry && opts.onRetry(); } catch (e9) {} }
         if (st === 429) { tripBreaker(prov, retryAfterOf(r)); trace.push('breaker-trip:' + prov); }
         continue;
       }
@@ -757,7 +760,7 @@ export async function askStream(messages, hasImage, trace, onDelta, signal, opts
       if (sent) { trace.push(`${model}:${st}:ok:${Date.now() - t0}ms`); return full; }
       trace.push(`${model}:${st}:empty:${Date.now() - t0}ms`);
       if (rateText) { tripBreaker(prov); trace.push('breaker-trip:' + prov); }
-    } catch (e) { trace.push(`${model}:err:${e.name}`); if (sent) return full; }
+    } catch (e) { trace.push(`${model}:err:${e.name}`); if (!opts.__noted) { opts.__noted = true; try { opts.onRetry && opts.onRetry(); } catch (e9) {} } if (sent) return full; }
   }
   return null;
 }
