@@ -203,7 +203,14 @@ window.__libDel = function (src) {
 const save = () => {
   // مساحة الجهاز محدودة. قبل كده لو محادثة واحدة كبيرة ماليات المساحة، الحفظ كان بيستسلم في صمت
   // وكل اللي بيكتبه بعد كده مبيتحفظش. دلوقتي بينزل بالمستوى لحد ما يلاقي مكان، وبيقول إنه قصّر.
-  const live = () => chats.filter(c => !c.temp);
+  // رسالة مساعد فاضية كانت بتتحفظ لما الصفحة تتقفل والرد لسه بيتكتب، وبتطلع بعد كده فقاعة فاضية
+  // في الشات كأن التطبيق بايظ (المقاس: 15 رسالة قبل reload و16 بعده). بتتشال من الحفظ بس.
+  const dropEmpty = list => list.map(c => {
+    const ms = c.msgs || [];
+    const keep = ms.filter(m => m && !(m.role === 'assistant' && !String(m.content || '').trim() && !m.img && !m.att && !m.limit && !m.err));
+    return keep.length === ms.length ? c : ({ ...c, msgs: keep });
+  });
+  const live = () => dropEmpty(chats.filter(c => !c.temp));
   const stripImgs = list => list.map((c, i) => i < 5 ? c : ({ ...c, msgs: (c.msgs || []).map(m => (m && m.img) ? { ...m, img: '' } : m) }));
   const lastMsgs = (list, k) => list.map(c => (c.msgs && c.msgs.length > k) ? { ...c, msgs: c.msgs.slice(-k) } : c);
   const tries = [
