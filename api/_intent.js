@@ -37,12 +37,23 @@ export function wantsSources(text) {
   return ASK_SOURCES.test(norm(text));
 }
 
+// أسئلة واقعية: صيغة سؤال + موضوع. بتستثني السؤال عن المساعد نفسه («مين انت») والرأي («إيه رأيك»).
+const FACTUAL = /(^|\s)(مين|من هو|من هي|من هم|إيه|ايه|ما هو|ما هي|كام|كم عدد|امتى|إمتى|فين|أين|اين)(\s|$|\؟|\?)/;
+const SELFQ = /(مين انت|مين إنت|انت مين|إنت مين|اسمك ايه|اسمك إيه|مين عملك|مين صنعك|مين بناك|عرفني بنفسك)/;
+const OPINION = /(رأيك|رايك|بتشوف|شايف|تتوقع|تخيل|لو كنت|ايه الحل|إيه الحل)/;
+// كلام صغير فيه «إيه» بس مش سؤال معلومات: «عامل إيه»، «إيه الأخبار».
+const SMALLQ = /^(عامل ايه|عامل إيه|اخبارك|أخبارك|ازيك|إزيك|انت عامل|إيه الاخبار|ايه الاخبار|إيه الأخبار|اخبار ايه|إيه ده|ايه ده)/;
 export function needsSearch(text) {
   const t = norm(text).trim();
   if (!t) return false;
   if (t.length > 400) return false;               // a long document/question is not a news query
   if (ASK_SOURCES.test(t)) return true;           // the user asked for sources outright
   if (EXPLAIN.test(t) && !LIVE.test(t)) return false; // explain / write / solve: the model's own knowledge
+  // التحية والكلام الصغير («عامل إيه النهاردة») مش بحث، حتى لو فيه كلمة زي «النهاردة» بتعدّي LIVE.
+  if (SMALLQ.test(t)) return false;
+  // سؤال واقعي بصيغة «مين/إيه/كام/امتى/فين» كان بيمشي من غير بحث خالص، فمصادره تطلع صفر
+  // مش لأن الفلتر شالها لكن لأن البحث ما اشتغلش. الأسئلة الصغيرة والتحيات مستثناة.
+  if (FACTUAL.test(t) && !SELFQ.test(t) && !OPINION.test(t) && !SMALLQ.test(t) && t.split(/\s+/).filter(Boolean).length >= 2) return true;
   if (LIVE.test(t)) return true;
   // سنة لوحدها مش دليل على إن السؤال محتاج نت: «اكتب بوست عن 2026» كتابة مش بحث.
   if (YEARS.test(t) && /(أخبار|اخبار|سعر|أسعار|نتيجة|مباراة|إصدار|اصدار|نسخة|تحديث|حاليا|دلوقتي|الجو|الطقس|مين)/.test(t)) return true;

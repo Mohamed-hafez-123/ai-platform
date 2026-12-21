@@ -2735,7 +2735,7 @@
     if (!r.body || !r.body.ok) { if (msg) msg.textContent = (r.body && r.body.error) || 'مش قادر أنشئ المشروع دلوقتي.'; return; }
     // الخطة التلقائية اتشالت من الواجهة بطلب محمد. المشروع بيتعمل عادي، والخطة بتتقرأ وتتعدل
     // من شاشة المشروع نفسها (الخطة القابلة للتعديل) — مفيش عرض تلقائي هنا.
-    if (msg) msg.textContent = 'اتعمل المشروع: ' + ((r.body.project && r.body.project.name) || '');
+    if (msg) msg.textContent = 'اتعمل المشروع: ' + ((r.body.project && r.body.project.name) || '') + ' — افتحه من القائمة، الخطة جواه جاهزة، و«احفظ الخطة» بيحوّلها لمهام.';
     if ($('#pidea')) $('#pidea').value = '';
     projRender();
   }
