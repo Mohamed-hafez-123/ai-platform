@@ -288,7 +288,25 @@ export async function search(q) {
   return out.slice(0, 6);
 }
 
-const UA = { 'User-Agent': 'ai-platform-school-project/1.0 (student demo)' };
+// ويكيبيديا بتحدد الطلبات حسب الـUser-Agent: UA وصفي فيه رابط الموقع بياخد حظر أقل من اسم عام.
+// (المقاس: الردود كانت بترجع 429 من سيرفرات Vercel، فالأسئلة كانت بتطلع بدون مصادر.)
+const UA = { 'User-Agent': 'NexoraStudyHelper/1.0 (https://ai-platform.mohamed-mahmoud-hafez2.workers.dev; educational)' };
+// 429 معناها «استنى شوية» مش «مفيش نتايج»: بنستنى ونحاول تاني قبل ما نعتبرها فشل.
+async function wikiGet(u) {
+  let last = null;
+  for (let i = 0; i < 3; i++) {
+    try {
+      const resp = await fetch(u, { headers: UA, signal: AbortSignal.timeout(8000) });
+      if (resp.status === 429 && i < 2) { last = resp; await new Promise(r => setTimeout(r, 600 + i * 700 + Math.random() * 300)); continue; }
+      return resp;
+    } catch (e) {
+      last = null;
+      if (i < 2) await new Promise(r => setTimeout(r, 400 + i * 400));
+    }
+  }
+  if (last) return last;
+  throw new Error('wiki-fail');
+}
 export async function searchRich(q) {
   const out = [];
   // Always query both Wikipedias: measured on a real goal, the Arabic index returned unrelated
@@ -296,10 +314,11 @@ export async function searchRich(q) {
   for (const host of ['ar.wikipedia.org', 'en.wikipedia.org']) {
     try {
       const u = `https://${host}/w/api.php?action=query&generator=search&gsrlimit=3&prop=extracts|info&inprop=url&exintro=1&explaintext=1&exchars=1000&format=json&origin=*&gsrsearch=` + encodeURIComponent(q);
-      const j = await (await fetch(u, { headers: UA, signal: AbortSignal.timeout(8000) })).json();
+      const resp = await wikiGet(u);
+      const j = await resp.json();
       const pages = Object.values(j.query?.pages || {}).sort((a, b) => a.index - b.index);
       for (const p of pages) if (p.extract) out.push({ title: p.title, extract: p.extract.replace(/\s+/g, ' ').trim(), url: p.fullurl });
-    } catch {}
+    } catch (e) {}
   }
   return out.slice(0, 6);
 }
