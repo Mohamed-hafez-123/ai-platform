@@ -2785,6 +2785,22 @@
     const msg = $('#pmsg');
     const box = $('#pclar'); if (box) box.hidden = true;
     if (!idea) { if (msg) msg.textContent = 'اكتب فكرة المشروع الأول.'; return; }
+    // الضيف كان بيكتب الفكرة ويضغط، وبعدها تطلعله نافذة الدخول من غير سابق إنذار — والمشروع
+    // نفسه بيتولّد على السيرفر فمينفعش يبقى محلي. بنقولها قبل الضغط مع زرار مباشر.
+    try {
+      var hh = window.authHdr ? await window.authHdr() : null;
+      if (!(hh && (hh.Authorization || hh.authorization))) {
+        if (msg) msg.textContent = 'إنشاء المشروع بيحتاج حساب مجاني — بيدخل بضغطة، ومشاريعك بتفضل معاك على أي جهاز.';
+        if (msg && !document.getElementById('pSignup')) {
+          var sb = document.createElement('button');
+          sb.type = 'button'; sb.id = 'pSignup'; sb.textContent = 'اعمل حساب مجاني';
+          sb.style.cssText = 'margin-inline-start:8px;background:var(--accent,#5F17F4);color:#fff;border:0;border-radius:999px;padding:5px 12px;font:inherit;font-size:12px;cursor:pointer;white-space:nowrap';
+          sb.onclick = function () { try { var m = document.getElementById('authModal'); if (m) m.hidden = false; } catch (e) {} };
+          msg.appendChild(sb);
+        }
+        return;
+      }
+    } catch (e) {}
     pcreateBtn.disabled = true;
     if (msg) msg.textContent = 'بجهّز أسئلة سريعة...';
     let r = null;
