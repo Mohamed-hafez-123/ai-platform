@@ -838,10 +838,16 @@ export default async function handler(req, res) {
       if (hasSubstance(fixed)) { safe = fixed; try { trace.push('repaired'); } catch (e) {} }
     } catch (e) { try { trace.push('repair-fail'); } catch (e2) {} }
   }
+  // الرد الخام من الموديل قبل التنظيف: لو التنظيف فرّغه، ده اللي بنرجّعه بدل السطر الثابت.
+  const rawKept = String(reply || '')
+    .replace(/<(thought|thinking)>[\s\S]*?<\/(thought|thinking)>/gi, '')
+    .replace(/<(thought|thinking)>[\s\S]*$/i, '')
+    .replace(/\[[0-9,\s]+\]/g, '')
+    .trim();
   if ((searched || sources.length) && !hasSubstance(safe)) {
     // الرد القصير اللي فيه معلومة حقيقية («جورجا ميلوني») مكانش بيعدّي حد «الجوهر» فيتبدّل
     // بسطر ثابت بيقول «تحب أقولهالك؟». الأفضل نسيبه ونحط قبله سطر صادق إنه من غير بحث.
-    const kept = String(safe || '').trim();
+    const kept = String(safe || '').trim() || rawKept;
     if (kept.replace(/[\s\d\W_]/g, '').length >= 8) {
       safe = NO_SRC_LINE + '\n\n' + kept;
     } else {
