@@ -334,7 +334,8 @@ export default async function handler(req, res) {
     // arXiv فهرس أبحاث إنجليزي، فبيتبعت له السؤال العلمي بس. «دراس» كانت بتخلي أي «دراسة» سؤال علمي،
     // وسؤال زي «أحدث إصدار من Node.js» كان بيروح لـarXiv ويرجع بورقة مالهاش علاقة.
     const sciQ = /arxiv|paper|ورق(ة|ه) بحث|بحث علمي|فيزياء|كيمياء|أحياء|احياء|فضاء|فلك|astro|quantum|نسبي|مريخ|جينات|DNA|RNA|خلية|ذرة|طب|علاج|مرض/i.test(q);
-    try { hits = (await capped(kbSearch(q, 6), 2500)) || []; } catch {}
+    try { hits = (await capped(kbSearch(q, 6), 2500)) || []; } catch (e) { if (debug) { try { trace.push('kb1-err:' + String(e.message || e).slice(0, 40)); } catch (e2) {} } }
+    if (debug) { try { trace.push('kb1:' + q.slice(0, 30) + '=' + hits.length); } catch (e) {} }
     // Nothing useful in the index yet: ingest from the free sources first, then search again.
     // «أخبار» و«النهاردة» كانوا مش داخلين، فسؤال الأخبار ما كانش بيلمس الـRSS أصلاً ويرجع بدون لينكات.
     // كلمات السؤال اللي ليها دلالة (من غير كلمات عامة زي «the/what/latest/أحدث»). أي خبر — جديد
@@ -348,7 +349,7 @@ export default async function handler(req, res) {
     })();
     const recency = /أحدث|احدث|آخر|اخر|جديد|حديث|أخبار|اخبار|خبر|عاجل|النهاردة|النهارده|اليوم|latest|recent|newest|news|headlines/i.test(q);
     if (hits.length < 3 && left() > 1500) {
-      try { trackIngest(await capped(kbIngest(q, sciQ ? 'arxiv' : 'wikipedia'), 3500)); } catch {}
+      try { const ing = await capped(kbIngest(q, sciQ ? 'arxiv' : 'wikipedia'), 3500); if (debug) { try { trace.push('ingest:' + String(JSON.stringify(ing) || '').slice(0, 90)); } catch (e) {} } } catch (e) { if (debug) { try { trace.push('ingest-err:' + String(e.message || e).slice(0, 50)); } catch (e2) {} } }
       try { hits = (await capped(kbSearch(q, 6), 2000)) || hits; } catch {}
     }
     // "Latest / newest" questions need today's headlines, not an encyclopedia snapshot. The RSS
