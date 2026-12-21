@@ -256,6 +256,18 @@
     const gone = new Set(delIds()); const clearedAt = Number(localStorage.chatsClearedAt || 0);
     return (list || []).filter(c => c && c.id != null && !gone.has(String(c.id)) && Number(c.id) > clearedAt);
   };
+  // قراءة صف المستخدم من السيرفر بتتشارك بين pull و push: الاتنين كانوا بيقروا نفس الصف في
+  // نفس اللحظة وقت الفتح (المقاس: قراءتين user_data بـ٩٩٧ و٨٢٦ مللي). الطلب الجاري بيتشارك،
+  // وبعد ما يخلص بشوية بيتصفّر فالقراءة الجاية بتبقى جديدة.
+  let readInflight = null;
+  function readRow() {
+    if (readInflight) return readInflight;
+    readInflight = (async () => {
+      try { return await sb.from('user_data').select('chats,memory').eq('user_id', user.id).maybeSingle(); }
+      finally { setTimeout(() => { readInflight = null; }, 80); }
+    })();
+    return readInflight;
+  }
   async function push() {
     if (!user || pulling) return;
     try {
@@ -266,7 +278,7 @@
       let chatsJ = goneFilter(JSON.parse(JSON.stringify(chats.filter(c => c && !c.temp).slice(0, 150), strip)));
       let mem = []; try { mem = JSON.parse(localStorage.mem || '[]'); } catch {}
       try {
-        const { data: cur } = await sb.from('user_data').select('chats,memory').eq('user_id', user.id).maybeSingle();
+        const { data: cur } = await readRow();
         if (cur && Array.isArray(cur.chats)) {
           const byId = new Map();
           for (const c of goneFilter(cur.chats)) byId.set(String(c.id), c);
@@ -303,7 +315,7 @@
   async function pull() {
     pulling = true;
     try {
-      const { data, error } = await sb.from('user_data').select('chats,memory').eq('user_id', user.id).maybeSingle();
+      const { data, error } = await readRow();
       if (error) { console.warn('sync pull', error.message); return; }
       // Keep empty chats in the merge: dropping them made a brand-new chat (or the one being
       // started) disappear and the view jump to another conversation.
