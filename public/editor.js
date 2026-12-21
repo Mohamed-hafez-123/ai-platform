@@ -1476,6 +1476,8 @@
     const pid = opts.projectId || null;
     const projName = String(opts.projectName || '').trim();
     const save = typeof opts.onSave === 'function' ? opts.onSave : null;
+    // قراءة نسخة السيرفر الحالية لملف — بتُستخدم قبل أي كتابة عشان ما نمسحش تعديل أحدث.
+    const readServer = typeof opts.onRead === 'function' ? opts.onRead : null;
     // وضع الزائر: محرر شغال بمسودة محلية على جهازه بس — مفيش حفظ على حساب ولا رفع لأي سيرفر.
     const guest = !!opts.guest;
     let tabs = [];
@@ -1754,7 +1756,7 @@
       list.forEach(function (f) {
         const p = f.path || f.name || ('file' + (tabs.length + 1) + EXT.js);
         const v = f.content != null ? f.content : (f.value != null ? f.value : '');
-        tabs.push({ name: p, content: String(v), lang: langOf(p) });
+        tabs.push({ name: p, content: String(v), lang: langOf(p), base: String(v) });
       });
     }
     // استرجاع المسودة المحفوظة تلقائيًا لنفس الملفات
@@ -1902,9 +1904,13 @@
     // كل الحفظات (تلقائي ويدوي) بتتسلسل على سلسلة واحدة: حفظتين في نفس الوقت كان ممكن
     // الأقدم فيهم يوصل السيرفر آخر واحد فيرجّع المحتوى لورا من غير ما حد يحس.
     let saveChain = Promise.resolve();
+    // الحفظ بيكتب بس الملفات اللي اتغيرت فعلًا في الجلسة دي. قبل كده كان بيبعت المشروع كله،
+    // فأي تاب أو كاش قديم كان يقدر يكتب نسخة قديمة فوق تعديل أحدث اتعمل من مكان تاني
+    // (تاب تاني، جهاز تاني، أو وكيل بيصلّح ملف).
     function rowsOf() {
       if (cm) tabs[active].content = cm.getValue();
-      return tabs.map(function (t) { return { path: t.name, content: t.content }; });
+      return tabs.filter(function (t) { return String(t.content) !== String(t.base == null ? '' : t.base); })
+        .map(function (t) { return { path: t.name, content: t.content }; });
     }
     // المسودة بتتكتب في المتصفح على طول (عشان الريفريش ما يضيّعش الشغل)، ولو فيه مشروع مفتوح
     // بتتحفظ على السيرفر كمان بعد ثانية ونص سكون.
@@ -1967,8 +1973,28 @@
     async function saveOnce() {
       const rev = editRev;
       let r = null;
-      try { r = await save(rowsOf()); } catch (e) { r = null; }
+      const rows = rowsOf();
+      if (!rows.length) { if (editRev === rev) markDirty(false); return { r: { ok: true, saved: 0 }, ok: true, stale: false }; }
+      // قبل أي كتابة: لو نسخة السيرفر اتغيرت من وقت ما الملف اتحمّل مانكتبش. الكتابة هنا كانت
+      // بتمسح تعديلات أحدث في صمت.
+      if (readServer) {
+        const clash = [];
+        for (let i = 0; i < rows.length; i++) {
+          const t = tabs.filter(function (x) { return x.name === rows[i].path; })[0];
+          let srv = null;
+          try { srv = await readServer(rows[i].path); } catch (e) { srv = null; }
+          if (srv != null && t && String(srv) !== String(t.base == null ? '' : t.base)) clash.push(rows[i].path);
+        }
+        if (clash.length) {
+          markDirty(true);
+          say('الملف اتعدل في مكان تاني — حدّث قبل ما تحفظ: ' + clash.join('، '), true);
+          return { r: { ok: false, error: 'الملف اتعدل في مكان تاني — حدّث قبل ما تحفظ' }, ok: false, stale: false };
+        }
+      }
+      try { r = await save(rows); } catch (e) { r = null; }
       const stale = editRev !== rev;
+      // اللي اتحفظ بقى هو الأساس الجديد، فأي حفظ جاي مش هيعيد كتابته.
+      if (r && r.ok) { rows.forEach(function (row) { const t = tabs.filter(function (x) { return x.name === row.path; })[0]; if (t) t.base = t.content; }); }
       if (r && r.ok) {
         if (!stale) {
           markDirty(false);
@@ -2239,8 +2265,8 @@
         const path = String(o.path || '').replace(/^\/+/, '');
         let idx = -1;
         for (let i = 0; i < tabs.length; i++) { if (tabs[i].name === path) { idx = i; break; } }
-        if (idx >= 0) { tabs[idx].content = String(o.content); upd++; if (first < 0) first = idx; }
-        else { tabs.push({ name: path, content: String(o.content), lang: codeLangOf(path) }); made++; if (first < 0) first = tabs.length - 1; }
+        if (idx >= 0) { tabs[idx].content = String(o.content); tabs[idx].base = String(o.content); upd++; if (first < 0) first = idx; }
+        else { tabs.push({ name: path, content: String(o.content), lang: codeLangOf(path), base: String(o.content) }); made++; if (first < 0) first = tabs.length - 1; }
       });
       const fi = first < 0 ? 0 : first;
       switchTo(fi);
@@ -2508,7 +2534,8 @@
       verPush('manual');
       tabs = v.files.map(function (f) {
         const nm = String(f.path || 'main.js');
-        return { name: nm, content: String(f.content == null ? '' : f.content), lang: codeLangOf(nm) };
+        const c0 = String(f.content == null ? '' : f.content);
+        return { name: nm, content: c0, lang: codeLangOf(nm), base: c0 };
       });
       switchTo(0);
       // switchTo مش بيعيد تحميل الكود لو التاب النشط هو نفسه رقم ٠، فلازم نحط المحتوى بإيدينا
@@ -2694,7 +2721,8 @@
     function addTab(lang, name, content) {
       if (cm) tabs[active].content = cm.getValue();
       const l = lang || 'js';
-      tabs.push({ name: name || ('new' + (tabs.length + 1) + EXT[l]), content: (content != null ? String(content) : (TEMPLATE[l] || '')), lang: l });
+      // ملف جديد مش موجود على السيرفر: أساسه فاضي، فأول حفظ بيكتبه.
+      tabs.push({ name: name || ('new' + (tabs.length + 1) + EXT[l]), content: (content != null ? String(content) : (TEMPLATE[l] || '')), lang: l, base: '' });
       return switchTo(tabs.length - 1);
     }
     // مساعد المنصة: بيستخدم نفس محرك المنصة المجاني (/api/chat) اللي بيشغّل باقي الأدوات.
@@ -3367,7 +3395,8 @@ function stepInstrument(src, targetLine) {
       const f = files.filter(function (x) { return String(x.path || x.name) === pth; })[0];
       if (!f) return;
       if (cm) tabs[active].content = cm.getValue();
-      tabs.push({ name: pth, content: String(f.content == null ? (f.value || '') : f.content), lang: langOf(pth) });
+      const c0 = String(f.content == null ? (f.value || '') : f.content);
+      tabs.push({ name: pth, content: c0, lang: langOf(pth), base: c0 });
       await switchTo(tabs.length - 1);
     }
     function showSide(force) {
@@ -3539,7 +3568,7 @@ function stepInstrument(src, targetLine) {
           const r = res.r;
           if (r && r.ok) verPush('manual');
           openConsole();
-          say(r && r.ok ? (res.stale ? 'اتحفظ اللي كان موجود، وفيه تعديلات أحدث لسه بتتحفظ تلقائيًا.' : 'اتحفظ ' + (r.saved || tabs.length) + ' ملف في المشروع.') : ((r && r.error) || 'مش قادر أحفظ دلوقتي.'), !(r && r.ok));
+          say(r && r.ok ? (res.stale ? 'اتحفظ اللي كان موجود، وفيه تعديلات أحدث لسه بتتحفظ تلقائيًا.' : ((r && r.saved === 0) ? 'مفيش تعديلات جديدة تتحفظ — الملفات كلها محفوظة.' : 'اتحفظ ' + ((r && typeof r.saved === 'number') ? r.saved : tabs.length) + ' ملف في المشروع.')) : ((r && r.error) || 'مش قادر أحفظ دلوقتي.'), !(r && r.ok));
         }
         if (m === 'zip') {
           if (cm) tabs[active].content = cm.getValue();
@@ -3577,7 +3606,7 @@ function stepInstrument(src, targetLine) {
         const r = res.r;
         if (r && r.ok) verPush('manual');
         openConsole();
-        say(r && r.ok ? (res.stale ? 'اتحفظ اللي كان موجود، وفيه تعديلات أحدث لسه بتتحفظ تلقائيًا.' : 'اتحفظ ' + (r.saved || tabs.length) + ' ملف في المشروع.') : ((r && r.error) || 'مش قادر أحفظ دلوقتي.'), !(r && r.ok));
+        say(r && r.ok ? (res.stale ? 'اتحفظ اللي كان موجود، وفيه تعديلات أحدث لسه بتتحفظ تلقائيًا.' : ((r && r.saved === 0) ? 'مفيش تعديلات جديدة تتحفظ — الملفات كلها محفوظة.' : 'اتحفظ ' + ((r && typeof r.saved === 'number') ? r.saved : tabs.length) + ' ملف في المشروع.')) : ((r && r.error) || 'مش قادر أحفظ دلوقتي.'), !(r && r.ok));
         return;
       }
       if (a === 'format') { formatCode(); return; }

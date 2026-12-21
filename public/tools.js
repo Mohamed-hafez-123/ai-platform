@@ -722,6 +722,13 @@
             if (now && now !== pid) return { ok: false, error: 'المشروع اللي مفتوح اتغيّر — اقفل المحرر وافتحه تاني عشان مفيش ملف يتحفظ في المشروع الغلط.' };
             return (await api({ action: 'saveFiles', id: pid, files: rows })).body;
           },
+          // المحرر بيسأل عن نسخة السيرفر قبل أي حفظ. لو الملف اتغيّر من مكان تاني بيرفض
+          // الكتابة بدل ما يمسح تعديل أحدث. فشل القراءة بيرجع null = مانمنعش الحفظ.
+          onRead: async function (path) {
+            if (!pid) return null;
+            const one = await api({ action: 'readFile', id: pid, path: path });
+            return (one.body && one.body.ok) ? String(one.body.content == null ? '' : one.body.content) : null;
+          },
         });
       };
     },
