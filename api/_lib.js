@@ -737,7 +737,7 @@ export async function askStream(messages, hasImage, trace, onDelta, signal, opts
         if (st === 429) { tripBreaker(prov, retryAfterOf(r)); trace.push('breaker-trip:' + prov); }
         continue;
       }
-      const rd = r.body.getReader(); const dec = new TextDecoder(); let buf = '';
+      const rd = r.body.getReader(); const dec = new TextDecoder(); let buf = ''; let sawFinish = false, sawDone = false;
       outer: while (true) {
         const { done, value } = await rd.read(); if (done) break;
         buf += dec.decode(value, { stream: true });
@@ -745,10 +745,10 @@ export async function askStream(messages, hasImage, trace, onDelta, signal, opts
         while ((i = buf.indexOf('\n')) >= 0) {
           const line = buf.slice(0, i).trim(); buf = buf.slice(i + 1);
           if (!line.startsWith('data:')) continue;
-          const d = line.slice(5).trim(); if (d === '[DONE]') break outer;
+          const d = line.slice(5).trim(); if (d === '[DONE]') { sawDone = true; break outer; }
           let j; try { j = JSON.parse(d); } catch { continue; }
           if (j.error) { if (!sent) full = ''; break outer; }
-          const fr = j.choices?.[0]?.finish_reason; if (fr) LAST_FINISH = String(fr);
+          const fr = j.choices?.[0]?.finish_reason; if (fr) { sawFinish = true; LAST_FINISH = String(fr); }
           const c = j.choices?.[0]?.delta?.content; if (!c) continue;
           full += c;
           if (arab && FOREIGN.test(c)) { full = full.slice(0, full.length - c.length) + stripForeign(c); }
@@ -760,7 +760,12 @@ export async function askStream(messages, hasImage, trace, onDelta, signal, opts
       // Text already reached the user: this provider is the answer, even if it
       // stopped early. Trying the next provider would burn a second full request
       // to replace an answer that is already on screen.
-      if (sent) { trace.push(`${model}:${st}:ok:${Date.now() - t0}ms`); return full; }
+      if (sent) {
+        // مزوّد قفل البث في نص الكلام من غير finish_reason ومن غير [DONE]: ده رد مقطوع، ولازم
+        // يتقال للشخص بدل ما يتعرض كأنه كامل. بنتحقق كمان إن آخر الرد مش علامة إتمام،
+        // عشان مزوّد سليم مايتحطّش عليه تحذير غلط.
+        if (!sawFinish && !sawDone && !/[.!?؟:"'\)\]]\s*$/.test(String(full).trim())) LAST_FINISH = 'cut';
+        trace.push(`${model}:${st}:ok:${Date.now() - t0}ms`); return full; }
       trace.push(`${model}:${st}:empty:${Date.now() - t0}ms`);
       if (rateText) { tripBreaker(prov); trace.push('breaker-trip:' + prov); }
     } catch (e) { trace.push(`${model}:err:${e.name}`); if (!opts.__noted) { opts.__noted = true; try { trace.push('note-sent'); } catch (e8) {} try { opts.onRetry && opts.onRetry(); } catch (e9) {} } if (sent) return full; }

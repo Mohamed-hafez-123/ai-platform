@@ -837,7 +837,7 @@ export default async function handler(req, res) {
       // (قياس لايف ١٠ ديسمبر: ٦ خطوات مرقّمة صح، والسطر الأخير «نصيحة إضافية:»). بنغيّر العنوان بس،
       // مش بنخترع سطر مش موجود.
       const hintFix = t => (style === 'learn') ? String(t).replace(/(^|\n)([ \t*#>_-]*)(?:نصيحة(?: إضافية| عامة)?|ملاحظة|تنبيه)[ \t]*:/, (m, nl, pre) => nl + pre + 'تلميح:') : t;
-      const fixed = markTruncated(pruneWeakCites(hintFix(shown), sources, searchAsk), lastFinish() === 'length');
+      const fixed = markTruncated(pruneWeakCites(hintFix(shown), sources, searchAsk), ['length', 'cut'].includes(lastFinish()));
       if (fixed && fixed !== shown) { w({ t: 'r' }); w({ t: 'd', v: fixed }); shown = fixed; }
       citedNow = citedIdx(shown);
       // webOffer معرّف في مسار JSON بس. ذكره هنا كان بيرمي ReferenceError فيقتل البث قبل
@@ -854,7 +854,7 @@ export default async function handler(req, res) {
   const maxCite = sources.length;
   // Handles grouped citations like [1, 3, 4] too: a single-number regex let those through unchecked.
   // let مش const: safe بيتعاد إسناده تحت في فرعي «مفيش إنترنت» والرد الاعتذاري — const كان بيرمي TypeError
-  let safe = markTruncated(pruneWeakCites(dropSourceBlock(cleanAnswer(stripCites(String(reply), maxCite))), sources, searchAsk), lastFinish() === 'length');
+  let safe = markTruncated(pruneWeakCites(dropSourceBlock(cleanAnswer(stripCites(String(reply), maxCite))), sources, searchAsk), ['length', 'cut'].includes(lastFinish()));
   // رقم قديم متزيّن باستشهاد = المصدر اللي جنبه بيقول عكسه. بيتشال قبل أي حاجة تانية.
   safe = guardLatest(safe, hits);
   // تعليمة مكتوبة للموديل مالهاش لازمة في وشّ الشخص.
