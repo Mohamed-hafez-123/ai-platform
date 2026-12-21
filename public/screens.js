@@ -3011,7 +3011,11 @@
       const picks = [];
       (cs || []).slice(0, 5).forEach(function (c) {
         (c.msgs || []).forEach(function (m) {
-          if (m && typeof m.img === 'string' && m.img.indexOf('data:image') === 0) picks.push({ img: m.img, chat: String(c.title || 'محادثة') });
+          // الصورة المرفوعة فعليًا بتتحفظ في m.att.data (مش m.img) — الكود كان بيدوّر في m.img
+          // بس، فصور المستخدم الحقيقية مكانت هتظهر خالص.
+          const src = (m && typeof m.img === 'string' && m.img.indexOf('data:image') === 0) ? m.img
+            : (m && m.att && typeof m.att.data === 'string' && m.att.data.indexOf('data:image') === 0) ? m.att.data : '';
+          if (src) picks.push({ img: src, chat: String((m.att && m.att.name) || c.title || 'محادثة') });
         });
       });
       // الرسم بيتنادى أكتر من مرة (تصفية/تحديث) فالعنوان والصور كانوا بيتكرروا: بنشيل
