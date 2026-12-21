@@ -300,17 +300,8 @@
         note.style.cssText = 'margin:8px 0 4px;font-size:13px;line-height:1.7;color:#8E8B9C';
         note.textContent = 'مشاريعك محفوظة على الجهاز — سجّل دخول عشان تفضل معاك.';
         nb.parentNode.insertBefore(note, nb.nextSibling);
-        // مدخل الزائر: يفتح المحرر بمسودة محلية على جهازه. الحفظ في الحساب والمساعد بيفضلوا
-        // محتاجين دخول، والشريط جوه المحرر بيقول كده بالنص.
-        var gb = document.createElement('button');
-        gb.type = 'button';
-        gb.className = 'st-new';
-        gb.setAttribute('data-act', 'guest');
-        gb.style.cssText = 'align-self:flex-start;margin-top:10px;background:linear-gradient(135deg,#ffd343,#f0b429);color:#241a00;box-shadow:0 4px 24px rgba(255,211,67,.28)';
-        gb.textContent = 'جرّب المحرر من غير حساب';
-        // bind() كان اشتغل قبل ما الزرار ده يتولد، فمستنيهوش: الهاندلر بيتعلق هنا مباشرة.
-        gb.onclick = function () { openGuestEditor(id); };
-        note.parentNode.insertBefore(gb, note.nextSibling);
+        // زرار «جرّب المحرر من غير حساب» اتشال: الضيف بقى بيعمل مشروع محلي حقيقي من الزرار
+        // اللي فوق، والمسودة المؤقتة دي كانت مسار تاني مش بيتحفظ — مسارين قدامه وواحد بيضيع شغله.
       }
     }
     var rows = (await loadProjects(true)).filter(function (p) { return langOf(p) === id; });
