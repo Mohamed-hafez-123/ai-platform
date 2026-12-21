@@ -249,7 +249,8 @@ export async function ask(messages, hasImage = false, trace = [], opts = {}) {
   // Per-attempt timeout is clamped to whatever is left of the caller's budget, so one slow
   // provider cannot push the whole request past the caller's deadline / the function limit.
   const left = () => (opts.budgetMs ? opts.budgetMs - (Date.now() - t0) : Infinity);
-  const attemptOpts = base => ({ signal: opts.signal, timeoutMs: Math.max(250, Math.min(base, left())) });
+  // السؤال البسيط بياخد مهلة محاولة أقصر: مزوّد معلّق كان بيخلي سؤال زي «شكرًا» ياخد ١٠ ثواني.
+  const attemptOpts = base => ({ signal: opts.signal, timeoutMs: Math.max(250, Math.min(simple ? 4000 : base, left())) });
   if (hasImage && GEMINI_KEY) for (const m of GEMINI_MODELS) tries.push([provOf(GEMINI_URL), () => geminiVision(messages, m.trim(), trace, 1200, attemptOpts(8000))]);
   // With an image the Gemini OpenAI-compatible endpoint 400s for every model (see geminiVision),
   // so re-trying the same models there only burns attempts; native above is the Gemini chance.

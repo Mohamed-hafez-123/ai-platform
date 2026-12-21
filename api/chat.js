@@ -327,7 +327,7 @@ export default async function handler(req, res) {
     // ⚠️ كان `leftMs() - 45000` — لما سقف الرد كله بقى ٢٢ ثانية، الطرح ده بقى سالب
     // فميزانية البحث بقت صفر، وكل نداء بحث بيرجع فورًا null، فالمصادر بقت صفر على كل سؤال.
     // الميزانية بقت من الوقت الفعلي المتبقي مع حجز ٨ ثواني للموديل يكتب الرد.
-    const SEARCH_BUDGET = Math.max(0, Math.min(7000, leftMs() - 8000));
+    const SEARCH_BUDGET = Math.max(0, Math.min(4500, leftMs() - 8000));
     const t0 = Date.now();
     const left = () => SEARCH_BUDGET - (Date.now() - t0);
     const capped = (p, ms) => Promise.race([p, new Promise(r => { const t = setTimeout(() => r(null), Math.max(0, Math.min(ms, left()))); if (t.unref) t.unref(); })]);
