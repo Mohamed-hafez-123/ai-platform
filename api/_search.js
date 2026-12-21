@@ -199,7 +199,12 @@ export async function searchPages({ goal, raw, gen = [], searchRich }) {
 export async function runSearch({ goal, raw, gen = [], searchRich, clip, log }) {
   // أهداف الأخبار والمستجدات: المصدر الحقيقي هو RSS الأخبار، مش ويكيبيديا.
   if (isNewsGoal(goal, raw)) {
-    const q = String(gen[0] || raw || goal).slice(0, 120);
+    // الاستعلام بيتبني من الهدف نفسه مش من استعلامات الموديل: الموديل كتب
+    // «latest artificial intelligence news 2024» فجاب أخبار ٢٠٢٤/٢٠٢٥، والتقرير قال
+    // «مفيش أخبار جديدة». الهدف بالعربي + السنة الحالية بيرجّع أخبار النهاردة.
+    const year = String(new Date().getFullYear());
+    const base = String(goal || raw || '').replace(/[«»"“”]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 90);
+    const q = (/\d{4}/.test(base) ? base : (base + ' ' + year)).slice(0, 120);
     const items = await newsSearch(q);
     if (log) log({ action: 'news', q, found: items.length });
     if (items.length) {
