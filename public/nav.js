@@ -208,6 +208,8 @@
           if (window.toastLite) toastLite((added || memAdded) ? ('رجعت ' + added + ' محادثة' + (memAdded ? (' و' + memAdded + ' معلومة في الذاكرة') : '') + ' من الملف.') : 'المحادثات اللي في الملف موجودة عندك أصلاً.');
         } catch (e) { if (window.toastLite) toastLite('الملف مش مقروء — لازم يكون ملف النسخة اللي نزّلته.'); }
       };
+      // فشل قراءة الملف نفسه (مش فشل التحليل) كان بيبلع في صمت: مفيش رسالة ومفيش حاجة بتحصل.
+      rd.onerror = function () { if (window.toastLite) toastLite('مقدرتش أقرا الملف — جرّب تاني.'); };
       rd.readAsText(f);
     };
   }
