@@ -162,6 +162,18 @@ async function runStep(body, signal, leftMs) {
     } catch (e) {}
     if (signal.aborted) return done({ ok: false, error: 'المهمة اتوقفت.', stopped: true });
     const r = await runSearch({ goal, raw, gen, searchRich, clip, log });
+    // فلتر أخير على الهدف نفسه: صفحات زي «الرياضيات المسلية» بتطابق كلمة «رياضيات» بس وملهاش
+    // علاقة بالخطة، وكانت بتتحط في التقرير كمصدر [1]. لو مفيش ولا صفحة بتشترك مع الهدف في كلمة
+    // محددة، بنرميهم كلهم ونقولها بصراحة.
+    if (r && r.ok && Array.isArray(r.sources) && r.sources.length) {
+      const terms = (String(goal).match(/[\u0600-\u06ff]{4,}/g) || []).map(w => w.replace(/^ال/, ''));
+      const rel = r.sources.filter(s2 => {
+        const hay = (String(s2.title || '') + ' ' + String(s2.snippet || s2.extract || '')).toLowerCase();
+        return terms.some(w => hay.includes(w));
+      });
+      if (!rel.length) return done({ ok: true, output: 'مفيش نتايج مرتبطة بالهدف، فمفيش مصادر هتتستخدم في التقرير.', sources: [] });
+      r.sources = rel;
+    }
     return done(r);
   }
 
