@@ -472,6 +472,7 @@ export default async function handler(req, res) {
     }
     // A shown source must be about the question. A page that only mentions a word in passing is not
     // a source: better to answer from knowledge with no links than to show a wrong link.
+    if (debug) { try { trace.push('hits0:' + hits.length + ':' + hits.slice(0, 3).map(h => String(h.title || '').slice(0, 22) + '@' + String(h.url || '').slice(0, 28)).join(' | ')); } catch (e) {} }
     if (hits.length) {
       // مصطلحات السؤال العربي ومصطلحات ترجمته الإنجليزي بيتحسبوا كبديلين، مش مجموع واحد:
       // «من هو اينشتاين» كانت بتدي ٣ مصطلحات (اينشتاين + albert + einstein) فالحد الأدنى يبقى ٢،
@@ -502,6 +503,7 @@ export default async function handler(req, res) {
           const key = topicKey(String(h.title || '') + ' ' + String(h.url || '').replace(/[\/_-]+/g, ' ') + ' ' + String(h.body || h.text || '').slice(0, 400));
           return matches(key, arTerms) || matches(key, enTerms);
         });
+        if (debug) { try { trace.push('kept:' + strong.length + ':' + strong.slice(0, 2).map(h => String(h.title || '').slice(0, 22)).join('|')); } catch (e) {} }
         hits = strong;
         if (!hits.length) {
           trace.push('sources:dropped-irrelevant');
