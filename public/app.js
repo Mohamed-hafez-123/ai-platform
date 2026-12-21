@@ -1580,8 +1580,10 @@ renderHomeTabs('study');
   function signedIn() {
     try { return !!localStorage.dataOwner; } catch (e) { return false; }
   }
+  // التنبيه بيتقفل للجلسة الواحدة بس: قبل كده كان localStorage، يعني أول قفل = مفيش تنبيه تاني
+  // أبدًا، والمستخدم اللي مسح بيانات المتصفح كان بيضيع شغله وهو فاكر إنه محفوظ.
   function dismissed() {
-    try { return localStorage.localNote === '1'; } catch (e) { return false; }
+    try { return sessionStorage.localNote === '1'; } catch (e) { return false; }
   }
   function hasChats() {
     try {
@@ -1595,14 +1597,18 @@ renderHomeTabs('study');
     const n = document.createElement('div');
     n.id = 'localNote';
     n.setAttribute('role', 'status');
-    n.innerHTML = '<span>محادثاتك محفوظة على المتصفح ده بس — سجّل دخولك عشان تتحفظ في حسابك.</span><button type="button" id="localNoteX" aria-label="إغلاق التنبيه">&#10005;</button>';
+    n.innerHTML = '<span>انت بتستخدم كضيف — محادثاتك متخزنة على الجهاز ده بس. اعمل حساب مجاني ومتضيعش.</span>' +
+      '<button type="button" id="localNoteGo">اعمل حساب مجاني</button>' +
+      '<button type="button" id="localNoteX" aria-label="إغلاق التنبيه">&#10005;</button>';
     const h = document.querySelector('header');
     const host = h && h.parentNode;
     if (host) host.insertBefore(n, h.nextSibling); else document.body.appendChild(n);
     n.querySelector('#localNoteX').onclick = function () {
-      try { localStorage.localNote = '1'; } catch (e) {}
+      try { sessionStorage.localNote = '1'; } catch (e) {}
       n.remove();
     };
+    var go = n.querySelector('#localNoteGo');
+    if (go) go.onclick = function () { try { var m = document.getElementById('authModal'); if (m) m.hidden = false; } catch (e) {} };
     return true;
   }
   let tries = 0;
