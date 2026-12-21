@@ -264,8 +264,10 @@ export async function ask(messages, hasImage = false, trace = [], opts = {}) {
   const route = opts.route || routeFor(messages, hasImage);
   if (route !== 'general') trace.push('route:' + route);
   if (hasImage && CF_KEY) for (const m of CF_VISION) tries.push([provOf(CF_URL), () => call(CF_URL, CF_KEY, m.trim(), messages, trace, mt, attemptOpts(8000))]);
-  if (OR_KEY) for (const m of order(orList(route, hasImage))) tries.push([provOf(OR_URL), () => call(OR_URL, OR_KEY, m.trim(), messages, trace, mt, attemptOpts(6000))]);
+  // Workers AI (نفس حساب Cloudflare بتاع الصور): مزوّد تاني حقيقي بنفس المفتاح، فبيتحط قبل
+  // OpenRouter لأن سقف المحاولات (٥) كان بيخلص على Gemini وgemma وOpenRouter قبل ما يوصل له.
   if (CF_KEY && !hasImage) for (const m of order(CF_TEXT)) tries.push([provOf(CF_URL), () => call(CF_URL, CF_KEY, m.trim(), messages, trace, mt, attemptOpts(8000))]);
+  if (OR_KEY) for (const m of order(orList(route, hasImage))) tries.push([provOf(OR_URL), () => call(OR_URL, OR_KEY, m.trim(), messages, trace, mt, attemptOpts(6000))]);
   if (process.env.USE_POLLINATIONS === '1' && POLL_KEY && !hasImage) tries.push([provOf(POLL_URL), () => call(POLL_URL, POLL_KEY, 'openai', messages, trace, mt, attemptOpts(6000))]);
   const ar = wantsArabic(messages); let dirty = null;
   const cap = clampNum(opts.maxAttempts, MAX_ATTEMPTS, 1, MAX_ATTEMPTS);
