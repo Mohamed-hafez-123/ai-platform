@@ -827,6 +827,9 @@
             if (ex.trim().length < 20) { doneCard(false); clearSummary('مش قادر أطلع نص من الملف ده دلوقتي. جرّب TXT أو MD، أو الصق النص بنفسك.'); return; }
             $('#fsText').value = ex;
             fitBox();
+            // الشريط كان بيفضل «بيقرا الملف…» بعد ما القراءة تخلص، وده اللي كان بيخلي المستخدم
+            // فاكر إن فيه حاجة لسه شغالة.
+            doneCard(true);
             summarize();
           }
         } catch (e) {
