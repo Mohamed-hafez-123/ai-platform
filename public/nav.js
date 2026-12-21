@@ -121,6 +121,19 @@
   window.__slowNotice = slowNotice;
   function openToolSafe(id, fallback) {
     if (toolOpening[id]) return toolOpening[id];
+    // tools.js مش مع أول رسم: أول ضغطة على أي أداة بتحمّله الأول (وممكن تكون هي أول مرة
+    // يعرف فيها المتصفح إن الملف مطلوب)، وبعدها بنكمل نفس مسار الفتح.
+    if (!window.openTool && window.loadToolReg) {
+      const p0 = window.loadToolReg().then(function (ok) {
+        if (ok) return openToolSafe(id, fallback);
+        if (typeof fallback === 'function') { try { fallback(); } catch (e) {} return false; }
+        try { if (window.toastLite) window.toastLite('الأداة مش راضية تفتح دلوقتي — جرّب تاني بعد لحظة.'); } catch (e) {}
+        return false;
+      }).catch(function () { return false; });
+      toolOpening[id] = p0;
+      p0.then(function () { if (toolOpening[id] === p0) delete toolOpening[id]; });
+      return p0;
+    }
     const attempt = () => {
       if (!window.openTool) return Promise.resolve(false);
       try {

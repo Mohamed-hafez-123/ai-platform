@@ -594,8 +594,10 @@
       if (lv === 'all') { allRender(); view('all'); return true; }
       if (lv === 'tool') {
         const id = localStorage.lastTool;
-        if (id && !(window.__removedTools && window.__removedTools.has(id)) && window.openTool) {
-          setTimeout(function () { try { window.openTool(id); } catch (e) {} }, 300);
+        if (id && !(window.__removedTools && window.__removedTools.has(id))) {
+          const go = function () { try { if (window.openTool) window.openTool(id); } catch (e) {} };
+          if (window.openTool) setTimeout(go, 300);
+          else if (window.loadToolReg) window.loadToolReg().then(function () { setTimeout(go, 0); });
           return true;
         }
       }
