@@ -41,7 +41,7 @@ const STACKS = {
 function baseSteps(kind) {
   const s = [
     { id: 'scaffold', title: 'هيكل المشروع وملف التشغيل', files: ['package.json', 'index.html'], doneWhen: 'npm start يفتح صفحة' },
-    { id: 'ui', title: 'الواجهة الأساسية', files: ['index.html', 'style.css', 'app.js'], doneWhen: 'الصفحة بتعرض المحتوى على الموبايل' },
+    { id: 'ui', title: 'الواجهة الأساسية', files: ['index.html', 'styles.css', 'app.js'], doneWhen: 'الصفحة بتعرض المحتوى على الموبايل' },
     { id: 'logic', title: 'منطق الاستخدام الأساسي', files: ['app.js'], doneWhen: 'الوظيفة الأساسية بتشتغل من غير أخطاء في الكونسول' },
   ];
   if (kind === 'storefront') s.push({ id: 'cart', title: 'السلة وإتمام الطلب', files: ['cart.js'], doneWhen: 'إضافة منتج للسلة وحساب الإجمالي' });
