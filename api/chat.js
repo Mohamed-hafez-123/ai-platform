@@ -304,7 +304,11 @@ export default async function handler(req, res) {
   // allSources معناها «ابحث فعلاً»: وكيل البحث ومساعد البحث بيبعتها مع كل طلب. كانت بتتقرأ من
   // الـbody وتترمي، فكان الوكيل بيرجّع موجز من غير مصادر وهو مكتوب عليه «بمصادره». لما العميل
   // يطلب بحث صريح، البحث بيحصل بغض النظر عن تخمين needsSearch.
-  const doSearch = !!(msgs.length && !smallTalk(searchAsk) && !tool && searchAllowed && (srcOnly || allSources || needsSearch(lastQ)));
+  // طلب التخطيط/الكتابة («اعمل جدول مذاكرة»، «اكتبلي رسالة») مش سؤال عن الدنيا: البحث فيه
+  // بيرجع صفر مصادر فيتحط قبله سطر «البحث مجابش نتيجة موثوقة» على إجابة سليمة. لو الشخص طلب
+  // مصادر بنفسه (srcOnly / allSources) بنحترم طلبه، غير كده التخطيط بيتجاوب من غير بحث.
+  const doSearch = !!(msgs.length && !smallTalk(searchAsk) && !tool && searchAllowed
+    && (srcOnly || allSources || (needsSearch(lastQ) && !planning)));
   // One overall deadline for the whole request, inside the 120s function ceiling:
   // search, curriculum and every provider attempt draw from the same budget instead
   // of each starting a fresh clock (stream 40s + a second full chain used to stack).
