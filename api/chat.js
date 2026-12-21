@@ -307,6 +307,8 @@ export default async function handler(req, res) {
   // طلب التخطيط/الكتابة («اعمل جدول مذاكرة»، «اكتبلي رسالة») مش سؤال عن الدنيا: البحث فيه
   // بيرجع صفر مصادر فيتحط قبله سطر «البحث مجابش نتيجة موثوقة» على إجابة سليمة. لو الشخص طلب
   // مصادر بنفسه (srcOnly / allSources) بنحترم طلبه، غير كده التخطيط بيتجاوب من غير بحث.
+  // طلب التخطيط/الكتابة: بيحدد إن البحث مالوش لازمة هنا (ومش محتاج أخبار).
+  const planning = /جدول|خطة|خطط|روتين|نظام|اكتب|اكتبلي|رسالة|موضوع|تلخيص|لخص/i.test(String(lastQ || ''));
   const doSearch = !!(msgs.length && !smallTalk(searchAsk) && !tool && searchAllowed
     && (srcOnly || allSources || (needsSearch(lastQ) && !planning)));
   // One overall deadline for the whole request, inside the 120s function ceiling:
@@ -360,7 +362,6 @@ export default async function handler(req, res) {
     // «اليوم» في العربي معناها كتير «في اليوم» مش «النهاردة»: سؤال «جدول مذاكرة لـ٣ مواد في اليوم»
     // كان بيسحب أخبار وياخد ٢١ ثانية. الأخبار بقت للأسئلة الإخبارية والتخطيط/الكتابة مستثناة.
     const newsy = /أحدث|احدث|آخر أخبار|اخر اخبار|أخبار|اخبار|خبر|عاجل|latest|recent|newest|news|headlines/i.test(q);
-    const planning = /جدول|خطة|خطط|روتين|نظام|اكتب|اكتبلي|رسالة|موضوع|تلخيص|لخص/i.test(q);
     const recency = (newsy || /النهاردة|النهارده/i.test(q)) && !planning;
     // الاستعلام الكامل («مين كتب رواية مئة عام من العزلة؟») بيرجع صفحات عامة («رواية»، «أوبلوموف»).
     // بنجرب كمان استعلام بالاسم المحدد بس، والاسم بالإنجليزي لو الاسم علم.
