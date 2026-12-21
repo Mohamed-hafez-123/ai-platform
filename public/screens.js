@@ -3022,8 +3022,18 @@
           const t = document.createElement('div');
           t.className = 'nx-tile'; t.setAttribute('data-type', 'img');
           const th = document.createElement('div'); th.className = 'thumb';
+          th.style.background = 'rgba(255,255,255,.04)';
           const im = document.createElement('img'); im.src = pk.img; im.alt = pk.chat; im.loading = 'lazy';
-          im.style.cssText = 'width:100%;height:100%;object-fit:cover;border-radius:inherit';
+          // contain مش cover: الصورة كانت بتتقص فالنص/التفاصيل بتختفي. ولو مش قادرة تتحمل،
+          // البلاطة تقول كده بوضوح بدل مربع غامق المستخدم مش عارف هو صورة ولا لا.
+          im.style.cssText = 'width:100%;height:100%;object-fit:contain;border-radius:inherit;display:block';
+          im.onerror = function () {
+            th.innerHTML = '';
+            const bad = document.createElement('div');
+            bad.textContent = 'الصورة مش متاحة';
+            bad.style.cssText = 'display:grid;place-items:center;height:100%;color:#8B84A8;font-size:12px;text-align:center;padding:8px';
+            th.appendChild(bad);
+          };
           th.appendChild(im);
           const meta = document.createElement('div'); meta.className = 'meta';
           const b = document.createElement('b'); b.textContent = pk.chat.slice(0, 24);
