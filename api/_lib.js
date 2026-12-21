@@ -250,17 +250,17 @@ export async function ask(messages, hasImage = false, trace = [], opts = {}) {
   // provider cannot push the whole request past the caller's deadline / the function limit.
   const left = () => (opts.budgetMs ? opts.budgetMs - (Date.now() - t0) : Infinity);
   const attemptOpts = base => ({ signal: opts.signal, timeoutMs: Math.max(250, Math.min(base, left())) });
-  if (hasImage && GEMINI_KEY) for (const m of GEMINI_MODELS) tries.push([provOf(GEMINI_URL), () => geminiVision(messages, m.trim(), trace, 1200, attemptOpts(20000))]);
+  if (hasImage && GEMINI_KEY) for (const m of GEMINI_MODELS) tries.push([provOf(GEMINI_URL), () => geminiVision(messages, m.trim(), trace, 1200, attemptOpts(8000))]);
   // With an image the Gemini OpenAI-compatible endpoint 400s for every model (see geminiVision),
   // so re-trying the same models there only burns attempts; native above is the Gemini chance.
-  if (GEMINI_KEY && !hasImage) for (const m of order(GEMINI_MODELS)) tries.push([provOf(GEMINI_URL), () => call(GEMINI_URL, GEMINI_KEY, m.trim(), messages, trace, mt, attemptOpts(14000))]);
-  if (GROQ_KEY) for (const m of (hasImage ? GROQ_VISION : order(GROQ_TEXT))) tries.push([provOf(GROQ_URL), () => call(GROQ_URL, GROQ_KEY, m.trim(), messages, trace, mt, attemptOpts(14000))]);
+  if (GEMINI_KEY && !hasImage) for (const m of order(GEMINI_MODELS)) tries.push([provOf(GEMINI_URL), () => call(GEMINI_URL, GEMINI_KEY, m.trim(), messages, trace, mt, attemptOpts(6000))]);
+  if (GROQ_KEY) for (const m of (hasImage ? GROQ_VISION : order(GROQ_TEXT))) tries.push([provOf(GROQ_URL), () => call(GROQ_URL, GROQ_KEY, m.trim(), messages, trace, mt, attemptOpts(6000))]);
   const route = opts.route || routeFor(messages, hasImage);
   if (route !== 'general') trace.push('route:' + route);
-  if (hasImage && CF_KEY) for (const m of CF_VISION) tries.push([provOf(CF_URL), () => call(CF_URL, CF_KEY, m.trim(), messages, trace, mt, attemptOpts(20000))]);
-  if (OR_KEY) for (const m of order(orList(route, hasImage))) tries.push([provOf(OR_URL), () => call(OR_URL, OR_KEY, m.trim(), messages, trace, mt, attemptOpts(14000))]);
-  if (CF_KEY && !hasImage) for (const m of order(CF_TEXT)) tries.push([provOf(CF_URL), () => call(CF_URL, CF_KEY, m.trim(), messages, trace, mt, attemptOpts(20000))]);
-  if (process.env.USE_POLLINATIONS === '1' && POLL_KEY && !hasImage) tries.push([provOf(POLL_URL), () => call(POLL_URL, POLL_KEY, 'openai', messages, trace, mt, attemptOpts(14000))]);
+  if (hasImage && CF_KEY) for (const m of CF_VISION) tries.push([provOf(CF_URL), () => call(CF_URL, CF_KEY, m.trim(), messages, trace, mt, attemptOpts(8000))]);
+  if (OR_KEY) for (const m of order(orList(route, hasImage))) tries.push([provOf(OR_URL), () => call(OR_URL, OR_KEY, m.trim(), messages, trace, mt, attemptOpts(6000))]);
+  if (CF_KEY && !hasImage) for (const m of order(CF_TEXT)) tries.push([provOf(CF_URL), () => call(CF_URL, CF_KEY, m.trim(), messages, trace, mt, attemptOpts(8000))]);
+  if (process.env.USE_POLLINATIONS === '1' && POLL_KEY && !hasImage) tries.push([provOf(POLL_URL), () => call(POLL_URL, POLL_KEY, 'openai', messages, trace, mt, attemptOpts(6000))]);
   const ar = wantsArabic(messages); let dirty = null;
   const cap = clampNum(opts.maxAttempts, MAX_ATTEMPTS, 1, MAX_ATTEMPTS);
   let attempts = 0;

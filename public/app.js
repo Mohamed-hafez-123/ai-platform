@@ -850,7 +850,7 @@ async function send(opts) {
             if (!started) { started = true; const at2 = chatAtSend.msgs.indexOf(userMsg); if (at2 >= 0) chatAtSend.msgs.splice(at2 + 1, 0, m); }
             try { render(); scrollDown($('#scroll')); } catch (e0) {}
           } catch (e0) {}
-        }, 8000) : null;
+        }, 12000) : null;
         const showing = () => cur === chatAtSend && alive();
         const paint = () => {
           if (!alive()) return;
@@ -867,7 +867,15 @@ async function send(opts) {
           while ((i = buf.indexOf('\n')) >= 0) {
             const line = buf.slice(0, i); buf = buf.slice(i + 1); if (!line.trim()) continue;
             let o; try { o = JSON.parse(line); } catch { continue; }
-            if (superseded) continue;
+            if (superseded) {
+              // الرد البديل ظهر قبل ما البحث يخلص: لو البحث رجّع مصادر بعدها، بنضيفها للرد الظاهر
+              // بدل ما تضيع — المستخدم ميشوفش رد من غير مصادر وهو أصلًا بيدور.
+              if (o.t === 'end' && o.sources && o.sources.length && !(m.sources || []).length) {
+                m.sources = o.sources; m.checked = o.sourcesAll || [];
+                try { render(); } catch (e0) {}
+              }
+              continue;
+            }
             if (o.t === 'd') {
         if (!alive()) continue; m.content += o.v; paint(); }
             else if (o.t === 'r') { if (!alive()) continue; m.content = ''; paint(); }   // the server is retrying: start the bubble clean
