@@ -717,7 +717,7 @@ export default async function handler(req, res) {
     // فالتعليمات بتتحط جوّه آخر رسالة للمستخدم — دي بيتبعها. الواجهة مش بتشوفها.
     const li = msgs.length - 1;
     if (msgs[li] && msgs[li].role === 'user' && typeof msgs[li].content === 'string') {
-      msgs = msgs.slice(0, li).concat([{ role: 'user', content: msgs[li].content + '\n\n[شكل الرد المطلوب: خطوات مرقّمة، القانون قبل التعويض، الوحدات مع كل رقم، وبعد الحل سطر «مثال مشابه:» بمثال صغير محلول، وفي الآخر سطر واحد «سؤال سريع:» يتأكد إنه فهم.]' }]);
+      msgs = msgs.slice(0, li).concat([{ role: 'user', content: msgs[li].content + '\n\n[شكل الرد المطلوب: خطوات مرقّمة، القانون قبل التعويض، الوحدات مع كل رقم، وبعد الحل سطر «مثال مشابه:» بمثال صغير محلول، وفي الآخر سطر واحد «سؤال سريع:» يتأكد إنه فهم. المستوى: طالب ثانوي — من غير رموز أكاديمية زيادة زي d/dx أو N(Fe)، سمّي القانون باسمه بصيغة بسيطة، ومتضيفش وحدات أو أوصاف مش في المسألة.]' }]);
     }
   }
   const simpleOpt = (!tool && !fileText && !curr && !sources.length && !image) ? {} : { simple: false };
