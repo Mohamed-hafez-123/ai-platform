@@ -737,6 +737,9 @@ export default async function handler(req, res) {
     }
   }
   const simpleOpt = (!tool && !fileText && !curr && !sources.length && !image) ? {} : { simple: false };
+  // سقف حقيقي للردود القصيرة العامية: الشرط اللفظي لحاله مش كفاية («ازاي اذاكر بسرعة» طلع 873 حرف بعده).
+  // السقف على المسار ده بس — أي مسألة أو شرح أو كود مبيوصلوش.
+  if (casualAsk) simpleOpt.maxTokens = 350;
   const hasImage = !!image && /^data:image\//.test(image);
   if (hasImage && msgs.length) {
     const last = msgs[msgs.length - 1];
