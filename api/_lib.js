@@ -307,7 +307,16 @@ async function wikiGet(u) {
   if (last) return last;
   throw new Error('wiki-fail');
 }
+// كاش قصير في الذاكرة: نفس الاستعلام خلال ١٠ دقايق بيرجع من الكاش بدل ما يضرب ويكيبيديا تاني.
+// ده بيقلل الـ429 (المقاس: نفس السؤال كان يرجّع ٣ مصادر مرة وصفر مرة بسبب الحظر) وبيسرّع التكرار.
+// النتائج الفاضية مش بتتخزن، عشان فشل مؤقت ما يثبتش.
+const SRCH_TTL = 10 * 60 * 1000;
+const SRCH_MAX = 200;
+const SRCH_CACHE = new Map();
 export async function searchRich(q) {
+  const key = String(q || '').trim();
+  const hit = SRCH_CACHE.get(key);
+  if (hit && Date.now() - hit.t < SRCH_TTL) return hit.v;
   const out = [];
   // Always query both Wikipedias: measured on a real goal, the Arabic index returned unrelated
   // articles for a query the English index answered well. Arabic results still come first.
@@ -320,7 +329,12 @@ export async function searchRich(q) {
       for (const p of pages) if (p.extract) out.push({ title: p.title, extract: p.extract.replace(/\s+/g, ' ').trim(), url: p.fullurl });
     } catch (e) {}
   }
-  return out.slice(0, 6);
+  const res = out.slice(0, 6);
+  if (res.length && key) {
+    if (SRCH_CACHE.size >= SRCH_MAX) { const k0 = SRCH_CACHE.keys().next().value; SRCH_CACHE.delete(k0); }
+    SRCH_CACHE.set(key, { t: Date.now(), v: res });
+  }
+  return res;
 }
 
 // ---- Phase 1 additions ----
