@@ -471,31 +471,23 @@ export default async function handler(req, res) {
     // A shown source must be about the question. A page that only mentions a word in passing is not
     // a source: better to answer from knowledge with no links than to show a wrong link.
     if (hits.length) {
-      // مصطلحات السؤال العربي ومصطلحات ترجمته الإنجليزي بيتحسبوا كبديلين، مش مجموع واحد:
-      // «من هو اينشتاين» كانت بتدي ٣ مصطلحات (اينشتاين + albert + einstein) فالحد الأدنى يبقى ٢،
-      // وصفحة «ألبرت أينشتاين» العربية بتطابق واحد بس فبتتشال — رغم إنها الصفحة الصح بالظبط.
-      const arTerms = topicTerms(q);
-      const enTerms = [];
-      if (/[\u0600-\u06ff]/.test(q)) { const enq = await enOnce(); if (enq) enTerms.push(...topicTerms(enq)); }
-      const terms = [...arTerms, ...enTerms];
-      const needFor = (list) => (list.length >= 3 ? 2 : 1);
+      const terms = topicTerms(q);
+      if (/[\u0600-\u06ff]/.test(q)) { const enq = await enOnce(); if (enq) terms.push(...topicTerms(enq)); }
       if (terms.length) {
+        // One shared common word is not a topic: a question with three or more terms needs a page to
+        // match at least two of them, so "مين رئيس مصر الحالي؟" stops pulling "النادي الأهلي (مصر)".
+        const need = terms.length >= 3 ? 2 : 1;
         // كلمة عامة زي «version» أو «إصدار» بتدعم المطابقة بس مابتعملهاش لوحدها: من غير كده
         // «Linux kernel version history» بيبقى مصدر لسؤال عن إصدار Node.js.
         const GENERIC = new Set(['version', 'versions', 'release', 'releases', 'update', 'updates', 'latest', 'newest',
           'history', 'news', 'اصدار', 'إصدار', 'نسخه', 'نسخة', 'تحديث', 'اخبار', 'أخبار', 'تاريخ']);
-        // «فيثاغورث» في السؤال و«فيثاغورس» في العنوان: مطابقة من غير الحرف الأخير للكلمات الطويلة.
-        const hasW = (key, w) => key.includes(w) || (w.length >= 6 && key.includes(w.slice(0, -1)));
-        const matches = (key, list) => {
-          if (!list.length) return false;
-          const got = list.filter(w => hasW(key, w));
-          return got.length >= needFor(list) && got.some(w => !GENERIC.has(w));
-        };
         const strong = hits.filter(h => {
           // `if (h.src === 'rss') return true;` كان بيسيب أي خبر يعدّي بلا أي صلة — ده اللي كان
           // بيرجّع أخبار الذكاء الاصطناعي كمصدر لسؤال عن Node.js. الخبر بيتعامل زي أي مصدر تاني.
           const key = topicKey(h.title);
-          return matches(key, arTerms) || matches(key, enTerms);
+          const got = terms.filter(w => key.includes(w));
+          if (got.length < need) return false;
+          return got.some(w => !GENERIC.has(w));
         });
         hits = strong;
         if (!hits.length) {
@@ -510,7 +502,7 @@ export default async function handler(req, res) {
             const latin = [...new Set((q.match(/[A-Za-z][A-Za-z0-9.+#-]{1,}/g) || [])
               .flatMap(t => t.toLowerCase().split(/[.+#-]+/)).filter(t => t.length >= 2))];
             const rescued = pages.map(o => ({ title: o.title, text: o.extract, body: o.extract, url: o.url, published: null, reliability: 3, score: 0.5, src: 'wikipedia' }))
-              .filter(h => { const key = topicKey(h.title); return latin.some(t => t.length >= 2 && key.includes(t)) || matches(key, arTerms) || matches(key, enTerms); });
+              .filter(h => { const key = topicKey(h.title); return latin.some(t => t.length >= 2 && key.includes(t)) || terms.filter(w => key.includes(w)).length >= need; });
             trace.push('rescue:pages=' + pages.length + ':latin=' + latin.join('+') + ':terms=' + terms.slice(0, 6).join('+') + ':kept=' + rescued.length);
             if (rescued.length) { hits = rescued; trace.push('sources:rescued-latin'); }
           } catch (e) { try { trace.push('rescue-fail:' + String(e.message || e).slice(0, 40)); } catch {} }
@@ -839,7 +831,6 @@ export default async function handler(req, res) {
   }
   citedNow = citedIdx(safe);
   if (debug) trace.push('src:' + sources.length + ':shown:' + shown.length + ':cited:' + citedNow.size);
-
   res.json({ reply: safe.trim() ? safe : EMPTY_ANSWER, sources: shownOut.map(({ extract, ...r }) => r), sourcesAll: sources.map(({ extract, ...r }) => r), wantsSources: wantsSources(lastQ), ...(debug ? { trace } : {}) });
   } catch (e) {
     // مسار الرد العادي (غير المتدفق) بيرمي خطأ برمجي؛ التشخيص بيتفتح بهيدر x-diag بس عشان
