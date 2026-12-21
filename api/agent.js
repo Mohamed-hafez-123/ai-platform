@@ -180,8 +180,14 @@ async function runStep(body, signal, leftMs) {
     // علاقة بالخطة، وكانت بتتحط في التقرير كمصدر [1]. لو مفيش ولا صفحة بتشترك مع الهدف في كلمة
     // محددة، بنرميهم كلهم ونقولها بصراحة.
     if (r && r.ok && Array.isArray(r.sources) && r.sources.length) {
-      const terms = (String(goal).match(/[\u0600-\u06ff]{4,}/g) || []).map(w => w.replace(/^ال/, ''));
-      const rel = r.sources.filter(s2 => {
+      // كلمات عربية ٤ حروف أو أكتر + الكلمات اللاتينية. قبل كده كان بيبص على العربي بس:
+      // هدف زي «إيه هو WebAssembly» مالوش ولا كلمة عربية ٤ حروف، فـ terms تبقى فاضية وكل
+      // المصادر الصح بتترمي ويطلع «مفيش نتايج مرتبطة بالهدف».
+      const terms = [
+        ...(String(goal).match(/[\u0600-\u06ff]{4,}/g) || []).map(w => w.replace(/^ال/, '')),
+        ...(String(goal).match(/[A-Za-z][A-Za-z0-9+#.-]{2,}/g) || []).map(w => w.toLowerCase()),
+      ];
+      const rel = !terms.length ? r.sources : r.sources.filter(s2 => {
         const hay = (String(s2.title || '') + ' ' + String(s2.snippet || s2.extract || '')).toLowerCase();
         return terms.some(w => hay.includes(w));
       });
