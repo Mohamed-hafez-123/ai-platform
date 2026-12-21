@@ -393,7 +393,7 @@ export function rateLimit(req, res, max = 30, windowMs = 600000) {
   const arr = (HITS.get(ip) || []).filter(t => now - t < windowMs);
   arr.push(now); HITS.set(ip, arr);
   if (HITS.size > 2000) for (const [k, v] of HITS) if (!v.some(t => now - t < windowMs)) HITS.delete(k);
-  if (arr.length > max) { res.status(429).json({ ok: false, busy: true, error: 'طلبات كثيرة في وقت قصير. استنى شوية وجرب تاني.', reply: 'طلبات كثيرة في وقت قصير. استنى شوية وجرب تاني.' }); return false; }
+  if (arr.length > max) { res.status(429).json({ ok: false, busy: true, rate: true, error: 'بعتّ رسائل كتير في وقت قصير — استنى دقيقة وجرّب تاني.', reply: 'بعتّ رسائل كتير في وقت قصير — استنى دقيقة وجرّب تاني.' }); return false; }
   return true;
 }
 

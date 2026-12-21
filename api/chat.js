@@ -219,7 +219,11 @@ export default async function handler(req, res) {
   if (!hasText && !String(fileText || '').trim() && !String(image || '').trim()) {
     return res.status(400).json({ ok: false, error: 'مفيش رسالة', reply: 'اكتب رسالتك الأول وأنا هرد عليك.' });
   }
-  if (!rateLimit(req, res, 30, 600000)) return;
+  // حد المعدل ده على مستوى الـIP، وكان بيحسب المستخدم المسجّل زي الزائر: ٣٠ طلب في ١٠ دقايق
+  // لمحمد معناها «طلبات كثيرة» وهو مش غلطان — ولو على شبكة مشتركة (موبايل/جامعة) الأسوأ.
+  // المسجّل بياخد سقف أعلى (٩٠) وحدّه الحقيقي هو حد حسابه اليومي (٢٥٠) اللي بيتحقق من التوكن.
+  const ipMax = String(req.headers.authorization || '').startsWith('Bearer ') ? 90 : 30;
+  if (!rateLimit(req, res, ipMax, 600000)) return;
   if (!(await quota(req, res, 'chat'))) return;
   const trace = [];
   // نتايج البحث: متعرّفة هنا (مش جوه بلوك البحث) لأن مسار الرد العادي بيستخدمها بعد البلوك،
