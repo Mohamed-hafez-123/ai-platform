@@ -14,7 +14,7 @@ const norm = t => String(t || '').replace(/[\u064b-\u0652]/g, '');
 // --- Topic matching for shown sources -------------------------------------------------------
 // A link under an answer has to be about the question, not just mention one word in passing:
 // Arabic Wikipedia pages about AMD CPUs were being shown as "sources" for an AI-news question.
-const STOP = new Set(['عن','في','من','على','إلى','الى','ايه','إيه','هو','هي','اللي','ولا','او','أو','مع','بين','كل','بس','لو','عايز','ممكن','قولي','قولى','اشرحلي','اشرحلى','يعني','يعنى','اخبار','أخبار','اخر','آخر','النهاردة','النهارده','اليوم','دلوقتي','دلوقتى','الجديد','احدث','أحدث','حاجة','حاجه','the','and','for','about','latest','news','today','what','with','from','this','that','are','was','how','why']);
+const STOP = new Set(['مين','كام','امتى','إمتى','متى','فين','أين','اين','ماذا','ازاي','إزاي','ليه','عن','في','من','على','إلى','الى','ايه','إيه','هو','هي','اللي','ولا','او','أو','مع','بين','كل','بس','لو','عايز','ممكن','قولي','قولى','اشرحلي','اشرحلى','يعني','يعنى','اخبار','أخبار','اخر','آخر','النهاردة','النهارده','اليوم','دلوقتي','دلوقتى','الجديد','احدث','أحدث','حاجة','حاجه','the','and','for','about','latest','news','today','what','with','from','this','that','are','was','how','why']);
 
 export function topicKey(s) {
   return String(s || '')
