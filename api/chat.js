@@ -846,6 +846,16 @@ export default async function handler(req, res) {
   citedNow = citedIdx(safe);
   if (debug) trace.push('src:' + sources.length + ':shown:' + shown.length + ':cited:' + citedNow.size);
 
+  // لو التنظيف فرّغ الرد بالكامل (رد كله جمل افتتاحية عن المصادر أو جمل «لا توجد معلومات»)،
+  // منرميش الرد الأصلي ونحط النص الثابت «تحب أقولهالك؟» — بنرجّع اللي الموديل قاله فعلًا.
+  if (!String(safe || '').trim()) {
+    const rawClean = String(reply || '')
+      .replace(/<(thought|thinking)>[\s\S]*?<\/(thought|thinking)>/gi, '')
+      .replace(/<(thought|thinking)>[\s\S]*$/i, '')
+      .replace(/\[[0-9,\s]+\]/g, '')
+      .trim();
+    if (rawClean) safe = rawClean;
+  }
   res.json({ reply: safe.trim() ? safe : EMPTY_ANSWER, sources: shownOut.map(({ extract, ...r }) => r), sourcesAll: sources.map(({ extract, ...r }) => r), wantsSources: wantsSources(lastQ), ...(debug ? { trace } : {}) });
   } catch (e) {
     // مسار الرد العادي (غير المتدفق) بيرمي خطأ برمجي؛ التشخيص بيتفتح بهيدر x-diag بس عشان
