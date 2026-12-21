@@ -839,9 +839,16 @@ export default async function handler(req, res) {
     } catch (e) { try { trace.push('repair-fail'); } catch (e2) {} }
   }
   if ((searched || sources.length) && !hasSubstance(safe)) {
-    safe = sources.length
-      ? 'البحث اشتغل بس مجابش إجابة أقدر أأكدها. المصادر اللي وصلتني تحت، ولو تحب جرّب تسأل بطريقة تانية أو حدد اللي محتاجه بالظبط.'
-      : EMPTY_ANSWER;
+    // الرد القصير اللي فيه معلومة حقيقية («جورجا ميلوني») مكانش بيعدّي حد «الجوهر» فيتبدّل
+    // بسطر ثابت بيقول «تحب أقولهالك؟». الأفضل نسيبه ونحط قبله سطر صادق إنه من غير بحث.
+    const kept = String(safe || '').trim();
+    if (kept.replace(/[\s\d\W_]/g, '').length >= 8) {
+      safe = NO_SRC_LINE + '\n\n' + kept;
+    } else {
+      safe = sources.length
+        ? 'البحث اشتغل بس مجابش إجابة أقدر أأكدها. المصادر اللي وصلتني تحت، ولو تحب جرّب تسأل بطريقة تانية أو حدد اللي محتاجه بالظبط.'
+        : EMPTY_ANSWER;
+    }
   }
   citedNow = citedIdx(safe);
   if (debug) trace.push('src:' + sources.length + ':shown:' + shown.length + ':cited:' + citedNow.size);
