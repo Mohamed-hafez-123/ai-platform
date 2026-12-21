@@ -271,7 +271,9 @@ export async function ask(messages, hasImage = false, trace = [], opts = {}) {
   // OpenRouter لأن سقف المحاولات (٥) كان بيخلص على Gemini وgemma وOpenRouter قبل ما يوصل له.
   if (CF_KEY && !hasImage) for (const m of order(CF_TEXT)) tries.push([provOf(CF_URL), () => call(CF_URL, CF_KEY, m.trim(), messages, trace, mt, attemptOpts(8000))]);
   if (OR_KEY) for (const m of order(orList(route, hasImage))) tries.push([provOf(OR_URL), () => call(OR_URL, OR_KEY, m.trim(), messages, trace, mt, attemptOpts(6000))]);
-  if (process.env.USE_POLLINATIONS === '1' && POLL_KEY && !hasImage) tries.push([provOf(POLL_URL), () => call(POLL_URL, POLL_KEY, 'openai', messages, trace, mt, attemptOpts(6000))]);
+  // Pollinations مجاني ومن غير حساب: بيشتغل من غير مفتاح (call بتشيل Authorization لو المفتاح فاضي).
+  // كان مشغّل بمفتاح بس، فآخر مزوّد في السلسلة كان بيقف لما المفاتيح التانية تخلص.
+  if (process.env.USE_POLLINATIONS !== '0' && !hasImage) tries.push([provOf(POLL_URL), () => call(POLL_URL, POLL_KEY || '', 'openai', messages, trace, mt, attemptOpts(8000))]);
   const ar = wantsArabic(messages); let dirty = null;
   const cap = clampNum(opts.maxAttempts, MAX_ATTEMPTS, 1, MAX_ATTEMPTS);
   // مزوّد بيرد 503 (مشغول) أو 429 (حد) مش معناه إن السؤال غلط: بنستنى ثانية ونص ونحاول تاني

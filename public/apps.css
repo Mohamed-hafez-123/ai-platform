@@ -477,3 +477,9 @@
 #agent .ag-step { flex-direction: row; }
 #agent .ag-step .n { order: 0; }
 #agent .ag-step .b { order: 1; }
+
+/* خانة البحث في المكتبة كانت غامقة على خلفية بيضا في الوضع الفاتح (مقروءة بس مش متسقة).
+   دي نفس الخانة بنفس المقاسات، لونها بس بقى يتبع الوضع. */
+[data-theme=light] #libScr .nx-search{background:rgba(20,12,60,.05);border-color:rgba(20,12,60,.12)}
+[data-theme=light] #libScr .nx-search input{color:#141322}
+[data-theme=light] #libScr .nx-search input::placeholder{color:#6D6B80}
