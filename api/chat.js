@@ -812,7 +812,9 @@ export default async function handler(req, res) {
       const fixed = markTruncated(pruneWeakCites(hintFix(shown), sources, searchAsk), lastFinish() === 'length');
       if (fixed && fixed !== shown) { w({ t: 'r' }); w({ t: 'd', v: fixed }); shown = fixed; }
       citedNow = citedIdx(shown);
-      w({ t: 'end', sources: panelSources().map(({ extract, ...r }) => r), sourcesAll: sources.map(({ extract, ...r }) => r), wantsSources: wantsSources(lastQ), webOffer: webOffer });
+      // webOffer معرّف في مسار JSON بس. ذكره هنا كان بيرمي ReferenceError فيقتل البث قبل
+      // ما يتبعت end، فالمصادر ماكانتش توصل للواجهة خالص (من v275 لـv291).
+      w({ t: 'end', sources: panelSources().map(({ extract, ...r }) => r), sourcesAll: sources.map(({ extract, ...r }) => r), wantsSources: wantsSources(lastQ) });
     }
     if (debug) w({ t: 'trace', v: trace });
     return res.end();
