@@ -782,11 +782,7 @@ async function send(opts) {
       // الشات لازم يبقى عارف مشاريع المستخدم: بنبعت ملخّص صغير (اسم + حالة) مع كل سؤال.
       let projBrief = [];
       try { if (window.projBrief) projBrief = await window.projBrief(); } catch (e) { projBrief = []; }
-      // سقف ٨ ثواني للسؤال اللي بيدور: لو البحث عدّى ٨ ثواني من غير أول كلمة، منسيبوش المستخدم
-      // يستنى في سكوت — بنلغي ونعيد الرد من غير بحث، وبعدها يظهر زرار «دوّر في الويب».
-      let capHit = false;
       const wantSearchNow = noSearchOnce ? false : (window.__forceWeb ? true : webOn);
-      const capT = wantSearchNow ? setTimeout(() => { capHit = true; try { abortCtl.abort(); } catch (e) {} }, 8000) : null;
       const res = await fetch(window.apiUrl ? window.apiUrl('/api/chat') : '/api/chat', { method: 'POST', signal: abortCtl.signal, headers: { 'Content-Type': 'application/json', ...(window.authHdr ? await window.authHdr() : {}) }, body: JSON.stringify({ messages: chatPayloadMessages(chatAtSend.msgs), useSearch: noSearchOnce ? false : (window.__forceWeb ? true : webOn), allSources: window.__forceWeb ? true : undefined, fileText: doc ? doc.text : '', image: att ? att.data : '', stream: true, memory: (memEnabled() && !(chatAtSend && chatAtSend.temp)) ? memGet() : [], projects: projBrief, ...(window.chatExtra ? window.chatExtra() : {}) }) });
       // Accepted: the message owns the image now, so the composer draft is cleared (and only if it
       // is still the same image the user picked).
@@ -832,6 +828,26 @@ async function send(opts) {
         // The reply keeps filling its own chat even while another chat is open; it only paints when
         // its own chat is the one on screen.
         const alive = () => chatAtSend.msgs.indexOf(userMsg) >= 0;
+        // سقف ٨ ثواني: لو البحث عدّى ٨ ثواني من غير أول كلمة، بنبعت طلب تاني من غير بحث بالتوازي.
+        // أول واحد يوصل بيكسب، والتاني بيتجاهل خالص — مفيش إلغاء ومفيش رسالة «الرد اتقطع».
+        let superseded = false;
+        const capT = wantSearchNow ? setTimeout(async () => {
+          if (started || superseded) return;
+          superseded = true;
+          try {
+            const r2 = await fetch(window.apiUrl ? window.apiUrl('/api/chat') : '/api/chat', {
+              method: 'POST', headers: { 'Content-Type': 'application/json', ...(window.authHdr ? await window.authHdr() : {}) },
+              body: JSON.stringify({ messages: chatPayloadMessages(chatAtSend.msgs), useSearch: false, stream: false, fileText: doc ? doc.text : '', image: att ? att.data : '', memory: (memEnabled() && !(chatAtSend && chatAtSend.temp)) ? memGet() : [], projects: projBrief })
+            });
+            const j2 = await r2.json().catch(() => ({}));
+            if (!j2 || (!j2.reply && !j2.error)) { superseded = false; return; }
+            m.content = j2.reply || 'مش عارف أجاوب على ده دلوقتي.';
+            m.sources = j2.sources || [];
+            m.webOffer = true;
+            if (!started) { started = true; const at2 = chatAtSend.msgs.indexOf(userMsg); if (at2 >= 0) chatAtSend.msgs.splice(at2 + 1, 0, m); }
+            try { render(); scrollDown($('#scroll')); } catch (e0) {}
+          } catch (e0) { superseded = false; }
+        }, 8000) : null;
         const showing = () => cur === chatAtSend && alive();
         const paint = () => {
           if (!alive()) return;
@@ -848,12 +864,14 @@ async function send(opts) {
           while ((i = buf.indexOf('\n')) >= 0) {
             const line = buf.slice(0, i); buf = buf.slice(i + 1); if (!line.trim()) continue;
             let o; try { o = JSON.parse(line); } catch { continue; }
+            if (superseded) continue;
             if (o.t === 'd') {
-        if (capT) { clearTimeout(capT); } if (!alive()) continue; m.content += o.v; paint(); }
+        if (!alive()) continue; m.content += o.v; paint(); }
             else if (o.t === 'r') { if (!alive()) continue; m.content = ''; paint(); }   // the server is retrying: start the bubble clean
-            else if (o.t === 'end') { sawEnd = true; if (capT) { clearTimeout(capT); } m.sources = o.sources || []; m.checked = o.sourcesAll || []; if (o.webOffer) m.webOffer = true; if (typeof o.wantsSources === 'boolean') m.wantsSources = o.wantsSources || !!webOn; m.content = fixApology(m.content, m.sources); } else if (o.t === 'err') err = o.v;
+            else if (o.t === 'end') { sawEnd = true; m.sources = o.sources || []; m.checked = o.sourcesAll || []; if (o.webOffer) m.webOffer = true; if (typeof o.wantsSources === 'boolean') m.wantsSources = o.wantsSources || !!webOn; m.content = fixApology(m.content, m.sources); } else if (o.t === 'err') err = o.v;
           }
         }
+        if (capT) { clearTimeout(capT); }
         if (wd) { clearInterval(wd); wd = 0; }
         m.searched = !!webOn;
         // لو الاتصال قفل قبل ما يوصل 'end'، النص اللي وصل ناقص — وكان بيتعرض كأنه رد كامل،
@@ -866,19 +884,8 @@ async function send(opts) {
       }
     }
   } catch (e) {
-    if (capT) { clearTimeout(capT); }
     const at = chatAtSend.msgs.indexOf(userMsg);
     if (wd) { clearInterval(wd); wd = 0; }
-    if (capHit) {
-      // البحث عدّى السقف: نشيل فقاعة الانتظار ونعيد من غير بحث، والرد الجاي بياخد زرار البحث.
-      userMsg.state = 'sent';
-      const nx0 = at >= 0 ? chatAtSend.msgs[at + 1] : null;
-      if (nx0 && nx0.role === 'assistant' && !nx0.content) chatAtSend.msgs.splice(at + 1, 1);
-      try { window.__noSearchOnce = true; } catch (e0) {}
-      try { render(); } catch (e0) {}
-      send();
-      return;
-    }
     if (e.name === 'AbortError' && stalled) {
       // مش إيقاف من المستخدم: الخادم سكت. لازم تبان رسالة، مش «تم الإيقاف».
       userMsg.state = 'failed';
