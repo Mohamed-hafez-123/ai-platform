@@ -733,7 +733,7 @@ export default async function handler(req, res) {
   if (casualAsk && msgs.length) {
     const li2 = msgs.length - 1;
     if (msgs[li2] && msgs[li2].role === 'user' && typeof msgs[li2].content === 'string') {
-      msgs = msgs.slice(0, li2).concat([{ role: 'user', content: msgs[li2].content + '\n\n[شكل الرد المطلوب: السؤال ده قصير — فالرد قصير. جملتين لأربع جمل بالعامية المصرية، أقل من ٥٠٠ حرف، من غير عناوين ولا نقط ولا جدول ولا «الخلاصة». كل نقطة تتقال مرة واحدة بس ومتكرّرهاش بصيغة تانية. لو محتاج تفصيل، اقفل بسطر واحد: تحب أتفصل أكتر؟]' }]);
+      msgs = msgs.slice(0, li2).concat([{ role: 'user', content: msgs[li2].content + '\n\n[شكل الرد المطلوب: السؤال ده قصير — فالرد قصير. جملتين لأربع جمل بالعامية المصرية، أقل من ٥٠٠ حرف، من غير عناوين ولا نقط ولا جدول ولا «الخلاصة». كل نقطة تتقال مرة واحدة بس ومتكرّرهاش بصيغة تانية. متختمش كل رد بنفس السؤال — لو حسيت إنه محتاج تفصيل اسأله بأسلوبك، ومن غير جملة ثابتة]' }]);
     }
   }
   const simpleOpt = (!tool && !fileText && !curr && !sources.length && !image) ? {} : { simple: false };
