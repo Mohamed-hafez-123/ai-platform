@@ -452,7 +452,10 @@
         if (isLocalId(id)) {
           var all = localAll(), k = -1;
           for (var z = 0; z < all.length; z++) if (all[z].id === id) k = z;
-          if (k >= 0) { all[k].files = rows; all[k].updated_at = new Date().toISOString(); localSet(all); return { ok: true, saved: rows.length }; }
+          // المحرر بيبعت الصفوف بشكل {name|path, content} مش {path, value} — التطبيع ده هو اللي
+          // كان بيخلي المحتوى يتحفظ فاضي (undefined) في أول نسخة.
+          var norm = (rows || []).map(function (r) { return { path: r.path || r.name || 'main.py', value: (r.content != null ? r.content : r.value) || '' }; });
+          if (k >= 0) { all[k].files = norm; all[k].updated_at = new Date().toISOString(); localSet(all); return { ok: true, saved: norm.length }; }
           return { ok: false, error: 'المشروع مش موجود' };
         }
         var r = await api({ action: 'saveFiles', id: id, files: rows });
