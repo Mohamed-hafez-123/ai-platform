@@ -472,6 +472,18 @@ export function refundQuota(req, res) {
   return true;
 }
 export const __clearQuotaCredits = () => { CREDITS.clear(); CREDIT_GRANTS.clear(); }; // local tests only
+// عدّاد مشترك عام بمفتاح واحد، بيستخدم نفس دالة العدّ الموجودة في قاعدة البيانات (bump_usage) —
+// من غير أي جدول جديد ولا تغيير في المخطط. بيرجع الرقم الجديد بعد الزيادة، أو null لو القراءة فشلت.
+export async function bumpShared(key, ms = 3000) {
+  const SVC = String(process.env.SUPABASE_SERVICE_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY || '').trim();
+  const hdrs = { 'Content-Type': 'application/json', apikey: SVC || SB_ANON, Authorization: 'Bearer ' + (SVC || SB_ANON) };
+  try {
+    const r = await fetch(SB_URL + '/rest/v1/rpc/bump_usage', { method: 'POST', headers: hdrs, body: JSON.stringify({ p_key: String(key).slice(0, 80) }), signal: AbortSignal.timeout(ms) });
+    const v = await r.json().catch(() => null);
+    return typeof v === 'number' ? v : null;
+  } catch (e) { return null; }
+}
+
 export async function quota(req, res, kind = 'chat', opts = {}) {
   try {
     const raw = String(req.headers.authorization || '');

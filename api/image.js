@@ -1,9 +1,14 @@
-import { rateLimit, quota, refundQuota, disconnectSignal, ask, cors } from './_lib.js';
+import { rateLimit, quota, refundQuota, disconnectSignal, ask, cors, bumpShared } from './_lib.js';
 export const config = { maxDuration: 60 };
 // Whole-request time budget, safely inside the 60s function limit (quota checks, translation,
 // every provider attempt and the base64 response all share it). Each provider timeout is clamped
 // to whatever is left, so the chain can never run past the platform ceiling into a 504.
 const BUDGET_MS = 52000;
+// سقف يومي عام للصور على مستوى التطبيق كله (مش على مستوى الشخص): حماية من أي خصم على حساب
+// Cloudflare لو الحساب مربوط بكارت — التطبيق نفسه يقف قبل أي فلوس. العدّاد بيستخدم نفس عدّاد
+// الاستخدام الموجود بمفتاح واحد بيقفل يوم UTC الجديد، من غير جدول جديد ولا تغيير في المخطط.
+const IMG_DAY_CAP = Number(process.env.LIMIT_IMAGES) > 0 ? Math.floor(Number(process.env.LIMIT_IMAGES)) : 80;
+const imgCapMsg = () => 'خلص حد الصور النهاردة (' + IMG_DAY_CAP + ' صورة على التطبيق كله)، وبكرة يرجع. بيتجدد الساعة ٢:٠٠ ص بتوقيت القاهرة.';
 const sig = (signal, ms) => (typeof AbortSignal.any === 'function' ? AbortSignal.any([signal, AbortSignal.timeout(Math.max(250, ms))]) : AbortSignal.timeout(Math.max(250, ms)));
 const CF_ACCOUNT = process.env.CF_ACCOUNT_ID || '2580262a2e97430cf79e488dbb0d6f77';
 const CF_TOKEN = process.env.CF_API_TOKEN || '';
@@ -238,6 +243,9 @@ export default async function handler(req, res) {
   }
   if (!rateLimit(req, res, 15, 600000)) return;
   const signal = disconnectSignal(req, res); // stop button / closed tab cancels provider fetches
+  // السقف العام قبل حد الشخص: لو التطبيق كله وصل 80 صورة في اليوم، منسحبش من رصيد الشخص أصلًا.
+  const imgN = await bumpShared('img:global:' + new Date().toISOString().slice(0, 10));
+  if (typeof imgN === 'number' && imgN > IMG_DAY_CAP) return res.status(429).json({ ok: false, quota: true, limit: 'image', error: imgCapMsg(), reply: imgCapMsg() });
   if (!(await quota(req, res, 'image'))) return;
   if (signal.aborted) { refundQuota(req, res); return; } // stopped while quota was being checked
   const trace = []; let en = prompt;
