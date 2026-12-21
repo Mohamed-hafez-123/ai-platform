@@ -58,6 +58,11 @@ const normAr = (t) => String(t || '')
 // «ال» في أول الكلمة: بنقارن الجذر من غيرها عشان «الطاقة» تلاقي «طاقة».
 const normKey = (k) => { const n = normAr(k); return (n.length > 4 && n.startsWith('\u0627\u0644')) ? n.slice(2) : n; };
 
+// جذر خفيف: «فيثاغورث» في السؤال و«فيثاغورس» في عنوان الصفحة — اختلاف حرف أخير في النقل الحرفي.
+// للمطابقة بس: كلمة ٦ حروف أو أكتر بتطابق كمان من غير حرفها الأخير.
+const stemOf = (w) => (String(w || '').length >= 6 ? String(w).slice(0, -1) : '');
+const hasWord = (hay, w) => { const s = stemOf(w); return hay.includes(w) || (!!s && hay.includes(s)); };
+
 export function scorePages(usable, queries, words, places) {
   const kw = [...new Set([...queries.join(' ').split(/\s+/).map(clean), ...words])].filter(w => w.length >= 3 && !STOP.test(w)).map(normKey).filter(Boolean).slice(0, 16);
   const mine = places.flatMap(p => PLACES[p].map(a => a.toLowerCase()));
@@ -66,9 +71,9 @@ export function scorePages(usable, queries, words, places) {
   return usable.map(r => {
     const hay = normAr(r.title + ' ' + r.extract);
     const title = normAr(r.title);
-    const th = topic.reduce((a, k) => a + (hay.includes(k.toLowerCase()) ? 1 : 0), 0);
+    const th = topic.reduce((a, k) => a + (hasWord(hay, k.toLowerCase()) ? 1 : 0), 0);
     let s = th;
-    if (topic.some(k => title.includes(k.toLowerCase()))) s += 1;
+    if (topic.some(k => hasWord(title, k.toLowerCase()))) s += 1;
     if (mine.length && mine.some(a => hay.includes(a))) s += 2;
     if (others.some(a => hay.includes(a))) s -= 3;
     if (th === 0) s -= 10; // the place name on its own is not relevance

@@ -411,6 +411,11 @@
         var r = await api({ action: 'saveFiles', id: id, files: rows });
         if (r && r.ok) return { ok: true, saved: r.saved || rows.length };
         return { ok: false, error: (r && (r.error || r.message)) || 'مش قادر أحفظ' };
+      },
+      // نفس حماية المحرر الرئيسي من الكتابة فوق تعديل أحدث.
+      onRead: async function (path) {
+        const r = await api({ action: 'readFile', id: id, path: path });
+        return (r && r.ok) ? String(r.content == null ? '' : r.content) : null;
       }
     });
   }

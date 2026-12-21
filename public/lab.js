@@ -1344,6 +1344,18 @@
         const r = await c.from('editor_projects').update({ data: data, updated_at: new Date().toISOString() }).eq('id', id);
         if (r.error) return { ok: false, error: r.error.message };
         return { ok: true, saved: data.files.length };
+      },
+      // نفس حماية المحرر الرئيسي: قبل أي كتابة بنقرأ نسخة السيرفر ونرفض لو الملف اتغيّر من مكان تاني.
+      onRead: async function (path) {
+        const c = sb();
+        if (!c) return null;
+        try {
+          const r = await c.from('editor_projects').select('data').eq('id', id).single();
+          if (r.error || !r.data) return null;
+          const list = (r.data.data && r.data.data.files) || [];
+          const f = list.filter(function (x) { return String(x.path) === String(path); })[0];
+          return f ? String(f.value == null ? '' : f.value) : null;
+        } catch (e) { return null; }
       }
     });
   }

@@ -484,9 +484,11 @@ export default async function handler(req, res) {
         // «Linux kernel version history» بيبقى مصدر لسؤال عن إصدار Node.js.
         const GENERIC = new Set(['version', 'versions', 'release', 'releases', 'update', 'updates', 'latest', 'newest',
           'history', 'news', 'اصدار', 'إصدار', 'نسخه', 'نسخة', 'تحديث', 'اخبار', 'أخبار', 'تاريخ']);
+        // «فيثاغورث» في السؤال و«فيثاغورس» في العنوان: مطابقة من غير الحرف الأخير للكلمات الطويلة.
+        const hasW = (key, w) => key.includes(w) || (w.length >= 6 && key.includes(w.slice(0, -1)));
         const matches = (key, list) => {
           if (!list.length) return false;
-          const got = list.filter(w => key.includes(w));
+          const got = list.filter(w => hasW(key, w));
           return got.length >= needFor(list) && got.some(w => !GENERIC.has(w));
         };
         const strong = hits.filter(h => {
