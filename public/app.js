@@ -519,11 +519,19 @@ function render() {
     if (m && m.role === 'assistant' && !m.content && !m.img && !m.limit && !m.follow && !m.tasks && !m.mem && !m.pending && !m.task) return;
     const r = document.createElement('div'); r.className = 'row ' + m.role; r.dataset.i = mi; r.dataset.mid = mid(m);
     let inner;
-    try { inner = `<div class="avatar">✦</div><div class="bubble">${bubbleHTML(m)}${m.role === 'assistant' && m.content && !m.limit ? '<div class="actions"><button type="button" class="cp">نسخ</button>' + ((m.failed || m.stopped) ? '<button type="button" class="rt">↻ حاول تاني</button>' : '') + '</div>' : ''}</div>`; }
+    try { inner = `<div class="avatar">✦</div><div class="bubble">${bubbleHTML(m)}${m.role === 'assistant' && m.content && !m.limit ? '<div class="actions"><button type="button" class="cp">نسخ</button>' + (m.webOffer ? '<button type="button" class="webgo">🔎 دوّر في الويب</button>' : '') + ((m.failed || m.stopped) ? '<button type="button" class="rt">↻ حاول تاني</button>' : '') + '</div>' : ''}</div>`; }
     catch (e) { inner = '<div class="avatar">✦</div><div class="bubble"><div class="md">تعذر عرض هذه الرسالة.</div></div>'; try { console.warn('render msg', e); } catch {} }
     r.innerHTML = inner;
     try { r.querySelectorAll('.bubble img').forEach(im => { im.style.cursor = 'zoom-in'; im.onclick = ev => { ev.stopPropagation(); imgLight(im.src); }; }); } catch (e) {}
     const cp = r.querySelector('.cp'); if (cp) cp.onclick = async () => { let ok = true; try { await navigator.clipboard.writeText(m.content); } catch (e) { ok = false; } cp.textContent = ok ? 'تم' : 'تعذر النسخ'; setTimeout(() => cp.textContent = 'نسخ', 1400); };
+    const wg = r.querySelector('.webgo'); if (wg) wg.onclick = () => {
+      if (busy) return;
+      const prev = [...(cur.msgs || [])].slice(0, mi).reverse().find(x => x && x.role === 'user' && x.content);
+      if (!prev) return;
+      try { window.__forceWeb = true; } catch (e) {}
+      const qb = $('#q'); if (qb) { qb.value = prev.content; qb.dispatchEvent(new Event('input', { bubbles: true })); }
+      send();
+    };
     const rt = r.querySelector('.rt'); if (rt) rt.onclick = () => {
       if (busy) return;
       const lastUser = [...cur.msgs].reverse().find(x => x && x.role === 'user' && x.content);
@@ -541,7 +549,7 @@ function render() {
   });
   // «تم النسخ» كانت بتظهر حتى لما النسخ نفسه يفشل، فالمستخدم يلصق حاجة فاضية.
   box.querySelectorAll('.codeblock .copy').forEach(b => b.onclick = async () => { let ok = true; try { await navigator.clipboard.writeText(b.closest('.codeblock').querySelector('code').textContent); } catch (e) { ok = false; } b.textContent = ok ? 'تم النسخ' : 'تعذر النسخ'; setTimeout(() => b.textContent = 'نسخ', 1400); });
-  if (busy && (busyChat == null || busyChat === cur.id) && cur.msgs[cur.msgs.length - 1]?.role !== 'assistant') { const r = document.createElement('div'); r.className = 'row assistant'; r.innerHTML = `<div class="avatar">✦</div><div class="bubble"><div class="typing"><i></i><i></i><i></i></div>${webOn ? '<p class="hint">🔎 ببحث على الإنترنت…</p>' : ''}</div>`; box.append(r); }
+  if (busy && (busyChat == null || busyChat === cur.id) && cur.msgs[cur.msgs.length - 1]?.role !== 'assistant') { const r = document.createElement('div'); r.className = 'row assistant'; r.innerHTML = `<div class="avatar">✦</div><div class="bubble"><div class="typing"><i></i><i></i><i></i></div>${webOn ? '<p class="hint">🔎 بيدور على الإنترنت…</p>' : ''}</div>`; box.append(r); }
   scrollDown($('#scroll'));
   try { window.afterRender && window.afterRender(); } catch (e) {}
 }
@@ -686,6 +694,7 @@ function chatPayloadMessages(msgs) {
 }
 
 async function send(opts) {
+  const noSearchOnce = !!window.__noSearchOnce; try { window.__noSearchOnce = false; } catch (e) {}
   let t = $('#q').value.trim();
   // An image or a document on its own is a valid message: "sometimes it doesn't send" was partly
   // the empty-text guard.
@@ -767,13 +776,18 @@ async function send(opts) {
       if (editImg && good) { imageData = good; fileName = 'نسخة معدّلة'; const c2 = $('#filechip'); if (c2) { c2.hidden = false; c2.innerHTML = 'نسخة معدّلة <button type="button">✕</button>'; c2.querySelector('button').onclick = () => { imageData = ''; c2.hidden = true; }; } }
       imgOn = false; if ($('#img')) $('#img').classList.remove('on'); // back to normal chat after one image
     } else {
-      const m = { id: uid(), role: 'assistant', content: '', sources: [], wantsSources: (!!webOn || wantsSourcesAsk(userMsg.content)), ts: Date.now(), answers: userMsg.id }; let started = false;
+      const m = { id: uid(), role: 'assistant', content: '', sources: [], wantsSources: (!!webOn || wantsSourcesAsk(userMsg.content)), ts: Date.now(), answers: userMsg.id, ...(noSearchOnce ? { webOffer: true } : {}) }; let started = false;
       // Only this message's own attachment is sent, and only once: an older image can never leak
       // into a newer question.
       // الشات لازم يبقى عارف مشاريع المستخدم: بنبعت ملخّص صغير (اسم + حالة) مع كل سؤال.
       let projBrief = [];
       try { if (window.projBrief) projBrief = await window.projBrief(); } catch (e) { projBrief = []; }
-      const res = await fetch(window.apiUrl ? window.apiUrl('/api/chat') : '/api/chat', { method: 'POST', signal: abortCtl.signal, headers: { 'Content-Type': 'application/json', ...(window.authHdr ? await window.authHdr() : {}) }, body: JSON.stringify({ messages: chatPayloadMessages(chatAtSend.msgs), useSearch: webOn, fileText: doc ? doc.text : '', image: att ? att.data : '', stream: true, memory: (memEnabled() && !(chatAtSend && chatAtSend.temp)) ? memGet() : [], projects: projBrief, ...(window.chatExtra ? window.chatExtra() : {}) }) });
+      // سقف ٨ ثواني للسؤال اللي بيدور: لو البحث عدّى ٨ ثواني من غير أول كلمة، منسيبوش المستخدم
+      // يستنى في سكوت — بنلغي ونعيد الرد من غير بحث، وبعدها يظهر زرار «دوّر في الويب».
+      let capHit = false;
+      const wantSearchNow = noSearchOnce ? false : (window.__forceWeb ? true : webOn);
+      const capT = wantSearchNow ? setTimeout(() => { capHit = true; try { abortCtl.abort(); } catch (e) {} }, 8000) : null;
+      const res = await fetch(window.apiUrl ? window.apiUrl('/api/chat') : '/api/chat', { method: 'POST', signal: abortCtl.signal, headers: { 'Content-Type': 'application/json', ...(window.authHdr ? await window.authHdr() : {}) }, body: JSON.stringify({ messages: chatPayloadMessages(chatAtSend.msgs), useSearch: noSearchOnce ? false : (window.__forceWeb ? true : webOn), allSources: window.__forceWeb ? true : undefined, fileText: doc ? doc.text : '', image: att ? att.data : '', stream: true, memory: (memEnabled() && !(chatAtSend && chatAtSend.temp)) ? memGet() : [], projects: projBrief, ...(window.chatExtra ? window.chatExtra() : {}) }) });
       // Accepted: the message owns the image now, so the composer draft is cleared (and only if it
       // is still the same image the user picked).
       userMsg.state = 'sent';
@@ -802,7 +816,7 @@ async function send(opts) {
       if (/^application\/json/.test(res.headers.get('content-type') || '')) {
         const r = await res.json();
         const answered = () => chatAtSend.msgs.some(x => x && x.answers === userMsg.id);
-        if (chatAtSend.req === reqId && !answered()) { const at = chatAtSend.msgs.indexOf(userMsg); chatAtSend.msgs.splice(at + 1, 0, { id: uid(), role: 'assistant', content: fixApology(r.reply || userFacing(r.error) || 'حصل خطأ، جرب تاني.', r.sources), sources: r.sources, checked: r.sourcesAll || [], searched: !!webOn, wantsSources: (typeof r.wantsSources === 'boolean' ? (r.wantsSources || !!webOn) : (!!webOn || wantsSourcesAsk(userMsg.content))), ts: Date.now(), answers: userMsg.id }); }
+        if (chatAtSend.req === reqId && !answered()) { const at = chatAtSend.msgs.indexOf(userMsg); chatAtSend.msgs.splice(at + 1, 0, { id: uid(), role: 'assistant', content: fixApology(r.reply || userFacing(r.error) || 'حصل خطأ، جرب تاني.', r.sources), sources: r.sources, checked: r.sourcesAll || [], ...(r.webOffer ? { webOffer: true } : {}), searched: !!webOn, wantsSources: (typeof r.wantsSources === 'boolean' ? (r.wantsSources || !!webOn) : (!!webOn || wantsSourcesAsk(userMsg.content))), ts: Date.now(), answers: userMsg.id }); }
       } else if (!res.body) {
         // خادم رجّع رد مش stream (بروكسي/صفحة خطأ): من غير الحاجز ده كان بيطلع TypeError
         // ويتقال «تعذر الاتصال» وهو متصل.
@@ -834,9 +848,10 @@ async function send(opts) {
           while ((i = buf.indexOf('\n')) >= 0) {
             const line = buf.slice(0, i); buf = buf.slice(i + 1); if (!line.trim()) continue;
             let o; try { o = JSON.parse(line); } catch { continue; }
-            if (o.t === 'd') { if (!alive()) continue; m.content += o.v; paint(); }
+            if (o.t === 'd') {
+        if (capT) { clearTimeout(capT); } if (!alive()) continue; m.content += o.v; paint(); }
             else if (o.t === 'r') { if (!alive()) continue; m.content = ''; paint(); }   // the server is retrying: start the bubble clean
-            else if (o.t === 'end') { sawEnd = true; m.sources = o.sources || []; m.checked = o.sourcesAll || []; if (typeof o.wantsSources === 'boolean') m.wantsSources = o.wantsSources || !!webOn; m.content = fixApology(m.content, m.sources); } else if (o.t === 'err') err = o.v;
+            else if (o.t === 'end') { sawEnd = true; if (capT) { clearTimeout(capT); } m.sources = o.sources || []; m.checked = o.sourcesAll || []; if (o.webOffer) m.webOffer = true; if (typeof o.wantsSources === 'boolean') m.wantsSources = o.wantsSources || !!webOn; m.content = fixApology(m.content, m.sources); } else if (o.t === 'err') err = o.v;
           }
         }
         if (wd) { clearInterval(wd); wd = 0; }
@@ -851,8 +866,19 @@ async function send(opts) {
       }
     }
   } catch (e) {
+    if (capT) { clearTimeout(capT); }
     const at = chatAtSend.msgs.indexOf(userMsg);
     if (wd) { clearInterval(wd); wd = 0; }
+    if (capHit) {
+      // البحث عدّى السقف: نشيل فقاعة الانتظار ونعيد من غير بحث، والرد الجاي بياخد زرار البحث.
+      userMsg.state = 'sent';
+      const nx0 = at >= 0 ? chatAtSend.msgs[at + 1] : null;
+      if (nx0 && nx0.role === 'assistant' && !nx0.content) chatAtSend.msgs.splice(at + 1, 1);
+      try { window.__noSearchOnce = true; } catch (e0) {}
+      try { render(); } catch (e0) {}
+      send();
+      return;
+    }
     if (e.name === 'AbortError' && stalled) {
       // مش إيقاف من المستخدم: الخادم سكت. لازم تبان رسالة، مش «تم الإيقاف».
       userMsg.state = 'failed';

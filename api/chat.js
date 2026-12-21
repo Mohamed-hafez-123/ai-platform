@@ -785,7 +785,7 @@ export default async function handler(req, res) {
       const fixed = markTruncated(pruneWeakCites(hintFix(shown), sources, searchAsk), lastFinish() === 'length');
       if (fixed && fixed !== shown) { w({ t: 'r' }); w({ t: 'd', v: fixed }); shown = fixed; }
       citedNow = citedIdx(shown);
-      w({ t: 'end', sources: panelSources().map(({ extract, ...r }) => r), sourcesAll: sources.map(({ extract, ...r }) => r), wantsSources: wantsSources(lastQ) });
+      w({ t: 'end', sources: panelSources().map(({ extract, ...r }) => r), sourcesAll: sources.map(({ extract, ...r }) => r), wantsSources: wantsSources(lastQ), webOffer: webOffer });
     }
     if (debug) w({ t: 'trace', v: trace });
     return res.end();
@@ -856,6 +856,21 @@ export default async function handler(req, res) {
         : EMPTY_ANSWER;
     }
   }
+  // حالة معروفة: المزوّد بيرجع رد فاضي على بعض الأسئلة («مين رئيس وزراء إيطاليا دلوقتي؟»).
+  // محاولة أخيرة من غير سياق البحث خالص وبجملة بسيطة، ولو برضه فاضي بنقول الحقيقة + زرار بحث.
+  let webOffer = false;
+  if (!hasSubstance(safe) || String(safe).trim() === EMPTY_ANSWER) {
+    let fresh = null;
+    try {
+      fresh = await ask([
+        { role: 'system', content: 'أجب من معرفتك العامة في سطر أو سطرين، مباشرة من غير أي مقدمة. لو المعلومة ممكن تكون قديمة أو متغيرة، ضيف سطر قصير يقول كده. ممنوع تقول إنك مش عارف أو تسأل المستخدم قبل ما تجاوب.' },
+        { role: 'user', content: lastQ }
+      ], hasImage, trace, { simple: true, budgetMs: Math.min(20000, modelBudget()) });
+    } catch (e) {}
+    const freshClean = stripMeta(cleanAnswer(stripCites(String(fresh || ''), 0))).trim();
+    if (freshClean.replace(/[\s\d\W_]/g, '').length >= 8) { safe = freshClean; }
+    else { safe = 'مش عارف أجاوب على ده دلوقتي.'; webOffer = true; }
+  }
   citedNow = citedIdx(safe);
   if (debug) trace.push('src:' + sources.length + ':shown:' + shown.length + ':cited:' + citedNow.size);
 
@@ -869,7 +884,7 @@ export default async function handler(req, res) {
       .trim();
     if (rawClean) safe = rawClean;
   }
-  res.json({ reply: safe.trim() ? safe : EMPTY_ANSWER, sources: shownOut.map(({ extract, ...r }) => r), sourcesAll: sources.map(({ extract, ...r }) => r), wantsSources: wantsSources(lastQ), ...(debug ? { trace } : {}) });
+  res.json({ webOffer: webOffer, reply: safe.trim() ? safe : EMPTY_ANSWER, sources: shownOut.map(({ extract, ...r }) => r), sourcesAll: sources.map(({ extract, ...r }) => r), wantsSources: wantsSources(lastQ), ...(debug ? { trace } : {}) });
   } catch (e) {
     // مسار الرد العادي (غير المتدفق) بيرمي خطأ برمجي؛ التشخيص بيتفتح بهيدر x-diag بس عشان
     // مايتسرّبش أي تفصيل داخلي لمستخدم عادي.
