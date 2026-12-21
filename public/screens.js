@@ -3022,10 +3022,11 @@
         const head = document.createElement('p');
         head.className = 'hint'; head.textContent = 'صور المحادثات الأخيرة';
         head.setAttribute('data-libchat', '1');
-        head.style.cssText = 'grid-column:1/-1;margin:0 0 2px';
-        g.append(head);
+        head.style.cssText = 'margin:0 0 8px';
+        // الحاوية مش grid فالعنوان كان بيقع بين البلاطات — بيتحط قبل الشبكة نفسها.
+        if (g.parentNode) g.parentNode.insertBefore(head, g); else g.append(head);
         picks.slice(-12).forEach(function (pk) {
-          if (seen[pk.img]) return; seen[pk.img] = 1;
+          const k = pk.img.length + ':' + pk.img.slice(-48); if (seen[k]) return; seen[k] = 1;
           const t = document.createElement('div');
           t.className = 'nx-tile'; t.setAttribute('data-type', 'img'); t.setAttribute('data-libchat', '1');
           const th = document.createElement('div'); th.className = 'thumb';
