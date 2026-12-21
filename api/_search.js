@@ -122,7 +122,10 @@ export function dropTemplateOnly(question, hits) {
   try {
     const words = topicWords(question, question).map(normKey).filter(w => w.length >= 3 && !STOP.test(w));
     const topic = words.filter(w => !GENERIC_TOPIC.has(w));
-    const spec = topic.filter(w => !TEMPLATE_WORD.has(w));
+    // كلمات السؤال («مين»، «إيه»، «دلوقتي») مش بتحدد موضوع، وأي كلمة قصيرة ممكن تتطابق جوه كلمة
+    // تانية («مين» جوه «العالمين») — فبنشترط طول ٥ حروف على الأقل عشان تبقى كلمة بتحدد الموضوع.
+    const QWORD = new Set(['مين','ايه','ازاي','فين','امتى','ليه','كام','هل','ماذا','دلوقتي','حاليا','النهارده','بتاع','عايز','ممكن']);
+    const spec = topic.filter(w => !TEMPLATE_WORD.has(w) && !QWORD.has(w) && w.length >= 5);
     if (!spec.length || !Array.isArray(hits)) return hits;
     return hits.filter(h => {
       const hay = normAr(String(h.title || '') + ' ' + String(h.body || '').slice(0, 1500));
