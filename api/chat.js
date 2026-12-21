@@ -896,6 +896,10 @@ export default async function handler(req, res) {
     } catch (e) {}
     const freshClean = stripMeta(cleanAnswer(stripCites(String(fresh || ''), 0))).trim();
     if (freshClean.replace(/[\s\d\W_]/g, '').length >= 8) { safe = freshClean; }
+    else if (sources.length) {
+      // فيه مصادر فعلًا: منقولش «مش عارف». بنقول الحقيقة ونعرض أقرب عناوين وصلت.
+      safe = 'مش لاقي إجابة مؤكدة على السؤال ده، بس دي أقرب مصادر وصلتني:\n' + sources.slice(0, 4).map((x, i) => (i + 1) + '. ' + String(x.title || 'مصدر')).join('\n');
+    }
     else { safe = 'مش عارف أجاوب على ده دلوقتي.'; webOffer = true; }
   }
   citedNow = citedIdx(safe);

@@ -250,6 +250,9 @@ export async function ask(messages, hasImage = false, trace = [], opts = {}) {
   // provider cannot push the whole request past the caller's deadline / the function limit.
   const left = () => (opts.budgetMs ? opts.budgetMs - (Date.now() - t0) : Infinity);
   // السؤال البسيط بياخد مهلة محاولة أقصر: مزوّد معلّق كان بيخلي سؤال زي «شكرًا» ياخد ١٠ ثواني.
+  // سؤال بسيط: ميزانية كلية ٨ ثواني وسقف ٤ للمحاولة، عشان «شكرًا يا صاحبي» ترجع بسرعة
+  // بدل ما سلسلة المزوّدين تاخد ١٣ ثانية.
+  if (simple && opts.budgetMs) opts = { ...opts, budgetMs: Math.min(opts.budgetMs, 8000) };
   const attemptOpts = base => ({ signal: opts.signal, timeoutMs: Math.max(250, Math.min(simple ? 4000 : base, left())) });
   if (hasImage && GEMINI_KEY) for (const m of GEMINI_MODELS) tries.push([provOf(GEMINI_URL), () => geminiVision(messages, m.trim(), trace, 1200, attemptOpts(8000))]);
   // With an image the Gemini OpenAI-compatible endpoint 400s for every model (see geminiVision),
