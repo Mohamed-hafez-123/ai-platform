@@ -3014,13 +3014,20 @@
           if (m && typeof m.img === 'string' && m.img.indexOf('data:image') === 0) picks.push({ img: m.img, chat: String(c.title || 'محادثة') });
         });
       });
+      // الرسم بيتنادى أكتر من مرة (تصفية/تحديث) فالعنوان والصور كانوا بيتكرروا: بنشيل
+      // اللي عملناه قبل كده الأول، والعنوان بياخد صف كامل (كان بيقع بين البلاطات).
+      g.querySelectorAll('[data-libchat]').forEach(function (e) { e.remove(); });
+      const seen = {};
       if (picks.length) {
         const head = document.createElement('p');
         head.className = 'hint'; head.textContent = 'صور المحادثات الأخيرة';
+        head.setAttribute('data-libchat', '1');
+        head.style.cssText = 'grid-column:1/-1;margin:0 0 2px';
         g.append(head);
         picks.slice(-12).forEach(function (pk) {
+          if (seen[pk.img]) return; seen[pk.img] = 1;
           const t = document.createElement('div');
-          t.className = 'nx-tile'; t.setAttribute('data-type', 'img');
+          t.className = 'nx-tile'; t.setAttribute('data-type', 'img'); t.setAttribute('data-libchat', '1');
           const th = document.createElement('div'); th.className = 'thumb';
           th.style.background = 'rgba(255,255,255,.04)';
           const im = document.createElement('img'); im.src = pk.img; im.alt = pk.chat; im.loading = 'lazy';
