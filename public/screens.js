@@ -3002,6 +3002,36 @@
       emp.id = 'libEmpty'; emp.className = 'hint'; emp.hidden = true;
       g.after(emp);
     }
+    // صور المحادثات: الصورة اللي محمد بيرفعها في الشات مكانت بتظهر هنا خالص، والمكتبة كانت
+    // بتقول «لا توجد صور بعد». بتتقرا من المحادثات المحفوظة (آخر 5، لأن الأقدم صوره متشالة
+    // أصلًا من التخزين عشان المساحة) — من غير أي تغيير في قاعدة البيانات.
+    try {
+      let cs = [];
+      try { cs = JSON.parse(localStorage.chats || '[]'); } catch (e) {}
+      const picks = [];
+      (cs || []).slice(0, 5).forEach(function (c) {
+        (c.msgs || []).forEach(function (m) {
+          if (m && typeof m.img === 'string' && m.img.indexOf('data:image') === 0) picks.push({ img: m.img, chat: String(c.title || 'محادثة') });
+        });
+      });
+      if (picks.length) {
+        const head = document.createElement('p');
+        head.className = 'hint'; head.textContent = 'صور المحادثات الأخيرة';
+        g.append(head);
+        picks.slice(-12).forEach(function (pk) {
+          const t = document.createElement('div');
+          t.className = 'nx-tile'; t.setAttribute('data-type', 'img');
+          const th = document.createElement('div'); th.className = 'thumb';
+          const im = document.createElement('img'); im.src = pk.img; im.alt = pk.chat; im.loading = 'lazy';
+          im.style.cssText = 'width:100%;height:100%;object-fit:cover;border-radius:inherit';
+          th.appendChild(im);
+          const meta = document.createElement('div'); meta.className = 'meta';
+          const b = document.createElement('b'); b.textContent = pk.chat.slice(0, 24);
+          const sp = document.createElement('span'); sp.textContent = 'من محادثة';
+          meta.append(b, sp); t.append(th, meta); g.append(t); n++;
+        });
+      }
+    } catch (e) {}
     if (!n) g.innerHTML = '<p class="hint">لا توجد صور بعد. جرّب «إنشاء الصور».</p>';
     document.querySelectorAll('#libFilters .nx-chip').forEach(function (b) {
       b.onclick = function () {
