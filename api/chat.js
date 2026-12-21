@@ -360,6 +360,13 @@ export default async function handler(req, res) {
     if (hits.length < 3 && entQ && entQ !== q && left() > 1200) {
       try { const h2 = (await capped(kbSearch(entQ, 6), 1800)) || []; if (h2.length) hits = [...hits, ...h2]; } catch {}
     }
+    // الاسم بالإنجليزي كمان: صفحات كتير في الفهرس عنوانها إنجليزي والاسم العلم ليه مقابل واحد.
+    if (hits.length < 3 && left() > 1200) {
+      try {
+        const en = await enOnce();
+        if (en && en !== q) { const h3 = (await capped(kbSearch(en, 4), 1500)) || []; if (h3.length) hits = [...hits, ...h3]; }
+      } catch {}
+    }
     if (hits.length < 3 && left() > 1500) {
       try { trackIngest(await capped(kbIngest(q, sciQ ? 'arxiv' : 'wikipedia'), 3500)); } catch {}
       try { hits = (await capped(kbSearch(q, 6), 2000)) || hits; } catch {}
