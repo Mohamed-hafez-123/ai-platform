@@ -609,7 +609,9 @@ function usageNote(left, limit, blockedMsg) {
     }
     if (blockedMsg) { el.hidden = false; el.classList.add('stop'); el.textContent = blockedMsg; return; }
     if (!Number.isFinite(left) || !Number.isFinite(limit) || limit <= 0) { el.hidden = true; return; }
-    if (left <= 3) {
+    // حد الضيف صغير (25): التحذير لازم ييجي قبل الحيطة بـ5 رسائل مش 3 — محمد لو ضيف هيمسكه
+    // الحد في نص مذاكرة. الحدود الكبيرة (500) تفضل 3 عشان ميبقاش تنبيه مزعج طول اليوم.
+    if (left <= (limit <= 30 ? 5 : 3)) {
       el.hidden = false; el.classList.toggle('stop', left <= 0);
       const msg = left > 0 ? ('فاضل لك ' + arNum(left) + ' من ' + arNum(limit) + ' طلب النهاردة') : ('خلص حدك النهاردة (' + arNum(limit) + ' طلب). بيتجدد 2 صباحًا بتوقيت القاهرة.');
       // التنبيه كان نص لوحده: المستخدم بيعرف إن الحد قرّب يقفل ومفيش قدامه أي إجراء. بقى جنبه
