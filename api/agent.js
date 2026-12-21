@@ -143,7 +143,7 @@ The agent CANNOT send emails/messages, publish, edit or delete the user's files,
   const external = [...new Set(steps.map(s => TOOLS[s.tool].external))];
   const unsupported = mergeUnsupported(goal, Array.isArray(j?.unsupported) ? j.unsupported.map(u => clip(u, 120)) : []);
   log({ action: 'plan', ok: true, steps: steps.map(s => s.tool), fallback, ms: Date.now() - t0, trace });
-  if (dbg) { dbg.json = trace; dbg.fallback = fallback; dbg.raw = clip(text, 400); }
+  if (dbg) { dbg.json = trace; dbg.fallback = fallback; dbg.raw = clip(text, 1200); }
   return { ok: true, ...(dbg ? { dbg } : {}), summary: (dJ.dropped ? 'خطة من غير مصادر خارجية: الهدف شخصي ومش محتاج بحث. ' : '') + (clip(j?.summary, 200) || (fallback ? 'خطة افتراضية (لم أستطع تحليل رد النموذج بدقة).' : '')), steps, external, unsupported, fallback, llmRequests: 1 + steps.filter(s => TOOLS[s.tool].llm).length };
 }
 

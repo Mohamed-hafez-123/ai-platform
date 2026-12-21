@@ -710,7 +710,6 @@ export async function askStream(messages, hasImage, trace, onDelta, signal, opts
     const prov = provOf(url);
     if (breakerOpen(prov)) { trace.push('breaker-skip:' + prov); continue; }
     if (attempts >= cap) { trace.push('attempt-cap:' + cap); break; }
-    attempts++;
     const t0 = Date.now(); let full = '', sent = 0, st = 0, rateText = false;
     try {
       // Per-attempt timeout clamped to the remaining budget; caller signal (stop button) included.
@@ -847,6 +846,10 @@ export async function askTools(messages, tools, trace = [], budgetMs = 30000, op
         const calls = tc.map(c => { let a = {}; try { a = typeof c.function?.arguments === 'string' ? JSON.parse(c.function.arguments) : (c.function?.arguments || {}); } catch {} return { name: c.function?.name, args: a }; }).filter(c => c.name);
         if (calls.length) { trace.push(`${model}:tools:ok:${Date.now() - t0}ms`); return calls; }
       }
+      // Attempts count only a real answer that came back without tool calls. A timeout, a 410 or a
+      // 5xx used to eat the cap too, so the list stopped before reaching a model that works
+      // (openrouter skipped by the breaker → gemma timeout → llama-3.1 410 → cap, gpt-oss never tried).
+      if (r.ok) attempts++;
       trace.push(`${model}:${r.status}:${r.ok ? 'no-tool-calls' : 'fail'}:${Date.now() - t0}ms`);
       if (r.status === 429) { tripBreaker(prov, retryAfterOf(r)); trace.push('breaker-trip:' + prov); }
     } catch (e) { trace.push(`${model}:err:${e.name}`); }
