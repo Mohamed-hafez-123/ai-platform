@@ -846,7 +846,7 @@ export default async function handler(req, res) {
   citedNow = citedIdx(safe);
   if (debug) trace.push('src:' + sources.length + ':shown:' + shown.length + ':cited:' + citedNow.size);
 
-  res.json({ ...((req.body && req.body.probe) ? { probe: { needs: needsSearch(lastQ), doSearch: doSearch, small: smallTalk(searchAsk), allowed: searchAllowed, tool: !!tool, srcOnly: srcOnly, allSources: !!allSources, q: lastQ.slice(0, 60) } } : {}), reply: safe.trim() ? safe : EMPTY_ANSWER, sources: shownOut.map(({ extract, ...r }) => r), sourcesAll: sources.map(({ extract, ...r }) => r), wantsSources: wantsSources(lastQ), ...(debug ? { trace } : {}) });
+  res.json({ reply: safe.trim() ? safe : EMPTY_ANSWER, sources: shownOut.map(({ extract, ...r }) => r), sourcesAll: sources.map(({ extract, ...r }) => r), wantsSources: wantsSources(lastQ), ...(debug ? { trace } : {}) });
   } catch (e) {
     // مسار الرد العادي (غير المتدفق) بيرمي خطأ برمجي؛ التشخيص بيتفتح بهيدر x-diag بس عشان
     // مايتسرّبش أي تفصيل داخلي لمستخدم عادي.
