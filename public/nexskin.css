@@ -140,14 +140,16 @@ aside,
   background-image:none!important;
   border:1px solid var(--line)!important;
 }
-/* خلفيات الأدوات: قاعدة سودا + مسحة لون التطبيق من فوق بس (الحاسبة مش بتتلمس) */
-#toolScr.app-timer{background:radial-gradient(420px 420px at 50% 34%,#031214,#00040a 75%)}
-#toolScr.app-calendar{background:linear-gradient(180deg,#0a0701,#00040a)}
-#toolScr.app-dataanalyzer{background:linear-gradient(180deg,#010a12,#00040a)}
-#toolScr.app-agents{background:linear-gradient(180deg,#0a0410,#00040a)}
-#toolScr.app-tts{background:linear-gradient(180deg,#0a0306,#00040a)}
-#libScr.app-screen{background:linear-gradient(180deg,#0a0801,#00040a)}
-#projScr.app-screen{background:linear-gradient(180deg,#020812,#00040a)}
+/* خلفيات الأدوات: قاعدة سودا + مسحة لون التطبيق من فوق بس (الحاسبة مش بتتلمس).
+   كانت شغالة في الوضع الفاتح كمان: الشاشة تفضل سودا والنص يبقى غامق (data-theme=light) = مش مقروء.
+   بقت للوضع الغامق بس. */
+[data-theme=dark] #toolScr.app-timer{background:radial-gradient(420px 420px at 50% 34%,#031214,#00040a 75%)}
+[data-theme=dark] #toolScr.app-calendar{background:linear-gradient(180deg,#0a0701,#00040a)}
+[data-theme=dark] #toolScr.app-dataanalyzer{background:linear-gradient(180deg,#010a12,#00040a)}
+[data-theme=dark] #toolScr.app-agents{background:linear-gradient(180deg,#0a0410,#00040a)}
+[data-theme=dark] #toolScr.app-tts{background:linear-gradient(180deg,#0a0306,#00040a)}
+[data-theme=dark] #libScr.app-screen{background:linear-gradient(180deg,#0a0801,#00040a)}
+[data-theme=dark] #projScr.app-screen{background:linear-gradient(180deg,#020812,#00040a)}
 
 
 /* ---------- «كل المزايا»: الشاشة دي عندها خلفية وكروت خاصة بها في feat.css بقيم فاتحة ---------- */
