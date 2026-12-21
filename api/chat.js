@@ -502,7 +502,9 @@ export default async function handler(req, res) {
           // المقارنة على العنوان بس كانت بترمي مصادر صح: صفحات عنوانها لاتيني أو بصيغة تانية
           // غير صيغة السؤال («One Hundred Years of Solitude» مقابل «مئة عام من العزلة»).
           // بقينا نطابق على العنوان + اللينك + أول جزء من المقتطف.
-          const key = topicKey(String(h.title || '') + ' ' + String(h.url || '').replace(/[\/_-]+/g, ' ') + ' ' + String(h.body || h.text || '').slice(0, 400));
+          // العنوان + اللينك بس. المقتطف كان بيدخّل مصادر مالهاش علاقة («بائعة الكتب» كمصدر
+          // لسؤال عن «مئة عام من العزلة») لأن أي صفحة بتحتوي كلمة من السؤال بتعدّي.
+          const key = topicKey(String(h.title || '') + ' ' + String(h.url || '').replace(/[\/_-]+/g, ' '));
           return matches(key, arTerms) || matches(key, enTerms);
         });
         hits = strong;
