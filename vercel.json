@@ -1,4 +1,5 @@
 {
+  "buildCommand": "node tools/vercel-build.mjs",
   "git": {
     "deploymentEnabled": {
       "**": false,
