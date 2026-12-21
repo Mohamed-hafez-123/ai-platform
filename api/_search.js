@@ -47,20 +47,34 @@ export function buildQueries(words, places, gen, latin) {
   return out;
 }
 
+// مطابقة عربية: الصفحة مكتوبة «أينشتاين» والسؤال «اينشتاين»، و«طاقة شمسية» مقابل «الطاقة الشمسية».
+// من غير التطبيع ده الصفحة الصح بتتحسب صفر وتتشال. التطبيع للمطابقة بس — الاستعلام نفسه بيتبعت زي ما هو.
+const normAr = (t) => String(t || '')
+  .replace(/[\u064B-\u0652\u0670\u0640]/g, '')
+  .replace(/[\u0623\u0625\u0622\u0671]/g, '\u0627')
+  .replace(/\u0649/g, '\u064A')
+  .replace(/\u0629/g, '\u0647')
+  .toLowerCase();
+// «ال» في أول الكلمة: بنقارن الجذر من غيرها عشان «الطاقة» تلاقي «طاقة».
+const normKey = (k) => { const n = normAr(k); return (n.length > 4 && n.startsWith('\u0627\u0644')) ? n.slice(2) : n; };
+
 export function scorePages(usable, queries, words, places) {
-  const kw = [...new Set([...queries.join(' ').split(/\s+/).map(clean), ...words])].filter(w => w.length >= 3 && !STOP.test(w)).slice(0, 16);
+  const kw = [...new Set([...queries.join(' ').split(/\s+/).map(clean), ...words])].filter(w => w.length >= 3 && !STOP.test(w)).map(normKey).filter(Boolean).slice(0, 16);
   const mine = places.flatMap(p => PLACES[p].map(a => a.toLowerCase()));
   const others = places.length ? Object.keys(PLACES).filter(p => !places.includes(p)).flatMap(p => PLACES[p].map(a => a.toLowerCase())) : [];
   const topic = kw.filter(k => !mine.includes(k.toLowerCase()));
   return usable.map(r => {
-    const hay = (r.title + ' ' + r.extract).toLowerCase();
-    const title = r.title.toLowerCase();
+    const hay = normAr(r.title + ' ' + r.extract);
+    const title = normAr(r.title);
     const th = topic.reduce((a, k) => a + (hay.includes(k.toLowerCase()) ? 1 : 0), 0);
     let s = th;
     if (topic.some(k => title.includes(k.toLowerCase()))) s += 1;
     if (mine.length && mine.some(a => hay.includes(a))) s += 2;
     if (others.some(a => hay.includes(a))) s -= 3;
     if (th === 0) s -= 10; // the place name on its own is not relevance
+    // سؤال فيه كلمتين مهمين والصفحة طابقت واحدة بس: دي غالبًا مصادفة لفظية
+    // («فوائد الصيام» طلّعت كتاب «مجمع الزوائد ومنبع الفوائد»). بننزلها تحت حد الاختيار.
+    if (th === 1 && topic.length >= 2) s -= 1;
     return { ...r, s };
   }).sort((a, b) => b.s - a.s);
 }
