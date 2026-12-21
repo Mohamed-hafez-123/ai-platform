@@ -1,5 +1,5 @@
 // deploy retry marker
-import { ask, askStream, searchBetter, searchRich, BUSY_MSG, SYSTEM_PROMPT, rateLimit, quota, refundQuota, pickChunks, cors, lastFinish, compressHistory } from './_lib.js';
+import { ask, askStream, searchBetter, searchRich, BUSY_MSG, SYSTEM_PROMPT, rateLimit, quota, refundQuota, pickChunks, cors, lastFinish, compressHistory, SEARCH_DIAG } from './_lib.js';
 import { searchPages } from './_search.js';
 import { stylePrompt } from './_style.js';
 import { exchangeRate } from './_fx.js';
@@ -839,6 +839,8 @@ export default async function handler(req, res) {
   }
   citedNow = citedIdx(safe);
   if (debug) trace.push('src:' + sources.length + ':shown:' + shown.length + ':cited:' + citedNow.size);
+  // تشخيص مؤقت: حالة ويكيبيديا لكل استعلام (سيرفر فقط، مش في أي رد للمستخدم).
+  if (debug) { try { trace.push('sdiag:' + (SEARCH_DIAG || []).join(',')); } catch (e) {} }
   res.json({ reply: safe.trim() ? safe : EMPTY_ANSWER, sources: shownOut.map(({ extract, ...r }) => r), sourcesAll: sources.map(({ extract, ...r }) => r), wantsSources: wantsSources(lastQ), ...(debug ? { trace } : {}) });
   } catch (e) {
     // مسار الرد العادي (غير المتدفق) بيرمي خطأ برمجي؛ التشخيص بيتفتح بهيدر x-diag بس عشان

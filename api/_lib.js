@@ -289,17 +289,23 @@ export async function search(q) {
 }
 
 const UA = { 'User-Agent': 'ai-platform-school-project/1.0 (student demo)' };
+// تشخيص مؤقت (سيرفر فقط، بيظهر في الـtrace لما debug بس): كود حالة ويكيبيديا لكل استعلام.
+export let SEARCH_DIAG = [];
 export async function searchRich(q) {
+  SEARCH_DIAG = [];
   const out = [];
   // Always query both Wikipedias: measured on a real goal, the Arabic index returned unrelated
   // articles for a query the English index answered well. Arabic results still come first.
   for (const host of ['ar.wikipedia.org', 'en.wikipedia.org']) {
     try {
       const u = `https://${host}/w/api.php?action=query&generator=search&gsrlimit=3&prop=extracts|info&inprop=url&exintro=1&explaintext=1&exchars=1000&format=json&origin=*&gsrsearch=` + encodeURIComponent(q);
-      const j = await (await fetch(u, { headers: UA, signal: AbortSignal.timeout(8000) })).json();
+      const resp = await fetch(u, { headers: UA, signal: AbortSignal.timeout(8000) });
+      SEARCH_DIAG.push(host.split('.')[0] + ':' + resp.status);
+      const j = await resp.json();
       const pages = Object.values(j.query?.pages || {}).sort((a, b) => a.index - b.index);
+      SEARCH_DIAG.push('n' + pages.length);
       for (const p of pages) if (p.extract) out.push({ title: p.title, extract: p.extract.replace(/\s+/g, ' ').trim(), url: p.fullurl });
-    } catch {}
+    } catch (e) { SEARCH_DIAG.push(host.split('.')[0] + ':ERR'); }
   }
   return out.slice(0, 6);
 }
