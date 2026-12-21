@@ -413,7 +413,11 @@ export default async function handler(req, res) {
       const st = await readState(id);
       if (st.build === 'paused' || st.build === 'stopped') { stopped = st.build; break; }
       const have = new Set(((await codeFiles(id)) || []).map(f => String(f.path)));
-      const want = (step.files || []).filter(fp => scafMap.has(fp) && !have.has(fp));
+      // الخطة اللي المستخدم بيحرّرها بنفسه (سطور نصية) ملهاش ملفات مربوطة، فكانت كل خطوة
+      // بتتخطّى والمشروع بيفضل فاضي. لو الخطوة ملهاش ملفات، بنكتب اللي فاضل من ملفات البداية.
+      const want = (step.files && step.files.length)
+        ? step.files.filter(fp => scafMap.has(fp) && !have.has(fp))
+        : [...scafMap.keys()].filter(fp => !have.has(fp)).slice(0, 3);
       if (want.length) {
         const rowsW = want.map(fp => ({ project_id: id, path: fp, content: scafMap.get(fp).slice(0, BUILDER_LIMITS.maxFileBytes), bytes: Buffer.byteLength(scafMap.get(fp), 'utf8') }));
         const w = await rest('builder_files?on_conflict=project_id,path', {
@@ -469,7 +473,11 @@ export default async function handler(req, res) {
     const scafMap = new Map(scaf.map(f => [String(f.path), String(f.content)]));
     const doneTitles = new Set(tasks.filter(t => t.status === 'done').map(t => String(t.title || '').trim()));
     const remaining = steps.filter(function (step) {
-      const want = (step.files || []).filter(fp => scafMap.has(fp) && !have.has(fp));
+      // الخطة اللي المستخدم بيحرّرها بنفسه (سطور نصية) ملهاش ملفات مربوطة، فكانت كل خطوة
+      // بتتخطّى والمشروع بيفضل فاضي. لو الخطوة ملهاش ملفات، بنكتب اللي فاضل من ملفات البداية.
+      const want = (step.files && step.files.length)
+        ? step.files.filter(fp => scafMap.has(fp) && !have.has(fp))
+        : [...scafMap.keys()].filter(fp => !have.has(fp)).slice(0, 3);
       return want.length > 0 || !doneTitles.has(String(step.title || '').trim());
     });
     const st0 = await readState(id);
@@ -478,7 +486,11 @@ export default async function handler(req, res) {
     if (!remaining.length) return res.json({ ok: true, from: '', ran: 0, skipped: 0, steps: [], honest: 'المشروع مكمّل خلاص: كل خطوات الخطة ملفاتها موجودة ومهامها خلصت — مفيش حاجة تتكمّل.' });
     const results = [];
     for (const step of remaining) {
-      const want = (step.files || []).filter(fp => scafMap.has(fp) && !have.has(fp));
+      // الخطة اللي المستخدم بيحرّرها بنفسه (سطور نصية) ملهاش ملفات مربوطة، فكانت كل خطوة
+      // بتتخطّى والمشروع بيفضل فاضي. لو الخطوة ملهاش ملفات، بنكتب اللي فاضل من ملفات البداية.
+      const want = (step.files && step.files.length)
+        ? step.files.filter(fp => scafMap.has(fp) && !have.has(fp))
+        : [...scafMap.keys()].filter(fp => !have.has(fp)).slice(0, 3);
       if (want.length) {
         const rowsW = want.map(fp => ({ project_id: id, path: fp, content: scafMap.get(fp).slice(0, BUILDER_LIMITS.maxFileBytes), bytes: Buffer.byteLength(scafMap.get(fp), 'utf8') }));
         const w = await rest('builder_files?on_conflict=project_id,path', {
