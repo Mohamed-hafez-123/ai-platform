@@ -96,6 +96,7 @@ function dropSearchForPersonal(steps, goal) {
 
 async function plan(body, signal, leftMs) {
   const { goal = '', hasFile = false, fileName = '' } = body;
+  const dbg = body.dbg ? {} : null;
   const allowed = Object.keys(TOOLS).filter(t => t !== 'report' && (t !== 'analyze_file' || hasFile));
   // 1) Try native tool-calling. If the model returns real tool calls, they become the plan steps; otherwise fall through to the JSON-plan flow below.
   try {
@@ -104,6 +105,7 @@ async function plan(body, signal, leftMs) {
     const calls = await askTools([{ role: 'system', content: 'You are the planning module of an AI agent. Call the tools needed for the user goal, in order (at most ' + (MAX_STEPS - 1) + '). Call search ONLY when the goal needs current or external facts (news, prices, statistics, a named entity, a date). For personal goals such as study plans, schedules, summaries of the user own material, writing or reasoning, do NOT call search at all - answer from knowledge. Do not call tools for things the agent cannot do (sending emails, running code, browsing arbitrary sites). The title must describe the TOOL, never the goal: write_code writes code as text in the chat, so never say "create a file" or "run it".' }, { role: 'user', content: clip(goal, 1500) }], defs, ntrace, Math.min(15000, Math.max(1000, leftMs() - 15000)), { maxAttempts: 2, signal });
     const nsteps = (calls || []).filter(c => allowed.includes(c.name)).slice(0, MAX_STEPS - 1).map(c => ({ title: sanitizeTitle(c.name, c.args?.title), tool: c.name, input: clip(c.args?.input, 200) }));
     log({ action: 'plan-native', ok: nsteps.length > 0, trace: ntrace });
+    if (dbg) { dbg.native = ntrace; dbg.nativeCount = nsteps.length; }
     if (nsteps.length) {
       const d0 = dropSearchForPersonal(nsteps, goal);
       nsteps = [...d0.steps, { title: 'كتابة التقرير النهائي', tool: 'report', input: '' }];
@@ -141,7 +143,8 @@ The agent CANNOT send emails/messages, publish, edit or delete the user's files,
   const external = [...new Set(steps.map(s => TOOLS[s.tool].external))];
   const unsupported = mergeUnsupported(goal, Array.isArray(j?.unsupported) ? j.unsupported.map(u => clip(u, 120)) : []);
   log({ action: 'plan', ok: true, steps: steps.map(s => s.tool), fallback, ms: Date.now() - t0, trace });
-  return { ok: true, summary: (dJ.dropped ? 'خطة من غير مصادر خارجية: الهدف شخصي ومش محتاج بحث. ' : '') + (clip(j?.summary, 200) || (fallback ? 'خطة افتراضية (لم أستطع تحليل رد النموذج بدقة).' : '')), steps, external, unsupported, fallback, llmRequests: 1 + steps.filter(s => TOOLS[s.tool].llm).length };
+  if (dbg) { dbg.json = trace; dbg.fallback = fallback; dbg.raw = clip(text, 400); }
+  return { ok: true, ...(dbg ? { dbg } : {}), summary: (dJ.dropped ? 'خطة من غير مصادر خارجية: الهدف شخصي ومش محتاج بحث. ' : '') + (clip(j?.summary, 200) || (fallback ? 'خطة افتراضية (لم أستطع تحليل رد النموذج بدقة).' : '')), steps, external, unsupported, fallback, llmRequests: 1 + steps.filter(s => TOOLS[s.tool].llm).length };
 }
 
 async function runStep(body, signal, leftMs) {
