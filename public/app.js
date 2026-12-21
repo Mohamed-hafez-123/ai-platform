@@ -877,8 +877,10 @@ async function send(opts) {
               continue;
             }
             if (o.t === 'd') {
-        if (!alive()) continue; m.content += o.v; paint(); }
-            else if (o.t === 'r') { if (!alive()) continue; m.content = ''; paint(); }   // the server is retrying: start the bubble clean
+        if (!alive()) continue; if (m.isNote) { m.content = ''; m.isNote = false; } m.content += o.v; paint(); }
+            else if (o.t === 'r') { if (!alive()) continue; m.content = ''; m.isNote = false; paint(); }   // the server is retrying: start the bubble clean
+            // الخادم بيحاول تاني: نقولها للشخص بدل شاشة ساكتة، وأول ما ييجي نص حقيقي بنمسحها.
+            else if (o.t === 'note') { if (!alive()) continue; m.content = '⏳ ' + String(o.v || ''); m.isNote = true; paint(); }
             else if (o.t === 'end') { sawEnd = true; m.sources = o.sources || []; m.checked = o.sourcesAll || []; if (o.webOffer) m.webOffer = true; if (typeof o.wantsSources === 'boolean') m.wantsSources = o.wantsSources || !!webOn; m.content = fixApology(m.content, m.sources); } else if (o.t === 'err') err = o.v;
           }
         }

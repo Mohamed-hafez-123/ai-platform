@@ -791,7 +791,7 @@ export default async function handler(req, res) {
       emitGuarded(out, !!last);
     };
     let streamEmitted = false;
-    let full = await askStream(msgs, hasImage, trace, v => { streamEmitted = true; flushCites(v, false); }, ac.signal, { route: doSearch ? 'research' : '', maxAttempts: 3, budgetMs: modelBudget(), ...simpleOpt });
+    let full = await askStream(msgs, hasImage, trace, v => { streamEmitted = true; flushCites(v, false); }, ac.signal, { route: doSearch ? 'research' : '', maxAttempts: 3, budgetMs: modelBudget(), ...simpleOpt, onRetry: () => { try { w({ t: 'note', v: 'بحاول تاني…' }); } catch (e) {} } });
     if (full) flushCites('', true);
     if (!sentHead && head) { sentHead = true; push(cleanAnswer(head)); }
     // Some vision providers cannot stream: retry without streaming only when nothing
