@@ -3478,7 +3478,14 @@ function stepInstrument(src, targetLine) {
     }
     (function wireTree() {
       const side = $('#edSide');
-      if (side) side.onclick = function (e) { const b = e.target.closest('[data-file]'); if (b) openPath(b.dataset.file); };
+      if (side) side.onclick = function (e) {
+        const b = e.target.closest('[data-file]');
+        if (!b) return;
+        openPath(b.dataset.file);
+        // على الموبايل شجرة الملفات بتغطي المحرر بالكامل، واختيار ملف كان بيسيب الشجرة مفتوحة
+        // فالمستخدم يدوس على الملف ومايشوفش أي حاجة. بنقفلها بعد الفتح على الشاشات الضيقة بس.
+        try { if (window.matchMedia('(max-width: 820px)').matches) showSide(false); } catch (err) {}
+      };
     })();
     function toggleFind(show) {
       const bar = $('#edFind');

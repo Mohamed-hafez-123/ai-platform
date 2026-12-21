@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#03040a">
 <meta name="color-scheme" content="dark">
-<meta name="app-build" content="20261220v233">
+<meta name="app-build" content="20261220v234">
 <script>
 /* تنبيه النسخة القديمة: الفحص جوه الصفحة نفسها، وبيقرا رقم البناء من الشبكة
    بـno-store عشان ما يتقدّمش من الكاش ولا من الـservice worker. لو الرقم مختلف،
@@ -73,8 +73,8 @@
 <title>Nexora</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'"><noscript><link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700&display=swap" rel="stylesheet"></noscript>
-<link rel="stylesheet" href="style.css?v=20261220v233">
-<link rel="stylesheet" href="theme.css?v=20261220v233">
+<link rel="stylesheet" href="style.css?v=20261220v234">
+<link rel="stylesheet" href="theme.css?v=20261220v234">
 <script>
 // screens.js (162 كيلو) مبقاش بيتحمّل مع أول رسم: بيتحمّل أول ما حد يفتح شاشة فعلاً.
 // الدوال اللي بيفتح بيها الشاشات موجودة هنا كبدائل مؤقتة: بتستنى الملف وبعدين بتنادي الأصلية.
@@ -83,7 +83,7 @@
 // وtoast (فيه toastLite في app.js معمولة عشان متعتمدش عليه)، وprojBrief اللي app.js بيناديها
 // مع كل رسالة شات فكانت بتحمّله مع أول رسالة — دي مبقتش بديل مؤقت، فقبل فتح أي شاشة
 // app.js بيلاقيها مش موجودة وبيبعت قائمة مشاريع فاضية زي ما كان بيحصل لو فشل جلبها.
-window.SCREENS_SRC = "screens.js?v=20261220v233";
+window.SCREENS_SRC = "screens.js?v=20261220v234";
 window.__pendingViews = [];
 window.loadScreens = function () {
   if (window.__screensScript) return window.__screensScript;
@@ -318,9 +318,9 @@ window.loadScreens = function () {
   earlyWire("drLib", function () { window.showView("lib"); });
 })();
 </script>
-<link rel="stylesheet" href="feat.css?v=20261220v233">
-<link rel="stylesheet" href="apps.css?v=20261220v233">
-<link rel="stylesheet" href="nexskin.css?v=20261220v233">
+<link rel="stylesheet" href="feat.css?v=20261220v234">
+<link rel="stylesheet" href="apps.css?v=20261220v234">
+<link rel="stylesheet" href="nexskin.css?v=20261220v234">
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin>
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -464,7 +464,7 @@ window.loadScreens = function () {
 window.API_BASE = window.API_BASE || "";
 window.apiUrl = function (p) { var b = String(window.API_BASE || "").replace(/\/$/, ""); return b ? b + p : p; };
 </script>
-<script src="app.js?v=20261220v233"></script>
+<script src="app.js?v=20261220v234"></script>
 <script>
 // تحميل كسول مشترك للملفات اللي مش لازم تنزل مع أول رسم (الوكيل، الاستوديو، الصوت،
 // أزرار الرد): وعد واحد لكل ملف، ومحاولة تانية صامتة بعد ثانية وربع قبل ما نقول
@@ -494,7 +494,7 @@ window.loadLazy = function (src, label) {
 // الوكيل الذكي (26 كيلو) بيتحمّل أول ما حد يفتحه فعلاً من الدُرج أو الشاشات.
 // البدائل المؤقتة بنفس الأسماء اللي nav.js وscreens.js بيندهوا عليها، والملف الحقيقي
 // بيستبدلها أول ما ينزل. القفل قبل أي فتح مالوش لازمة: قسم الوكيل مخفي أصلاً.
-window.AGENT_SRC = "agent.js?v=20261220v233";
+window.AGENT_SRC = "agent.js?v=20261220v234";
 (function () {
   var openStub = function () {
     var args = arguments, self = this;
@@ -515,13 +515,13 @@ window.AGENT_SRC = "agent.js?v=20261220v233";
   window.__agentClose = closeStub;
 })();
 </script>
-<script src="chat-task.js?v=20261220v233"></script>
-<script src="nav.js?v=20261220v233"></script>
-<script src="nexskin.js?v=20261220v233"></script>
+<script src="chat-task.js?v=20261220v234"></script>
+<script src="nav.js?v=20261220v234"></script>
+<script src="nexskin.js?v=20261220v234"></script>
 <script>
 // محرر الأكواد (49 كيلو) مبقاش بيتحمّل مع كل زيارة: بيتحمّل أول ما حد يفتح المحرر.
 // نفس الشكل اللي كان، بس بعد الحاجة بدل قبلها.
-window.ED_SRC = "editor.js?v=20261220v233";
+window.ED_SRC = "editor.js?v=20261220v234";
 window.loadEditor = function () {
   if (window.__edScript) return window.__edScript;
   window.__edScript = new Promise(function (res) {
@@ -547,7 +547,7 @@ window.loadEditor = function () {
 <script>
 // استوديو المحرر (28 كيلو) بيتحمّل أول ما حد يفتحه من شاشة المزايا، مش مع كل زيارة.
 // لو التحميل فشل بنرجع للمحرر القديم زي ما كان بيحصل لو الملف ما نزلش أصلاً.
-window.STUDIO_SRC = "studio.js?v=20261220v233";
+window.STUDIO_SRC = "studio.js?v=20261220v234";
 (function () {
   var openStub = function () {
     var args = arguments, self = this;
@@ -569,9 +569,9 @@ window.STUDIO_SRC = "studio.js?v=20261220v233";
   window.studioClose = closeStub;
 })();
 </script>
-<script src="fileui.js?v=20261220v233"></script>
-<script src="rangeui.js?v=20261220v233"></script>
-<script src="zip.js?v=20261220v233"></script>
+<script src="fileui.js?v=20261220v234"></script>
+<script src="rangeui.js?v=20261220v234"></script>
+<script src="zip.js?v=20261220v234"></script>
 <script>
 // مكتبة QR (vendor/qrcode.js) كانت بتتحمّل مع كل زيارة وهي مستخدمة في أداة واحدة بس،
 // فبقت تتحمّل أول ما حد يفتح أداة الكود. نفس الملف، نفس الشغل.
@@ -588,11 +588,11 @@ window.loadQr = function () {
   return window.__qrScript;
 };
 </script>
-<script src="tools.js?v=20261220v233"></script>
+<script src="tools.js?v=20261220v234"></script>
 <script>
 // حزمة الأدوات (12 ملف، ~90 كيلو مضغوطة) مبقاش بيتحمّلوا مع أول رسم:
 // بيتحمّلوا أول ما حد يفتح أداة، وبنستنى تحميلهم قبل ما الأداة تفتح.
-window.TOOL_SRCS = ["tools60.js?v=20261220v233","tools62.js?v=20261220v233","tools64.js?v=20261220v233","tools65.js?v=20261220v233","tools66.js?v=20261220v233","tools67.js?v=20261220v233","tools70.js?v=20261220v233","tools72.js?v=20261220v233","tools73.js?v=20261220v233","tools74.js?v=20261220v233","tools75.js?v=20261220v233","tools76.js?v=20261220v233","lab.js?v=20261220v233","embedapps.js?v=20261220v233"];
+window.TOOL_SRCS = ["tools60.js?v=20261220v234","tools62.js?v=20261220v234","tools64.js?v=20261220v234","tools65.js?v=20261220v234","tools66.js?v=20261220v234","tools67.js?v=20261220v234","tools70.js?v=20261220v234","tools72.js?v=20261220v234","tools73.js?v=20261220v234","tools74.js?v=20261220v234","tools75.js?v=20261220v234","tools76.js?v=20261220v234","lab.js?v=20261220v234","embedapps.js?v=20261220v234"];
 window.loadTools = function () {
   if (window.__toolsScript) return window.__toolsScript;
   window.__toolsScript = Promise.all(window.TOOL_SRCS.map(function (src) {
@@ -654,8 +654,8 @@ window.loadTools = function () {
   });
 })();
 </script>
-<script src="auth.js?v=20261220v233"></script>
-<script src="prefs.js?v=20261220v233"></script>
+<script src="auth.js?v=20261220v234"></script>
+<script src="prefs.js?v=20261220v234"></script>
 <script>
 // الصوت (23 كيلو) وأزرار الرد (32 كيلو) مبقوش ينزلوا مع أول رسم: بينزلوا في الخمول،
 // أو أول ما تظهر رسايل على الشاشة، أو أول نقرة على زرار + (أزرار الصوت جوّه قائمته).
@@ -664,8 +664,8 @@ window.loadTools = function () {
 // المؤقت ده، وvoice.js بيلف حوالين اللي قبله، وreply-actions.js بيستبدل الدالة خالص.
 // عشان كده بعد ما الاتنين ينزلوا بنرجّع رأس السلسلة لغلاف الصوت وبنخلي البديل المؤقت
 // يمرّر لدالة أزرار الرد، فالترتيب يفضل: تزيين الرسايل، ثم chats2، ثم منطق الصوت.
-window.VOICE_SRC = "voice.js?v=20261220v233";
-window.REPLY_SRC = "reply-actions.js?v=20261220v233";
+window.VOICE_SRC = "voice.js?v=20261220v234";
+window.REPLY_SRC = "reply-actions.js?v=20261220v234";
 (function () {
   var target = null, voiceOk = false, unit = null, lastFail = 0;
   var stub = function () {
@@ -700,7 +700,7 @@ window.REPLY_SRC = "reply-actions.js?v=20261220v233";
   }, true);
 })();
 </script>
-<script src="chats2.js?v=20261220v233"></script>
+<script src="chats2.js?v=20261220v234"></script>
 <script>if('serviceWorker' in navigator){addEventListener('load',()=>navigator.serviceWorker.register('/sw.js').catch(()=>{}))}</script>
 <script>
 /* حماية من «الموقع الميت»: لو app.js ما وصلتش أو وقعت في نصها، الصفحة بتفضل شكلها عادي
