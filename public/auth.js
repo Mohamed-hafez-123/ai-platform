@@ -268,7 +268,9 @@
     })();
     return readInflight;
   }
-  async function push() {
+  // push بياخد الصف اللي pull قراه للتوّ (لو موجود) بدل ما يقراه تاني: قراءتين لنفس الصف
+  // في نفس الثانية كانوا أبطأ حاجة في الفتح.
+  async function push(pre) {
     if (!user || pulling) return;
     try {
       // The local list can still hold a chat this device deleted (a stale tab keeps it in memory),
@@ -278,7 +280,7 @@
       let chatsJ = goneFilter(JSON.parse(JSON.stringify(chats.filter(c => c && !c.temp).slice(0, 150), strip)));
       let mem = []; try { mem = JSON.parse(localStorage.mem || '[]'); } catch {}
       try {
-        const { data: cur } = await readRow();
+        const cur = (pre !== undefined) ? pre : (await readRow()).data;
         if (cur && Array.isArray(cur.chats)) {
           const byId = new Map();
           for (const c of goneFilter(cur.chats)) byId.set(String(c.id), c);
@@ -353,7 +355,7 @@
       if (keep) cur = keep; else if (filled.length) cur = filled[0]; else if (!chats.length) newChat(); else cur = chats[0];
       save(); render();
     } finally { pulling = false; }
-    push();
+    push(data);
   }
   // Everything this device keeps about the person who was signed in. A second account on the same
   // browser used to inherit the first account's chats, memory and agent task history, because the
