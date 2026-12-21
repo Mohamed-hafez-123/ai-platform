@@ -792,6 +792,15 @@
       if (ta) { ta.addEventListener('input', fitBox); ta.addEventListener('scroll', fitBox); fitBox(); }
       const handleFile = async function (file) {
         if (!file) return;
+        // حد السيرفر ٣ ميجا. من غير الفحص هنا المتصفح بيقرا الملف كله base64 الأول (ملف كبير
+        // على الموبايل بيهنّج التاب) وبعدين يرجع برسالة خطأ بعد ما يخلص.
+        if ((file.size || 0) > 3 * 1024 * 1024) {
+          showCard(file);
+          doneCard(false);
+          say('#fsMsg', 'الملف كبير (' + (file.size / 1048576).toFixed(1) + ' ميجا). الحد الأقصى ٣ ميجا — قسّمه أو ارفع جزء منه.');
+          clearSummary('الملف أكبر من الحد المسموح (٣ ميجا).');
+          return;
+        }
         showCard(file);
         say('#fsMsg', 'بيقرا…');
         try {
