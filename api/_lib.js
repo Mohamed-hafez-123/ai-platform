@@ -692,8 +692,8 @@ export async function askStream(messages, hasImage, trace, onDelta, signal, opts
   if (GEMINI_KEY) for (const m of order(GEMINI_MODELS)) provs.push([GEMINI_URL, GEMINI_KEY, m.trim()]);
   if (GROQ_KEY) for (const m of (hasImage ? GROQ_VISION : order(GROQ_TEXT))) provs.push([GROQ_URL, GROQ_KEY, m.trim()]);
   if (hasImage && CF_KEY) for (const m of CF_VISION) provs.push([CF_URL, CF_KEY, m.trim()]);
-  if (OR_KEY) for (const m of order(orList(route, hasImage))) provs.push([OR_URL, OR_KEY, m.trim()]);
   if (CF_KEY && !hasImage) for (const m of order(CF_TEXT)) provs.push([CF_URL, CF_KEY, m.trim()]);
+  if (OR_KEY) for (const m of order(orList(route, hasImage))) provs.push([OR_URL, OR_KEY, m.trim()]);
   const arab = wantsArabic(messages);
   const t00 = Date.now();
   const budgetMs = opts.budgetMs || 40000;
