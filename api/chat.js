@@ -494,7 +494,10 @@ export default async function handler(req, res) {
         const strong = hits.filter(h => {
           // `if (h.src === 'rss') return true;` كان بيسيب أي خبر يعدّي بلا أي صلة — ده اللي كان
           // بيرجّع أخبار الذكاء الاصطناعي كمصدر لسؤال عن Node.js. الخبر بيتعامل زي أي مصدر تاني.
-          const key = topicKey(h.title);
+          // المقارنة على العنوان بس كانت بترمي مصادر صح: صفحات عنوانها لاتيني أو بصيغة تانية
+          // غير صيغة السؤال («One Hundred Years of Solitude» مقابل «مئة عام من العزلة»).
+          // بقينا نطابق على العنوان + اللينك + أول جزء من المقتطف.
+          const key = topicKey(String(h.title || '') + ' ' + String(h.url || '').replace(/[\/_-]+/g, ' ') + ' ' + String(h.body || h.text || '').slice(0, 400));
           return matches(key, arTerms) || matches(key, enTerms);
         });
         hits = strong;
