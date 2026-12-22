@@ -119,7 +119,15 @@ Rules: at most ${MAX_STEPS - 1} steps (a final report step is added automaticall
 The agent CANNOT send emails/messages, publish, edit or delete the user's files, browse arbitrary websites, or run code. If the goal needs those, list them in "unsupported" and plan only what is possible.`;
   const trace = [];
   const t0 = Date.now();
-  const text = signal.aborted ? null : await ask([{ role: 'system', content: sys }, { role: 'user', content: clip(goal, 1500) }], false, trace, { budgetMs: Math.max(1000, leftMs()), maxTokens: 900, maxAttempts: 3, signal });
+  // ميزانية المحاولة الأولى بتسيب ٩ ثواني للاحتياطي: قياس ٢٢ ديسمبر — هدف «خطة مذاكرة رياضيات
+  // لمدة أسبوع» خد الـ٣٨ ثانية كلها ورجع من غير خطة، والمحاولة التانية بعدها نجحت في ٢١.
+  let text = signal.aborted ? null : await ask([{ role: 'system', content: sys }, { role: 'user', content: clip(goal, 1500) }], false, trace, { budgetMs: Math.max(1000, leftMs() - 9000), maxTokens: 900, maxAttempts: 3, signal });
+  // مزوّد رجع مشغول: محاولة تانية واحدة قبل ما نستسلم.
+  if (!text && !signal.aborted && leftMs() > 5000) {
+    const t2 = [];
+    text = await ask([{ role: 'system', content: sys }, { role: 'user', content: clip(goal, 1500) }], false, t2, { budgetMs: Math.max(1500, leftMs() - 800), maxTokens: 900, maxAttempts: 2, signal });
+    trace.push(...t2);
+  }
   const j = text ? parseJSON(text) : null;
   let steps = [];
   let fallback = false;
@@ -127,7 +135,9 @@ The agent CANNOT send emails/messages, publish, edit or delete the user's files,
     steps = j.steps.filter(s => s && allowed.includes(s.tool)).slice(0, MAX_STEPS - 1).map(s => ({ title: sanitizeTitle(s.tool, s.title), tool: s.tool, input: clip(s.input, 200) }));
   }
   if (!steps.length) {
-    if (!text) { log({ action: 'plan', ok: false, ms: Date.now() - t0, trace }); return { ok: false, error: 'الخدمة مشغولة دلوقتي. جرب بعد دقيقة.' }; }
+    // المزوّد فضل مشغول بعد المحاولتين: بنبني خطة افتراضية من الأدوات المتاحة بدل ما المستخدم
+    // يشوف «الخدمة مشغولة» من غير أي خطة. الرد بيقول إنها خطة افتراضية (fallback).
+    if (!text) log({ action: 'plan', ok: false, ms: Date.now() - t0, trace });
     fallback = true;
     steps = [];
     if (hasFile) steps.push({ title: 'قراءة وتحليل الملف', tool: 'analyze_file', input: clip(goal, 200) });
